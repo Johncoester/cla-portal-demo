@@ -72,7 +72,7 @@ for (const file of files) {
     hits.get(target).push({ from: rel, stamp: m[3] });
   }
 }
-const want = new Map([['js/pages/crm.js', '202611312900'], ['js/app.js', '202611314510]]);
+const want = new Map([['js/pages/crm.js', '202611312900'], ['js/app.js', '202611314510']]);
 const issues = [];
 const dual = [];
 const missing = [];
