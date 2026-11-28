@@ -674,6 +674,29 @@ Rollback: `supabase/rollbacks/20261131310000_mf076_permanent_logs.sql` (it delet
 
 **Status: In review** (CRM Bot re-review, then TEST apply).
 
+## Task colors (MF-078)
+
+**How it should work.** Matt, Nov 27 2026 (Gmail 1a21e27a512122fe): on the file's Tasks tab and the Task Grid, an open task (to do, started, or blocked) turns red when the file's settlement / closing date is 7 days away or less, including today and a date already past. It turns orange when it is 7 or more days past its own due date. If both apply, red shows. A task that is only 1–6 days past due, with settlement more than 7 days out, keeps its normal status color. Done and cancelled tasks never get red or orange. "To do" has its own stand-out status color, distinct from started.
+
+**What changed.** No database file. The old rule that turned a row red as soon as it passed its own due date is removed. The Tasks tab uses `is-due-soon` (red) and `is-past-due` (orange). The Task Grid uses a red X for due soon and an orange X for 7+ days past due. Shared helpers live in `js/data/task-urgency.js`.
+
+**Status: In review.** Frontend only; no CRM Bot rule 27 review. Merge when the four checks are green and the branch is up to date with main, then verify stamp `202611314500` on TEST and mark Live.
+
+## Rename a document (MF-077)
+
+**How it should work.** Matt, Nov 27 2026 (Gmail 1a21df0b0dc7c8f3): any CLA staff member who can open the file, including Sales Person and Sales Team, can rename a document in Documents & Files. The new name is what everyone on the file sees. The stored file stays the same. ID files (for example "Jane Smith ID Front") are not locked. If the new name adds or removes the word "wire", or "payoff" / "cash to close" (which change whether Buyer Agents can open the file), the portal shows a warning and asks them to confirm; it does not block the rename. The wire-instructions flag follows the name. A name is rejected if it is over 200 characters, includes control characters, or is not an allowed upload type (the current extension is kept when the new name has none). Each rename is written in the activity log as `document.renamed` (old name, new name, who, when, and when a wire mark is added or removed or a buyer-agent block is lifted). Agents and clients cannot rename.
+
+**What changed.** Migration `20261131320000_mf077_document_rename.sql`:
+- `private.documents_immutable()` still blocks changes to the stored file (`storage_path`, `deal_id`, `uploaded_by`, `size_bytes`). It now allows a name change only for CLA staff (`private.is_staffish`) who can open the file (`private.can_access_deal`), who are not in View as, and only for a document on a file in their demo scope.
+- This file does not change `documents_update` or any column UPDATE grant. On TEST, signed-in users have column UPDATE only on `description`, `doc_type`, `folder_id`, `visibility` and `wire_instructions`. A direct UPDATE of `name` is refused by privilege. The only rename path is `public.rename_document` (SECURITY DEFINER); the trigger is the backstop for other definer paths.
+- `public.rename_document` validates the new name the way uploads are validated (`private.upload_ext_ok`, or keeps the current extension when the new name has none), rejects control characters, and rejects names over 200 characters instead of truncating them.
+- `private.trg_doc_wire()` still marks a file whose name is wire instructions, and now unmarks it when a rename removes that kind of name.
+- An after-update trigger writes `document.renamed` through `private.log_activity`, including when a rename adds or removes the wire mark or lifts `buyer_agent_blocked`.
+- The app calls `public.rename_document(uuid, text)` (signed-in users only).
+Rollback: `supabase/rollbacks/20261131320000_mf077_document_rename.sql` (it deletes no log rows).
+
+**Status: In review.** Needs CRM Bot rule 27 review (guard change) before merge, then the database file applied once on TEST.
+
 ## Unread file email, per message (MF-079)
 
 **How it should work.** Matt, Nov 27 2026 (Gmail 1a21df0b0dc7c8f3): a message stays unread until that person opens that specific message. Opening the Email tab no longer marks every message on the file as read. Unread rows have a slight color change so they are easy to tell apart. The Open Orders bell (MF-001) and the Email tab count (MF-002) use this per-person, per-message state.
