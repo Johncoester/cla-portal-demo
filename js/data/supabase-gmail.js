@@ -2,7 +2,7 @@
  *   gmail-oauth-start (start | disconnect), gmail-send (also dryRun), gmail-sync (Check for replies). Reads: gmail_my_context(), list_deal_emails (CONNECT-6; table RLS on deal_emails stays staff-only).
  * File email templates (migration 20261109220000): Admin > Email Templates + "Use template" on a file Email tab. Not CRM templates. */
 import { SEED_SHARED as FILE_EMAIL_SEED, cleanTemplateInput, participantsFromContacts } from './file-email-templates.js?v=202611291500';
-import { browserStorage, countUnreadEmails, countsFromOpenOrderMail, gmailUnreadByDeal, laterIso, localCursorMap, mergeMailUnread, portalUnreadByDeal, readLocalCursor, readLocalMessageIds, relationMissing, writeLocalCursor, writeLocalMessageRead } from './file-email-unread.js?v=202611314400';
+import { browserStorage, countUnreadEmails, countsFromOpenOrderMail, gmailUnreadByDeal, laterIso, localCursorMap, mergeMailUnread, portalUnreadByDeal, readLocalCursor, readLocalMessageIds, relationMissing, writeLocalCursor, writeLocalMessageRead } from './file-email-unread.js?v=202611314520';
 
 async function paged(make) {
   const size = 1000;

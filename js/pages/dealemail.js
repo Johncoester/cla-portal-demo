@@ -11,7 +11,7 @@ import { partyRecipientLabel, fileEmailParties } from '../data/mail-to-parties.j
 import { applyFileTemplate } from '../data/file-email-templates.js?v=202611291500';
 import { partyDisplayName } from '../data/party-name.js?v=202611102000';
 import { tcOnlyMap, tcOnlyNotes, isTcOnlyRole, canReadTcOnly } from '../data/tc-only.js?v=202611301500';
-import { countUnreadEmails, emailMatchesQuery, isUnreadFileEmail } from '../data/file-email-unread.js?v=202611314400';
+import { countUnreadEmails, emailMatchesQuery, isUnreadFileEmail } from '../data/file-email-unread.js?v=202611314520';
 const ROLE = { 'Client-Buyer': 'Buyer', 'Client-Seller': 'Seller', 'Buyer Agent': "Buyer's agent", 'Listing Agent': 'Listing agent', 'Transaction Coordinator': 'TC' };
 const list = (s) => String(s || '').split(/[,;\n]/).map((x) => x.trim()).filter(Boolean);
 // A template fills To only while that box is empty. An address the sender adds, or a Cc, is kept.

@@ -1,7 +1,7 @@
 // CONNECT-6 (checklist 9.3): show Gmail on a file in Messages / Inbox, including replies
 // already stored on deal_emails. The Email tab is unchanged. Visibility is decided by
 // list_deal_emails (staff: every email on a file they can open; parties: mail they are on).
-import { isUnreadFileEmail } from './file-email-unread.js?v=202611314400';
+import { isUnreadFileEmail } from './file-email-unread.js?v=202611314520';
 
 const val = (e, a, b) => (e && (e[a] != null && e[a] !== '' ? e[a] : e[b])) || '';
 const addrs = (e, a, b) => {
