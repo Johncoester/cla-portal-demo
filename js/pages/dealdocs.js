@@ -6,7 +6,7 @@ import { runsOrders, viewOnly, MAX_UPLOAD_BYTES, ALLOWED_UPLOAD_EXT, isClient, i
 import { formatUploadMax } from '../data/upload-limit.js?v=202611312900';
 import { MISC_DOC_TYPE, orderedDocTypes, docTypeLabel, resolveDocType, docTypeEditorState } from '../data/document-type.js?v=202611100945';
 import { AUDIENCE_CONTROL, AUDIENCE_NOTE, audienceParties, audienceChoices, checkedForVisibility, visibilityFromChecked, audienceSync } from '../data/document-audience.js?v=202611100945';
-import { nextAvailableDocumentName, cleanDocumentName, uploadDocumentBatch } from '../data/document-batch.js?v=202611314800';
+import { nextAvailableDocumentName, cleanDocumentName, uploadDocumentBatch } from '../data/document-batch.js?v=202611314550';
 import { addToQueue, removeFromQueue, queueKey, uploadFailureText } from '../data/document-queue.js?v=202611090935';
 import { downloadNamed } from '../data/file-open.js?v=202611091030';
 import { DOC_SORT_DIR, docMatches, sortDocs } from '../data/doc-list.js?v=202611161800';
