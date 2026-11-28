@@ -682,6 +682,30 @@ Rollback: `supabase/rollbacks/20261131310000_mf076_permanent_logs.sql` (it delet
 
 **Status: In review.** Frontend only; no CRM Bot rule 27 review. Merge when the four checks are green and the branch is up to date with main, then verify stamp `202611314500` on TEST and mark Live.
 
+## Rename a document (MF-077)
+
+**How it should work.** Matt, Nov 27 2026 (Gmail 1a21df0b0dc7c8f3): any CLA staff member who can open the file, including Sales Person and Sales Team, can rename a document in Documents & Files. The new name is what everyone on the file sees. The stored file stays the same. ID files (for example "Jane Smith ID Front") are not locked. If the new name adds or removes the word "wire", or "payoff" / "cash to close" (which change whether Buyer Agents can open the file), the portal shows a warning and asks them to confirm; it does not block the rename. The wire-instructions flag follows the name. A name is rejected if it is over 200 characters, includes control characters, or is not an allowed upload type (the current extension is kept when the new name has none). Each rename is written in the activity log as `document.renamed` (old name, new name, who, when, and when a wire mark is added or removed or a buyer-agent block is lifted). Agents and clients cannot rename.
+
+**What changed.** Migration `20261131320000_mf077_document_rename.sql`:
+- `private.documents_immutable()` still blocks changes to the stored file (`storage_path`, `deal_id`, `uploaded_by`, `size_bytes`). It now allows a name change only for CLA staff (`private.is_staffish`) who can open the file (`private.can_access_deal`), who are not in View as, and only for a document on a file in their demo scope.
+- This file does not change `documents_update` or any column UPDATE grant. On TEST, signed-in users have column UPDATE only on `description`, `doc_type`, `folder_id`, `visibility` and `wire_instructions`. A direct UPDATE of `name` is refused by privilege. The only rename path is `public.rename_document` (SECURITY DEFINER); the trigger is the backstop for other definer paths.
+- `public.rename_document` validates the new name the way uploads are validated (`private.upload_ext_ok`, or keeps the current extension when the new name has none), rejects control characters, and rejects names over 200 characters instead of truncating them.
+- `private.trg_doc_wire()` still marks a file whose name is wire instructions, and now unmarks it when a rename removes that kind of name.
+- An after-update trigger writes `document.renamed` through `private.log_activity`, including when a rename adds or removes the wire mark or lifts `buyer_agent_blocked`.
+- The app calls `public.rename_document(uuid, text)` (signed-in users only).
+Rollback: `supabase/rollbacks/20261131320000_mf077_document_rename.sql` (it deletes no log rows).
+
+**Status: In review.** Needs CRM Bot rule 27 review (guard change) before merge, then the database file applied once on TEST.
+
+## Unread file email, per message (MF-079)
+
+**How it should work.** Matt, Nov 27 2026 (Gmail 1a21df0b0dc7c8f3): a message stays unread until that person opens that specific message. Opening the Email tab no longer marks every message on the file as read. Unread rows have a slight color change so they are easy to tell apart. The Open Orders bell (MF-001) and the Email tab count (MF-002) use this per-person, per-message state.
+
+**What changed.** Migration `20261131420000_mf079_email_message_reads.sql` adds `deal_email_message_reads` (one row per person per message). Signed-in users have SELECT only, with an own-row policy; they cannot INSERT or UPDATE the table directly. Writes go only through `public.mark_deal_email_read` (SECURITY DEFINER), which checks the email belongs to the deal and the caller can already see it, so a demo login cannot mark a real email. The older file-level cursor in `deal_email_reads` is kept so mail already marked read by opening the tab stays read. `open_order_mail` and `deal_email_unread_counts` skip a message that has a per-message read row. The app marks a message read when the person clicks Show message, on the Email tab and in Messages.
+Rollback: `supabase/rollbacks/20261131420000_mf079_email_message_reads.sql`.
+
+**Status: In review.** Needs CRM Bot rule 27 review (new table and RLS, plus the mark-read function) before merge, then the database file applied once on TEST.
+
 ## Buyer landing page on a phone (MF-069)
 
 **How it should work.** Matt, Nov 25 (confirmed): after first login the buyer's landing page is mobile friendly, it is easy to pick the file, and it is clear which tasks are required.
