@@ -66,10 +66,33 @@ val "update public.outbox set created_at = now() - interval '8 days' where deal_
 ok "$(val "select public.gmail_send_problem()->>'failed'")" "6" "emails older than 7 days are not counted"
 val "update auth.me set id = '00000000-0000-0000-0000-0000000000a2'" >/dev/null
 ok "$(val "select public.gmail_send_problem()->>'notSending'")" "false" "a connected processor gets no banner"
+# a Gmail marked connected over 15 minutes ago whose token is stale: the failure still alerts and shows the banner
+val "update public.mail_accounts set connected_at = now() - interval '1 hour' where profile_id = '00000000-0000-0000-0000-0000000000a2'" >/dev/null
+val "insert into public.outbox (deal_id, status) values ('00000000-0000-0000-0000-0000000000d2', 'sending')" >/dev/null
+val "update public.outbox set status = 'failed', processed_at = now(), status_reason = \$\$$NC\$\$ where status = 'sending'" >/dev/null
+ok "$(val "select count(*) from public.notifications where profile_id = '00000000-0000-0000-0000-0000000000a2'")" "1" "a stale token (connected over 15 minutes ago) still gets the alert"
+ok "$(val "select (public.gmail_send_problem()->>'notSending') || ':' || (public.gmail_send_problem()->>'failed')")" "true:1" "and the banner counts only failures after that connect"
+# a broken alert never breaks the send: the outbox row is still marked failed, and a Gmail connect still saves
+val "alter table public.notifications add constraint no_gmail_alert check (kind <> 'gmail_not_connected') not valid" >/dev/null
+val "delete from public.notifications where profile_id = '00000000-0000-0000-0000-0000000000a2'" >/dev/null
+val "insert into public.outbox (deal_id, status) values ('00000000-0000-0000-0000-0000000000d2', 'sending')" >/dev/null
+out=$(sudo -u postgres psql -X -q -v ON_ERROR_STOP=1 -d "$DB" -c "update public.outbox set status = 'failed', processed_at = now(), status_reason = \$\$$NC\$\$ where status = 'sending'" 2>&1 || echo "ERRORED")
+case "$out" in *ERRORED*) echo "FAIL a notification error failed the outbox update: $out"; fail=1;; *) echo "ok a notification insert error only raises a warning";; esac
+ok "$(val "select count(*) from public.outbox where status = 'sending'")" "0" "the outbox row is marked failed, not left sending"
+val "alter table public.notifications drop constraint no_gmail_alert" >/dev/null
+q <<'SQL'
+create function public.boom() returns trigger language plpgsql as $$ begin raise exception 'boom'; end $$;
+create trigger boom before update on public.notifications for each row execute function public.boom();
+insert into public.notifications (profile_id, kind, title) values ('00000000-0000-0000-0000-0000000000a2', 'gmail_not_connected', 't');
+SQL
+out=$(sudo -u postgres psql -X -q -v ON_ERROR_STOP=1 -d "$DB" -c "update public.mail_accounts set status = 'connected', connected_at = now() where profile_id = '00000000-0000-0000-0000-0000000000a2'" 2>&1 || echo "ERRORED")
+case "$out" in *ERRORED*) echo "FAIL a notification error rolled back the Gmail connect: $out"; fail=1;; *) echo "ok a notification update error only raises a warning";; esac
+ok "$(val "select (connected_at > now() - interval '1 minute')::text from public.mail_accounts where profile_id = '00000000-0000-0000-0000-0000000000a2'")" "true" "the Gmail connect is saved"
+q -c "drop trigger boom on public.notifications" >/dev/null
 val "update auth.me set id = '00000000-0000-0000-0000-0000000000a1'" >/dev/null
 # connecting clears the alert and the banner
 val "insert into public.mail_accounts values ('00000000-0000-0000-0000-0000000000a1', 'a@clatitle.com', 'connected')" >/dev/null
-ok "$(val "select count(*) from public.notifications where read_at is null")" "0" "connecting Gmail marks the alert read"
+ok "$(val "select count(*) from public.notifications where read_at is null and profile_id = '00000000-0000-0000-0000-0000000000a1'")" "0" "connecting Gmail marks the alert read"
 ok "$(val "select public.gmail_send_problem()->>'notSending'")" "false" "and the banner goes away"
 ok "$(val "select has_function_privilege('anon', 'public.gmail_send_problem()', 'execute')::text || has_function_privilege('authenticated', 'public.gmail_send_problem()', 'execute')::text || has_function_privilege('authenticated', 'private.trg_outbox_gmail_alert()', 'execute')::text")" "falsetruefalse" "only signed-in users can ask; the trigger functions are not callable"
 exit $fail
