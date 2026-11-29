@@ -4275,6 +4275,18 @@ Matt Landsberg, Portal Feedback Nov 25 2026. Tracker item MF-068.
 - Staff can change it with a select of buyers, sellers, agents, and lenders already on the file, plus Not set. A legacy or unmatched value stays selected so existing data is not cleared.
 - The same sourceOfBusiness field and save path as MF-017 are used.
 
+## Remove the Maryland question from Propose a closing time (MF-088)
+
+**How it should work.** The Propose a closing time modal no longer asks “Will you be in Maryland at the time of closing?” (or the property's state). The standalone closing-location forms on the Closing tab still ask it.
+
+**Status: Building.** Tracker item MF-088. Matt Landsberg, list Gmail 1a21ed5f538a0104; he confirmed the read-back on Nov 27 2026 at 5:01 PM ET (Gmail 1a21f07c5dea30c1). No database file. TEST only. Not Live until this is merged and Matt checks it on TEST.
+
+**What's built**
+
+- Propose a closing time no longer includes the in-state-at-closing question and does not save a location answer from that modal.
+- Schedule the closing and Change the scheduled closing still include it for non-staff, as they do today.
+- The Closing tab forms and the separate “where will you be” editor are unchanged.
+
 **What's still missing**
 
 - Not checked on TEST yet. Do not mark Live before that.
@@ -4299,6 +4311,8 @@ Matt Landsberg, Portal Feedback Nov 25 2026. Tracker item MF-068.
 - Branch: `feat/MF-084-sticky-file-card-names`
 
 - Branch: `feat/MF-082-source-of-business-party`
+
+- Branch: `feat/MF-088-remove-maryland-question`
 
 **Decisions**
 
