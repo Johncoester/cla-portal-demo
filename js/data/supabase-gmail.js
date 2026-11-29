@@ -121,6 +121,8 @@ export function gmailSupabase({ sb, ok, camel }) {
     return { readAt: laterIso(server, readLocalCursor(browserStorage(), userId, dealId)), persisted };
   };
   return {
+    // GMAIL-ONLY-C: Admin > Gmail Status (the database refuses anyone who is not an Admin or Super admin)
+    async listStaffGmailStatus() { return camel(ok(await sb.rpc('admin_gmail_status'))) || []; },
     // GMAIL-ONLY-A: the banner when emails on my files failed because my Gmail is not connected (database decides; missing function = no banner)
     async gmailSendProblem() {
       const res = await sb.rpc('gmail_send_problem');
@@ -320,6 +322,7 @@ export function gmailMock() {
   return {
     async getGmailStatus() { return { available: false, allowed: false, connected: false }; },
     async gmailSendProblem() { return { notSending: false, failed: 0 }; },
+    async listStaffGmailStatus() { return []; },
     connectGmail: off, disconnectGmail: off, saveGmailSignature: off, refreshGmailSignature: off,
     async listDealEmails() { return []; }, sendDealEmail: off, checkGmailReplies: off,
     async orderMailUnread() { return {}; },
