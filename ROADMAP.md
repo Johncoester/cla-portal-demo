@@ -4250,6 +4250,18 @@ Matt Landsberg, Portal Feedback Nov 25 2026. Tracker item MF-068.
 - It works together with the existing search box.
 - A thread with no messages in the chosen direction is hidden.
 
+## Sticky file card shows Processor, Sales Person, and Source (MF-084)
+
+**How it should work.** On the sticky file card, to the right of File Status, show the Processor name, then the Sales Person name, then the Source name.
+
+**Status: Building.** Tracker item MF-084. Matt Landsberg, list Gmail 1a21ed5f538a0104; he confirmed the read-back on Nov 27 2026 at 5:01 PM ET (Gmail 1a21f07c5dea30c1). No database file. TEST only. Not Live until this is merged and Matt checks it on TEST.
+
+**What's built**
+
+- The existing sticky order header, on every tab of a file, shows Processor, Sales Person, and Source to the right of File Status.
+- Names come from the fields already on the file (including MF-017 source-of-business data).
+- A missing value shows as not set.
+
 **What's still missing**
 
 - Not checked on TEST yet. Do not mark Live before that.
@@ -4270,6 +4282,8 @@ Matt Landsberg, Portal Feedback Nov 25 2026. Tracker item MF-068.
 - Branch: `feat/MF-081-resend-portal-invite`
 
 - Branch: `feat/MF-083-email-sent-received-filter`
+
+- Branch: `feat/MF-084-sticky-file-card-names`
 
 **Decisions**
 
