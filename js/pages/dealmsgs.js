@@ -11,12 +11,22 @@ import { noLoginContactId, canShareInvite, shareInviteToast } from '../data/shar
 import { autoSendInvite } from '../data/invite-send.js?v=202611312900';
 import { TYPED_ROLES, cleanTypedRecipient, personByEmail, heldContactId, plainMessageHtml, addTypedRecipient } from '../data/typed-recipient.js?v=202611249900';
 import { canUseGmail } from '../data/gmail-email.js?v=202611191000';
-import { isUnreadFileEmail } from '../data/file-email-unread.js?v=202611140900';
-import { shapeGmailThreads, mergeConversationLists, parseGmailThreadParam, isGmailThread } from '../data/gmail-in-messages.js?v=202611312700';
-import { composeEmailModal } from './dealemail.js?v=202611315000';
+import { isUnreadFileEmail } from '../data/file-email-unread.js?v=202611314520';
+import { shapeGmailThreads, mergeConversationLists, parseGmailThreadParam, isGmailThread } from '../data/gmail-in-messages.js?v=202611314520';
+import { composeEmailModal } from './dealemail.js?v=202611314520';
 
 const reSubject = (s) => (/^re:/i.test(String(s || '').trim()) ? String(s).trim() : `Re: ${String(s || '').trim()}`);
 const tabTitle = (deal) => (deal && isClient(deal.myRole) ? 'Messages' : 'Inbox');
+
+/* MF-087 (Matt, Nov 27): a buyer or seller starting a conversation has no To picker.
+ * The To field is the file's Processor by name. Agents and CLA staff still pick recipients. */
+export function startConversationTo(deal) {
+  if (!deal || !isClient(deal.myRole)) return { mode: 'picker' };
+  const name = String(deal.processorName || '').trim() || 'Processor';
+  if (!deal.processorId) return { mode: 'processor', missing: true, id: '', name };
+  return { mode: 'processor', missing: false, id: deal.processorId, name };
+}
+
 
 export async function render(ctx) {
   const { api, user, deal, refresh, params } = ctx; const notViewOnly = !viewOnly(user);
@@ -25,14 +35,16 @@ export async function render(ctx) {
     if (gmailRef) return gmailThread(ctx, gmailRef);
     return thread(ctx);
   }
-  const [threads, emails, cursor, g] = await Promise.all([
+  const [threads, emails, cursor, readIdList, g] = await Promise.all([
     api.listThreads(deal.id),
     api.listDealEmails ? api.listDealEmails(deal.id).catch(() => []) : Promise.resolve([]),
     api.emailReadCursor ? api.emailReadCursor(deal.id).catch(() => ({ readAt: '' })) : Promise.resolve({ readAt: '' }),
+    api.emailReadIds ? api.emailReadIds(deal.id).catch(() => []) : Promise.resolve([]),
     canUseGmail(user) && api.getGmailStatus ? api.getGmailStatus().catch(() => ({ connected: false })) : Promise.resolve({ connected: false }),
   ]);
   const readAt = cursor && cursor.readAt || '';
-  const items = mergeConversationLists(threads || [], shapeGmailThreads(emails || [], { userId: user.id, readAt }));
+  const readIds = new Set(readIdList || []);
+  const items = mergeConversationLists(threads || [], shapeGmailThreads(emails || [], { userId: user.id, readAt, readIds }));
   const rows = (items || []).map((item, i) => { const t = presentThread(item, { userId: user.id }); return html`<tr class="${t.unread ? 'unread' : ''}" data-msg-row="${t.id}"${isGmailThread(t) ? raw(' data-gmail-thread="1"') : ''}><td>${i + 1}</td><td><a href="#/deals/${deal.id}/inbox/${t.id}">${t.subject}</a>${isGmailThread(t) ? html` ${pill('Email', 'info')}` : ''}${t.staffCoordinated ? html` ${pill('all parties · staff coordinated', 'info')}` : ''}${t.unread ? html` ${pill(t.unread + ' new', 'info')}` : ''}<br><span class="muted small">${String(t.lastBody || '').slice(0, 90)}</span></td>
     <td>${t.lastFrom}</td><td>${(t.participants || []).map((p) => `${p.name}`).join(' | ')}</td><td>${fmtDateTime(t.lastAt)}</td><td>${t.count}${t.hasFiles ? ' \u{1F4CE}' : ''}</td></tr>`; });
   const staffMail = !!(g && g.connected);
@@ -54,16 +66,20 @@ export async function render(ctx) {
     }));
     const sf = $('#sharefiles2', root); if (sf) sf.addEventListener('click', guard(() => composeModal(ctx, { title: 'New Conversation', withFiles: true })));
     const nb = $('#newthread', root); if (nb) nb.addEventListener('click', guard(async () => {
-      const people = await api.listMessageRecipients(deal.id);
+      const toField = startConversationTo(deal);
+      const people = toField.mode === 'picker' ? await api.listMessageRecipients(deal.id) : [];
       let parts = (deal && deal.participants) || [];
       if (!parts.length && api.getDeal) { try { const full = await api.getDeal(deal.id); parts = (full && full.participants) || []; } catch (err) { parts = []; } }
       // FF-055 / MF-048: someone with no portal login cannot be ticked here (it used to fail with "Pick at least one recipient"). Share Files invites them.
       // MF-049: the list is only people on this file. A processor can also type a name and email.
+      // MF-087: buyers and sellers have no picker; To is the file Processor, by name.
       const noLogin = (p) => !!noLoginContactId(p, parts);
-      const canType = !!(runsOrders(user) || user.isAdmin);
+      const canType = toField.mode === 'picker' && !!(runsOrders(user) || user.isAdmin);
+      const processorTo = toField.mode === 'processor' ? html`<div class="span2" data-conversation-to-processor><p><span class="muted">To</span> <strong data-to-processor-name>${toField.name}</strong> <span class="muted">(Processor)</span></p>${toField.missing ? html`<p class="notice warn" data-no-processor>This file has no Processor yet, so a conversation cannot be started.</p>` : ''}</div>` : '';
+      const picker = toField.mode === 'picker' ? html`<fieldset class="span2 checks"><legend>To</legend>${people.length ? people.map((p) => html`<label><input type="checkbox" name="to" value="${p.id}" ${noLogin(p) ? raw('disabled data-no-login') : ''}> ${p.firstName} ${p.lastName} <span class="muted">(${p.role})</span>${noLogin(p) ? html` <span class="muted small">No portal login yet. Use Share Files to invite them.</span>` : ''}</label>`) : html`<p class="muted">No one else on this file can be messaged yet.</p>`}</fieldset>` : '';
       const m = modal('Start a conversation', html`<form id="ntf" class="form-grid"><label class="span2">Subject<input name="subject" maxlength="150" required></label>
-        <p class="span2 muted small">${runsOrders(user) || user.isAdmin || user.role === 'Transaction Coordinator' || user.role === 'Sales Person' || user.role === 'Sales Team' ? 'A conversation can include CLA Title staff and one side of the order (buyer side or seller side), not both.' : 'You can message CLA Title staff and people on your own side of this order.'}</p>
-        <fieldset class="span2 checks"><legend>To</legend>${people.length ? people.map((p) => html`<label><input type="checkbox" name="to" value="${p.id}" ${noLogin(p) ? raw('disabled data-no-login') : ''}> ${p.firstName} ${p.lastName} <span class="muted">(${p.role})</span>${noLogin(p) ? html` <span class="muted small">No portal login yet. Use Share Files to invite them.</span>` : ''}</label>`) : html`<p class="muted">No one else on this file can be messaged yet.</p>`}</fieldset>
+        <p class="span2 muted small">${toField.mode === 'processor' ? 'This conversation is sent to the Processor on this file.' : (runsOrders(user) || user.isAdmin || user.role === 'Transaction Coordinator' || user.role === 'Sales Person' || user.role === 'Sales Team' ? 'A conversation can include CLA Title staff and one side of the order (buyer side or seller side), not both.' : 'You can message CLA Title staff and people on your own side of this order.')}</p>
+        ${processorTo}${picker}
         ${canType ? html`<fieldset class="span2" data-typed-recipient><legend>Or type a recipient</legend>
           <p class="muted small">Use this for someone who is not in the list. If they are not already on this file, choose buyer, seller, buyer's agent, or listing agent. The portal adds them to this file, emails an invite, and holds this message until they sign in.</p>
           <label>First name<input name="typedFirst" maxlength="80" autocomplete="off"></label>
@@ -72,8 +88,12 @@ export async function render(ctx) {
           <label class="span2">How they are on this file<select name="typedRole"><option value="">Only if they are not already on this file</option>${TYPED_ROLES.map(([id, label]) => html`<option value="${id}">${label}</option>`)}</select></label>
         </fieldset>` : ''}
         <label class="span2">Message<textarea name="body" rows="4" maxlength="4000" required></textarea></label>
-        <div class="span2"><button class="m-btn" type="submit">Send</button> <button type="button" class="ghost" data-close>Cancel</button></div></form>`);
+        <div class="span2"><button class="m-btn" type="submit" ${toField.missing ? raw('disabled') : ''}>Send</button> <button type="button" class="ghost" data-close>Cancel</button></div></form>`);
       $('#ntf', m).addEventListener('submit', guard(async (e) => { e.preventDefault(); const f = new FormData(e.target);
+        if (toField.mode === 'processor') {
+          if (toField.missing || !toField.id) throw new Error('This file has no Processor yet, so a conversation cannot be started.');
+          const t = await api.createThread(deal.id, { subject: f.get('subject'), participantIds: [toField.id], body: f.get('body') }); closeModal(); toast('Conversation started'); ctx.go(`/deals/${deal.id}/inbox/${t.id}`); return;
+        }
         const checked = f.getAll('to').map((id) => String(id || '')).filter(Boolean);
         const typed = cleanTypedRecipient({ firstName: f.get('typedFirst'), lastName: f.get('typedLast'), email: f.get('typedEmail') });
         if (typed.error) throw new Error(typed.error);
@@ -130,23 +150,25 @@ async function thread({ api, user, deal, refresh, params }) {
 }
 
 async function gmailThread({ api, user, deal, refresh, params }, ref) {
-  const [emails, cursor, g] = await Promise.all([
+  const [emails, cursor, readIdList, g] = await Promise.all([
     api.listDealEmails ? api.listDealEmails(deal.id).catch(() => []) : Promise.resolve([]),
     api.emailReadCursor ? api.emailReadCursor(deal.id).catch(() => ({ readAt: '' })) : Promise.resolve({ readAt: '' }),
+    api.emailReadIds ? api.emailReadIds(deal.id).catch(() => []) : Promise.resolve([]),
     canUseGmail(user) && api.getGmailStatus ? api.getGmailStatus().catch(() => ({ connected: false })) : Promise.resolve({ connected: false }),
   ]);
   const readAt = cursor && cursor.readAt || '';
-  const items = shapeGmailThreads(emails || [], { userId: user.id, readAt });
+  const readIds = new Set(readIdList || []);
+  const items = shapeGmailThreads(emails || [], { userId: user.id, readAt, readIds });
   const t = items.find((x) => x.mailboxEmail === ref.mailboxEmail && x.gmailThreadId === ref.gmailThreadId);
   if (!t) {
     const body = html`<div class="box-title"><h2><span class="h-ico"></span>Email</h2><a class="ghost right" href="#/deals/${deal.id}/inbox">All conversations</a></div>
       <p class="muted">That email is not on this file, or you do not have access to it.</p>`;
     return { title: 'Email', crumbs: [[tabTitle(deal), `#/deals/${deal.id}/inbox`], ['Email']], body, mount() {} };
   }
-  if (api.markDealEmailsRead) { try { await api.markDealEmailsRead(deal.id); } catch (e) { /* list still shows */ } }
+  // MF-079: opening this thread does not mark every message on the file read.
   const canReply = !!(canUseGmail(user) && g && g.connected && !viewOnly(user));
   const msgs = t.emails.map((e) => {
-    const fresh = isUnreadFileEmail(e, { userId: user.id, readAt });
+    const fresh = isUnreadFileEmail(e, { userId: user.id, readAt, readIds });
     const names = e.attachmentNames || e.attachment_names || [];
     return html`<div class="bubble ${e.direction === 'out' ? 'mine' : ''}" data-mail-msg="${e.id}" data-mail-dir="${e.direction}"${fresh ? raw(' data-mail-unread="1"') : ''}><div class="who"><strong>${e.fromName || e.fromEmail}</strong> <span class="muted small">&lt;${e.fromEmail}&gt; · ${fmtDateTime(e.sentAt)}</span>${e.direction === 'in' ? html` ${pill('Received', 'info')}` : html` ${pill('Sent', 'ok')}`}${fresh ? html` ${pill('New', 'info')}` : ''}</div>
       <div class="text muted small">To: ${(e.toEmails || []).join(', ') || '—'}${(e.ccEmails || []).length ? html` · Cc: ${(e.ccEmails || []).join(', ')}` : ''}${(e.bccEmails || []).length ? html` · Bcc: ${(e.bccEmails || []).join(', ')}` : ''}</div>
@@ -164,12 +186,21 @@ async function gmailThread({ api, user, deal, refresh, params }, ref) {
   return { title: t.subject, crumbs: [[tabTitle(deal), `#/deals/${deal.id}/inbox`], [t.subject]], body, mount(root) {
     if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') window.dispatchEvent(new CustomEvent('cla:thread-read', { detail: { dealId: deal.id } }));
     const byId = new Map(t.emails.map((e) => [e.id, e]));
+    const markOpened = (emailId) => {
+      const e = byId.get(emailId);
+      if (!e || !isUnreadFileEmail(e, { userId: user.id, readAt, readIds })) return;
+      readIds.add(emailId);
+      const li = root.querySelector(`[data-mail-msg="${emailId}"]`);
+      if (li) { li.classList.remove('unread'); li.removeAttribute('data-mail-unread'); }
+      if (api.markDealEmailRead) { try { api.markDealEmailRead(deal.id, emailId); } catch (err) { /* thread still shows */ } }
+    };
     $$('[data-mail-show]', root).forEach((b) => b.addEventListener('click', () => {
       const box = root.querySelector(`[data-mail-body="${b.dataset.mailShow}"]`); const e = byId.get(b.dataset.mailShow);
       if (!box || !e) return;
       if (box.hidden && !box.firstChild) { const f = document.createElement('iframe'); f.setAttribute('sandbox', ''); f.setAttribute('referrerpolicy', 'no-referrer'); f.className = 'mail-frame';
         f.style.cssText = 'width:100%;min-height:260px;border:1px solid #ddd;background:#fff'; f.srcdoc = `<base target="_blank">${e.bodyHtml || e.body_html || ''}`; box.appendChild(f); }
       box.hidden = !box.hidden; b.textContent = box.hidden ? 'Show message' : 'Hide message';
+      if (!box.hidden) markOpened(b.dataset.mailShow);
     }));
     $$('[data-mail-reply]', root).forEach((b) => b.addEventListener('click', guard(() => {
       const e = byId.get(b.dataset.mailReply);
