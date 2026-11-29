@@ -4238,6 +4238,18 @@ Matt Landsberg, Portal Feedback Nov 25 2026. Tracker item MF-068.
 - Any logged-in CLA staff who can already invite (Processor, Preprocessor, Sales Person, Sales Team, Transaction Coordinator, Admin, Super admin) can press it. Employee logins still cannot invite.
 - No database file and no change to TEST sender rules.
 
+## Email tab Sent / Received / All filter (MF-083)
+
+**How it should work.** The file Email tab has a Sent / Received / All toggle so the whole chain is not always shown.
+
+**Status: Building.** Tracker item MF-083. Matt Landsberg, list Gmail 1a21ed5f538a0104; he confirmed the read-back on Nov 27 2026 at 5:01 PM ET (Gmail 1a21f07c5dea30c1). No database file. TEST only. Not Live until this is merged and Matt checks it on TEST.
+
+**What's built**
+
+- An All / Received / Sent toggle sits above the email list on the file Email tab.
+- It works together with the existing search box.
+- A thread with no messages in the chosen direction is hidden.
+
 **What's still missing**
 
 - Not checked on TEST yet. Do not mark Live before that.
@@ -4256,6 +4268,8 @@ Matt Landsberg, Portal Feedback Nov 25 2026. Tracker item MF-068.
 - Branch: `feat/MF-089-name-file-on-upload`
 
 - Branch: `feat/MF-081-resend-portal-invite`
+
+- Branch: `feat/MF-083-email-sent-received-filter`
 
 **Decisions**
 
