@@ -181,6 +181,8 @@ This file lists the portal's major features: how each one should work, how far a
 - send_blocked and the TC-only rule are checked again at send time. Wire instruction files are never attached.
 - The Reminder Outbox page shows the real status, sent time and reason.
 
+- GMAIL-ONLY-A (John, chat 9:32 AM ET Nov 29 2026; tracker row 513): **no fallback sender** (John dropped the portal@clatitle.com fallback on Nov 29). When emails fail because the processor's Gmail is not connected or needs reconnecting, they get one bell alert per failure burst and a banner "Your emails aren't sending. Connect your Gmail (Profile Setting > Gmail > Connect)." Connecting clears both. Database file 20261131430000_mf090_gmail_not_connected_alert.sql. Spec: [docs/specs/gmail-only-sender.md](docs/specs/gmail-only-sender.md).
+
 **What's still missing**
 
 - John: create the Vault token that starts the every-minute job (one SQL line). Steps in [docs/specs/outbox-sender.md](docs/specs/outbox-sender.md).

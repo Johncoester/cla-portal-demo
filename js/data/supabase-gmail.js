@@ -121,6 +121,12 @@ export function gmailSupabase({ sb, ok, camel }) {
     return { readAt: laterIso(server, readLocalCursor(browserStorage(), userId, dealId)), persisted };
   };
   return {
+    // GMAIL-ONLY-A: the banner when emails on my files failed because my Gmail is not connected (database decides; missing function = no banner)
+    async gmailSendProblem() {
+      const res = await sb.rpc('gmail_send_problem');
+      if (res.error) return { notSending: false, failed: 0 };
+      return res.data || { notSending: false, failed: 0 };
+    },
     async getGmailStatus() {
       const c = ok(await sb.rpc('gmail_my_context')) || {};
       return { available: true, allowed: !!c.allowed, viewAs: !!c.viewAs, connected: !!c.mailbox, mailbox: c.mailbox || null, status: c.mailboxStatus || null,
@@ -313,6 +319,7 @@ export function gmailMock() {
     seedKey: t.key, createdAt: '2026-11-09T00:00:00Z', updatedAt: '2026-11-09T00:00:00Z' }));
   return {
     async getGmailStatus() { return { available: false, allowed: false, connected: false }; },
+    async gmailSendProblem() { return { notSending: false, failed: 0 }; },
     connectGmail: off, disconnectGmail: off, saveGmailSignature: off, refreshGmailSignature: off,
     async listDealEmails() { return []; }, sendDealEmail: off, checkGmailReplies: off,
     async orderMailUnread() { return {}; },
