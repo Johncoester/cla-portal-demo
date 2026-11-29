@@ -42,3 +42,12 @@ The five parts, one tracker row and one pull request each:
 - Who is listed: every active staff member in a Gmail role (Processor, Preprocessor, Sales Person, Sales Team, Transaction Coordinator, Admin, Super admin). Not connected first, then by name.
 - Columns: staff member (name and login email), role, Gmail (Connected with the connected address, Not connected, or Not connected (needs reconnecting)), connected since, and emails not sent in the last 7 days because their Gmail was not connected (files they process).
 - A summary line: "X of Y staff connected · Z not connected". No tokens or Google error text are shown.
+
+## D. "Not sent" on the file
+
+- Where: the file's Email tab and Messages tab show a "Not sent" box at the top listing each automatic email on that file that did not go (status failed or skipped shows "Not sent"; held by the portal shows "Not sent (held)"), with the subject, recipient, time and the plain reason (for example "Not sent: Pat Lee's Gmail is not connected to the portal (Profile Setting > Gmail > Connect)."). Five are shown; the rest link to the Reminder Outbox, which already shows the same status and reason.
+- Who sees it: Admins, Super admins, Processors, Preprocessors and TCs: the same people the database already lets read the outbox (`outbox_select`). Clients, agents and sales staff see nothing and the portal makes no call for them.
+- Speed: one capped read of that file's outbox (100 newest rows, `outbox(deal_id, created_at)` order), started in the same batch as the tab's other reads, so it adds no wait.
+- No database change: no SQL, RLS, SECURITY DEFINER or guard change.
+- Task Remind and task history: `taskNotSentLine(rows, taskId)` in `js/pages/outbox-not-sent.js` gives the one-line "Not sent" with the reason for a task's latest email. CONNECT-REMIND (PR 454, held for John) owns the Remind button and the task screens, so it picks this up once approved: read `api.listDealOutbox(deal.id)` once per tasks page (with `loadFileOutbox`) and put `taskNotSentLine` next to Remind and on the task's history.
+

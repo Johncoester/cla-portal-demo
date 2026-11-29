@@ -121,6 +121,11 @@ export function gmailSupabase({ sb, ok, camel }) {
     return { readAt: laterIso(server, readLocalCursor(browserStorage(), userId, dealId)), persisted };
   };
   return {
+    // GMAIL-ONLY-D: this file's automatic emails with their status and reason (outbox_select RLS: admins, and processors / preprocessors / TCs on their files)
+    async listDealOutbox(dealId) {
+      return camel(ok(await sb.from('outbox').select('id, status, status_reason, send_blocked, to_email, to_name, subject, task_id, kind, template_key, created_at, processed_at, sent_at')
+        .eq('deal_id', dealId).order('created_at', { ascending: false }).limit(100))) || [];
+    },
     // GMAIL-ONLY-C: Admin > Gmail Status (the database refuses anyone who is not an Admin or Super admin)
     async listStaffGmailStatus() { return camel(ok(await sb.rpc('admin_gmail_status'))) || []; },
     // GMAIL-ONLY-A: the banner when emails on my files failed because my Gmail is not connected (database decides; missing function = no banner)
@@ -323,6 +328,7 @@ export function gmailMock() {
     async getGmailStatus() { return { available: false, allowed: false, connected: false }; },
     async gmailSendProblem() { return { notSending: false, failed: 0 }; },
     async listStaffGmailStatus() { return []; },
+    async listDealOutbox() { return []; },
     connectGmail: off, disconnectGmail: off, saveGmailSignature: off, refreshGmailSignature: off,
     async listDealEmails() { return []; }, sendDealEmail: off, checkGmailReplies: off,
     async orderMailUnread() { return {}; },

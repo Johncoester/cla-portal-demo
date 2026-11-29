@@ -187,6 +187,8 @@ This file lists the portal's major features: how each one should work, how far a
 
 - GMAIL-ONLY-C (John, chat 9:32 AM ET Nov 29 2026; tracker row 515): Admin > Gmail Status lists every active staff member as Connected or Not connected, with the emails not sent in the last 7 days. Admins and Super admins only. Also N1 from the PR 481 review (a blank cc/bcc element now holds a retry). Database file 20261131450000_mf092_gmail_status_admin.sql. Spec: [docs/specs/gmail-only-sender.md](docs/specs/gmail-only-sender.md).
 
+- GMAIL-ONLY-D (John, chat 9:32 AM ET Nov 29 2026; tracker row 516): the file's Email and Messages tabs show each automatic email on the file that was not sent, with its plain reason, to Admins, Processors, Preprocessors and TCs (the people the outbox already lets read it). No database change. The task Remind / history line (`taskNotSentLine`) is ready for CONNECT-REMIND (PR 454) to use once John approves it.
+
 **What's still missing**
 
 - John: create the Vault token that starts the every-minute job (one SQL line). Steps in [docs/specs/outbox-sender.md](docs/specs/outbox-sender.md).
