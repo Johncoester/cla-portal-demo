@@ -12,7 +12,7 @@ ok(phone.includes('data-copy-confirm') && phone.includes('>Copied<') && email.in
 ok(phone.includes('Copy phone number') && email.includes('Copy email address'), 'the buttons still name the phone and the email');
 
 const contacts = readFileSync(new URL('../js/pages/dealcontacts.js', import.meta.url), 'utf8');
-ok(contacts.includes('data-copy-kind="phone"') && contacts.includes('data-copy-kind="email"') && contacts.includes('data-copy-confirm') && contacts.includes('>Copied<'), 'each Contacts phone and email has a copy button and a Copied confirmation');
+ok(contacts.includes("contactCopyButton('phone'") && contacts.includes("contactCopyButton('email'") && contacts.includes('data-copy-kind="${kind}"') && contacts.includes('data-copy-confirm') && contacts.includes('>Copied<'), 'each Contacts phone and email has a copy button and a Copied confirmation');
 ok(contacts.includes('data-contacts-table'), 'the contacts table can use the tighter row spacing');
 
 const deal = readFileSync(new URL('../js/pages/deal.js', import.meta.url), 'utf8');
