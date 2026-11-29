@@ -10,7 +10,7 @@ The five parts, one tracker row and one pull request each:
 | B | On connect, retry that person's failed emails from the last 7 days, once each (TEST: clatestportal+ test inboxes only) | PR 481 |
 | C | Admin screen: every staff member, Gmail Connected / Not connected | PR open |
 | D | "Not sent" with the reason on the file wherever the email would appear (Email tab, Messages, task Remind) | Not started |
-| E | "You've been added to order X" email when an existing agent is added to another order (Connect checklist #2, row 1.4) | Not started |
+| E | "You've been added to order X" email when an existing agent is added to another order (Connect checklist #2, row 1.4) | Built (PR, in rule 27 review) |
 
 ## A. Alert and banner
 
@@ -50,4 +50,18 @@ The five parts, one tracker row and one pull request each:
 - Speed: one capped read of that file's outbox (100 newest rows, `outbox(deal_id, created_at)` order), started in the same batch as the tab's other reads, so it adds no wait.
 - No database change: no SQL, RLS, SECURITY DEFINER or guard change.
 - Task Remind and task history: `taskNotSentLine(rows, taskId)` in `js/pages/outbox-not-sent.js` gives the one-line "Not sent" with the reason for a task's latest email. CONNECT-REMIND (PR 454, held for John) owns the Remind button and the task screens, so it picks this up once approved: read `api.listDealOutbox(deal.id)` once per tasks page (with `loadFileOutbox`) and put `taskNotSentLine` next to Remind and on the task's history.
+
+## E. "You've been added to order X"
+
+- When: someone who already has a portal login (an agent, agent TC, buyer, seller, lender or other outside party, or a TC) is added to an order. Any way they are added counts (the order form, Contacts, an agent's TC being placed) because a trigger on the file's people does it.
+- Not sent: to someone new who has no login yet or has a pending portal invite (the invite covers them), to staff placed on a file, to TC-only contacts, to an inactive login, or to the person who added themselves. Never twice for the same person and file, even after they are removed and added again (unique index).
+- The email: subject "You've been added to order {file number}"; the body names the order and their role, links to `https://testportal.clatitle.com/#/deals/{id}`, and is signed by the staff member who added them. Resend invite (PR 474, MF-085) is unchanged.
+- Sender: the signed-in staff member who added them (an active Gmail-role user), recorded on the outbox row (`sender_profile_id`, `template_key` 'added_to_order'). Someone else adding (an agent placing their TC, a system job): the file's processor, the existing rule. One rule in both places: `private.outbox_sender_of` (database) and `senderIdFor` (outbox-send).
+- Same pipeline: it is an outbox row, so the TC-only rule, the send mode and TEST address rules, A's alert and banner, B's retry (to the sender when they connect), C's counts and D's "Not sent" all apply. A, B and C now follow the row's sender; every other email still goes from the file's processor.
+- System and bulk adds send nothing: a person placed by another trigger (`pg_trigger_depth() > 1`, for example `agent_tc_place_on_link` -> `place_agent_tcs` putting a newly linked TC on every file the agent is on), an add with no signed-in user, or a job that sets `cla.bulk_add = 'on'`. Any future import that adds people in bulk must set `cla.bulk_add`. Closed and Cancelled files get no email.
+- TEST guard at queue time: TEST sends in live mode, so while `private.outbox_send_settings.retry_safe_only` is on (the default), a recipient that is not a test inbox (the stored `test_address_regex` AND the built-in clatestportal+ pattern, the same rule as B) is held with the reason "Test portal: this "added to order" email was not sent because X is not a test inbox (clatestportal+). On the test portal only test inboxes get these emails." It shows as Not sent (held) on the file (D). Turning `retry_safe_only` off in production is a live-sending decision for John.
+- The add never fails because of the email (exception-safe trigger).
+- Database: `20261131460000_mf094_added_to_order_email.sql` (rule 27). Undo: `supabase/rollbacks/20261131460000_mf094_added_to_order_email.sql` restores A, B and C exactly. After merge, deploy `outbox-send` on TEST at the same time as the migration.
+- Production follow-up: the link is hard-coded to the TEST portal address, like the edge functions' `PORTAL_ORIGIN`. Production needs a setting for the portal link (for example a `portal_url` column in `private.outbox_send_settings`) before this goes live there.
+- Rollback together: rolling back this migration keeps the 'added_to_order' rows already queued, so roll back the `outbox-send` edge function to the previous commit at the same time. Otherwise the new outbox-send keeps sending them from the adder, or the old one sends them from the processor.
 

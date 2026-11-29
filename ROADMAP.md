@@ -189,6 +189,8 @@ This file lists the portal's major features: how each one should work, how far a
 
 - GMAIL-ONLY-D (John, chat 9:32 AM ET Nov 29 2026; tracker row 516): the file's Email and Messages tabs show each automatic email on the file that was not sent, with its plain reason, to Admins, Processors, Preprocessors and TCs (the people the outbox already lets read it). No database change. The task Remind / history line (`taskNotSentLine`) is ready for CONNECT-REMIND (PR 454) to use once John approves it.
 
+- GMAIL-ONLY-E (John, chat 9:32 AM ET Nov 29 2026; tracker row 517; Connect checklist #2, row 1.4): someone with a portal login added to another order gets one "You've been added to order {file number}" email with the link, from the Gmail of the staff member who added them, through the outbox (so A-D apply). Not for someone new getting the portal invite, and never twice per person and file. Database file 20261131460000 (rule 27).
+
 **What's still missing**
 
 - John: create the Vault token that starts the every-minute job (one SQL line). Steps in [docs/specs/outbox-sender.md](docs/specs/outbox-sender.md).
