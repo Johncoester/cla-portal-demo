@@ -4287,6 +4287,17 @@ Matt Landsberg, Portal Feedback Nov 25 2026. Tracker item MF-068.
 - Schedule the closing and Change the scheduled closing still include it for non-staff, as they do today.
 - The Closing tab forms and the separate “where will you be” editor are unchanged.
 
+## Same copy icon everywhere (MF-080)
+
+**How it should work.** The copy control on the Contacts screen matches the small copy icon used on File Overview.
+
+**Status: Building.** Tracker item MF-080. Matt Landsberg, list Gmail 1a21ed5f538a0104; he confirmed the read-back on Nov 27 2026 at 5:01 PM ET (Gmail 1a21f07c5dea30c1). No database file. TEST only. Not Live until this is merged and Matt checks it on TEST.
+
+**What's built**
+
+- Contacts phone and email copy controls use the same icon, op-copy class, and copied confirmation as File Overview.
+- The word “Copy” ghost buttons are removed from those cells.
+
 **What's still missing**
 
 - Not checked on TEST yet. Do not mark Live before that.
@@ -4313,6 +4324,8 @@ Matt Landsberg, Portal Feedback Nov 25 2026. Tracker item MF-068.
 - Branch: `feat/MF-082-source-of-business-party`
 
 - Branch: `feat/MF-088-remove-maryland-question`
+
+- Branch: `feat/MF-080-copy-icon-match`
 
 **Decisions**
 
