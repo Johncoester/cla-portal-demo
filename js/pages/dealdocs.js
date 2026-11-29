@@ -1,17 +1,67 @@
-// Documents tab with folders. Upload, open/download, file into folders, edit description/visibility. There is NO delete: documents are kept permanently.
+// Documents tab with folders. Upload, open/download, file into folders, edit description/visibility, rename (MF-077). There is NO delete: documents are kept permanently.
 import { html, raw, $, $$, guard, formData, modal, closeModal, options, fmtDateTime, fmtSize, pill, toast, plainError } from '../ui.js?v=202611161500';
 import { sameUploadId } from '../data/supabase-nov5.js?v=202611313800';
 import { composeModal } from './compose.js?v=202611312900';
-import { runsOrders, viewOnly, MAX_UPLOAD_BYTES, ALLOWED_UPLOAD_EXT, isClient, isRefi, visibilityChoices, visibilityLabel, clientShareVisibility, CLIENT_SHARE_NOTE, BUYER_SHARE_NOTE, DOC_TYPES, docTypeChoices } from '../data/constants.js?v=202611302300';
+import { runsOrders, viewOnly, MAX_UPLOAD_BYTES, ALLOWED_UPLOAD_EXT, isClient, isRefi, visibilityChoices, visibilityLabel, clientShareVisibility, CLIENT_SHARE_NOTE, BUYER_SHARE_NOTE, DOC_TYPES, docTypeChoices, isWireDocName, STAFF_ACCOUNT_ROLES } from '../data/constants.js?v=202611302300';
 import { formatUploadMax } from '../data/upload-limit.js?v=202611312900';
 import { MISC_DOC_TYPE, orderedDocTypes, docTypeLabel, resolveDocType, docTypeEditorState } from '../data/document-type.js?v=202611100945';
 import { AUDIENCE_CONTROL, AUDIENCE_NOTE, audienceParties, audienceChoices, checkedForVisibility, visibilityFromChecked, audienceSync } from '../data/document-audience.js?v=202611100945';
-import { uploadDocumentBatch } from '../data/document-batch.js?v=202611312900';
-import { addToQueue, removeFromQueue, uploadFailureText } from '../data/document-queue.js?v=202611090935';
+import { nextAvailableDocumentName, cleanDocumentName, uploadDocumentBatch } from '../data/document-batch.js?v=202611314550';
+import { addToQueue, removeFromQueue, queueKey, uploadFailureText } from '../data/document-queue.js?v=202611090935';
 import { downloadNamed } from '../data/file-open.js?v=202611091030';
 import { DOC_SORT_DIR, docMatches, sortDocs } from '../data/doc-list.js?v=202611161800';
 // Search text and sort stay put while you move between All files, Received and Sent on the same order (Matt, Nov 11).
 let keptView = { dealId: '', q: '', sort: 'date', dir: 'desc' };   // FF-071 #21: newest first by default
+// MF-077: warn when a rename adds or removes a wire name, or "payoff" / "cash to close"
+// (those names lift or add the buyer-agent block). The caller confirms; the save is not blocked.
+const PAYOFF_CTC_RE = /payoff|cash[\s-]*to[\s-]*close/i;
+const RENAME_CONTROL_RE = /[\u0000-\u001f\u007f]/;
+const RENAME_EXT_MSG = 'Use one of the allowed file types (' + ALLOWED_UPLOAD_EXT.join(', ') + '), or keep the current file extension.';
+export function uploadExtOk(name) {
+  const s = String(name == null ? '' : name);
+  const i = s.lastIndexOf('.');
+  if (i < 1) return false;
+  return ALLOWED_UPLOAD_EXT.includes(s.slice(i + 1).toLowerCase());
+}
+export function applyKeptExtension(name, originalName = '') {
+  const n = String(name == null ? '' : name).trim();
+  if (uploadExtOk(n)) return n;
+  if (!n.includes('.') && uploadExtOk(originalName)) return n + String(originalName).slice(String(originalName).lastIndexOf('.'));
+  return n;
+}
+export function renameNameError(name, originalName = '') {
+  const n = String(name == null ? '' : name).trim();
+  if (!n) return 'Enter a document name.';
+  if (RENAME_CONTROL_RE.test(n)) return 'Document names cannot include control characters.';
+  if (n.length > 200) return 'That name is too long. Use 200 characters or fewer.';
+  const kept = applyKeptExtension(n, originalName);
+  if (kept.length > 200) return 'That name is too long. Use 200 characters or fewer.';
+  if (!uploadExtOk(kept)) return RENAME_EXT_MSG;
+  return '';
+}
+export function wireRenameWarning(oldName, newName) {
+  const parts = [];
+  const was = isWireDocName(oldName);
+  const next = isWireDocName(newName);
+  if (was !== next) {
+    parts.push(next
+      ? 'This name includes the word "wire", so the file will be treated as wire instructions (buyer clients and CLA Title only).'
+      : 'This name no longer includes the word "wire", so the file will no longer be treated as wire instructions.');
+  }
+  const wasPay = PAYOFF_CTC_RE.test(String(oldName || ''));
+  const nextPay = PAYOFF_CTC_RE.test(String(newName || ''));
+  if (wasPay !== nextPay) {
+    parts.push(nextPay
+      ? 'This name includes "payoff" or "cash to close", so Buyer Agents will not be able to open this file.'
+      : 'This name no longer includes "payoff" or "cash to close", so Buyer Agents will be able to open this file.');
+  }
+  if (!parts.length) return '';
+  return parts.join(' ') + ' Continue with this name?';
+}
+export function canRenameDocument(user) {
+  return !!user && !user.accountRole && (STAFF_ACCOUNT_ROLES.includes(user.role) || !!user.isAdmin);
+}
+
 const icon = (n) => (/\.pdf$/i.test(n) ? 'pdf_icon.png' : /\.docx?$/i.test(n) ? 'word_icon.png' : /\.(xlsx?|csv)$/i.test(n) ? 'excel_icon.png' : 'image_icon.png');
 export function docListRow(d, folders = []) {
   const folderId = d.folderId || '';
@@ -51,6 +101,7 @@ export async function render({ api, user, deal, refresh }) {
   ]);
   const docs = rawDocs.map((d) => docListRow(d, folders));   // hosted rows: size_bytes, storage path, folder name
   const manage = runsOrders(user) || user.role === 'Transaction Coordinator'; const realFolders = folders.filter((f) => !f.virtual);
+  const canRename = canRenameDocument(user);
   const href = (t, f) => `#/deals/${deal.id}/documents?t=${t}${f === null ? '' : '&f=' + encodeURIComponent(f)}`;
   const portalDocs = docs.filter((d) => !d.sample);
   const shown = portalDocs.filter((d) => {
@@ -120,7 +171,7 @@ export async function render({ api, user, deal, refresh }) {
   const rows = (view.sort ? sortDocs(shown, view.sort, view.dir) : shown).map((d) => html`<tr data-doc-item="${d.id}"><td class="center"><img class="fileico" src="assets/img/${icon(d.name)}" alt=""></td>
     <td data-doc-row="${d.id}"${d.wireInstructions ? raw(' data-wire-doc') : ''}><a href="#" data-open="${d.id}" class="doc-link">${d.name}</a>${d.wireInstructions ? html` ${pill('wire instructions - buyer only', 'warn')}` : ''}<br><span class="muted small">${d.docType ? html`<span data-doctype>${d.docType}</span> &middot; ` : ''}${fmtSize(d.size)}${d.hasContent ? '' : ' \u00b7 sample file'}</span></td>
     <td>${d.folderName || html`<span class="muted">Unfiled</span>`}</td><td>${fmtDateTime(d.createdAt)}</td><td data-doc-from>${d.uploadedByName || html`<span class="muted">Not recorded</span>`}${d.uploadedByRole ? html`<br><span class="muted small" data-doc-from-role>${d.uploadedByRole}</span>` : ''}</td><td>${d.description}</td><td>${clientView && d.sharedWithMe ? pill('Shared with you by CLA Title', 'info') : pill(VL(d.visibility), d.visibility === 'all' ? '' : 'info')}${!clientView && d.sharedWithClient ? html`<br><span data-shared-client="${d.id}">${pill('shared with the buyer', 'ok')}</span><br><span class="muted small">by ${d.sharedWithClientByName} ${fmtDateTime(d.sharedWithClientAt)}</span>` : ''}${!clientView && d.sharedWithSeller ? html`<br><span data-shared-seller="${d.id}">${pill('shared with the seller', 'ok')}</span><br><span class="muted small">by ${d.sharedWithSellerByName} ${fmtDateTime(d.sharedWithSellerAt)}</span>` : ''}</td>
-    <td class="nowrap">${runsOrders(user) || d.uploadedBy === user.id || manage ? html`<button class="ghost" data-meta="${d.id}">Details</button>` : ''}${manage ? html` <button class="ghost" data-sign="${d.id}">Request signature</button>` : ''}${canShareClient && d.buyerShareable ? html` <button class="ghost" data-share-client="${d.id}" data-share-on="${d.sharedWithClient ? '0' : '1'}">${d.sharedWithClient ? 'Stop sharing with buyer' : 'Share with buyer'}</button>` : ''}${canShareClient && d.sellerShareable ? html` <button class="ghost" data-share-seller="${d.id}" data-share-on="${d.sharedWithSeller ? '0' : '1'}">${d.sharedWithSeller ? 'Stop sharing with seller' : 'Share with seller'}</button>` : ''}</td></tr>`);
+    <td class="nowrap">${runsOrders(user) || d.uploadedBy === user.id || manage || canRename ? html`<button class="ghost" data-meta="${d.id}">Details</button>` : ''}${manage ? html` <button class="ghost" data-sign="${d.id}">Request signature</button>` : ''}${canShareClient && d.buyerShareable ? html` <button class="ghost" data-share-client="${d.id}" data-share-on="${d.sharedWithClient ? '0' : '1'}">${d.sharedWithClient ? 'Stop sharing with buyer' : 'Share with buyer'}</button>` : ''}${canShareClient && d.sellerShareable ? html` <button class="ghost" data-share-seller="${d.id}" data-share-on="${d.sharedWithSeller ? '0' : '1'}">${d.sharedWithSeller ? 'Stop sharing with seller' : 'Share with seller'}</button>` : ''}</td></tr>`);
   const fileList = rows.length ? html`<div class="filter-bar" data-doc-tools><label>Search <input type="search" data-doc-search placeholder="File name, type, folder or sender" autocomplete="off" value="${view.q}"></label> <span class="muted small" data-doc-count role="status"></span></div>
     <table class="tbl striped" id="doctable"><thead><tr>${sortHead('type', 'File Type')}${sortHead('name', 'File Name')}${sortHead('folder', 'Folder')}${sortHead('date', 'Date')}${sortHead('from', 'From')}<th>Additional Instruction</th><th>Access</th><th></th></tr></thead><tbody>${rows}<tr data-doc-nomatch hidden><td colspan="8" class="muted center">No documents match your search.</td></tr></tbody></table>` : html`<p class="muted" data-docs-empty>${folderOpen ? 'No documents in this folder yet.' : 'No documents have been shared on this file yet.'}</p>`;
   const openPane = html`<div data-doc-folder-open="${openFolderRow ? (openFolderRow.virtual ? 'unfiled' : openFolderRow.id) : 'missing'}">
@@ -210,10 +261,32 @@ export async function render({ api, user, deal, refresh }) {
       <p class="span2 err-text" data-upload-err role="alert"></p>
       <div class="span2"><button class="m-btn" type="submit" data-upload-submit>Upload</button> <button type="button" class="ghost" data-close>Cancel</button></div></form>`);
     const form = $('#uf', m); const err = $('[data-upload-err]', form); const list = $('[data-upload-queue]', form); const input = $('[data-upload-files]', form);
-    const draw = () => { list.innerHTML = queue.length ? queue.map((file, i) => `<li data-queued="${i}">${String(file.name).replace(/[<>&"]/g, '')} <button type="button" class="ghost" data-upload-remove="${i}">Remove</button></li>`).join('') : '<li class="muted">No files selected.</li>';
-      $$('[data-upload-remove]', list).forEach((b) => b.addEventListener('click', () => { queue = removeFromQueue(queue, Number(b.dataset.uploadRemove)); draw(); })); };
-    input.addEventListener('change', () => { const added = addToQueue(queue, [...input.files]); queue = added.queue; if (added.skipped.length) err.textContent = added.skipped.map((z) => `${z.name}: ${z.reason}`).join(' '); input.value = ''; draw(); });
-    $('[data-upload-clear]', form).addEventListener('click', () => { queue = []; err.textContent = ''; draw(); });
+    const canName = !staffView; // MF-089: buyer, seller, and agent can name a file on upload
+      const existing = () => (docs || []).map((d) => d.name);
+      const names = new Map(); // queueKey -> display name
+      const escName = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      const nameOf = (file) => names.get(queueKey(file)) || file.name;
+      const draw = () => { list.innerHTML = queue.length ? queue.map((file, i) => {
+        const shown = nameOf(file);
+        const nameField = canName ? `<label class="upload-name">Name <input type="text" data-upload-name="${i}" value="${escName(shown)}" maxlength="200" aria-label="Name for ${escName(file.name)}"></label>` : escName(shown);
+        return `<li data-queued="${i}">${nameField} <button type="button" class="ghost" data-upload-remove="${i}">Remove</button></li>`;
+      }).join('') : '<li class="muted">No files selected.</li>';
+      $$('[data-upload-remove]', list).forEach((b) => b.addEventListener('click', () => { const file = queue[Number(b.dataset.uploadRemove)]; if (file) names.delete(queueKey(file)); queue = removeFromQueue(queue, Number(b.dataset.uploadRemove)); draw(); }));
+      $$('[data-upload-name]', list).forEach((inp) => inp.addEventListener('input', () => { const file = queue[Number(inp.dataset.uploadName)]; if (file) names.set(queueKey(file), inp.value); })); };
+    input.addEventListener('change', () => { const added = addToQueue(queue, [...input.files]); queue = added.queue;
+      const taken = new Set(existing().map((n) => String(n || '').toLowerCase()));
+      queue.forEach((file) => { if (names.has(queueKey(file))) taken.add(String(nameOf(file) || '').toLowerCase()); });
+      const notes = [];
+      queue.forEach((file) => {
+        if (names.has(queueKey(file))) return;
+        const start = file.name;
+        const next = canName ? nextAvailableDocumentName(start, taken) : start;
+        names.set(queueKey(file), next); taken.add(String(next).toLowerCase());
+        if (canName && next !== start) notes.push(`A file named ${start} is already on this file or in this selection. It will be saved as ${next} unless you rename it.`);
+      });
+      err.textContent = notes.join(' ') || (added.skipped.length ? added.skipped.map((z) => `${z.name}: ${z.reason}`).join(' ') : '');
+      input.value = ''; draw(); });
+    $('[data-upload-clear]', form).addEventListener('click', () => { queue = []; names.clear(); err.textContent = ''; draw(); });
     draw(); mountType(form); mountAudience(form);
     form.addEventListener('submit', async (e) => { e.preventDefault(); const btn = $('[data-upload-submit]', form); err.textContent = '';
       if (!queue.length) { err.textContent = 'Choose a file to upload.'; toast('Choose a file to upload.', 'err'); return; }
@@ -222,13 +295,17 @@ export async function render({ api, user, deal, refresh }) {
       if (btn.disabled) return; btn.disabled = true; btn.textContent = 'Uploading…';
       const pending = queue.slice(); const docType = chosenType(form, f);
       try {
-        const result = await uploadDocumentBatch(pending, async (file) => {
+        const displayNames = pending.map((file) => cleanDocumentName(nameOf(file)) || file.name);
+        const result = await uploadDocumentBatch(pending, async (file, name) => {
           const dataUrl = await readFile(file);
           const slots = form._uploads || (form._uploads = new Map()); const key = [file.name, file.size, file.lastModified].join('\0');
           if (!slots.has(key)) slots.set(key, {});
           const id = sameUploadId(slots.get(key), file);
-          return api.addDocument(deal.id, { id, name: file.name, description: f.description, mimeType: file.type, size: file.size, dataUrl, file, visibility: clientShareVisibility(user.role, seen.visibility), folderId: f.folderId || null, docType, wireInstructions: staffView && !!f.wireInstructions });
-        }, docs.map((d) => d.name));
+          return api.addDocument(deal.id, { id, name: name || file.name, description: f.description, mimeType: file.type, size: file.size, dataUrl, file, visibility: clientShareVisibility(user.role, seen.visibility), folderId: f.folderId || null, docType, wireInstructions: staffView && !!f.wireInstructions });
+        }, docs.map((d) => d.name), { names: displayNames, onDuplicate: canName ? 'suffix' : 'reject' });
+        if (canName && result.renamed && result.renamed.length) {
+          err.textContent = result.renamed.map((z) => `A file named ${z.from} is already on this file. It was saved as ${z.to}.`).join(' ');
+        }
         const failedNames = new Set(result.failed.map((z) => z.name));
         queue = pending.filter((file) => failedNames.has(file.name));
         draw();
@@ -250,7 +327,8 @@ export async function render({ api, user, deal, refresh }) {
   }
   function meta(d) {
     const canMeta = runsOrders(user) || d.uploadedBy === user.id;
-    const m = modal('Document details', html`<form id="mf" class="form-grid"><p class="span2"><strong>${d.name}</strong></p>
+    const m = modal('Document details', html`<form id="mf" class="form-grid">${canRename ? html`<label class="span2">Name<input name="docName" value="${d.name}" maxlength="200" required></label>
+      <p class="span2 muted small">This is the name everyone on the file sees. The stored file stays the same.</p>` : html`<p class="span2"><strong>${d.name}</strong></p>`}
       ${canMeta ? html`${typeFields(d.docType)}
       <label class="span2">Additional instruction<input name="description" value="${d.description}"></label>
       ${audienceFields(d.visibility)}` : ''}
@@ -259,7 +337,19 @@ export async function render({ api, user, deal, refresh }) {
       <p class="span2 muted small">Documents cannot be deleted.</p>
       <div class="span2"><button class="m-btn" type="submit">Save</button> <button type="button" class="ghost" data-close>Cancel</button></div></form>`);
     const mf = $('#mf', m); mountType(mf); mountAudience(mf);
-    mf.addEventListener('submit', guard(async (e) => { e.preventDefault(); const f = formData(e.target); const seen = chosenVisibility(e.target); if (canMeta && seen.error) { toast(seen.error, 'err'); return; } if (canMeta) await api.updateDocumentMeta(d.id, { description: f.description, visibility: clientShareVisibility(user.role, seen.visibility || d.visibility), docType: chosenType(e.target, f), ...(staffView ? { wireInstructions: !!f.wireInstructions } : {}) });
+    mf.addEventListener('submit', guard(async (e) => { e.preventDefault(); const f = formData(e.target); const seen = chosenVisibility(e.target); if (canMeta && seen.error) { toast(seen.error, 'err'); return; }
+      if (canRename) {
+        const typed = String(f.docName || '').trim();
+        const nameErr = renameNameError(typed, d.name);
+        if (nameErr) { toast(nameErr, 'err'); return; }
+        const newName = applyKeptExtension(typed, d.name);
+        if (newName !== d.name) {
+          const warn = wireRenameWarning(d.name, newName);
+          if (warn && !confirm(warn)) return;
+          await api.renameDocument(d.id, typed);
+        }
+      }
+      if (canMeta) await api.updateDocumentMeta(d.id, { description: f.description, visibility: clientShareVisibility(user.role, seen.visibility || d.visibility), docType: chosenType(e.target, f), ...(staffView ? { wireInstructions: !!f.wireInstructions } : {}) });
       if (manage && (f.folderId || null) !== (d.folderId || null)) await api.moveDocument(d.id, f.folderId || null); closeModal(); toast('Saved'); refresh(); }));
   }
 }
