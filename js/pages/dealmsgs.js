@@ -4,6 +4,7 @@ import { html, $, $$, guard, formData, modal, closeModal, fmtDateTime, pill, toa
 import { downloadNamed } from '../data/file-open.js?v=202611091030';
 import { viewOnly, isViewOnly, runsOrders, WIRE_FRAUD_NOTE, isClient } from '../data/constants.js?v=202611302300';
 import { raw } from '../ui.js?v=202611161500';
+import { loadFileOutbox, notSentPanel } from './outbox-not-sent.js?v=202611314640';
 import { sanitizeMessageHtml } from '../data/agent-portal.js?v=202611247700';
 import { editorHtml, mountEditor, filesHtml, mountFiles, composeModal } from './compose.js?v=202611312900';
 import { presentThread } from '../data/portal-threads.js?v=202611162200';
@@ -13,7 +14,7 @@ import { TYPED_ROLES, cleanTypedRecipient, personByEmail, heldContactId, plainMe
 import { canUseGmail } from '../data/gmail-email.js?v=202611191000';
 import { isUnreadFileEmail } from '../data/file-email-unread.js?v=202611314520';
 import { shapeGmailThreads, mergeConversationLists, parseGmailThreadParam, isGmailThread } from '../data/gmail-in-messages.js?v=202611314520';
-import { composeEmailModal } from './dealemail.js?v=202611314570';
+import { composeEmailModal } from './dealemail.js?v=202611314640';
 
 const reSubject = (s) => (/^re:/i.test(String(s || '').trim()) ? String(s).trim() : `Re: ${String(s || '').trim()}`);
 const tabTitle = (deal) => (deal && isClient(deal.myRole) ? 'Messages' : 'Inbox');
@@ -35,12 +36,13 @@ export async function render(ctx) {
     if (gmailRef) return gmailThread(ctx, gmailRef);
     return thread(ctx);
   }
-  const [threads, emails, cursor, readIdList, g] = await Promise.all([
+  const [threads, emails, cursor, readIdList, g, outboxRows] = await Promise.all([
     api.listThreads(deal.id),
     api.listDealEmails ? api.listDealEmails(deal.id).catch(() => []) : Promise.resolve([]),
     api.emailReadCursor ? api.emailReadCursor(deal.id).catch(() => ({ readAt: '' })) : Promise.resolve({ readAt: '' }),
     api.emailReadIds ? api.emailReadIds(deal.id).catch(() => []) : Promise.resolve([]),
     canUseGmail(user) && api.getGmailStatus ? api.getGmailStatus().catch(() => ({ connected: false })) : Promise.resolve({ connected: false }),
+    loadFileOutbox(api, deal, user),   // GMAIL-ONLY-D: staff only; no call for clients or agents
   ]);
   const readAt = cursor && cursor.readAt || '';
   const readIds = new Set(readIdList || []);
@@ -49,7 +51,7 @@ export async function render(ctx) {
     <td>${t.lastFrom}</td><td>${(t.participants || []).map((p) => `${p.name}`).join(' | ')}</td><td>${fmtDateTime(t.lastAt)}</td><td>${t.count}${t.hasFiles ? ' \u{1F4CE}' : ''}</td></tr>`; });
   const staffMail = !!(g && g.connected);
   const body = html`<div class="box-title"><h2><span class="h-ico"></span>Conversations</h2>${notViewOnly ? html`${user.role === 'Transaction Coordinator' && api.createAllPartiesThread ? html`<button class="m-btn right" id="allparties">Message all parties</button> ` : ''}<button class="m-btn right" id="newthread">Start conversation</button> <button class="ghost right" id="sharefiles2">Share Files</button>${staffMail ? html` <button class="ghost right" data-mail-sync>Check for replies</button>` : ''}` : staffMail ? html`<button class="ghost right" data-mail-sync>Check for replies</button>` : ''}</div>
-    ${rows.length ? html`<table class="tbl striped"><thead><tr><th>Sr#</th><th>Subject</th><th>From</th><th>Users</th><th>Last activity</th><th>Msgs</th></tr></thead><tbody>${rows}</tbody></table>` : html`<p class="muted">No conversations yet.</p>`}`;
+    ${notSentPanel(outboxRows)}${rows.length ? html`<table class="tbl striped"><thead><tr><th>Sr#</th><th>Subject</th><th>From</th><th>Users</th><th>Last activity</th><th>Msgs</th></tr></thead><tbody>${rows}</tbody></table>` : html`<p class="muted">No conversations yet.</p>`}`;
   return { title: tabTitle(deal), crumbs: [['Conversation']], body, mount(root) {
     const sync = $('[data-mail-sync]', root);
     if (sync) sync.addEventListener('click', guard(async () => {

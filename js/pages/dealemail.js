@@ -12,6 +12,7 @@ import { applyFileTemplate } from '../data/file-email-templates.js?v=20261129150
 import { partyDisplayName } from '../data/party-name.js?v=202611102000';
 import { tcOnlyMap, tcOnlyNotes, isTcOnlyRole, canReadTcOnly } from '../data/tc-only.js?v=202611301500';
 import { countUnreadEmails, emailMatchesQuery, isUnreadFileEmail } from '../data/file-email-unread.js?v=202611314520';
+import { loadFileOutbox, notSentPanel } from './outbox-not-sent.js?v=202611314640';
 const ROLE = { 'Client-Buyer': 'Buyer', 'Client-Seller': 'Seller', 'Buyer Agent': "Buyer's agent", 'Listing Agent': 'Listing agent', 'Transaction Coordinator': 'TC' };
 const list = (s) => String(s || '').split(/[,;\n]/).map((x) => x.trim()).filter(Boolean);
 // A template fills To only while that box is empty. An address the sender adds, or a Cc, is kept.
@@ -25,11 +26,12 @@ const reSubject = (s) => (/^re:/i.test(String(s || '').trim()) ? String(s).trim(
 
 export async function render({ api, deal, user, refresh: reload }) {
   if (!canUseGmail(user) || !api.listDealEmails) throw new Error('That page does not exist.');
-  const [g, emails, cursor, readIdList] = await Promise.all([
+  const [g, emails, cursor, readIdList, outboxRows] = await Promise.all([
     api.getGmailStatus().catch(() => ({ available: false })),
     api.listDealEmails(deal.id).catch(() => []),
     api.emailReadCursor ? api.emailReadCursor(deal.id).catch(() => ({ readAt: '' })) : Promise.resolve({ readAt: '' }),
     api.emailReadIds ? api.emailReadIds(deal.id).catch(() => []) : Promise.resolve([]),
+    loadFileOutbox(api, deal, user),   // GMAIL-ONLY-D: Not sent emails on this file, with the reason
   ]);
   const userId = user && user.id || '';
   const readAt = cursor && cursor.readAt || '';
@@ -51,6 +53,7 @@ export async function render({ api, deal, user, refresh: reload }) {
       <div data-mail-body="${e.id}" hidden></div></li>`;
   };
   const body = html`<div class="box-title"><h2><span class="h-ico"></span>Email${unreadN ? html` <span class="nav-badge" data-mail-unread-count>${unreadN} unread</span>` : ''}</h2></div>
+    ${notSentPanel(outboxRows)}
     <div class="card" data-email-tab>
       <label>Search email on this file<input type="search" data-mail-search placeholder="Subject, from, or message" aria-label="Search email on this file"></label>
       ${g.connected ? html`<p data-mail-from>Sending from <strong>${g.mailbox}</strong>${g.status === 'needs_reconnect' ? html` <span class="pill bad">connect again on <a href="#/profile">Profile Setting</a></span>` : ''}</p>`
