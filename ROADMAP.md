@@ -682,6 +682,30 @@ Rollback: `supabase/rollbacks/20261131310000_mf076_permanent_logs.sql` (it delet
 
 **Status: In review.** Frontend only; no CRM Bot rule 27 review. Merge when the four checks are green and the branch is up to date with main, then verify stamp `202611314500` on TEST and mark Live.
 
+## Rename a document (MF-077)
+
+**How it should work.** Matt, Nov 27 2026 (Gmail 1a21df0b0dc7c8f3): any CLA staff member who can open the file, including Sales Person and Sales Team, can rename a document in Documents & Files. The new name is what everyone on the file sees. The stored file stays the same. ID files (for example "Jane Smith ID Front") are not locked. If the new name adds or removes the word "wire", or "payoff" / "cash to close" (which change whether Buyer Agents can open the file), the portal shows a warning and asks them to confirm; it does not block the rename. The wire-instructions flag follows the name. A name is rejected if it is over 200 characters, includes control characters, or is not an allowed upload type (the current extension is kept when the new name has none). Each rename is written in the activity log as `document.renamed` (old name, new name, who, when, and when a wire mark is added or removed or a buyer-agent block is lifted). Agents and clients cannot rename.
+
+**What changed.** Migration `20261131320000_mf077_document_rename.sql`:
+- `private.documents_immutable()` still blocks changes to the stored file (`storage_path`, `deal_id`, `uploaded_by`, `size_bytes`). It now allows a name change only for CLA staff (`private.is_staffish`) who can open the file (`private.can_access_deal`), who are not in View as, and only for a document on a file in their demo scope.
+- This file does not change `documents_update` or any column UPDATE grant. On TEST, signed-in users have column UPDATE only on `description`, `doc_type`, `folder_id`, `visibility` and `wire_instructions`. A direct UPDATE of `name` is refused by privilege. The only rename path is `public.rename_document` (SECURITY DEFINER); the trigger is the backstop for other definer paths.
+- `public.rename_document` validates the new name the way uploads are validated (`private.upload_ext_ok`, or keeps the current extension when the new name has none), rejects control characters, and rejects names over 200 characters instead of truncating them.
+- `private.trg_doc_wire()` still marks a file whose name is wire instructions, and now unmarks it when a rename removes that kind of name.
+- An after-update trigger writes `document.renamed` through `private.log_activity`, including when a rename adds or removes the wire mark or lifts `buyer_agent_blocked`.
+- The app calls `public.rename_document(uuid, text)` (signed-in users only).
+Rollback: `supabase/rollbacks/20261131320000_mf077_document_rename.sql` (it deletes no log rows).
+
+**Status: In review.** Needs CRM Bot rule 27 review (guard change) before merge, then the database file applied once on TEST.
+
+## Unread file email, per message (MF-079)
+
+**How it should work.** Matt, Nov 27 2026 (Gmail 1a21df0b0dc7c8f3): a message stays unread until that person opens that specific message. Opening the Email tab no longer marks every message on the file as read. Unread rows have a slight color change so they are easy to tell apart. The Open Orders bell (MF-001) and the Email tab count (MF-002) use this per-person, per-message state.
+
+**What changed.** Migration `20261131420000_mf079_email_message_reads.sql` adds `deal_email_message_reads` (one row per person per message). Signed-in users have SELECT only, with an own-row policy; they cannot INSERT or UPDATE the table directly. Writes go only through `public.mark_deal_email_read` (SECURITY DEFINER), which checks the email belongs to the deal and the caller can already see it, so a demo login cannot mark a real email. The older file-level cursor in `deal_email_reads` is kept so mail already marked read by opening the tab stays read. `open_order_mail` and `deal_email_unread_counts` skip a message that has a per-message read row. The app marks a message read when the person clicks Show message, on the Email tab and in Messages.
+Rollback: `supabase/rollbacks/20261131420000_mf079_email_message_reads.sql`.
+
+**Status: In review.** Needs CRM Bot rule 27 review (new table and RLS, plus the mark-read function) before merge, then the database file applied once on TEST.
+
 ## Buyer landing page on a phone (MF-069)
 
 **How it should work.** Matt, Nov 25 (confirmed): after first login the buyer's landing page is mobile friendly, it is easy to pick the file, and it is clear which tasks are required.
@@ -4163,6 +4187,69 @@ Matt Landsberg, Portal Feedback Nov 25 2026. Tracker item MF-068.
 - Francis, Nov 27 2026 11:40 AM ET: fix capitals and periods on the agreement acknowledgement popups.
 - Version is left at 1 so a person who already acknowledged does not have to do it again.
 
+## Start a conversation defaults To the Processor (MF-087)
+
+**How it should work.** When a buyer or seller clicks Start a conversation, To is the file's Processor by name. There is no recipient picker. Agents and CLA staff still pick recipients as they do today.
+
+**Status: Building.** Tracker item MF-087. Matt Landsberg, list Gmail 1a21ed5f538a0104; he confirmed the read-back on Nov 27 2026 at 5:01 PM ET (Gmail 1a21f07c5dea30c1). No database file. TEST only. Not Live until this is merged and Matt checks it on TEST.
+
+**What's built**
+
+- Buyer and seller Start a conversation shows a read-only To with the Processor's name.
+- Send creates the conversation with only the Processor.
+- If the file has no Processor, the send button is off and the modal says a conversation cannot be started yet.
+- Agents, staff, typed recipients, and Share Files are unchanged.
+
+## Bell icon messages readable on mobile (MF-086)
+
+**How it should work.** After tapping the bell on a phone (about 390px wide, such as iPhone Chrome), the notification message is readable: the menu is fixed under the top bar, full width, and the text wraps.
+
+**Status: Building.** Tracker item MF-086. Matt Landsberg, list Gmail 1a21ed5f538a0104; he confirmed the read-back on Nov 27 2026 at 5:01 PM ET (Gmail 1a21f07c5dea30c1). No database file. TEST only. Not Live until this is merged and Matt checks it on TEST.
+
+**What's built**
+
+- On screens 480px wide or narrower, the notification menu is fixed under the top bar, edge to edge, and scrolls if needed.
+- Notification text wraps instead of running off the screen.
+- The top bar no longer clips the open menu.
+
+## Name a file on upload (MF-089)
+
+**How it should work.** A buyer, seller, or agent can name a file when uploading it. If that name is already on the file (the phone image.jpg case), the portal suggests a new name such as image-2.jpg instead of blocking the upload.
+
+**Status: Building.** Tracker item MF-089. Matt Landsberg, list Gmail 1a21ed5f538a0104; he confirmed the read-back on Nov 27 2026 at 5:01 PM ET (Gmail 1a21f07c5dea30c1). No database file. TEST only. Not Live until this is merged and Matt checks it on TEST.
+
+**What's built**
+
+- The upload box for buyers, sellers, and agents has a name field for each chosen file.
+- A duplicate name is auto-suffixed (image.jpg becomes image-2.jpg) and the message tells the person they can rename it.
+- Staff uploads still refuse a duplicate name, as they do today.
+- No database file.
+
+## Resend portal invite (MF-081)
+
+**How it should work.** CLA staff can resend a portal invite to a buyer, seller, or agent who cannot find the original. The resend uses the existing invite send path. TEST sender rules are unchanged. This also completes the open resend-login item (Q38 / MF-020).
+
+**Status: Building.** Tracker item MF-081. Matt Landsberg, list Gmail 1a21ed5f538a0104; he confirmed the read-back on Nov 27 2026 at 5:01 PM ET (Gmail 1a21f07c5dea30c1). No database file. TEST only. Not Live until this is merged and Matt checks it on TEST.
+
+**What's built**
+
+- Contacts shows Resend portal invite when that person already has a pending invite and no login, and Invite to portal when they do not.
+- Either button uses create_portal_invite or resend_agent_invite, then autoSendInvite, the same path as today.
+- Any logged-in CLA staff who can already invite (Processor, Preprocessor, Sales Person, Sales Team, Transaction Coordinator, Admin, Super admin) can press it. Employee logins still cannot invite.
+- No database file and no change to TEST sender rules.
+
+## Email tab Sent / Received / All filter (MF-083)
+
+**How it should work.** The file Email tab has a Sent / Received / All toggle so the whole chain is not always shown.
+
+**Status: Building.** Tracker item MF-083. Matt Landsberg, list Gmail 1a21ed5f538a0104; he confirmed the read-back on Nov 27 2026 at 5:01 PM ET (Gmail 1a21f07c5dea30c1). No database file. TEST only. Not Live until this is merged and Matt checks it on TEST.
+
+**What's built**
+
+- An All / Received / Sent toggle sits above the email list on the file Email tab.
+- It works together with the existing search box.
+- A thread with no messages in the chosen direction is hidden.
+
 ## Sticky file card shows Processor, Sales Person, and Source (MF-084)
 
 **How it should work.** On the sticky file card, to the right of File Status, show the Processor name, then the Sales Person name, then the Source name.
@@ -4180,6 +4267,21 @@ Matt Landsberg, Portal Feedback Nov 25 2026. Tracker item MF-068.
 - Not checked on TEST yet. Do not mark Live before that.
 
 **Links**
+
+- Branch: `feat/MF-087-conversation-to-processor`
+
+**Decisions**
+
+- Matt, Nov 27 2026 5:01 PM ET: for now it goes only to the Processor, with no picker.
+- Agents keep the existing To list, including their side and the Processor.
+
+- Branch: `feat/MF-086-bell-mobile-readable`
+
+- Branch: `feat/MF-089-name-file-on-upload`
+
+- Branch: `feat/MF-081-resend-portal-invite`
+
+- Branch: `feat/MF-083-email-sent-received-filter`
 
 - Branch: `feat/MF-084-sticky-file-card-names`
 
