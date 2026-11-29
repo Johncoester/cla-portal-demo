@@ -10,7 +10,7 @@ The five parts, one tracker row and one pull request each:
 | B | On connect, retry that person's failed emails from the last 7 days, once each (TEST: clatestportal+ test inboxes only) | PR 481 |
 | C | Admin screen: every staff member, Gmail Connected / Not connected | PR open |
 | D | "Not sent" with the reason on the file wherever the email would appear (Email tab, Messages, task Remind) | Not started |
-| E | "You've been added to order X" email when an existing agent is added to another order (Connect checklist #2, row 1.4) | Built (PR, in rule 27 review) |
+| E | "You've been added to order X" email when an existing agent is added to another order (Connect checklist #2, row 1.4) | Live on TEST (PR 484, Nov 29 2026) |
 
 ## A. Alert and banner
 
@@ -62,6 +62,7 @@ The five parts, one tracker row and one pull request each:
 - TEST guard at queue time: TEST sends in live mode, so while `private.outbox_send_settings.retry_safe_only` is on (the default), a recipient that is not a test inbox (the stored `test_address_regex` AND the built-in clatestportal+ pattern, the same rule as B) is held with the reason "Test portal: this "added to order" email was not sent because X is not a test inbox (clatestportal+). On the test portal only test inboxes get these emails." It shows as Not sent (held) on the file (D). Turning `retry_safe_only` off in production is a live-sending decision for John.
 - The add never fails because of the email (exception-safe trigger).
 - Database: `20261131460000_mf094_added_to_order_email.sql` (rule 27). Undo: `supabase/rollbacks/20261131460000_mf094_added_to_order_email.sql` restores A, B and C exactly. After merge, deploy `outbox-send` on TEST at the same time as the migration.
+- Pre-production follow-up (GMAIL-ONLY-E-TC, tracker row 518; CRM Bot re-review of PR 484): `pg_trigger_depth() > 1` also silences `place_agent_tcs_row`. When staff add an agent, the agent's linked TC is placed on the file without an email, and for a TC-only agent nobody is told. Suggested fix: have `place_agent_tcs_link` set `cla.bulk_add` locally (so the link cascade stays silent) instead of relying on the depth check, so a TC placed with a staff-added agent is emailed. Not built yet; it needs its own PR and a rule 27 review.
 - Production follow-up: the link is hard-coded to the TEST portal address, like the edge functions' `PORTAL_ORIGIN`. Production needs a setting for the portal link (for example a `portal_url` column in `private.outbox_send_settings`) before this goes live there.
 - Rollback together: rolling back this migration keeps the 'added_to_order' rows already queued, so roll back the `outbox-send` edge function to the previous commit at the same time. Otherwise the new outbox-send keeps sending them from the adder, or the old one sends them from the processor.
 
