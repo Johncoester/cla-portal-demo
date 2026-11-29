@@ -3,8 +3,9 @@
 -- Send once: outbox.gmail_retry_at marks a row that was put back in the queue; a row with that mark, a sent time or a Google
 -- message id is never put back again, so a second connect (or a second run of this code) never sends an email twice.
 -- TEST guard: while private.outbox_send_settings.retry_safe_only is on (the default), a retried email goes out only when every
--- address (to, cc, bcc) is a clatestportal+ test address or a team @clatitle.com address. Anything else is held (send_blocked,
--- so outbox_claim_batch marks it blocked with the reason) and never sent.
+-- address (to, cc, bcc) is a test inbox: the existing Test mode pattern private.outbox_send_settings.test_address_regex (clatestportal+)
+-- AND the built-in clatestportal+ pattern. Anything else, including real staff @clatitle.com mailboxes, is held (send_blocked, so
+-- outbox_claim_batch marks it blocked with the reason) and never sent. Non-retry sends keep their current live-mode behavior.
 -- Rule 27: new SECURITY DEFINER functions and triggers, a new outbox column and settings columns. CRM Bot review before merge.
 -- Apply once on TEST after 20261131430000. A second run is refused. Undo: supabase/rollbacks/20261131440000_mf091_gmail_retry_after_connect.sql
 begin;
@@ -12,16 +13,15 @@ set local lock_timeout = '3s';
 
 alter table public.outbox add column gmail_retry_at timestamptz;
 comment on column public.outbox.gmail_retry_at is 'GMAIL-ONLY-B: when this email was put back in the queue after its sender connected Gmail. Set once; never retried again.';
-alter table private.outbox_send_settings
-  add column retry_safe_only boolean not null default true,
-  add column team_address_regex text not null default '^[a-z0-9._%+-]+@clatitle\.com$';
+alter table private.outbox_send_settings add column retry_safe_only boolean not null default true;
 
--- the addresses on a row that a retry may not send to (null when every address is a test or team address)
+-- the addresses on a row that a retry may not send to (null when every address is a test inbox). Same rule as outbox-core.mjs
+-- testModeProblem: the stored Test mode pattern AND the built-in clatestportal+ one, so widening the setting can not widen the retry.
 create function private.outbox_retry_unsafe(r public.outbox) returns text
 language sql stable security definer set search_path = pg_catalog, public as $$
   select string_agg(a, ', ')
     from unnest(array[r.to_email] || coalesce(r.cc_emails, '{}') || coalesce(r.bcc_emails, '{}')) a, private.outbox_send_settings s
-   where s.id and lower(btrim(a)) !~ s.test_address_regex and lower(btrim(a)) !~ s.team_address_regex $$;
+   where s.id and not (lower(btrim(a)) ~ s.test_address_regex and lower(btrim(a)) ~ '^clatestportal\+[a-z0-9._-]+@gmail\.com$') $$;
 revoke all on function private.outbox_retry_unsafe(public.outbox) from public, anon, authenticated;
 
 -- put one processor's Gmail-not-connected failures from the last 7 days back in the queue, once each. Returns how many.
@@ -39,7 +39,7 @@ begin
     v_bad := case when s.retry_safe_only then private.outbox_retry_unsafe(r) end;
     update public.outbox set status = 'queued', claimed_at = null, next_attempt_at = null, processed_at = null, gmail_retry_at = now(),
            send_blocked = case when v_bad is null then send_blocked
-                               else left('Test portal: this email was not sent again after Gmail was connected because ' || v_bad || ' is not a test or team address.', 400) end,
+                               else left('Test portal: this email was not sent again after Gmail was connected because ' || v_bad || ' is not a test inbox (clatestportal+). On the test portal only test inboxes get resent emails.', 400) end,
            status_reason = 'Queued again after Gmail was connected.'
      where id = r.id;
     n := n + 1;

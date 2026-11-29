@@ -1,6 +1,6 @@
 #!/bin/sh
 # GMAIL-ONLY-B (John, chat 9:32 AM ET Nov 29 2026): connecting Gmail puts that processor's Gmail-not-connected failures from the
-# last 7 days back in the queue once each; on TEST only test or team addresses go, the rest is held. Disposable local database only.
+# last 7 days back in the queue once each; on TEST only clatestportal+ test inboxes get a retried email; everything else (real staff @clatitle.com too) is held. Disposable local database only.
 set -eu
 ROOT=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
 DB=cla_gmail_retry_$$
@@ -46,6 +46,8 @@ RC="Not sent: Pat's Gmail needs to be connected again (Profile Setting > Gmail).
 q <<SQL
 insert into public.outbox (deal_id, to_email, subject, status_reason) values
   ('$D1', 'clatestportal+buyer@gmail.com', 'TESTADDR', \$\$$NC\$\$),
+  ('$D1', 'clatestportal+seller@gmail.com', 'TESTADDR2', \$\$$NC\$\$),
+  ('$D1', 'clatestportal+agent@gmail.com', 'STAFFCC', \$\$$NC\$\$),
   ('$D1', 'matt@clatitle.com', 'TEAM', \$\$$RC\$\$),
   ('$D1', 'realbuyer@example.com', 'REAL', \$\$$NC\$\$),
   ('$D1', 'clatestportal+a@gmail.com', 'REALCC', \$\$$NC\$\$),
@@ -54,6 +56,7 @@ insert into public.outbox (deal_id, to_email, subject, status_reason) values
   ('$D1', 'clatestportal+sent@gmail.com', 'HASMSGID', \$\$$NC\$\$),
   ('$D2', 'clatestportal+p2@gmail.com', 'OTHERPROC', \$\$$NC\$\$);
 update public.outbox set cc_emails = '{agent@realty.com}' where subject = 'REALCC';
+update public.outbox set bcc_emails = '{francis@clatitle.com}' where subject = 'STAFFCC';
 update public.outbox set created_at = now() - interval '8 days' where subject = 'OLD';
 update public.outbox set provider_message_id = 'g-123' where subject = 'HASMSGID';
 SQL
@@ -61,10 +64,13 @@ st() { val "select status || '|' || (gmail_retry_at is not null)::text || '|' ||
 # connect P1
 val "insert into public.mail_accounts values ('$P1', 'pat@clatitle.com', 'connected')" >/dev/null
 ok "$(st TESTADDR)" "queued|true|false" "a test-address email is queued again"
-ok "$(st TEAM)" "queued|true|false" "a team @clatitle.com email (reconnect reason) is queued again"
+ok "$(st TEAM)" "queued|true|true" "a retried email to a real @clatitle.com staff mailbox (reconnect reason) is held, never sent"
+ok "$(val "select send_blocked from public.outbox where subject = 'TEAM'")" "Test portal: this email was not sent again after Gmail was connected because matt@clatitle.com is not a test inbox (clatestportal+). On the test portal only test inboxes get resent emails." "the staff hold says why in plain words"
 ok "$(st REAL)" "queued|true|true" "a real-address email is held (send_blocked), so the claim marks it blocked and never sends it"
-ok "$(val "select send_blocked from public.outbox where subject = 'REAL'")" "Test portal: this email was not sent again after Gmail was connected because realbuyer@example.com is not a test or team address." "the hold says why in plain words"
+ok "$(val "select send_blocked from public.outbox where subject = 'REAL'")" "Test portal: this email was not sent again after Gmail was connected because realbuyer@example.com is not a test inbox (clatestportal+). On the test portal only test inboxes get resent emails." "the hold says why in plain words"
 ok "$(st REALCC)" "queued|true|true" "a real cc address holds the whole email"
+ok "$(st STAFFCC)" "queued|true|true" "a real staff @clatitle.com bcc holds the whole email"
+ok "$(st TESTADDR2)" "queued|true|false" "a second test-inbox email is queued again"
 ok "$(st OLD)" "failed|false|false" "older than 7 days: not retried"
 ok "$(st OTHERREASON)" "failed|false|false" "a failure for another reason: not retried"
 ok "$(st HASMSGID)" "failed|false|false" "a row Google already has a message id for: never retried"
@@ -76,9 +82,9 @@ val "update public.outbox set status = 'failed', status_reason = \$\$$NC\$\$ whe
 val "update public.mail_accounts set status = 'needs_reconnect' where profile_id = '$P1'" >/dev/null
 val "update public.mail_accounts set status = 'connected', connected_at = now() where profile_id = '$P1'" >/dev/null
 ok "$(st TESTADDR)" "failed|true|false" "an email already retried once is never queued again (send once)"
-val "update public.outbox set status = 'sent', sent_at = now() where subject = 'TEAM'" >/dev/null
+val "update public.outbox set status = 'sent', sent_at = now() where subject = 'TESTADDR2'" >/dev/null
 val "update public.mail_accounts set status = 'connected' where profile_id = '$P1'" >/dev/null
-ok "$(st TEAM)" "sent|true|false" "a sent email stays sent after another connect"
+ok "$(st TESTADDR2)" "sent|true|false" "a sent email stays sent after another connect"
 # a failure from a send run that started before the connect is queued once
 val "insert into public.outbox (deal_id, to_email, subject, status) values ('$D1', 'clatestportal+late@gmail.com', 'LATE', 'sending')" >/dev/null
 val "update public.outbox set status = 'failed', status_reason = \$\$$NC\$\$ where subject = 'LATE'" >/dev/null
@@ -91,6 +97,11 @@ val "insert into public.mail_accounts values ('$P2', 'p2@clatitle.com', 'connect
 ok "$(st OTHERPROC)" "queued|true|false" "connecting the second processor queues their own email"
 val "update private.outbox_send_settings set retry_safe_only = true" >/dev/null
 ok "$(val "select retry_safe_only::text from private.outbox_send_settings")" "true" "the guard is on by default"
+val "update private.outbox_send_settings set test_address_regex = '.*'" >/dev/null
+val "insert into public.outbox (deal_id, to_email, subject, status_reason) values ('$D2', 'janine@clatitle.com', 'WIDE', \$\$$NC\$\$)" >/dev/null
+val "update public.mail_accounts set status = 'connected', connected_at = now() where profile_id = '$P2'" >/dev/null
+ok "$(st WIDE)" "queued|true|true" "a wider Test mode pattern in the settings still never lets a retry reach a real staff mailbox"
+val "update private.outbox_send_settings set test_address_regex = '^clatestportal\\+[a-z0-9._-]+@gmail\\.com\$'" >/dev/null
 # exception-safe: a broken retry never rolls back a Gmail connect, nor stops an outbox row being marked failed
 q <<SQL
 create function public.boom() returns trigger language plpgsql as \$\$ begin if new.status = 'queued' then raise exception 'boom'; end if; return new; end \$\$;
@@ -109,7 +120,7 @@ q -c "drop trigger boom on public.outbox" >/dev/null
 ok "$(val "select has_function_privilege('authenticated', 'private.outbox_retry_after_connect(uuid)', 'execute')::text || has_function_privilege('anon', 'private.trg_mail_account_connected_retry()', 'execute')::text")" "falsefalse" "nobody signed in can call the retry"
 # rollback
 q -f "$ROOT/supabase/rollbacks/20261131440000_mf091_gmail_retry_after_connect.sql" >/dev/null
-ok "$(val "select count(*) from information_schema.columns where (table_name = 'outbox' and column_name = 'gmail_retry_at') or (table_name = 'outbox_send_settings' and column_name in ('retry_safe_only', 'team_address_regex'))")" "0" "the rollback removes the columns"
+ok "$(val "select count(*) from information_schema.columns where (table_name = 'outbox' and column_name = 'gmail_retry_at') or (table_name = 'outbox_send_settings' and column_name = 'retry_safe_only')")" "0" "the rollback removes the columns"
 ok "$(val "select count(*) from pg_proc where proname in ('outbox_retry_after_connect', 'outbox_retry_unsafe', 'trg_mail_account_connected_retry', 'trg_outbox_failed_after_connect')")" "0" "and the functions"
 ok "$(val "select count(*) from pg_trigger where tgname in ('mail_account_connected_retry', 'outbox_failed_after_connect')")" "0" "and the triggers"
 ok "$(val "select count(*) from pg_proc where proname = 'gmail_send_problem'")" "1" "GMAIL-ONLY-A is left in place"
