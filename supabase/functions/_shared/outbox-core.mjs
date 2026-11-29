@@ -28,6 +28,13 @@ export function testModeProblem(row, regexSource) {
   return bad.length ? `Test mode: ${bad.join(', ')} is not a clatestportal+ test address, so nothing was sent.` : null;
 }
 
+/* GMAIL-ONLY-E: the profile whose Gmail sends a row (same rule as private.outbox_sender_of): the staff member who added the person
+ * for an "added to order" email (template_key 'added_to_order' with sender_profile_id), else the file's processor. */
+export function senderIdFor(row, deal) {
+  if (row && row.template_key === 'added_to_order' && row.sender_profile_id) return row.sender_profile_id;
+  return (deal && deal.processor_id) || null;
+}
+
 /* who sends it: the processor on the row's file. { ok: true, processor } or { ok: false, reason } (never retried) */
 export function pickSender(file) {
   if (!file || !file.dealId) return { ok: false, reason: REASONS.noFile };

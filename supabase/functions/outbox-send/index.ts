@@ -4,7 +4,7 @@
  * GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET function secrets; no new secret. Nothing is logged or returned that holds a token.
  * Deploy with --no-verify-jwt: the caller proves itself with the Vault token instead. */
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
-import { handleOutboxSend } from '../_shared/outbox-core.mjs';
+import { handleOutboxSend, senderIdFor } from '../_shared/outbox-core.mjs';
 
 const url = Deno.env.get('SUPABASE_URL') ?? '';
 const service = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
@@ -24,15 +24,17 @@ const deps = {
   rpc,
   checkToken: async (t: string) => !!(await rpc('outbox_svc_check_token', { p_token: t })),
   async fileFor(outboxId: string) {
-    const { data: o, error } = await admin.from('outbox').select('deal_id').eq('id', outboxId).maybeSingle();
+    const { data: o, error } = await admin.from('outbox').select('deal_id, template_key, sender_profile_id').eq('id', outboxId).maybeSingle();
     if (error) throw new Error('outbox read failed');
     if (!o || !o.deal_id) return null;
     const { data: d, error: de } = await admin.from('deals').select('id, file_number, processor_id').eq('id', o.deal_id).maybeSingle();
     if (de) throw new Error('file read failed');
     if (!d) return null;
     let p = null;
-    if (d.processor_id) {
-      const { data: pr, error: pe } = await admin.from('profiles').select('id, first_name, last_name, status').eq('id', d.processor_id).maybeSingle();
+    // GMAIL-ONLY-E: an "added to order" email goes from the staff member who added the person (same rule as private.outbox_sender_of)
+    const senderId = senderIdFor(o, d);
+    if (senderId) {
+      const { data: pr, error: pe } = await admin.from('profiles').select('id, first_name, last_name, status').eq('id', senderId).maybeSingle();
       if (pe) throw new Error('processor read failed');
       p = pr;
     }
