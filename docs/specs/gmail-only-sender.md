@@ -6,8 +6,8 @@ The five parts, one tracker row and one pull request each:
 
 | Part | What | Status |
 |---|---|---|
-| A | Bell alert (one per failure burst) and banner when emails fail because the sender's Gmail isn't connected; cleared on connect | PR open |
-| B | On connect, retry that person's failed emails from the last 7 days, once each (TEST: test/team addresses only) | Not started |
+| A | Bell alert (one per failure burst) and banner when emails fail because the sender's Gmail isn't connected; cleared on connect | PR 480 |
+| B | On connect, retry that person's failed emails from the last 7 days, once each (TEST: clatestportal+ test inboxes only) | PR 481 |
 | C | Admin screen: every staff member, Gmail Connected / Not connected | Not started |
 | D | "Not sent" with the reason on the file wherever the email would appear (Email tab, Messages, task Remind) | Not started |
 | E | "You've been added to order X" email when an existing agent is added to another order (Connect checklist #2, row 1.4) | Not started |
@@ -19,3 +19,12 @@ The five parts, one tracker row and one pull request each:
 - One bell alert per burst: no new alert while an earlier one is unread or was made in the last 12 hours.
 - Banner on every page for that staff member while their Gmail is not connected and emails on their files failed for that reason in the last 7 days. Read once and cached 2 minutes (Profile Setting asks fresh), so no extra call per page.
 - Connecting Gmail marks the alert read and the banner goes away.
+
+## B. Retry after connecting
+
+- When: the processor's Gmail row becomes connected (first connect or reconnect).
+- What: their files' outbox emails with status failed, created in the last 7 days, whose reason is "Gmail is not connected" or "needs to be connected again", go back to queued. The every-minute sender then sends them from the newly connected Gmail.
+- Send once: each email gets outbox.gmail_retry_at when it is queued again. An email with that mark, a sent time or a Google message id is never queued again, so a second connect never sends it twice.
+- A send run that started just before the connect can fail an email with "not connected" right after it; that email is queued once too (Gmail connected in the last 15 minutes).
+- TEST guard (private.outbox_send_settings.retry_safe_only, on by default): John said "test addresses only on the test portal". A retried email is sent only when every address (to, cc, bcc) is a test inbox: it matches the existing Test mode pattern (test_address_regex, clatestportal+) AND the built-in clatestportal+ pattern, the same double check outbox-send uses. Everything else is held, including real staff @clatitle.com mailboxes, with the reason "Test portal: this email was not sent again after Gmail was connected because X is not a test inbox (clatestportal+). On the test portal only test inboxes get resent emails." and the sender marks it blocked. Emails that are not retries keep the current live-mode behavior. Production turns the guard off (`update private.outbox_send_settings set retry_safe_only = false;`) when it goes live.
+- Safe: a problem in the retry only raises a warning; it never undoes the Gmail connect and never stops an email being marked failed.
