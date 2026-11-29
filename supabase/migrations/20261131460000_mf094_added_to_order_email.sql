@@ -8,8 +8,12 @@
 -- * Not for someone new who is getting a portal invite: no login yet (contact has no active profile) or a pending invite.
 -- * Not for staff placed on the file (Processor, Sales and so on), TC-only contacts, or the person who added themselves.
 -- * Sender: the signed-in staff member (auth.uid(), a Gmail role, active). Someone else adding (an agent, a system job): the
---   file's processor, the existing rule. TEST address rules are the existing ones (outbox_claim_batch / outbox-send); nothing new.
+--   file's processor, the existing rule (only when a staff member did not add them, so in practice rare).
 -- * The add itself never fails because of this email (exception-safe trigger).
+-- * System and bulk adds send nothing: pg_trigger_depth() > 1 (placed by another trigger), no signed-in user, or
+--   current_setting('cla.bulk_add', true) = 'on' (set it in any future job that adds people in bulk). Closed and Cancelled files: none.
+-- * TEST guard at queue time: while private.outbox_send_settings.retry_safe_only is on, a recipient that is not a test inbox
+--   (test_address_regex AND the built-in clatestportal+ pattern, as B) is held with a plain reason (send_blocked).
 -- Rows carry template_key 'added_to_order' and sender_profile_id = the adder. private.outbox_sender_of() is the one rule for
 -- "who sends this row"; the A, B and C functions are re-created here to use it (same logic otherwise), and outbox-send's fileFor
 -- uses the same rule (supabase/functions/outbox-send/index.ts). Every other email still goes from the file's processor.
@@ -31,8 +35,12 @@ create index outbox_added_to_order_failed on public.outbox (sender_profile_id, c
 create function private.trg_participant_added_email() returns trigger
 language plpgsql security definer set search_path = pg_catalog, public as $$
 declare v_uid uuid := auth.uid(); c public.contacts; p public.profiles; me public.profiles; d public.deals; v_sender uuid; v_link text; v_name text;
+        st private.outbox_send_settings; v_to text; v_block text := '';
 begin
   begin
+    -- system and bulk adds send nothing: a person placed by another trigger (for example agent_tc_place_on_link ->
+    -- place_agent_tcs putting a newly linked TC on every file of the agent), no signed-in user, or a job that sets cla.bulk_add
+    if pg_trigger_depth() > 1 or v_uid is null or coalesce(current_setting('cla.bulk_add', true), '') = 'on' then return null; end if;
     if coalesce(new.tc_only, false) then return null; end if;
     select * into c from public.contacts where id = new.contact_id;
     if c.profile_id is null then return null; end if;                                   -- no login: the portal invite covers them
@@ -47,13 +55,20 @@ begin
     if exists (select 1 from public.deal_participants x join public.contacts xc on xc.id = x.contact_id
                 where x.deal_id = new.deal_id and x.id <> new.id and xc.profile_id = p.id) then return null; end if;
     select * into d from public.deals where id = new.deal_id;
-    if d.id is null then return null; end if;
+    if d.id is null or d.status in ('Closed', 'Cancelled') then return null; end if;   -- no email for a closed or cancelled file
+    v_to := lower(btrim(p.email));
+    -- TEST guard (same rule as B's retry): while retry_safe_only is on, an address that is not a test inbox (the stored
+    -- test_address_regex AND the built-in clatestportal+ pattern) is held at queue time and never sent
+    select * into st from private.outbox_send_settings where id;
+    if found and st.retry_safe_only and not (v_to ~ st.test_address_regex and v_to ~ '^clatestportal\+[a-z0-9._-]+@gmail\.com$') then
+      v_block := left('Test portal: this "added to order" email was not sent because ' || v_to || ' is not a test inbox (clatestportal+). On the test portal only test inboxes get these emails.', 400);
+    end if;
     select * into me from public.profiles where id = v_uid;
     if me.id is not null and me.status = 'active' and me.removed_at is null and me.role = any (private.gmail_roles()) then v_sender := me.id; end if;
     v_name := coalesce(nullif(btrim(concat_ws(' ', p.first_name, p.last_name)), ''), lower(btrim(p.email)));
     v_link := 'https://testportal.clatitle.com/#/deals/' || d.id;
-    insert into public.outbox (kind, to_profile_id, to_email, to_name, subject, body, deal_id, created_by, sender_type, template_key, sender_profile_id, from_email, from_name)
-    values ('added_to_order', p.id, lower(btrim(p.email)), v_name,
+    insert into public.outbox (kind, to_profile_id, to_email, to_name, subject, body, deal_id, created_by, sender_type, template_key, sender_profile_id, from_email, from_name, send_blocked)
+    values ('added_to_order', p.id, v_to, v_name,
             'You''ve been added to order ' || coalesce(nullif(d.file_number, ''), 'a new order'),
             'Hello ' || coalesce(nullif(btrim(p.first_name), ''), v_name) || E',\n\nYou''ve been added to order '
               || coalesce(nullif(d.file_number, ''), '') || ' as ' || new.role || E' on the CLA Title portal.\n\nOpen the order: ' || v_link
@@ -61,7 +76,7 @@ begin
                  then E'\n\n' || btrim(concat_ws(' ', me.first_name, me.last_name)) || E'\nCLA Title & Escrow' else '' end,
             d.id, v_uid, case when v_sender is not null then 'other' else 'processor' end, 'added_to_order', v_sender,
             case when v_sender is not null then lower(btrim(me.email)) end,
-            case when v_sender is not null then btrim(concat_ws(' ', me.first_name, me.last_name)) end)
+            case when v_sender is not null then btrim(concat_ws(' ', me.first_name, me.last_name)) end, v_block)
     on conflict (deal_id, to_profile_id) where template_key = 'added_to_order' do nothing;
   exception when others then
     -- the email is extra: it must never stop someone being added to the file

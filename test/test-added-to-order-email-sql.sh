@@ -28,7 +28,7 @@ create function private.is_admin() returns boolean language sql stable as \$\$ s
 create function private.gmail_roles() returns text[] language sql immutable as \$\$ select array['Processor','Preprocessor','Sales Person','Sales Team','Transaction Coordinator','Admin','Super admin']::text[] \$\$;
 create table public.profiles (id uuid primary key, email text, first_name text, last_name text, role text, status text default 'active', removed_at timestamptz);
 create table public.contacts (id uuid primary key default gen_random_uuid(), profile_id uuid, email text default '', first_name text default '', last_name text default '');
-create table public.deals (id uuid primary key, processor_id uuid, file_number text);
+create table public.deals (id uuid primary key, processor_id uuid, file_number text, status text not null default 'Open');
 create table public.deal_participants (id uuid primary key default gen_random_uuid(), deal_id uuid not null, contact_id uuid not null, role text not null, tc_only boolean default false);
 create table public.agent_invites (id uuid primary key default gen_random_uuid(), contact_id uuid, email text not null, status text not null default 'pending', expires_at timestamptz not null default now() + interval '14 days');
 create table public.mail_accounts (profile_id uuid primary key, email text, status text not null, connected_at timestamptz default now());
@@ -99,10 +99,47 @@ ok "$(val "select count(*) from public.outbox where to_profile_id = '$BUY' and d
 add "$AG" "$D2" ${C}2 'Client-Buyer' "" ""
 ok "$(val "select sender_type || '/' || coalesce(sender_profile_id::text, '-') from public.outbox where to_profile_id = '$BUY' and deal_id = '$D2'")" "processor/$PROC" "added by a non-staff user: the file's processor sends it (existing rule)"
 add "" "$D3" ${C}1 'Buyer Agent' "" ""
-ok "$(val "select count(*) from public.outbox where to_profile_id = '$AG' and deal_id = '$D3'")" "1" "no signed-in user (system add): still queued, processor rule"
+ok "$(val "select count(*) from public.outbox where to_profile_id = '$AG' and deal_id = '$D3'")" "0" "no signed-in user (system add): no email"
+q -c "delete from public.deal_participants where deal_id = '$D3' and contact_id = '${C}1';" >/dev/null
 add "$AG" "$D3" ${C}2 'Client-Seller' "" ""
 q -c "set t.uid = '$TC'; insert into public.deal_participants (deal_id, contact_id, role) values ('$D3', '${C}7', 'Transaction Coordinator');" >/dev/null
 ok "$(val "select count(*) from public.outbox where to_profile_id = '$TC' and deal_id = '$D3'")" "0" "adding yourself: no email"
+# bulk job flag
+q -c "set t.uid = '$PROC'; set cla.bulk_add = 'on'; insert into public.deal_participants (deal_id, contact_id, role) values ('$D3', '${C}7', 'Buyer Agent TC');" >/dev/null
+ok "$(val "select count(*) from public.outbox where to_profile_id = '$TC' and deal_id = '$D3'")" "0" "a bulk job (cla.bulk_add = on): no email"
+q -c "delete from public.deal_participants where deal_id = '$D3' and contact_id = '${C}7';" >/dev/null
+# closed and cancelled files
+q -c "insert into public.deals (id, processor_id, file_number, status) values ('00000000-0000-0000-0000-0000000000e1', '$PROC', 'MD-26-CLOSED', 'Closed'), ('00000000-0000-0000-0000-0000000000e2', '$PROC', 'MD-26-CANC', 'Cancelled');" >/dev/null
+add "$PROC" "00000000-0000-0000-0000-0000000000e1" ${C}1 'Buyer Agent' "" ""
+ok "$(val "select count(*) from public.outbox where deal_id = '00000000-0000-0000-0000-0000000000e1'")" "0" "a Closed file: no email"
+add "$PROC" "00000000-0000-0000-0000-0000000000e2" ${C}1 'Buyer Agent' "" ""
+ok "$(val "select count(*) from public.outbox where deal_id = '00000000-0000-0000-0000-0000000000e2'")" "0" "a Cancelled file: no email"
+# cascade: linking a TC to an agent places the TC on every file the agent is on (agent_tc_place_on_link -> place_agent_tcs)
+q <<SQL >/dev/null
+create table public.agent_tc_links (agent_contact_id uuid, tc_contact_id uuid);
+create function private.place_agent_tcs(p_agent uuid, p_tc uuid) returns void language plpgsql as \$f\$ begin
+  insert into public.deal_participants (deal_id, contact_id, role)
+  select distinct x.deal_id, p_tc, 'Buyer Agent TC' from public.deal_participants x where x.contact_id = p_agent
+  on conflict do nothing; end \$f\$;
+create function private.agent_tc_place_on_link() returns trigger language plpgsql as \$f\$ begin perform private.place_agent_tcs(new.agent_contact_id, new.tc_contact_id); return null; end \$f\$;
+create trigger agent_tc_place_on_link after insert on public.agent_tc_links for each row execute function private.agent_tc_place_on_link();
+SQL
+q -c "set t.uid = '$PROC'; insert into public.agent_tc_links values ('${C}1', '${C}7');" >/dev/null
+ok "$(val "select count(*) from public.deal_participants where contact_id = '${C}7' and role = 'Buyer Agent TC'")" "4" "the cascade placed the TC on each of the agent's files"
+ok "$(val "select count(*) from public.outbox where to_profile_id = '$TC' and created_at >= now() - interval '1 second' and deal_id <> '$D2'")" "0" "the cascade (pg_trigger_depth > 1) sends no email"
+# TEST guard at queue time: a real address is held with the reason; a test inbox is not
+q -c "insert into public.profiles values ('00000000-0000-0000-0000-0000000000b9', 'real.agent@gmail.com', 'Rae', 'Real', 'Outside user', 'active', null); insert into public.contacts (id, profile_id) values ('${C}9', '00000000-0000-0000-0000-0000000000b9');" >/dev/null
+add "$PROC" "$D2" ${C}9 'Listing Agent' "" ""
+ok "$(val "select status || '|' || send_blocked from public.outbox where to_email = 'real.agent@gmail.com'")" "queued|Test portal: this \"added to order\" email was not sent because real.agent@gmail.com is not a test inbox (clatestportal+). On the test portal only test inboxes get these emails." "TEST: a real address is held at queue time with a plain reason"
+ok "$(val "select count(*) from public.outbox where template_key = 'added_to_order' and to_email like 'clatestportal+%' and send_blocked <> ''")" "0" "TEST: test inboxes are not held"
+q -c "update private.outbox_send_settings set test_address_regex = '.*';" >/dev/null
+q -c "insert into public.profiles values ('00000000-0000-0000-0000-0000000000ba', 'staff.person@clatitle.com', 'Stu', 'Staffer', 'Transaction Coordinator', 'active', null); insert into public.contacts (id, profile_id) values ('${C}a', '00000000-0000-0000-0000-0000000000ba');" >/dev/null
+add "$PROC" "$D2" ${C}a 'Transaction Coordinator' "" ""
+ok "$(val "select (send_blocked like 'Test portal:%')::text from public.outbox where to_email = 'staff.person@clatitle.com'")" "true" "TEST: a widened test_address_regex can not let a real @clatitle.com address through"
+q -c "update private.outbox_send_settings set test_address_regex = '^clatestportal\+[a-z0-9._-]+@gmail\.com\$', retry_safe_only = false;" >/dev/null
+add "$PROC" "$D1" ${C}9 'Listing Agent' "" ""
+ok "$(val "select send_blocked from public.outbox where to_email = 'real.agent@gmail.com' and deal_id = '$D1'")" "" "with retry_safe_only off (production), nothing is held"
+q -c "update private.outbox_send_settings set retry_safe_only = true;" >/dev/null
 # exception-safe: a broken outbox never blocks the add
 q -c "create function public.t_boom() returns trigger language plpgsql as \$b\$ begin if new.template_key = 'added_to_order' and new.deal_id = '$D3' then raise exception 'boom'; end if; return new; end \$b\$; create trigger t_boom before insert on public.outbox for each row execute function public.t_boom();" >/dev/null
 q -c "insert into public.deals values ('00000000-0000-0000-0000-0000000000d9', '$PROC', 'X');" >/dev/null

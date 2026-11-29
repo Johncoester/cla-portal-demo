@@ -22,5 +22,8 @@ ok(/create unique index outbox_added_to_order_once on public\.outbox \(deal_id, 
 ok(/c\.profile_id is null then return null/.test(mig) && /agent_invites i where i\.status = 'pending' and lower\(i\.email\)/.test(mig), 'no email for someone new who is getting the portal invite');
 ok(!/'added_to_order'\s+and\s+not\s*\(/.test(mig) && !/and not \(o2?\.template_key/.test(mig), 'null template keys still count as ordinary file emails');
 ok(/drop trigger if exists participants_added_email/.test(rb) && (rb.match(/create or replace function/g) || []).length === 5, 'rollback restores A, B and C and drops the new objects');
+ok(/pg_trigger_depth\(\) > 1 or v_uid is null or coalesce\(current_setting\('cla\.bulk_add', true\), ''\) = 'on' then return null/.test(mig), 'system, cascade and bulk adds send nothing');
+ok(/d\.status in \('Closed', 'Cancelled'\) then return null/.test(mig), 'closed and cancelled files send nothing');
+ok(/st\.retry_safe_only and not \(v_to ~ st\.test_address_regex and v_to ~ '\^clatestportal/.test(mig) && /send_blocked\)\s*values/.test(mig), 'TEST holds a non-test address at queue time');
 console.log(fail ? `${fail} failed` : 'all passed');
 process.exit(fail ? 1 : 0);
