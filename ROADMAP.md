@@ -47,13 +47,13 @@ This file lists the portal's major features: how each one should work, how far a
 
 - Parties and the Contacts Role column use one assigned role. A Transaction coordinator contact stored as Buyer Agent or Listing Agent, when another person is already that agent, shows as the coordinator.
 - Staff titles are Selling Agent Transaction Coordinator and Listing Agent Transaction Coordinator. The stored roles stay Buyer Agent TC and Listing Agent TC.
-- The database file repairs those stored rows and records the agent link. It does not run on its own.
+- The database file repairs those stored rows and records the agent link. The link places the coordinator on every file that agent is on, including closed and demo files. The rollback removes those placed rows. It does not run on its own.
 
 **What's still missing**
 
 - The database file is not applied on TEST. Until it is, the order row is still the agent role for access and tasks. The screen already shows the coordinator title.
 - Changing a contact's role on the edit form is FF-118, a separate pull request.
-- A commission task copied onto the coordinator when they were saved as the agent is not moved.
+- A commission task copied onto the coordinator when they were saved as the agent is not moved. It still says Buyer Agent.
 
 **Links**
 
@@ -63,7 +63,8 @@ This file lists the portal's major features: how each one should work, how far a
 **Decisions**
 
 - The contact type Transaction coordinator plus the side of the order row is the assignment Contacts already shows. Parties reads that, not a second label map.
-- The only agent on a side is not moved off the agent row.
+- The only agent on a side is not moved off the agent row. The same email counts as the same person, on the screen and in the database file.
+- The link gives the coordinator the agent's files, including closed and demo files, the same way adding a coordinator in the portal does.
 - FF-118 owns editing the role. This change does not add that control.
 
 ---

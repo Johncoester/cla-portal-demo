@@ -17,6 +17,8 @@ File Overview > Parties uses the same assigned role as Contacts.
 
 ## What is saved
 
-Buyer Agent TC and Listing Agent TC stay the stored roles. The database file `supabase/migrations/20261131470000_ff119_party_role.sql` (rollback in `supabase/rollbacks/`) changes an existing row from Buyer Agent or Listing Agent to the matching coordinator role only when the contact type is Transaction coordinator and another person already holds that agent role. It also records the link to that agent. It is not applied by the pull request.
+Buyer Agent TC and Listing Agent TC stay the stored roles. The database file `supabase/migrations/20261131470000_ff119_party_role.sql` (rollback in `supabase/rollbacks/`) changes an existing row from Buyer Agent or Listing Agent to the matching coordinator role only when the contact type is Transaction coordinator, another person already holds that agent role, the file is not a refinance, and the contact is not a CLA staff login. It also records the link to that agent.
+
+That link is the same one the portal makes when someone is added as a coordinator. It places the coordinator on every file that agent is on, including closed files and demo files, and on any file that agent is added to later. The rollback removes those placed rows and their tasks, then the link, then puts the original role back. The file is not applied by the pull request. The open commission task that was copied when the person was saved as the agent is left as it is.
 
 Editing the role on the contact form is a separate item (FF-118) and is not part of this change.

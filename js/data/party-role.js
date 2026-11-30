@@ -28,15 +28,29 @@ export function storedPartyRole(party) {
   return party.role || party.fileRole || '';
 }
 
-/* Another person already holds this agent role on the file. The only agent
- * is left as the agent so the Selling Agent or Listing Agent row is not emptied. */
+function emailOf(party) {
+  const c = party && party.contact;
+  return String((c && c.email) || (party && party.email) || '').trim().toLowerCase();
+}
+
+/* Same saved contact, or the same non-blank email. Matches private.same_person. */
+export function samePartyPerson(a, b) {
+  const idA = contactIdOf(a);
+  const idB = contactIdOf(b);
+  if (idA && idB && idA === idB) return true;
+  const emailA = emailOf(a);
+  const emailB = emailOf(b);
+  return !!(emailA && emailB && emailA === emailB);
+}
+
+/* Another person already holds this agent role on the file. The same contact
+ * or the same email does not count. The only agent is left as the agent so
+ * the Selling Agent or Listing Agent row is not emptied. */
 export function otherAgentOnFile(party, participants, role) {
-  const id = contactIdOf(party);
   return (participants || []).some((p) => {
     if (!p || p.removed) return false;
     if (storedPartyRole(p) !== role) return false;
-    const pid = contactIdOf(p);
-    return !!pid && pid !== id;
+    return !samePartyPerson(party, p);
   });
 }
 

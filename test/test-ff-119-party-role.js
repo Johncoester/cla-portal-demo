@@ -33,6 +33,9 @@ ok(assignedPartyRole(sellingAgent, people) === 'Buyer Agent', 'the realtor on th
 ok(assignedPartyRole(listingTc, people) === 'Listing Agent TC', 'the same rule applies on the listing side');
 ok(assignedPartyRole({ role: 'Buyer Agent TC', contact: { contactType: 'realtor' } }, people) === 'Buyer Agent TC', 'a coordinator already stored as Buyer Agent TC stays that role');
 ok(assignedPartyRole(coordinator, [coordinator]) === 'Buyer Agent', 'the only buyer agent is not moved off the agent row');
+const sameMailAgent = { role: 'Listing Agent', contactId: 'c-dup-a', contact: { id: 'c-dup-a', email: 'same.person@example.test', contactType: 'realtor' } };
+const sameMailTc = { role: 'Listing Agent', contactId: 'c-dup-b', contact: { id: 'c-dup-b', email: 'same.person@example.test', contactType: 'agent_tc' } };
+ok(assignedPartyRole(sameMailTc, [sameMailAgent, sameMailTc]) === 'Listing Agent', 'the same email is the same person, so the screen does not call them a second agent');
 
 ok(staffRoleTitle({ fileRole: 'Buyer Agent TC' }) === SELLING_AGENT_TC_TITLE, 'staff Parties spells out Selling Agent Transaction Coordinator');
 ok(staffRoleTitle({ fileRole: 'Listing Agent TC' }) === LISTING_AGENT_TC_TITLE, 'staff Parties spells out Listing Agent Transaction Coordinator');
@@ -64,8 +67,9 @@ const src = readFileSync('js/data/party-role.js', 'utf8');
 const mig = readFileSync('supabase/migrations/20261131470000_ff119_party_role.sql', 'utf8');
 const rb = readFileSync('supabase/rollbacks/20261131470000_ff119_party_role.sql', 'utf8');
 ok(mig.includes("contact_type = 'agent_tc'") && mig.includes("dp.role in ('Buyer Agent', 'Listing Agent')") && mig.includes('ff119_party_role_repair') && mig.includes('Not applied by this commit'), 'the database file repairs only a coordinator contact stored as the agent when another agent is already on the file');
-ok(!mig.includes('bxixxgcqxmtzkrolywas') && !/clatestportal/i.test(mig) && rb.includes('ff119_party_role_repair') && rb.includes('old_role'), 'the repair does not name production or a real inbox, and the rollback restores the saved role');
-ok(src.includes('otherAgentOnFile') && mig.includes('other.id <> dp.id'), 'the screen and the database file use the same other-agent rule');
+ok(mig.includes("transaction_type is distinct from 'Refinance'") && mig.includes('tc_is_staff') && mig.includes("statement_timeout = '60s'") && mig.includes('placed_ids') && mig.includes('raise notice'), 'the repair skips a refinance and a staff login, records rows the link places, and says how many');
+ok(!mig.includes('bxixxgcqxmtzkrolywas') && !/clatestportal/i.test(mig) && rb.includes('ff119_party_role_repair') && rb.includes('old_role') && rb.includes('delete from public.tasks') && rb.includes('placed_ids'), 'the repair does not name production or a real inbox, and the rollback removes placed rows before restoring the role');
+ok(src.includes('samePartyPerson') && src.includes('emailOf') && mig.includes('private.same_person'), 'the screen and the database file treat the same email as the same person');
 
 console.log(fail ? fail + ' failed' : 'ff-119 party role passed');
 if (fail) process.exit(1);
