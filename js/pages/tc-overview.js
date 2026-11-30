@@ -7,6 +7,7 @@ import { settlementSectionHtml, mountSettlement } from './settlement-section.js?
 import { composeModal } from './compose.js?v=202611312900';
 import { sameUploadId } from '../data/supabase-nov5.js?v=202611313800';
 import { partyDisplayName } from '../data/party-name.js?v=202611102000';
+import { assignedPartyRole, staffCoordinatorTitle } from '../data/party-role.js?v=202611314650';
 import { agentFeesPointer } from './agent-fees-box.js?v=202611247700';
 import { emdHolderSelect, wireEmdHolderFields, applyNoEmdToForm, emdHolderDisplay } from '../data/emd-holder.js?v=202611312000';
 const OPEN = ['todo', 'in_progress', 'blocked'];
@@ -47,7 +48,7 @@ export async function renderTcOverview(ctx, d) {
       ${open.length ? html`<ul class="co-todo">${open.slice(0, 8).map((t, i) => html`<li data-co-todo="${t.id}"><span class="t">${t.title}</span><span class="d">${t.assignedRole} · ${t.dueDate ? 'Due ' + long(t.dueDate) : 'No due date'}</span><a class="co-btn ${i === 0 ? 'p' : 'g'}" href="${href(d, 'tasks')}${['form', 'sign', 'agent'].includes(t.kind) ? '/' + t.id : ''}">Open</a></li>`)}</ul>${open.length > 8 ? html`<a class="small" href="${href(d, 'tasks')}">View all ${open.length} tasks →</a>` : ''}` : html`<p class="muted">You’re all caught up.</p>`}</div></section>
     ${settlementSectionHtml({ deal: d, user, demoLocked: !!ctx.demoLocked, locations })}
     <section class="co-card" data-co-team><div class="co-ch">Contacts &amp; parties<span class="r"><button type="button" class="co-btn g" data-tc-action="messages">Message all parties</button></span></div><div class="co-cb">
-      ${contacts.participants.filter((p) => !p.removed && p.contact).map((p) => { const c = p.contact; const name = partyDisplayName(p); const bits = name.split(/\s+/).filter(Boolean); return html`<div class="co-prow" data-co-person="${name}" data-co-role="${p.role}"><div class="co-av">${initials(bits[0], bits[1])}</div><div class="co-who"><div class="co-nm">${name}</div><div class="co-em">${[c.email, c.phone].filter(Boolean).join(' · ') || 'Contact through CLA Title'}</div><span class="co-chip ${['Processor', 'Transaction Coordinator', 'Sales Person', 'Sales Team'].includes(p.role) ? 'cla' : ''}">${p.role}</span></div></div>`; })}
+      ${contacts.participants.filter((p) => !p.removed && p.contact).map((p) => { const c = p.contact; const name = partyDisplayName(p); const bits = name.split(/\s+/).filter(Boolean); const shown = assignedPartyRole(p, contacts.participants); const chip = staffCoordinatorTitle(shown) || shown || p.role; return html`<div class="co-prow" data-co-person="${name}" data-co-role="${chip}"><div class="co-av">${initials(bits[0], bits[1])}</div><div class="co-who"><div class="co-nm">${name}</div><div class="co-em">${[c.email, c.phone].filter(Boolean).join(' · ') || 'Contact through CLA Title'}</div><span class="co-chip ${['Processor', 'Transaction Coordinator', 'Sales Person', 'Sales Team'].includes(p.role) ? 'cla' : ''}">${chip}</span></div></div>`; })}
     </div></section>
   </div>`;
   return { title: d.fileNumber, tcPage: true, crumbs: [['Orders', '#/orders'], [d.fileNumber, href(d)], ['Overview']], body, mount(root) {

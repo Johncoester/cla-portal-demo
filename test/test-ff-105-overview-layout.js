@@ -52,10 +52,10 @@ ok(staffTrackerLabel(4) === 'Wire/Cash to Close Acknowledge' && staffTrackerLabe
 
 const html = toText(partiesList(deal, ov, true, { edit: true, source: '', sourceLabel: '' }));
 ok(html.includes('>Selling Agent<') && html.includes('data-party="Buyer Agent"') && !html.includes('>Buyer Agent<'), 'Selling Agent is the label and the stored role stays Buyer Agent');
-ok(html.includes('>Selling Agent TC<') && html.includes('>Listing Agent TC<') && html.includes('>Title Abstractor<') && html.includes('data-party="Abstractor"'), 'coordinator and abstractor rows use the picture words, and the stored abstractor key stays');
-ok(staffRoleTitle({ label: 'Buyer Agent' }) === 'Selling Agent' && staffRoleTitle({ fileRole: 'Buyer Agent TC' }) === 'Selling Agent TC' && staffRoleTitle({ label: 'Abstractor' }) === 'Title Abstractor', 'display titles do not change the stored role');
+ok(html.includes('>Selling Agent Transaction Coordinator<') && html.includes('>Listing Agent Transaction Coordinator<') && html.includes('>Title Abstractor<') && html.includes('data-party="Abstractor"'), 'coordinator and abstractor rows use the picture words, and the stored abstractor key stays');
+ok(staffRoleTitle({ label: 'Buyer Agent' }) === 'Selling Agent' && staffRoleTitle({ fileRole: 'Buyer Agent TC' }) === 'Selling Agent Transaction Coordinator' && staffRoleTitle({ label: 'Abstractor' }) === 'Title Abstractor', 'display titles do not change the stored role');
 ok(html.includes('>Loan Officer<') && html.includes('data-party="Lender"'), 'a saved loan officer is labeled Loan Officer and stays a lender contact');
-const marks = ['data-party="Buyer"', 'data-party="Seller"', '>Lender<', '>Loan Officer<', 'data-party-display="Selling Agency"', '>Selling Agent<', '>Selling Agent TC<', 'data-party-display="Listing Agency"', 'data-party="Listing Agent"', '>Listing Agent TC<', '>Title Abstractor<', 'data-party="Underwriter"', 'data-party="Processor"', 'data-party="Title Company"'];
+const marks = ['data-party="Buyer"', 'data-party="Seller"', '>Lender<', '>Loan Officer<', 'data-party-display="Selling Agency"', '>Selling Agent<', '>Selling Agent Transaction Coordinator<', 'data-party-display="Listing Agency"', 'data-party="Listing Agent"', '>Listing Agent Transaction Coordinator<', '>Title Abstractor<', 'data-party="Underwriter"', 'data-party="Processor"', 'data-party="Title Company"'];
 let at = -1; let orderOk = true;
 for (const bit of marks) { const next = html.indexOf(bit, at + 1); if (next <= at) orderOk = false; at = next; }
 ok(orderOk, 'parties follow the picture, then the rows the picture left out');

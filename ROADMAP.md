@@ -37,6 +37,37 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Parties role matches Contacts (FF-119)
+
+**How it should work.** The role on File Overview > Parties is the same role Contacts assigned. A transaction coordinator is not shown as the selling agent or the listing agent. Staff see Selling Agent Transaction Coordinator or Listing Agent Transaction Coordinator. Buyers, sellers, and agents see Transaction coordinator. The realtor who is the agent stays the agent. If that coordinator contact is the only agent on the side, the agent row stays.
+
+**Status: In progress.** Tracker FF-119, row 522. Francis Santos, email Nov 30 2026, 4:19 PM ET (Gmail 1a22e546438b1362), confirmed Nov 30 2026, 4:45 PM ET (Gmail 1a22e6b74a570a23, item 3). Example file MD-26-97532. Database file `supabase/migrations/20261131470000_ff119_party_role.sql` (rollback in `supabase/rollbacks/`). Not applied. Not Live until this is merged, that file is applied on TEST, and someone checks it. Needs another builder's review before merge because the database file changes an order role (AGENTS.md rule 27).
+
+**What's built**
+
+- Parties and the Contacts Role column use one assigned role. A Transaction coordinator contact stored as Buyer Agent or Listing Agent, when another person is already that agent, shows as the coordinator.
+- Staff titles are Selling Agent Transaction Coordinator and Listing Agent Transaction Coordinator. The stored roles stay Buyer Agent TC and Listing Agent TC.
+- The database file repairs those stored rows and records the agent link. It does not run on its own.
+
+**What's still missing**
+
+- The database file is not applied on TEST. Until it is, the order row is still the agent role for access and tasks. The screen already shows the coordinator title.
+- Changing a contact's role on the edit form is FF-118, a separate pull request.
+- A commission task copied onto the coordinator when they were saved as the agent is not moved.
+
+**Links**
+
+- Spec: [docs/specs/ff-119-party-role.md](docs/specs/ff-119-party-role.md)
+- Pull request: pending
+
+**Decisions**
+
+- The contact type Transaction coordinator plus the side of the order row is the assignment Contacts already shows. Parties reads that, not a second label map.
+- The only agent on a side is not moved off the agent row.
+- FF-118 owns editing the role. This change does not add that control.
+
+---
+
 ## Over-limit upload message (CONNECT-8)
 
 **How it should work.** When someone picks a file that is over the size limit, the portal shows a clear error: "File is too large (max X MB)", where X is the real limit for that upload. The same message appears if the server refuses the file as too large (HTTP 413 / "Payload too large").
@@ -3070,7 +3101,7 @@ Rollback: `supabase/rollbacks/20261131420000_mf079_email_message_reads.sql`.
 **What's built**
 
 - Staff File Overview shows the four boxes (value, then the label) and the Closing Team cards (initials, name, then the role).
-- Parties follows the picture's order and labels. Selling Agent, Selling Agent TC, Listing Agent TC, and Title Abstractor are display words. The stored roles stay Buyer Agent, Buyer Agent TC, Listing Agent TC, and Abstractor.
+- Parties follows the picture's order and labels. Selling Agent and Title Abstractor are display words. The stored roles stay Buyer Agent, Buyer Agent TC, Listing Agent TC, and Abstractor. FF-119 lengthens the coordinator titles to Selling Agent Transaction Coordinator and Listing Agent Transaction Coordinator.
 - A Loan Officer row appears only when the lender contact is already a loan officer.
 - Processor, Title Company, sales rep, Preprocessor, Notes, Automation, and the existing buttons stay.
 
