@@ -24,7 +24,13 @@ export const WORK_LOCATIONS = ['Rockville, MD (office)', 'Annapolis, MD (office)
 // creates a NEW login, its portal role comes from the designation. Anything not listed stays 'Employee' (HR area only).
 // NEVER Admin or Super admin (the 'Administrator' designation is a job title, not portal Admin). An existing login keeps its role.
 export const HR_PORTAL_ROLE_BY_DESIGNATION = Object.freeze({ processor: 'Processor', 'sales person': 'Sales Person', preprocessor: 'Preprocessor', 'transaction coordinator': 'Transaction Coordinator' });
-export const portalRoleForDesignation = (name) => HR_PORTAL_ROLE_BY_DESIGNATION[String(name || '').trim().replace(/\s+/g, ' ').toLowerCase()] || 'Employee';
+// FF-117: the HR dropdown says Pre-Processor (hyphen or a space). That is the same portal role as Preprocessor.
+export const portalRoleForDesignation = (name) => {
+  const key = String(name || '').trim().replace(/\s+/g, ' ').toLowerCase();
+  if (HR_PORTAL_ROLE_BY_DESIGNATION[key]) return HR_PORTAL_ROLE_BY_DESIGNATION[key];
+  if (key.replace(/[-\s]/g, '') === 'preprocessor') return 'Preprocessor';
+  return 'Employee';
+};
 export const HR_ROLE_LABEL = { super: 'Super admin', hr_manager: 'HR manager', employee: 'Employee' };
 export const EMPLOYEE_ROLE_FILTER = ['Super admin', 'HR manager', 'Employee'];
 export const labelOf = (list, code) => (list.find(([c]) => c === code) || [null, code || ''])[1];

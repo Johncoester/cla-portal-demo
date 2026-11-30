@@ -1,7 +1,7 @@
 // Cross-file task list with filters, sort and Buyer / Seller / Agent grouping (Matt, Nov 2). Used by the Tasks page and the Processor's Work Queue.
 // Filtering happens in the browser on what the adapter returned (listAllTasks already applies the person's access). Existing styles only.
 import { html, $, $$, toText, fmtDate, pill, options } from '../ui.js?v=202611161500';
-import { filterTasks, sortTasks, groupTasks, isOverdue, TASK_SORTS, TASK_GROUPS, roleShort } from '../data/task-board.js?v=202611314500';
+import { filterTasks, sortTasks, groupTasks, isOverdue, TASK_SORTS, TASK_GROUPS, roleShort } from '../data/task-board.js?v=202611314700';
 import { annotatePartyTaskProgress, partyTaskStillOpen } from '../data/party-task-completion.js?v=202611314500';
 import { CLS, LABEL } from './dealtasks.js?v=202611314640';
 

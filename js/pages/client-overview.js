@@ -110,6 +110,12 @@ export async function renderClientOverview(ctx, d, here) {
   const myRole = side === 'buyer' ? 'Client-Buyer' : 'Client-Seller'; const otherRole = side === 'buyer' ? 'Client-Seller' : 'Client-Buyer';
   const B = refi ? 'Borrower' : 'Buyer'; const L = { 'Client-Buyer': B, 'Client-Seller': 'Seller', 'Buyer Agent': "Buyer's agent", 'Listing Agent': 'Listing agent' };
   const listed = ps.filter((p) => !closingTeamSelf(p, user));
+  // FF-117: buyers and sellers already see the Processor from Contacts. Show the file's Preprocessor in that same CLA list
+  // when the order field is set and Contacts does not already have that row. No empty slot when nobody is assigned.
+  if ((d.preprocessorUserId || String(d.preprocessorName || '').trim()) && !listed.some((p) => p.role === 'Preprocessor')) {
+    const bits = String(d.preprocessorName || 'Preprocessor').trim().split(/\s+/).filter(Boolean);
+    listed.push({ role: 'Preprocessor', contactId: 'deal-preprocessor', contact: { profileId: d.preprocessorUserId || null, firstName: bits[0] || 'Preprocessor', lastName: bits.slice(1).join(' '), company: 'CLA Title & Escrow', email: d.preprocessorEmail || '', phone: d.preprocessorPhone || '', contactHidden: false } });
+  }
   const ownAgents = listed.filter((p) => p.role === ownAgentRole && p.contactId !== (meC && meC.contactId));
   // CLA Title & Escrow: the processor, the sales rep(s) and a transaction coordinator who works for CLA (company on the contact)
   const claTc = (p) => /\bCLA\b/i.test(p.contact.company || '');

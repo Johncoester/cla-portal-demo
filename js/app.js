@@ -1,6 +1,6 @@
 // app.js : hash router + role-aware layout (topbar, sidebar, welcome title, footer).
 import { openNotification } from './data/bell-open.js?v=202611162100';
-import { getAdapter } from './data/adapter.js?v=202611314640';
+import { getAdapter } from './data/adapter.js?v=202611314700';
 import { createNotificationLive, paintNotificationBadge } from './data/notif-live.js?v=202611310700';
 import { importWithRetry } from './data/import-retry.js?v=202611242200';
 import { prefetchDealTab } from './pages/deal-tab.js?v=202611314640';
@@ -31,7 +31,7 @@ import { mountVoiceChrome, prepareVoiceShell, stopVoiceNow, voiceMenuHtml } from
 import { orderPin, mainPin, homeSearch, moreWrap, noteRecent, wireSideSearch } from './sidebar-search.js?v=202611161500';   // John, Nov 4 call: sidebar search + pinned order nav
 import { staffDealNav, wireFileFolds } from './file-sidebar.js?v=202611289950';
 import { WORKSPACES, wsById, usesWorkspaces, currentWs, lastWs, setWs, clearSessionWs, routeWs, navInWs, hrVisible, hrOnly } from './workspace.js?v=202611314630';
-import { hrCanManage, hrIsSuper, HR_HEARTBEAT_MS } from './data/hr.js?v=202611247700';   // HR workspace (John + Francis, Nov 4)   // John, Nov 4: Workspace dropdown (Admin / Super admin)
+import { hrCanManage, hrIsSuper, HR_HEARTBEAT_MS } from './data/hr.js?v=202611314700';   // HR workspace (John + Francis, Nov 4)   // John, Nov 4: Workspace dropdown (Admin / Super admin)
 // PHONE FORMAT (Matt, Oct 31): every phone input (data-phone, or a form field of type tel) formats itself as xxx-xxx-xxxx while typing
 document.addEventListener('input', (e) => { const el = e.target; if (!(el instanceof HTMLInputElement) || !(el.type === 'tel' || el.hasAttribute('data-phone'))) return;
   const v = phoneTyping(el.value); if (v !== el.value) el.value = v; });
@@ -49,9 +49,9 @@ const loadRoute = (load) => importWithRetry(() => fetchRoute(load));
 const pages = {
   login: () => loadRoute(() => import('./pages/entry.js?v=202611314630')),
   dashboard: () => loadRoute(() => import('./pages/dashboard.js?v=202611314640')),
-  orders: () => loadRoute(() => import('./pages/orders.js?v=202611314520')),
-  'orders/new': () => loadRoute(() => import('./pages/ordernew.js?v=202611313800')),
-  deal: () => loadRoute(() => import('./pages/deal.js?v=202611314640')),
+  orders: () => loadRoute(() => import('./pages/orders.js?v=202611314700')),
+  'orders/new': () => loadRoute(() => import('./pages/ordernew.js?v=202611314700')),
+  deal: () => loadRoute(() => import('./pages/deal.js?v=202611314700')),
   users: () => loadRoute(() => import('./pages/users.js?v=202611312900')),
   profile: () => loadRoute(() => import('./pages/profile.js?v=202611314000')),
   'contact-us': () => loadRoute(() => import('./pages/contact.js?v=202611161500')),
@@ -72,7 +72,7 @@ const pages = {
   'agent-invite': () => loadRoute(() => import('./pages/agent-signup.js?v=202611312900')),     // the agent's one-time setup link (no sign-in)
   underwriters: () => loadRoute(() => import('./pages/underwriters.js?v=202611247900')),
   'tax-rates': () => loadRoute(() => import('./pages/tax-rates.js?v=202611247700')),
-  hr: () => loadRoute(() => import('./pages/hr.js?v=202611312900')),                   // HR workspace (John + Francis, Nov 4; Zoho People style)
+  hr: () => loadRoute(() => import('./pages/hr.js?v=202611314700')),                   // HR workspace (John + Francis, Nov 4; Zoho People style)
   'hr-invite': () => loadRoute(() => import('./pages/hr-invite.js?v=202611310300')),   // the employee's one-time login setup link (no sign-in; nothing sent)   // John, Nov 3 call: per-state underwriter split (Admin / Super admin)
   offices: () => loadRoute(() => import('./pages/offices.js?v=202611247700')),   // John, Nov 4: Admin > Offices (the closing office picker reads them)
   'admin/email-templates': () => loadRoute(() => import('./pages/email-templates.js?v=202611312900')),   // John, Nov 9: Admin > Email Templates (file Email tab)

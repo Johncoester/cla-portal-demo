@@ -96,6 +96,8 @@ export function filterDeals(deals, f = {}) {
     if (f.txType && d.transactionType !== f.txType) return false;
     if (f.processor === 'unassigned' && d.processorId) return false;   // John, Nov 9: files with no Processor yet
     if (f.processor === 'assigned' && !d.processorId) return false;
+    if (f.preprocessor === 'unassigned' && d.preprocessorUserId) return false;   // FF-117: staff filter, already-loaded rows only
+    if (f.preprocessor === 'assigned' && !d.preprocessorUserId) return false;
     if (q && !dealSearchText(d).includes(q)) return false;
     return true;
   });

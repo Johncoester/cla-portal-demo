@@ -51,11 +51,12 @@ const sbEmail = {
     emailCalls.push(table);
     const q = {
       select() { return q; }, eq() { return q; }, in() { return q; }, order() { return q; },
-      maybeSingle() {
-        if (table === 'profiles') return Promise.resolve({ data: { id: 'u-proc', first_name: 'Paula', last_name: 'Processor', email: 'paula@clatitle.test', phone: '301-555-0199' }, error: null });
-        return Promise.resolve({ data: null, error: null });
+      maybeSingle() { return Promise.resolve({ data: null, error: null }); },
+      then(fn) {
+        // FF-117: email and phone for the Processor and the Preprocessor come back from one .in() read.
+        if (table === 'profiles') return Promise.resolve(fn({ data: [{ id: 'u-proc', first_name: 'Paula', last_name: 'Processor', email: 'paula@clatitle.test', phone: '301-555-0199' }], error: null }));
+        return Promise.resolve(fn({ data: [], error: null }));
       },
-      then(fn) { return Promise.resolve(fn({ data: [], error: null })); },
     };
     return q;
   },
@@ -89,7 +90,7 @@ try { deniedOv = await denied.getOrderOverview('deal-1'); } catch (e) { deniedTh
 ok(!deniedThrew && deniedOv && deniedOv.parties.find((x) => x.label === 'Processor').name === 'Paula Processor', 'a denied processor email column does not reject the file overview');
 
 const stuck = orderOverviewSupabase({
-  sb: { from() { const q = { select() { return q; }, eq() { return q; }, maybeSingle() { return new Promise(() => {}); } }; return q; } },
+  sb: { from() { const q = { select() { return q; }, eq() { return q; }, in() { return new Promise(() => {}); } }; return q; } },
   ok: (r) => r, camel, me: async () => ({ id: 'u-staff', role: 'Processor' }), api: apiNamed,
 });
 const started = Date.now();

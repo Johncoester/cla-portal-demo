@@ -17,6 +17,7 @@ ok(portalRoleForDesignation('Processor') === 'Processor', 'Processor -> Processo
 ok(portalRoleForDesignation('Sales Person') === 'Sales Person', 'Sales Person -> Sales Person');
 ok(portalRoleForDesignation('  sales   person ') === 'Sales Person', 'case / extra spaces ignored');
 ok(portalRoleForDesignation('Preprocessor') === 'Preprocessor', 'Preprocessor -> Preprocessor');
+ok(portalRoleForDesignation('Pre-Processor') === 'Preprocessor' && portalRoleForDesignation('Pre Processor') === 'Preprocessor', 'Pre-Processor designation (FF-117) -> Preprocessor');
 ok(portalRoleForDesignation('Transaction Coordinator') === 'Transaction Coordinator', 'Transaction Coordinator -> Transaction Coordinator');
 for (const n of ['Administrator', 'Admin', 'Super admin', 'CEO', 'Manager', 'Vice-President', '', null, undefined]) ok(portalRoleForDesignation(n) === 'Employee', `${JSON.stringify(n)} -> Employee`);
 ok(Object.values(HR_PORTAL_ROLE_BY_DESIGNATION).every((r) => !/admin/i.test(r)), 'the map never contains an Admin role');

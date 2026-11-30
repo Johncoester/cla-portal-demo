@@ -3,7 +3,7 @@
 //   profile cards         Portal time log (under Portal login), Documents (offer letter, manual, signed policy; signature status recorded by hand),
 //                         "Shared with you" (company documents HR shared with this employee, on My profile)
 import { html, raw, $, $$, guard, toast, fmtDate, fmtDateTime, fmtSize } from '../ui.js?v=202611161500';
-import { HR_COMPANY_DOC_CATEGORIES, HR_SHARE_SCOPES, HR_EMP_DOC_TYPES, HR_SIGN_STATUSES, HR_SIGN_PROVIDERS, HR_ESIGN_NOTE, fmtDuration, fullNameOf } from '../data/hr.js?v=202611247700';
+import { HR_COMPANY_DOC_CATEGORIES, HR_SHARE_SCOPES, HR_EMP_DOC_TYPES, HR_SIGN_STATUSES, HR_SIGN_PROVIDERS, HR_ESIGN_NOTE, fmtDuration, fullNameOf } from '../data/hr.js?v=202611314700';
 import { ALLOWED_UPLOAD_EXT, MAX_UPLOAD_BYTES } from '../data/constants.js?v=202611302300';
 import { assertUploadSize } from '../data/upload-limit.js?v=202611312900';
 const opt = (list, sel) => list.map(([v, l]) => html`<option value="${v}"${String(v) === String(sel == null ? '' : sel) ? raw(' selected') : ''}>${l}</option>`);
