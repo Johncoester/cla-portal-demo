@@ -1,9 +1,6 @@
 -- Rollback for 20261131470000_ff119_party_role.sql
--- Puts each repaired order row back to the role it had, removes only the agent
--- links this file added, and removes the participant rows (and their tasks) that
--- those new links placed on the agent's other files. Caveat: if staff later reuse
--- one of those added links, this rollback would still delete it.
--- Not applied by this commit.
+-- Puts each repaired order row back to the role it had, and removes only the
+-- agent links this file added. Not applied by this commit.
 begin;
 set local lock_timeout = '3s';
 
