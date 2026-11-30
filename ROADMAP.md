@@ -647,7 +647,7 @@ This file lists the portal's major features: how each one should work, how far a
 
 **How it should work.** On an employee profile, Work information, Designation includes Pre-Processor. Choosing it gives that person the Preprocessor portal role. On an order, staff assign a Preprocessor the same way they assign a Processor (Place Order, Edit order details, and the File Overview row). The order stores both. A file can have a Processor and a Preprocessor at the same time. Buyers, sellers, agents, transaction coordinators, and sales see the Preprocessor only where they already see the Processor.
 
-**Status: In progress.** Tracker row 520. Francis Santos, Gmail 1a22e3ad93af96d3 (3:52 PM ET Nov 30 2026), confirmed Gmail 1a22e6b74a570a23 (4:45 PM ET Nov 30). Pull request pending. Not Live until `supabase/migrations/20261131470000_ff117_pre_processor_designation.sql` is applied on TEST. This pull request does not apply it and does not change Ellen Ahern's login.
+**Status: In progress.** Tracker row 520. Francis Santos, Gmail 1a22e3ad93af96d3 (3:52 PM ET Nov 30 2026), confirmed Gmail 1a22e6b74a570a23 (4:45 PM ET Nov 30). Pull request: [PR 488](https://github.com/Johncoester/cla-portal-demo/pull/488). Not Live until `supabase/migrations/20261131470000_ff117_pre_processor_designation.sql` is applied on TEST. This pull request does not apply it and does not change Ellen Ahern's login.
 
 **What's built**
 
