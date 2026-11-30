@@ -58,7 +58,7 @@ This file lists the portal's major features: how each one should work, how far a
 **Links**
 
 - Spec: [docs/specs/ff-119-party-role.md](docs/specs/ff-119-party-role.md)
-- Pull request: pending
+- Pull request: [PR 487](https://github.com/Johncoester/cla-portal-demo/pull/487)
 
 **Decisions**
 
