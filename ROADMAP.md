@@ -3753,7 +3753,7 @@ Rollback: `supabase/rollbacks/20261131420000_mf079_email_message_reads.sql`.
 
 **How it should work.** On Order Contacts, Edit contact can correct a person who was added as the buyer's agent or the listing agent by mistake. Changing Contact type to Transaction coordinator and choosing Assigned to changes that same person's role on the file. The agent spot they left is empty until the real agent is added. A different person who is already the agent on that side, including someone with the same email, is still refused. Parties and the file overview show the new role. Their portal access follows the new role: they are not the agent anymore, and once a real agent is on that side they can work the file as that agent's transaction coordinator.
 
-**Status: Building.** Tracker row 521, item FF-118. Francis Santos, Gmail 1a22e47e2280ae10 (4:06 PM ET, Nov 30 2026), confirmed Gmail 1a22e6b74a570a23 (4:45 PM ET). Priority High. No database file. Not Live. Not applied on TEST.
+**Status: Building.** Tracker row 521, item FF-118. Francis Santos, Gmail 1a22e47e2280ae10 (4:06 PM ET, Nov 30 2026), confirmed Gmail 1a22e6b74a570a23 (4:45 PM ET). Priority High. Pull request: [PR 486](https://github.com/Johncoester/cla-portal-demo/pull/486). No database file. Not Live. Not applied on TEST.
 
 **What's built**
 
@@ -3772,6 +3772,7 @@ Rollback: `supabase/rollbacks/20261131420000_mf079_email_message_reads.sql`.
 **Links**
 
 - Spec: [docs/specs/ff-118-edit-contact-role.md](docs/specs/ff-118-edit-contact-role.md).
+- Pull request: [PR 486](https://github.com/Johncoester/cla-portal-demo/pull/486).
 - Related: [A coordinator cannot be the agent (TC-SELF-BLOCK)](#a-coordinator-cannot-be-the-agent-tc-self-block), [Assigned to on Add and Edit Contact (FF-108b)](#assigned-to-on-add-and-edit-contact-ff-108b).
 
 **Decisions**
