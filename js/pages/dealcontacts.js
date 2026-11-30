@@ -6,7 +6,7 @@ import { directoryModel, directoryChoice, directoryGroups } from '../data/file-p
 import { canInviteAgents,  canInviteToPortal, inviteKindForRole } from '../data/agent-profile.js?v=202611312900';
 import { canEditAgentProfiles, agentProfileHref, AGENT_FILE_ROLES } from '../data/agent-profile-admin.js?v=202611312900';
 import { autoSendInvite, inviteSendNotice, inviteToast, inviteAfterEmailChange, inviteAfterEmailChangeToast, shouldInviteAfterEmailChange } from '../data/invite-send.js?v=202611312900';
-import { copyPlainText } from './deal.js?v=202611314640';
+import { copyPlainText } from './deal.js?v=202611314700';
 import { assertContactSaved, contactWritePatch, sameParty } from '../data/contact-save.js?v=202611101130';
 import { lenderSectionHtml, mountLenderSection } from './lender-section.js?v=202611247700';
 import { LENDER_CONTACT_ROLES, MORTGAGE_BROKER_ROLE, lenderRoleLabel, lenderCompanyContact, contactDisplayName } from '../data/lender-file.js?v=202611247700';
@@ -15,7 +15,7 @@ import { existingContactByEmail, reuseContactMessage } from '../data/contact-reu
 import { TC_ONLY_LABEL, canReadTcOnly, canSetTcOnly, isTcOnlyRole, tcOnlyBox, tcOnlyMap } from '../data/tc-only.js?v=202611301500';
 import { agentTcChoiceLabel, agentTcLabel, coordinatorContactType, fileAgents, isAgentTcPick, isAgentTcRole, linkedAgentIdsFor, rolesForNewContact, selfTcOnOrderProblem, sideAgentName, tcRolesFromLinks } from '../data/agent-tc.js?v=202611301500';
 import { CLIENT_ROLES, personalInfoTaskFor, answerDetails, spouseDetails, contactProposal, proposalPatch } from '../data/personal-info-contact.js?v=202611311300';
-import { ASSIGNED_TO_LABEL, TC_ASSIGN_CHOICES, knownTcAssignedRole, moveAssignedTcOnFile, tcAssignedProblem, tcAssignedRole } from '../data/tc-assigned.js?v=202611302200';
+import { ASSIGNED_TO_LABEL, TC_ASSIGN_CHOICES, agentRoleForAssignedTc, knownTcAssignedRole, moveAssignedTcOnFile, replaceOwnAgentWithTc, rowsReplacedByTcEdit, selfTcReplacingOwnRow, tcAssignedProblem, tcAssignedRole } from '../data/tc-assigned.js?v=202611314700';
 
 /* Success is reported only when the text actually landed. A denied clipboard and a failed fallback stay a failure. */
 export function contactCopyMessage(copied, kind) {
@@ -360,7 +360,15 @@ export async function render({ api, user, deal, refresh }) {
         const alreadyOnSide = tcRows.some((p) => p.role === assigned);
         const side = tcAssignedProblem({ hasPerson: true, choice: assigned, agents, alreadyOnSide });
         if (side) throw new Error(side);
-        const self = selfTcOnOrderProblem({ contactId: c.id, email: submitted.email || c.email || '' }, agents, assigned ? [assigned] : []);
+        // FF-118: changing this person's own agent role does not count that row. A different
+        // person who is already the agent on that side, including the same email, is still refused.
+        const replaced = rowsReplacedByTcEdit(same, c.id, assigned, openedRole);
+        const replacingOwn = replaced.some((p) => p.role === agentRoleForAssignedTc(assigned));
+        const person = { contactId: c.id, email: submitted.email || c.email || '' };
+        const roles = assigned ? [assigned] : [];
+        const self = replacingOwn
+          ? selfTcReplacingOwnRow(person, agents, roles, c.id)
+          : selfTcOnOrderProblem(person, agents, roles);
         if (self) throw new Error(self);
       }
       const patch = contactWritePatch(opened, submitted);
@@ -370,13 +378,14 @@ export async function render({ api, user, deal, refresh }) {
         if (submitted.contactType && submitted.contactType !== 'lender' && lenderRole) throw new Error('Loan Officer, Lender TC, and Mortgage Broker are lender contacts only.');
         if (lenderRole !== (opened.lenderRole || '')) patch.lenderRole = lenderRole;
       }
-      const assignedChanged = assignedShown && tcAssignedRole(assigned) && (tcRows.some((p) => p.role !== assigned) || !tcRows.some((p) => p.role === assigned));
+      const replacedRows = assignedShown ? rowsReplacedByTcEdit(same, c.id, assigned, openedRole) : [];
+      const assignedChanged = assignedShown && tcAssignedRole(assigned) && (tcRows.some((p) => p.role !== assigned) || !tcRows.some((p) => p.role === assigned) || replacedRows.length > 0);
       if (!Object.keys(patch).length && !assignedChanged) { closeModal(); toast('No changes to save'); return; }
       if (Object.keys(patch).length) {
         const saved = await api.updateContact(c.id, patch);
         assertContactSaved(patch, saved);
       }
-      if (assignedChanged) await moveAssignedTcOnFile(api, deal.id, c.id, assigned, same);
+      if (assignedChanged) await replaceOwnAgentWithTc(api, deal.id, c.id, assigned, same, openedRole);
       // Prefer an agent role when the same person is both agent and client on this file,
       // so the automatic invite matches that role (FF-073e / John, 1:30 PM ET Nov 13).
       const inviteRole = (same.find((p) => inviteKindForRole(p.role) === 'agent') || same.find((p) => shouldInviteAfterEmailChange(p.role, opened.email, submitted.email)) || {}).role || '';

@@ -3,7 +3,7 @@
  * choice: Buyer's Agent TC or Listing Agent TC. The choice is always shown for that role/type,
  * even when the person already has an agent_tc_links row (that side is pre-selected and can be changed).
  * Place Order and Parties still use the older "Which agent are they linked to?" follow-up. */
-import { BUYER_AGENT_TC, LISTING_AGENT_TC, isAgentTcRole, isAlreadyTcMessage } from './agent-tc.js?v=202611301500';
+import { BUYER_AGENT_TC, LISTING_AGENT_TC, isAgentTcRole, isAlreadyTcMessage, selfTcOnOrderProblem } from './agent-tc.js?v=202611301500';
 
 export const ASSIGNED_TO_LABEL = 'Assigned to';
 export const BUYER_AGENT_TC_ASSIGN_LABEL = "Buyer's Agent TC";
@@ -85,4 +85,62 @@ export async function moveAssignedTcOnFile(api, dealId, contactId, role, existin
     removed.push(row.id);
   }
   return { role: assigned, removed };
+}
+
+/* FF-118 (Francis Santos, Nov 30 2026, 4:06 PM ET, confirmed 4:45 PM ET, Gmail 1a22e6b74a570a23, tracker row 521).
+ * Edit contact changes this person's role on the file. Listing Agent becomes Listing Agent TC
+ * (and the same for the buyer's agent). The agent slot for the role that was replaced is empty
+ * until the real agent is added. The different-person rule still blocks a different contact
+ * who is already that agent, including the same email. */
+
+export function agentRoleForAssignedTc(role) {
+  if (role === LISTING_AGENT_TC) return 'Listing Agent';
+  if (role === BUYER_AGENT_TC) return 'Buyer Agent';
+  return '';
+}
+
+const OPENED_AGENT_ROLES = new Set(['Buyer Agent', 'Listing Agent']);
+
+/* Rows for this contact that this save replaces: the agent on the chosen side, and the
+ * agent row that was opened when that row is the buyer's agent or the listing agent.
+ * A buyer or seller row is left in place. */
+export function rowsReplacedByTcEdit(rows, contactId, assignedRole, openedRole = '') {
+  const sideAgent = agentRoleForAssignedTc(tcAssignedRole(assignedRole));
+  const cid = String(contactId || '');
+  const opened = OPENED_AGENT_ROLES.has(openedRole) ? openedRole : '';
+  return (rows || []).filter((p) => {
+    if (!p || p.removed || !cid) return false;
+    const id = String(p.contactId || (p.contact && p.contact.id) || '');
+    if (id !== cid) return false;
+    if (sideAgent && p.role === sideAgent) return true;
+    if (opened && p.role === opened) return true;
+    return false;
+  });
+}
+
+/* Skip this contact's own agent rows. Those rows are about to be replaced.
+ * A different contact with the same email is still the same person and is still refused. */
+export function selfTcReplacingOwnRow(person, agents, rolesToSave, contactId) {
+  const skip = String(contactId || '');
+  const rest = (agents || []).filter((a) => !skip || !a || String(a.contactId || '') !== skip);
+  return selfTcOnOrderProblem(person, rest, rolesToSave);
+}
+
+/* Take off the agent role first, then save the coordinator role. The database guard is
+ * a before-insert check, so it must not still see the row being changed. If the coordinator
+ * row cannot be saved, the agent row is put back and the form keeps what was typed. */
+export async function replaceOwnAgentWithTc(api, dealId, contactId, role, existingRows = [], openedRole = '') {
+  const assigned = tcAssignedRole(role);
+  if (!assigned) throw new Error(TC_CHOOSE_ASSIGNED);
+  const dropping = rowsReplacedByTcEdit(existingRows, contactId, assigned, openedRole).filter((p) => p && p.id);
+  for (const row of dropping) await api.removeParticipant(dealId, row.id);
+  try {
+    const moved = await moveAssignedTcOnFile(api, dealId, contactId, assigned, existingRows);
+    return { ...moved, replaced: dropping.map((r) => r.id) };
+  } catch (err) {
+    for (const row of dropping) {
+      try { await api.addParticipant(dealId, contactId, row.role); } catch (e) { /* the save error is the one to show */ }
+    }
+    throw err;
+  }
 }
