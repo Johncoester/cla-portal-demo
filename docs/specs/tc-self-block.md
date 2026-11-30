@@ -10,6 +10,8 @@ Place Order, on the Agents step, uses the same check before Next and before the 
 
 A different person is still added. The buyer's agent can still be the listing coordinator when the listing agent is someone else.
 
+Editing that same person's role on the file is separate (FF-118). The row being changed is not counted as a second person. Adding them again while the agent row stays is still refused.
+
 On the transaction coordinator list for an agent (My Agent Profile, Order Contacts, and User List), linking that agent to themselves is refused. Typing that agent's email is refused with: This agent cannot be their own transaction coordinator. The form stays. A different person can still be linked.
 
 Order Contacts does not show a Transaction coordinators button. That button was removed separately. Invite to portal, Edit, and Remove from order stay.

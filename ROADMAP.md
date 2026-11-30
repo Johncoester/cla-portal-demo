@@ -2151,6 +2151,7 @@ Rollback: `supabase/rollbacks/20261131420000_mf079_email_message_reads.sql`.
 - The check is the agent they would be linked to on that side. The buyer's agent is not blocked from being the listing coordinator for a different listing agent.
 - A blank email does not count as the same person.
 - The database guard is a before-insert trigger, not a check on existing rows, so a file that already has this mistake can stay until someone removes it. The pull request does not change TEST data.
+- FF-118: Edit contact can change that same person from the agent into that side's coordinator. The row being replaced is not counted. A different person who is already the agent is still refused. See [Edit contact from agent to coordinator (FF-118)](#edit-contact-from-agent-to-coordinator-ff-118).
 
 ---
 
@@ -3745,6 +3746,40 @@ Rollback: `supabase/rollbacks/20261131420000_mf079_email_message_reads.sql`.
 - The one role label stays "Transaction coordinator". Assigned to is how the side is chosen on Add and Edit Contact.
 - No database change: `deal_participants` already stores Buyer Agent TC / Listing Agent TC, and saving that role still links the coordinator to that side's agent.
 - Place Order and Parties keep the earlier "Which agent are they linked to?" follow-up.
+
+---
+
+## Edit contact from agent to coordinator (FF-118)
+
+**How it should work.** On Order Contacts, Edit contact can correct a person who was added as the buyer's agent or the listing agent by mistake. Changing Contact type to Transaction coordinator and choosing Assigned to changes that same person's role on the file. The agent spot they left is empty until the real agent is added. A different person who is already the agent on that side, including someone with the same email, is still refused. Parties and the file overview show the new role. Their portal access follows the new role: they are not the agent anymore, and once a real agent is on that side they can work the file as that agent's transaction coordinator.
+
+**Status: Building.** Tracker row 521, item FF-118. Francis Santos, Gmail 1a22e47e2280ae10 (4:06 PM ET, Nov 30 2026), confirmed Gmail 1a22e6b74a570a23 (4:45 PM ET). Priority High. Pull request: [PR 486](https://github.com/Johncoester/cla-portal-demo/pull/486). No database file. Not Live. Not applied on TEST.
+
+**What's built**
+
+- Edit contact no longer treats the person's own current agent row as a different person. Saving replaces that role: Listing Agent becomes Listing Agent TC, and Buyer's Agent becomes Buyer's Agent TC. The old agent row is removed before the coordinator row is saved, so the existing before-insert guard does not count it.
+- The same replacement applies when the opened row is the agent on the other side (a listing agent can be corrected to the buyer's coordinator, and the reverse).
+- Choosing Assigned to and leaving it on Select... is still refused, and the form keeps what was typed.
+- Adding a coordinator who is a different contact, but the same person as the agent already on that side, is still refused with the same sentence.
+- Parties and the staff overview read the new role. With no agent left on that side, the agent spot shows Not specified. After a real agent is added, that agent is linked to the coordinator already on the file, and the coordinator's portal opens the file as Transaction Coordinator for that agent.
+- The place-on-file trigger for a linked coordinator is unchanged, including the known gap where `pg_trigger_depth() > 1` also silences the "added to order" email (tracker row 518).
+
+**What's missing**
+
+- Not on TEST. No database file, so nothing to apply. Not Live until this is merged and Francis confirms it on TEST.
+- Changing a buyer, seller, or lender into a coordinator from this dialog adds the coordinator role. It does not remove the buyer, seller, or lender row. The dialog does not ask which agent role to use when Contact type is changed back to Realtor.
+
+**Links**
+
+- Spec: [docs/specs/ff-118-edit-contact-role.md](docs/specs/ff-118-edit-contact-role.md).
+- Pull request: [PR 486](https://github.com/Johncoester/cla-portal-demo/pull/486).
+- Related: [A coordinator cannot be the agent (TC-SELF-BLOCK)](#a-coordinator-cannot-be-the-agent-tc-self-block), [Assigned to on Add and Edit Contact (FF-108b)](#assigned-to-on-add-and-edit-contact-ff-108b).
+
+**Decisions**
+
+- No new database file. The guard that refuses a coordinator who is already the agent stays a before-insert trigger. Edit contact removes the agent's own row first, then saves the coordinator row. A failed save puts the agent row back.
+- Portal access is not a new rule. It follows the role on the file, the same way a coordinator already sees the file once an agent is on that side.
+- Cache stamp 202611314700 on the shell, the file page, and Order Contacts.
 
 ---
 
