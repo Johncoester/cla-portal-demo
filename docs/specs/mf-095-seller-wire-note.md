@@ -2,6 +2,8 @@
 
 Asked by Matt Landsberg, Portal Feedback Dec 1 2026, 11:26 AM ET (Gmail 1a2326dd12b46efb), Seller User item 4. Confirmed Dec 1 2026, 3:16 PM ET (Gmail 1a23340d083262bb). Tracker row MF-095 (Requests row 528).
 
+Pull request: [PR 490](https://github.com/Johncoester/cla-portal-demo/pull/490).
+
 Matt's words: Remove the "proceeds of $5000 or more must be sent by wire transfer" because it is not our policy. This only applies to buyers providing cash to close funds.
 
 ## How it works

@@ -41,7 +41,7 @@ This file lists the portal's major features: how each one should work, how far a
 
 **How it should work.** On How you want your proceeds, a seller does not see "Proceeds of $5,000.00 or more must be sent by wire transfer." That sentence is not CLA's policy for seller proceeds. It applies only when a buyer is bringing cash to close. The seller still chooses wire, overnight check, or a check at settlement, and still has to acknowledge that proceeds go to the seller of record. A buyer cash-to-close note is left as it is.
 
-**Status: In progress.** Matt Landsberg, Portal Feedback Dec 1 2026, 11:26 AM ET (Gmail 1a2326dd12b46efb), Seller User item 4. Confirmed Dec 1 2026, 3:16 PM ET (Gmail 1a23340d083262bb). Tracker row MF-095 (Requests row 528). Database file `supabase/migrations/20261201120000_mf095_seller_wire_note.sql` (not applied). Needs a rule 27 review before merge. Not Live.
+**Status: In progress.** Matt Landsberg, Portal Feedback Dec 1 2026, 11:26 AM ET (Gmail 1a2326dd12b46efb), Seller User item 4. Confirmed Dec 1 2026, 3:16 PM ET (Gmail 1a23340d083262bb). Tracker row MF-095 (Requests row 528). Database file `supabase/migrations/20261201120000_mf095_seller_wire_note.sql` (not applied). Needs a rule 27 review before merge. Not Live. Pull request: [PR 490](https://github.com/Johncoester/cla-portal-demo/pull/490).
 
 **What's built**
 
