@@ -4,7 +4,7 @@ import { sameUploadId } from '../data/supabase-nov5.js?v=202611313800';
 import { composeModal } from './compose.js?v=202611312900';
 import { runsOrders, viewOnly, MAX_UPLOAD_BYTES, ALLOWED_UPLOAD_EXT, isClient, isRefi, visibilityChoices, visibilityLabel, clientShareVisibility, CLIENT_SHARE_NOTE, BUYER_SHARE_NOTE, DOC_TYPES, docTypeChoices, isWireDocName, STAFF_ACCOUNT_ROLES } from '../data/constants.js?v=202611302300';
 import { formatUploadMax } from '../data/upload-limit.js?v=202611312900';
-import { MISC_DOC_TYPE, orderedDocTypes, docTypeLabel, resolveDocType, docTypeEditorState } from '../data/document-type.js?v=202611100945';
+import { MISC_DOC_TYPE, orderedDocTypes, docTypeLabel, resolveDocType, docTypeEditorState, docTypeAfterFileClear, choiceFromTypeSelect, uploadTypeResult } from '../data/document-type.js?v=202611315100';
 import { AUDIENCE_CONTROL, AUDIENCE_NOTE, audienceParties, audienceChoices, checkedForVisibility, visibilityFromChecked, audienceSync } from '../data/document-audience.js?v=202611100945';
 import { nextAvailableDocumentName, cleanDocumentName, uploadDocumentBatch } from '../data/document-batch.js?v=202611314550';
 import { addToQueue, removeFromQueue, queueKey, uploadFailureText } from '../data/document-queue.js?v=202611090935';
@@ -123,12 +123,15 @@ export async function render({ api, user, deal, refresh }) {
   const partyRows = (deal.participants && deal.participants.length) ? deal.participants : await fileParties(api, deal.id);
   const parties = audienceParties(partyRows, { refinance: isRefi(deal) });
   const choices = audienceChoices({ parties, allowed: visOpts, role: user.role, control: AUDIENCE_CONTROL });
-  const typeFields = (stored) => { const st = docTypeEditorState(stored, types); return html`<label class="span2">Document type<select name="docType" data-doc-type><option value="">Choose&hellip;</option>${options(types, st.choice, docTypeLabel)}</select></label>
-      <label class="span2" data-doc-free ${st.choice === MISC_DOC_TYPE ? '' : raw('hidden')}>Type it here<input name="docTypeFree" maxlength="80" value="${st.free}" placeholder="What kind of document is this?"></label>`; };
+  let typeFieldSeq = 0;
+  // The select is not inside the label. On a phone, a select inside a label drops the choice (Miscellaneous/Other looks unselected and the upload is refused).
+  const typeFields = (stored) => { const st = docTypeEditorState(stored, types); const id = 'doc-type-' + (++typeFieldSeq); const freeId = id + '-free'; return html`<div class="span2 doc-type-field"><label for="${id}">Document type</label><select id="${id}" name="docType" data-doc-type><option value="">Choose&hellip;</option>${options(types, st.choice, docTypeLabel)}</select></div>
+      <label class="span2" for="${freeId}" data-doc-free ${st.choice === MISC_DOC_TYPE ? '' : raw('hidden')}>Type it here<input id="${freeId}" name="docTypeFree" maxlength="80" value="${st.free}" placeholder="What kind of document is this?" autocomplete="off"></label>`; };
   const audienceFields = (visibility) => { const on = new Set(checkedForVisibility(visibility, choices)); return html`<fieldset class="span2" data-audience data-audience-control="${AUDIENCE_CONTROL}"><legend>Who can see it</legend><div class="checks">${choices.map((c) => html`<label class="check"><input type="${AUDIENCE_CONTROL}" name="audience" value="${c.id}" data-side="${c.side}" ${c.exclusive ? raw('data-cla-only') : ''} ${on.has(c.id) ? raw('checked') : ''}> ${c.label}</label>`)}</div>${isClient(user.role) ? '' : html`<p class="muted small" data-audience-note>${AUDIENCE_NOTE}</p>`}</fieldset>`; };
   const mountType = (form) => { const sel = $('[data-doc-type]', form); const free = $('[data-doc-free]', form); if (!sel || !free) return; const sync = () => { free.hidden = sel.value !== MISC_DOC_TYPE; }; sel.addEventListener('change', sync); sync(); };
   const mountAudience = (form) => { const boxes = () => $$('input[name=audience]', form); boxes().forEach((el) => el.addEventListener('change', () => { const now = boxes().filter((i) => i.checked).map((i) => i.value); const next = new Set(audienceSync(now, el.value, choices, AUDIENCE_CONTROL)); boxes().forEach((i) => { i.checked = next.has(i.value); }); })); };
-  const chosenType = (form, f) => resolveDocType(f.docType, form.elements.docTypeFree ? form.elements.docTypeFree.value : '');
+  const freeTextOf = (form) => { const el = $('[name="docTypeFree"]', form); return el ? el.value : ''; };
+  const chosenType = (form) => resolveDocType(choiceFromTypeSelect($('[data-doc-type]', form)), freeTextOf(form));
   const chosenVisibility = (form) => visibilityFromChecked($$('input[name=audience]:checked', form).map((i) => i.value), choices, visOpts);
   if (keptView.dealId !== deal.id) keptView = { dealId: deal.id, q: '', sort: 'date', dir: 'desc' };
   const view = keptView;
@@ -273,7 +276,8 @@ export async function render({ api, user, deal, refresh }) {
       }).join('') : '<li class="muted">No files selected.</li>';
       $$('[data-upload-remove]', list).forEach((b) => b.addEventListener('click', () => { const file = queue[Number(b.dataset.uploadRemove)]; if (file) names.delete(queueKey(file)); queue = removeFromQueue(queue, Number(b.dataset.uploadRemove)); draw(); }));
       $$('[data-upload-name]', list).forEach((inp) => inp.addEventListener('input', () => { const file = queue[Number(inp.dataset.uploadName)]; if (file) names.set(queueKey(file), inp.value); })); };
-    input.addEventListener('change', () => { const added = addToQueue(queue, [...input.files]); queue = added.queue;
+    input.addEventListener('change', () => { const typeSel = $('[data-doc-type]', form); const typeBefore = typeSel ? typeSel.value : '';
+      const added = addToQueue(queue, [...input.files]); queue = added.queue;
       const taken = new Set(existing().map((n) => String(n || '').toLowerCase()));
       queue.forEach((file) => { if (names.has(queueKey(file))) taken.add(String(nameOf(file) || '').toLowerCase()); });
       const notes = [];
@@ -285,29 +289,39 @@ export async function render({ api, user, deal, refresh }) {
         if (canName && next !== start) notes.push(`A file named ${start} is already on this file or in this selection. It will be saved as ${next} unless you rename it.`);
       });
       err.textContent = notes.join(' ') || (added.skipped.length ? added.skipped.map((z) => `${z.name}: ${z.reason}`).join(' ') : '');
-      input.value = ''; draw(); });
+      try { input.value = ''; } catch (e) { /* the chosen files are already in the list */ }
+      // A phone can blank the document type when the file box is cleared. Put Miscellaneous/Other (or whatever was chosen) back.
+      if (typeSel) { const after = typeSel.value || ''; const kept = docTypeAfterFileClear(typeBefore || '', after); if (kept !== after) {
+        try { typeSel.value = kept; } catch (e) { const opt = [...typeSel.options].find((o) => o.value === kept); if (opt) opt.selected = true; }
+        typeSel.dispatchEvent(new Event('change', { bubbles: true })); } }
+      draw(); });
     $('[data-upload-clear]', form).addEventListener('click', () => { queue = []; names.clear(); err.textContent = ''; draw(); });
     draw(); mountType(form); mountAudience(form);
     form.addEventListener('submit', async (e) => { e.preventDefault(); const btn = $('[data-upload-submit]', form); err.textContent = '';
       if (!queue.length) { err.textContent = 'Choose a file to upload.'; toast('Choose a file to upload.', 'err'); return; }
+      const typed = uploadTypeResult({ choice: choiceFromTypeSelect($('[data-doc-type]', form)), freeText: freeTextOf(form), required: !staffView });
+      if (typed.error) { err.textContent = typed.error; toast(typed.error, 'err'); return; }
       const f = formData(form); const seen = chosenVisibility(form);
       if (seen.error) { err.textContent = seen.error; toast(seen.error, 'err'); return; }
       if (btn.disabled) return; btn.disabled = true; btn.textContent = 'Uploading…';
-      const pending = queue.slice(); const docType = chosenType(form, f);
+      const pending = queue.slice(); const docType = typed.docType;
+      const kept = new Set();
       try {
         const displayNames = pending.map((file) => cleanDocumentName(nameOf(file)) || file.name);
         const result = await uploadDocumentBatch(pending, async (file, name) => {
-          const dataUrl = await readFile(file);
-          const slots = form._uploads || (form._uploads = new Map()); const key = [file.name, file.size, file.lastModified].join('\0');
-          if (!slots.has(key)) slots.set(key, {});
-          const id = sameUploadId(slots.get(key), file);
-          return api.addDocument(deal.id, { id, name: name || file.name, description: f.description, mimeType: file.type, size: file.size, dataUrl, file, visibility: clientShareVisibility(user.role, seen.visibility), folderId: f.folderId || null, docType, wireInstructions: staffView && !!f.wireInstructions });
+          try {
+            const dataUrl = await readFile(file);
+            const slots = form._uploads || (form._uploads = new Map()); const key = [file.name, file.size, file.lastModified].join('\0');
+            if (!slots.has(key)) slots.set(key, {});
+            const id = sameUploadId(slots.get(key), file);
+            return await api.addDocument(deal.id, { id, name: name || file.name, description: f.description, mimeType: file.type, size: file.size, dataUrl, file, visibility: clientShareVisibility(user.role, seen.visibility), folderId: f.folderId || null, docType, wireInstructions: staffView && !!f.wireInstructions });
+          } catch (e) { kept.add(file); throw e; }
         }, docs.map((d) => d.name), { names: displayNames, onDuplicate: canName ? 'suffix' : 'reject' });
         if (canName && result.renamed && result.renamed.length) {
           err.textContent = result.renamed.map((z) => `A file named ${z.from} is already on this file. It was saved as ${z.to}.`).join(' ');
         }
-        const failedNames = new Set(result.failed.map((z) => z.name));
-        queue = pending.filter((file) => failedNames.has(file.name));
+        // A phone photo is often saved as image-2.jpg. Match the file itself, not only the original name, so a refusal does not drop it.
+        queue = pending.filter((file) => kept.has(file) || result.failed.some((z) => z.name === file.name || z.name === (cleanDocumentName(nameOf(file)) || file.name)));
         draw();
         if (result.saved.length && !result.failed.length) { closeModal(); toast(`${result.saved.length} uploaded`); refresh(); return; }
         err.textContent = result.failed.map((z) => `${z.name}: ${uploadFailureText(z.reason)}`).join(' ');

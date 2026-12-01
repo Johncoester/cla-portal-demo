@@ -4438,3 +4438,31 @@ Matt Landsberg, Portal Feedback Nov 25 2026. Tracker item MF-068.
 
 - Matt, Nov 27 2026 5:01 PM ET: confirmed in the read-back.
 
+## Miscellaneous/Other stays selected on a phone (MF-091)
+
+**How it should work.** A buyer on a phone who picks Miscellaneous/Other and a file can upload it. The choice stays showing. If they leave the type on Choose…, the page says so and keeps the file. Sellers and agents use the same upload. Staff can still leave the type blank.
+
+**Status: Building.** Tracker item MF-091 (Requests row 524). Matt Landsberg, Portal Feedback Dec 1, Gmail 1a2326dd12b46efb, Dec 1 2026 11:26 AM ET. He confirmed the read-back on Dec 1 2026 at 3:16 PM ET (Gmail 1a23340d083262bb) and did not correct this item. On a phone, Miscellaneous/Other was not still showing, the file never got submitted, and it was basically deleted. No file number. No database file. TEST only. Not Live until this is merged and Matt checks it on TEST.
+
+**What's built**
+
+- The document type menu is next to its label, not inside it, so a phone does not drop Miscellaneous/Other.
+- On a phone the upload fields are 16px so the phone does not zoom and dismiss the menu.
+- Clearing the file box puts the chosen type back if the phone blanked it.
+- Miscellaneous/Other, Misc, and the same words typed in the free-text box are saved as Other. A different free-text label is still saved as typed (MF-005). Naming a file on upload is unchanged (MF-089).
+- A buyer, seller, or agent who leaves the type on Choose… is asked to choose one. The file stays in the list.
+- Staff can still upload with no type.
+
+**What's still missing**
+
+- Not checked on a real phone or on TEST yet. Do not mark Live before Matt checks it.
+
+**Links**
+
+- Spec: [docs/specs/mf-091-phone-misc-upload.md](docs/specs/mf-091-phone-misc-upload.md)
+
+**Decisions**
+
+- Matt, Dec 1 2026 3:16 PM ET: this was on a phone. Miscellaneous/Other was not showing, the file never got submitted, and it was basically deleted.
+- No database file. The existing list check is unchanged.
+
