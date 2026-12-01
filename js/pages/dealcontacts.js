@@ -6,7 +6,8 @@ import { directoryModel, directoryChoice, directoryGroups } from '../data/file-p
 import { canInviteAgents,  canInviteToPortal, inviteKindForRole } from '../data/agent-profile.js?v=202611312900';
 import { canEditAgentProfiles, agentProfileHref, AGENT_FILE_ROLES } from '../data/agent-profile-admin.js?v=202611312900';
 import { autoSendInvite, inviteSendNotice, inviteToast, inviteAfterEmailChange, inviteAfterEmailChangeToast, shouldInviteAfterEmailChange } from '../data/invite-send.js?v=202611312900';
-import { copyPlainText } from './deal.js?v=202611315200';
+import { copyPlainText } from './deal.js?v=202611315400';
+import { staffContactsMissingFromParties } from '../data/overview-contacts.js?v=202611315300';
 import { assertContactSaved, contactWritePatch, sameParty } from '../data/contact-save.js?v=202611101130';
 import { lenderSectionHtml, mountLenderSection } from './lender-section.js?v=202611247700';
 import { LENDER_CONTACT_ROLES, MORTGAGE_BROKER_ROLE, lenderRoleLabel, lenderCompanyContact, contactDisplayName } from '../data/lender-file.js?v=202611247700';
@@ -56,11 +57,15 @@ export async function render({ api, user, deal, refresh }) {
   const edit = runsOrders(user); const staffView = !user.accountRole && user.role !== 'Outside user'; const g = new URLSearchParams(location.hash.split('?')[1] || '').get('g') || 'ALL'; const grp = (GROUPS.find((x) => x[0] === g) || GROUPS[0])[1];
   // FF-108 (Francis, Nov 23 2026): each agent's coordinator sits directly under that agent (Buyer Agent TC under the Buyer Agent,
   // Listing Agent TC under the Listing Agent). Everyone else keeps their order. A TC whose agent is not in this view stays where it was.
-  const list = tcUnderAgents(deal.participants.filter((p) => !grp || grp.includes(p.role)));
+  // MF-099: Processor, Preprocessor, and salespeople can show on File Overview without a
+  // participant row. Staff Contacts adds those from the file already loaded. No extra read.
+  // Buyers, sellers, and agents keep the server list, which already hides the other side.
+  const people = staffView ? (deal.participants || []).concat(staffContactsMissingFromParties(deal)) : (deal.participants || []);
+  const list = tcUnderAgents(people.filter((p) => !grp || grp.includes(p.role)));
   // TC-ONLY-2 (John, Nov 22 2026): "Only communicate with TC" on each buyer's agent / listing agent. CLA staff only; one read, only when the file has an agent.
   const tcEdit = canSetTcOnly(user);   // TC-ONLY-2b: read only for roles the server allows (canReadTcOnly), so sales staff make no refused call
   let tcRows = new Map();
-  if (staffView && canReadTcOnly(user) && api.tcOnlyStatus && deal.participants.some((p) => isTcOnlyRole(p.role) && !p.removed)) {
+  if (staffView && canReadTcOnly(user) && api.tcOnlyStatus && (deal.participants || []).some((p) => isTcOnlyRole(p.role) && !p.removed)) {
     try { tcRows = tcOnlyMap(await api.tcOnlyStatus(deal.id)); } catch (e) { tcRows = new Map(); }   // the box stays hidden; emails are still routed by the database
   }
   const tcBox = (p) => {
@@ -99,8 +104,9 @@ export async function render({ api, user, deal, refresh }) {
     // FF-119: the Role column and File Overview > Parties use the same assigned role.
     const shownRole = assignedPartyRole(p, deal.participants);
     // TC-BTN-REMOVE (John, Nov 19 2026, screenshot of MD-26-97260): no Transaction coordinators button on this list.
-    return html`<tr data-contact-row="${p.contactId}" data-participant="${p.id}" data-row-ctype="${p.contact.contactType || 'none'}"><td>${who}${p.removed ? html` ${pill('removed', 'bad')}` : ''}${party.has(p.contactId) ? html` <span class="pill warn agent-party" title="Client and their own agent on this file">Agent is a party</span>` : ''}${dup}${p.contact.profileId ? '' : html` <span class="muted small">(no portal login)</span>`}</td><td data-contact-role="${shownRole}">${agentTcLabel(shownRole, sideAgentName(deal.participants, shownRole))}${isAgentTcRole(shownRole) ? '' : tcBox(p)}</td><td data-ctype="${p.contact.contactType || ''}">${contactTypeLabel(p.contact.contactType) || html`<span class="muted">&mdash;</span>`}${roleBit ? html` · ${roleBit}` : ''}</td><td>${p.contact.company}</td>${contactCells}
-    <td class="nowrap">${canInviteToPortal(user, p.role) && !p.contact.profileId && !p.removed ? html`<button type="button" class="ghost" data-invite-portal="${p.contactId}" data-invite-role="${p.role}" data-invite-resend="${pendingInviteFor(p.contactId) ? '1' : ''}">${pendingInviteFor(p.contactId) ? 'Resend portal invite' : 'Invite to portal'}</button> ` : ''}${canEditAgentProfiles(user) && AGENT_FILE_ROLES.includes(p.role) && p.contact.profileId && !p.removed ? html`<a class="ghost" href="${agentProfileHref(p.contact.profileId)}?back=${encodeURIComponent('#/deals/' + deal.id + '/contacts')}" data-edit-agent-profile="${p.contact.profileId}">Edit agent profile</a> ` : ''}${edit ? html`<button type="button" class="ghost" data-edit="${p.id}">Edit</button> <button type="button" class="ghost" data-unlink="${p.id}" title="Removes this person from the order only">Remove from order</button>` : ''}</td></tr>`;
+    const removeOverview = p.overviewOnly ? html`<button type="button" class="ghost" data-overview-remove="${p.overviewKind}" data-profile-id="${p.profileId || ''}">Remove from order</button>` : '';
+    return html`<tr data-contact-row="${p.contactId || p.id}" data-participant="${p.id}"${p.overviewOnly ? html` data-overview-contact="${p.overviewKind}"` : ''} data-row-ctype="${p.contact.contactType || 'none'}"><td>${who}${p.removed ? html` ${pill('removed', 'bad')}` : ''}${party.has(p.contactId) ? html` <span class="pill warn agent-party" title="Client and their own agent on this file">Agent is a party</span>` : ''}${dup}${p.contact.profileId ? '' : html` <span class="muted small">(no portal login)</span>`}</td><td data-contact-role="${shownRole}">${agentTcLabel(shownRole, sideAgentName(deal.participants, shownRole))}${isAgentTcRole(shownRole) ? '' : tcBox(p)}</td><td data-ctype="${p.contact.contactType || ''}">${contactTypeLabel(p.contact.contactType) || html`<span class="muted">&mdash;</span>`}${roleBit ? html` · ${roleBit}` : ''}</td><td>${p.contact.company}</td>${contactCells}
+    <td class="nowrap">${canInviteToPortal(user, p.role) && !p.contact.profileId && !p.removed ? html`<button type="button" class="ghost" data-invite-portal="${p.contactId}" data-invite-role="${p.role}" data-invite-resend="${pendingInviteFor(p.contactId) ? '1' : ''}">${pendingInviteFor(p.contactId) ? 'Resend portal invite' : 'Invite to portal'}</button> ` : ''}${canEditAgentProfiles(user) && AGENT_FILE_ROLES.includes(p.role) && p.contact.profileId && !p.removed ? html`<a class="ghost" href="${agentProfileHref(p.contact.profileId)}?back=${encodeURIComponent('#/deals/' + deal.id + '/contacts')}" data-edit-agent-profile="${p.contact.profileId}">Edit agent profile</a> ` : ''}${edit ? (p.overviewOnly ? removeOverview : html`<button type="button" class="ghost" data-edit="${p.id}">Edit</button> <button type="button" class="ghost" data-unlink="${p.id}" title="Removes this person from the order only">Remove from order</button>`) : ''}</td></tr>`;
   });
   const body = html`${staffView ? lenderSectionHtml(deal, { canEdit: edit }) : ''}<div class="box-title"><h2><span class="h-ico"></span>Order Contacts</h2>${edit ? html`<button class="m-btn right" id="addp">+ Add contact</button>` : ''}</div>
     <ul class="nav-tabs">${GROUPS.map(([k]) => html`<li><a class="${k === g ? 'active' : ''}" href="#/deals/${deal.id}/contacts?g=${k}">${k}</a></li>`)}</ul>
@@ -114,6 +120,16 @@ export async function render({ api, user, deal, refresh }) {
       toast(outcome.message, outcome.level);
     })));
     $$('[data-unlink]', root).forEach((b) => b.addEventListener('click', guard(async () => { if (!confirm('Remove this person from the order? (Their contact record, documents and messages are kept.)')) return; await api.removeParticipant(deal.id, b.dataset.unlink); toast('Removed from order'); repaint(); })));
+    $$('[data-overview-remove]', root).forEach((b) => b.addEventListener('click', guard(async () => {
+      if (!confirm('Remove this person from the order? (Their contact record, documents and messages are kept.)')) return;
+      const kind = b.dataset.overviewRemove;
+      if (kind === 'processor') await api.updateDeal(deal.id, { processorId: '' });
+      else if (kind === 'preprocessor') await api.updateDeal(deal.id, { preprocessorUserId: '' });
+      else if (kind === 'sales') await api.removeDealSalesPerson(deal.id, b.dataset.profileId);
+      else throw new Error('That person could not be removed. Reload the page and try again.');
+      toast('Removed from order');
+      repaint();
+    })));
     $$('[data-edit]', root).forEach((b) => b.addEventListener('click', () => { const row = deal.participants.find((p) => p.id === b.dataset.edit); if (!row || !row.contact || !row.contact.id) { toast('This contact cannot be edited from this row.', 'err'); return; } const same = deal.participants.filter((p) => p.contactId === row.contactId); editContact(row.contact, same.some((p) => STAFF_ROLES.includes(p.role)), same, row.role); }));
     const ab = $('#addp', root); if (ab) ab.addEventListener('click', guard(addPerson));
     $$('[data-tc-only]', root).forEach((cb) => cb.addEventListener('change', async () => {

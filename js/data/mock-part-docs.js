@@ -1,10 +1,10 @@
 /* mock adapter: contacts, participants, documents (deal files). NOTE: there is no delete for documents, for anyone (Admin included). */
-import { cleanEntity } from './mock-part-nov3b.js?v=202611315200';
+import { cleanEntity } from './mock-part-nov3b.js?v=202611315400';
 import { uploadTooLargeMessage, isOverUploadLimit } from './upload-limit.js?v=202611312900';
 import { cleanLenderRole } from './lender-file.js?v=202611247700';
 import { isRefi, REFI_BLOCKED_ROLES, refiRoleMsg } from './constants.js?v=202611302300';
 import { STAFF_TC_MESSAGE, STAFF_TC_ROLE, agentTcAlreadyMessage, agentTcRefiMessage, isAgentTcRole, selfTcOnOrderProblem } from './agent-tc.js?v=202611301500';
-import { acceptDocType } from './document-type.js?v=202611100945';
+import { acceptDocType } from './document-type.js?v=202611315100';
 import { assertContactSaved, duplicatePartyMessage, sameParty } from './contact-save.js?v=202611101130';
 import { existingContactByEmail, normContactEmail } from './contact-reuse.js?v=202611249950';
 import { processorStaffError, clearProcessorParties } from './processor-party.js?v=202611247700';

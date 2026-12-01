@@ -21,7 +21,9 @@ const h = text(intakeFormHtml({ id: 't1', status: 'todo', canFill: true, fields,
 ok(h.includes('data-mphone type="tel" inputmode="tel" placeholder="xxx-xxx-xxxx" data-phone maxlength="12"'), 'the mortgage phone formats while typing');
 const src = readFileSync(new URL('../js/pages/dealtaskform.js', import.meta.url), 'utf8');
 ok(src.includes('<label>Phone<input data-mphone type="tel" inputmode="tel" placeholder="xxx-xxx-xxxx" data-phone maxlength="12"></label>'), '"Add another mortgage" rows format too');
-ok(src.includes('if (spouseBox) { const bad = spousePhoneError(spousePayload(form)); if (bad) throw new Error(bad); }') && src.includes('throw new Error(`Mortgage phone ${PHONE_MSG}.`)'), 'the task form stops before saving a phone that is not 10 digits');
+const phoneAt = src.indexOf('if (spouseOpen) { const bad = spousePhoneError(spousePayload(form)); if (bad) throw new Error(bad); }');
+const saveAt = src.indexOf('if (spouseOpen && api.saveSpouse)');
+ok(phoneAt > 0 && saveAt > phoneAt && src.includes('throw new Error(`Mortgage phone ${PHONE_MSG}.`)'), 'the task form stops before saving a phone that is not 10 digits; a hidden spouse section is not checked');
 const spSrc = readFileSync(new URL('../js/pages/spouse.js', import.meta.url), 'utf8');
 ok(spSrc.includes("const bad = spousePhoneError(data); if (bad) { toast(bad, 'err'); return; }"), 'the Spouse tab stops before saving a phone that is not 10 digits');
 console.log(fail ? `FAIL ${fail}` : 'all ten-digit phone checks passed');

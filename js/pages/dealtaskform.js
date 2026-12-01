@@ -1,12 +1,12 @@
 // One intake task (form). Save partial work, validate, mark complete. ID-type fields upload a file into the order's "IDs & personal" folder.
 import { html, raw, $, $$, toast, fmtDate, fmtDateTime, pill } from '../ui.js?v=202611161500';
 import { downloadNamed } from '../data/file-open.js?v=202611091030';
-import { fieldActive, fieldsForRole, fieldsForFile, totalCommissionAmount, formatCommissionMoney, moneyAmountOrZero, CITIZENSHIP_OPTS } from '../data/templates.js?v=202611315200';
+import { fieldActive, fieldsForRole, fieldsForFile, totalCommissionAmount, formatCommissionMoney, moneyAmountOrZero, CITIZENSHIP_OPTS } from '../data/templates.js?v=202611315400';
 import { ssnStaff } from '../data/buyer-ssn.js?v=202611120200';
-import { spouseSectionHtml, spousePayload, spousePhoneError, loadSpouseRows, applySpouse, bindSsnDash, showSsnMask } from './spouse.js?v=202611315200';
+import { spouseSectionHtml, spouseSectionHidden, spousePayload, spousePhoneError, loadSpouseRows, applySpouse, bindSsnDash, showSsnMask } from './spouse.js?v=202611315400';
 import { MAX_UPLOAD_BYTES, ALLOWED_UPLOAD_EXT, phoneOk, PHONE_MSG, isRefi } from '../data/constants.js?v=202611302300';
 import { formatUploadMax, assertUploadSize } from '../data/upload-limit.js?v=202611312900';
-import { CLS, LABEL } from './dealtasks.js?v=202611315200';
+import { CLS, LABEL } from './dealtasks.js?v=202611315400';
 import { bindAddressFill } from '../data/address-fill.js?v=202611247700';
 import { AGENT_ROLE_SIDE } from '../data/agent-fees.js?v=202611246500';
 import { nameTasks, taskRoleLabel } from '../data/task-party-names.js?v=202611300600';
@@ -66,7 +66,8 @@ export function intakeFormHtml(t, { page = false, state = '', doneReadOnly = fal
   const completeBtn = t.canComplete === false ? '' : html`<button class="m-btn" type="submit" data-mode="complete">${t.status === 'done' ? 'Save and keep complete' : 'Mark complete'}</button>`;
   const askSsn = t.templateCode === 'personal_info' && (t.assignedRole === 'Client-Buyer' || t.assignedRole === 'Client-Seller') && !t.formHidden;
   const ssn = askSsn ? buyerSsnHtml(t.ssnShown || '', !!t.ssnStaff) : '';
-  const spouse = askSsn ? spouseSectionHtml(t.spouseRow, !!t.spouseStaff) : '';
+  // Buyer and seller share this form. Single hides Spouse information for both (MF-098).
+  const spouse = askSsn ? spouseSectionHtml(t.spouseRow, !!t.spouseStaff, { hidden: spouseSectionHidden(v.marital_status) }) : '';
   return html`<form ${page ? raw('id="tform"') : ''} class="form-grid" data-intake-form="${t.id}" novalidate>${!(fields || []).length ? html`<p class="notice warn span2" data-task-no-fields>This task has no form fields yet (template ${tplLabel}). Tell CLA Title — nothing was marked complete.</p>` : ''}${fields.map(input)}
     ${ssn}${spouse}
     <div class="span2"><button class="ghost" type="submit" data-mode="save">Save progress</button> ${completeBtn}</div>
@@ -101,7 +102,7 @@ export function intakeCompletes(t, data, mode) {
 export function mountIntakeForm(root, { api, t, afterSave }) {
   const form = $('form[data-intake-form]', root); if (!form || form.dataset.bound === '1') return;
   form.dataset.bound = '1';
-  const sync = () => { const cur = {}; new FormData(form).forEach((val, k) => { cur[k] = val; }); t.fields.filter((f) => f.type === 'checkbox').forEach((f) => { if (cur[f.k]) cur[f.k] = true; });   /* a ticked box counts as true ("+ Add entity") */ t.fields.forEach((f) => { const el = $(`.fld[data-k="${f.k}"]`, form); if (el) el.hidden = !fieldActive(f, cur); }); };
+  const sync = () => { const cur = {}; new FormData(form).forEach((val, k) => { cur[k] = val; }); t.fields.filter((f) => f.type === 'checkbox').forEach((f) => { if (cur[f.k]) cur[f.k] = true; });   /* a ticked box counts as true ("+ Add entity") */ t.fields.forEach((f) => { const el = $(`.fld[data-k="${f.k}"]`, form); if (el) el.hidden = !fieldActive(f, cur); }); const spouseBox = $('[data-spouse-section]', form); if (spouseBox) { const statusEl = form.querySelector('[name="marital_status"]'); spouseBox.hidden = spouseSectionHidden(statusEl ? statusEl.value : cur.marital_status); } };
   const writeMortgages = () => { const box = $('[data-mortgages]', form); if (!box) return; const hidden = $('input[type="hidden"]', box);
     const rows = $$('[data-mortgage-row]', box).map((row) => ({ lender: $('[data-mlender]', row).value, phone: $('[data-mphone]', row).value, loan_number: $('[data-mloan]', row).value, loan_type: $('[data-mtype]', row).value }));
     hidden.value = JSON.stringify(rows); };
@@ -151,10 +152,14 @@ export function mountIntakeForm(root, { api, t, afterSave }) {
       if (mortBox && JSON.parse(mortBox.value || '[]').some((m) => String(m.phone || '').trim() && !phoneOk(m.phone))) throw new Error(`Mortgage phone ${PHONE_MSG}.`);
       const data = {}; new FormData(form).forEach((val, k) => { if (typeof val === 'string' && !k.startsWith('spouse')) data[k] = val; });
       const spouseBox = $('[data-spouse-section]', form);
-      if (spouseBox) { const bad = spousePhoneError(spousePayload(form)); if (bad) throw new Error(bad); }
-      if (spouseBox && api.saveSpouse) await api.saveSpouse(t.dealId, spouseBox.dataset.spouse, spousePayload(form));
+      const maritalEl = form.querySelector('[name="marital_status"]');
+      // Hidden while Single: do not check or rewrite spouse answers. The saved record stays as it is.
+      const spouseOpen = !!(spouseBox && !spouseSectionHidden(maritalEl ? maritalEl.value : data.marital_status));
+      if (spouseBox) spouseBox.hidden = !spouseOpen;
+      if (spouseOpen) { const bad = spousePhoneError(spousePayload(form)); if (bad) throw new Error(bad); }
+      if (spouseOpen && api.saveSpouse) await api.saveSpouse(t.dealId, spouseBox.dataset.spouse, spousePayload(form));
       const spouseSsn = $('[data-spouse-ssn-input]', form);
-      if (spouseSsn && spouseSsn.value && spouseBox && spouseBox.dataset.spouseTask) {
+      if (spouseOpen && spouseSsn && spouseSsn.value && spouseBox && spouseBox.dataset.spouseTask) {
         await api.savePartySsn(spouseBox.dataset.spouseTask, 'spouse', spouseSsn.value);
         showSsnMask(spouseSsn);
       }
@@ -239,4 +244,4 @@ function signView({ api, deal, t, refresh, go }) {
 }
 
 // Francis, Nov 3: agent tasks (kind 'agent') have their own page
-async function ctx0(c) { const t = await c.api.getTask(c.params.sub).catch(() => null); if (!t || t.kind !== 'agent') return null; const m = await import('./dealagenttask.js?v=202611315200'); return m.render(c); }
+async function ctx0(c) { const t = await c.api.getTask(c.params.sub).catch(() => null); if (!t || t.kind !== 'agent') return null; const m = await import('./dealagenttask.js?v=202611315400'); return m.render(c); }
