@@ -19,10 +19,10 @@ import { canManageClosingLocations } from '../data/closing-location.js?v=2026112
 import { settlementSectionHtml, mountSettlement } from './settlement-section.js?v=202611247700';
 import { sampleFacts, SAMPLE } from './theme-cards.js?v=202611247700';
 import { themeOn } from '../theme.js?v=202611070139';
-import { renderClientOverview, clientSide, isPureClient, clientTabChrome } from './client-overview.js?v=202611314600';
-import { renderTcOverview, tcTabChrome } from './tc-overview.js?v=202611313800';
+import { renderClientOverview, clientSide, isPureClient, clientTabChrome } from './client-overview.js?v=202611314650';
+import { renderTcOverview, tcTabChrome } from './tc-overview.js?v=202611314650';
 import { gatherReads } from '../data/read-batch.js?v=202611111200';
-import { prefetchDealTab } from './deal-tab.js?v=202611314700';
+import { prefetchDealTab } from './deal-tab.js?v=202611314750';
 import { placeText } from '../data/cla-offices.js?v=202611247700';
 import { CLA_REPRESENTATION, claRepresentationWritesEnabled } from '../data/cla-representation.js?v=202611090950';
 import { lenderRoleLabel } from '../data/lender-file.js?v=202611247700';
@@ -32,6 +32,7 @@ import { myTasksHref } from '../data/task-board.js?v=202611314500';
 import { earnestView } from '../data/earnest-commission.js?v=202611246500';
 import { emdHolderSelect, wireEmdHolderFields, applyNoEmdToForm, emdDueDisplay, emdHolderDisplay } from '../data/emd-holder.js?v=202611312000';
 import { AGENT_TC_PICK, BUYER_AGENT_TC, LISTING_AGENT_TC, agentTcLabel, coordinatorContactType, fileAgents, isAgentTcPick, isAgentTcRole, isAlreadyTcMessage, linkedAgentIdsFor, selfTcOnOrderProblem, sideAgentName, tcAgentChoices, tcRolesFromLinks, tcRolesToSave, tcSideProblem } from '../data/agent-tc.js?v=202611301500';
+import { assignedPartyRole, retargetOverviewParty, staffCoordinatorTitle } from '../data/party-role.js?v=202611314650';
 import { parcelFieldsHtml, mountParcelFields, parcelsFromForm } from './parcel-fields.js?v=202611247700';
 import { bindAddressFill } from '../data/address-fill.js?v=202611247700';
 import { countyFieldHtml, mountCountySelect } from './county-field.js?v=202611247900';
@@ -584,10 +585,11 @@ export function staffTrackerLabel(i) {
 const isLoanOfficerRow = (p) => !!(p && (p.lenderRole === 'loan_officer' || (!p.lenderRole && /(?:^|· |\| )Loan Officer$/.test(String(p.company || '')))));
 export function staffRoleTitle(p) {
   if (!p) return '';
-  if (p.label === 'Buyer Agent') return 'Selling Agent';
-  if (p.fileRole === BUYER_AGENT_TC) return 'Selling Agent TC';
-  if (p.fileRole === LISTING_AGENT_TC) return 'Listing Agent TC';
-  if (p.label === 'Abstractor') return 'Title Abstractor';
+  const role = assignedPartyRole(p);
+  const coordinator = staffCoordinatorTitle(role);
+  if (coordinator) return coordinator;
+  if (role === 'Buyer Agent' || p.label === 'Buyer Agent') return 'Selling Agent';
+  if (p.label === 'Abstractor' || role === 'Abstractor') return 'Title Abstractor';
   if (isLoanOfficerRow(p)) return 'Loan Officer';
   return p.label || '';
 }
@@ -638,7 +640,8 @@ const OVERVIEW_ROLES = ['Client-Buyer', 'Client-Seller', 'Buyer Agent', 'Listing
 // with their details; otherwise the row still shows (Underwriter = the state's underwriter from Underwriter Splits, Abstractor = not assigned yet).
 export const STAFF_EXTRA_ROLES = ['Abstractor', 'Underwriter'];
 export function partyRows(d, ov, staffView, splits = []) {
-  const rows = ov ? ov.parties.map((p) => ({ ...p })) : [];
+  const people = (d && d.participants) || [];
+  const rows = ov ? ov.parties.map((p) => retargetOverviewParty({ ...p }, people)) : [];
   if (staffView) d.participants.filter((p) => !p.removed && p.contact && !OVERVIEW_ROLES.includes(p.role))
     .forEach((p) => { const roleBit = lenderRoleLabel(p.contact.lenderRole); const name = partyDisplayName(p); const company = [p.contact.company && p.contact.company !== name ? p.contact.company : '', roleBit].filter(Boolean).join(' · '); const agentTc = isAgentTcRole(p.role); const agentName = agentTc ? sideAgentName(d.participants, p.role) : ''; const contactId = p.contact.contactHidden ? '' : (p.contactId || ''); if (p.role === 'Lender' && rows.some((r) => r.label === 'Lender' && r.contactId && r.contactId === contactId)) return; rows.push({ label: agentTc ? agentTcLabel(p.role) : p.role, fileRole: p.role, lenderRole: p.contact.lenderRole || '', agentNote: agentName, addRole: agentTc ? AGENT_TC_PICK : p.role, replaceId: agentTc ? p.id : '', agentTc, name, company, email: p.contact.email || '', phone: p.contact.phone || '', contactId, contactHidden: !!p.contact.contactHidden, entity: p.entity || null, profileId: p.contact.profileId || null, canMessage: false }); });
   if (staffView && !isRefi(d) && !rows.some((r) => r.agentTc)) rows.push({ label: agentTcLabel(AGENT_TC_PICK), addRole: AGENT_TC_PICK, agentTc: true, name: 'Not specified', company: '', email: '', phone: '', placeholder: true });

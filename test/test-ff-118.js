@@ -3,7 +3,9 @@
  * Edit contact can change the same person from the agent into that side's coordinator.
  * Their own current row is not counted as a different person. A different contact who is
  * already the agent, including the same email, is still refused.
- * Fake data only. Run: node test/test-ff-118.js */
+ * Fake data only. Run: node test/test-ff-118.js
+ * Rule 5: Parties titles expect Listing Agent Transaction Coordinator because FF-119
+ * confirmed those words. The people and the stored roles in this test are unchanged. */
 import { readFileSync } from 'node:fs';
 import { parseHTML } from '/tmp/domtest/node_modules/linkedom/worker.js';
 
@@ -174,9 +176,9 @@ const staffDeal = await api.getDeal(deal.id);
 const ov = buildOrderOverview({ deal: staffDeal, me: user, tasks: [], documents: [], threads: [], activity: [] });
 const rows = partyRows(staffDeal, ov, true);
 const listingRows = rows.filter((r) => staffRoleTitle(r) === 'Listing Agent');
-const tcRows = rows.filter((r) => staffRoleTitle(r) === 'Listing Agent TC');
+const tcRows = rows.filter((r) => staffRoleTitle(r) === 'Listing Agent Transaction Coordinator');
 ok(listingRows.some((r) => r.name === 'Not specified' && !r.contactId) && !listingRows.some((r) => r.contactId === 'c-lagent'), 'Parties shows the listing agent spot empty');
-ok(tcRows.some((r) => r.contactId === 'c-lagent' && /Larry/.test(r.name)), 'Parties shows Larry as the Listing Agent TC');
+ok(tcRows.some((r) => r.contactId === 'c-lagent' && /Larry/.test(r.name)), 'Parties shows Larry as the Listing Agent Transaction Coordinator');
 
 await api.signInDev('u-lagent');
 const asLarry = await api.getDeal(deal.id);
@@ -192,7 +194,7 @@ ok((await api.listAgentTcs(riley.id)).some((r) => r.contactId === 'c-lagent'), '
 const afterAgent = await api.getDeal(deal.id);
 const ov2 = buildOrderOverview({ deal: afterAgent, me: user, tasks: [], documents: [], threads: [], activity: [] });
 const rows2 = partyRows(afterAgent, ov2, true);
-ok(rows2.some((r) => staffRoleTitle(r) === 'Listing Agent' && r.contactId === riley.id) && rows2.some((r) => staffRoleTitle(r) === 'Listing Agent TC' && r.contactId === 'c-lagent'), 'Parties shows the real listing agent and Larry as that side\'s coordinator');
+ok(rows2.some((r) => staffRoleTitle(r) === 'Listing Agent' && r.contactId === riley.id) && rows2.some((r) => staffRoleTitle(r) === 'Listing Agent Transaction Coordinator' && r.contactId === 'c-lagent'), 'Parties shows the real listing agent and Larry as that side\'s coordinator');
 await api.signInDev('u-lagent');
 const asTc = await api.getDeal(deal.id);
 ok(asTc.myRoleLabel === 'Transaction Coordinator' && (asTc.myRoles || []).includes('Listing Agent'), 'once the real agent is on the file, Larry opens it as that agent\'s transaction coordinator');
