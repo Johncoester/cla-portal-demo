@@ -37,6 +37,32 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## File Overview contact also shows on Contacts (MF-099)
+
+**How it should work.** A person added on File Overview shows on Contacts. A buyer, seller, agent, lender, or transaction coordinator added from Parties is one contact, and the same email is not saved twice. Staff also see the Processor, the Preprocessor, and a salesperson on Contacts when File Overview already shows them. Buyers, sellers, and agents do not see people they should not see. Staff Parties still says Selling Agent Transaction Coordinator or Listing Agent Transaction Coordinator. Contacts still says Transaction coordinator.
+
+**Status: In progress.** Matt Landsberg, Portal Feedback Dec 1 2026, 11:26 AM ET (Gmail 1a2326dd12b46efb), confirmed Dec 1 2026, 3:16 PM ET (Gmail 1a23340d083262bb). Tracker row MF-099 (Requests row 532). He thinks the person was a party to the transaction. No file number. Not Live until it is on TEST. No database file.
+
+**What's built**
+
+- Contacts lists a buyer, seller, buyer's agent, listing agent, lender, or transaction coordinator added from File Overview, without a second contact for the same email.
+- Staff Contacts also lists the Processor, the Preprocessor, and a salesperson who already show on File Overview when the file has no person row for them. Remove from order uses the same save as File Overview. The page does not make another lookup.
+- Spec: [docs/specs/mf-099-file-overview-contacts.md](docs/specs/mf-099-file-overview-contacts.md).
+
+**What's still missing**
+
+- A closer typed in Edit order details is not a Contacts row. A lender company typed only in Edit order details, when Add lender was not used, stays on the Loan box and is not a separate Contacts row.
+
+**Links**
+
+- Spec: [docs/specs/mf-099-file-overview-contacts.md](docs/specs/mf-099-file-overview-contacts.md)
+
+**Decisions**
+
+- Dec 1 2026: do not add a database row for the Processor, Preprocessor, or salesperson. Contacts reads the file it already loaded, so buyers, sellers, and agents do not see a new person. No extra page lookup.
+
+---
+
 ## Parties role matches Contacts (FF-119)
 
 **How it should work.** The role on File Overview > Parties is the same role Contacts assigned. A transaction coordinator is not shown as the selling agent or the listing agent. Staff see Selling Agent Transaction Coordinator or Listing Agent Transaction Coordinator. Buyers, sellers, and agents see Transaction coordinator. The realtor who is the agent stays the agent. If that coordinator contact is the only agent on the side, the agent row stays.
