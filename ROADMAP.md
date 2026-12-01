@@ -4467,3 +4467,29 @@ Matt Landsberg, Portal Feedback Nov 25 2026. Tracker item MF-068.
 
 - Matt, Nov 27 2026 5:01 PM ET: confirmed in the read-back.
 
+## Tighter space on task forms (MF-093)
+
+**How it should work.** On every seller, buyer, and agent task form, the vertical space between fields is tighter. Labels, fields, and what happens when you save stay the same. File Overview, Contacts, Place Order, CRM, and other pages keep their current spacing. A staff person opening the same form sees the same tighter spacing.
+
+**Status: In progress.** Tracker item MF-093 (Requests row 526). Matt Landsberg, Portal Feedback Dec 1, Gmail 1a2326dd12b46efb, Dec 1, 2026, 11:26 AM ET. Seller User item 2: "Tighten up the vertical space between all the fields." He confirmed on Dec 1, 2026, 3:16 PM ET, Gmail 1a23340d083262bb, answer B: "every task form - do the same for the buyer and agent sides." No database file. TEST only. Not Live until this is merged and Matt checks it on TEST.
+
+**What's built**
+
+- Seller, buyer, and agent task forms use the existing 8px spacing token between fields. Other forms still use 16px.
+- The same forms on a phone still stack in one column, with the same field size.
+- Staff Expand all and the task page use that same form, so they match.
+
+**What's still missing**
+
+- Not checked on TEST yet. Do not mark Live before that.
+
+**Links**
+
+- Spec: [docs/specs/mf-093-task-form-spacing.md](docs/specs/mf-093-task-form-spacing.md)
+- Branch: `cursor/mf-093-task-form-spacing-2d26`
+
+**Decisions**
+
+- Matt, Dec 1 2026, 3:16 PM ET: every task form, including the buyer and agent sides.
+- The gap between fields goes from 16px to 8px. The gap beside fields stays 20px. Labels and inputs are not restyled.
+
