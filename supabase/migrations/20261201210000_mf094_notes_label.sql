@@ -1,13 +1,15 @@
 -- MF-094 (Matt Landsberg, Portal Feedback Dec 1 2026, Gmail 1a2326dd12b46efb;
 -- confirmed Dec 1 2026, 3:16 PM ET, Gmail 1a23340d083262bb, answer C: everywhere else also).
 -- Tracker row MF-094 (Requests row 527).
--- The optional notes question on stored task templates changes from
--- "Anything else we should know?" to "Additional instructions or notes".
+-- The optional notes question on Personal information and How you want your proceeds
+-- changes from "Anything else we should know?" to "Additional instructions or notes".
 -- Same field key (notes), same type, still not required. Saved answers stay on notes.
 -- Copies are not moved. Who can read or write is unchanged. No new function, grant, or policy.
--- This is not 20261131460000_mf094_added_to_order_email.sql (a different, already merged change).
+-- Stamp 20261201210000 is after the files already applied on TEST (20261201015226)
+-- and is not 20261131490000 (used by the HOA notes change) or
+-- 20261131460000_mf094_added_to_order_email.sql (a different, already merged change).
 -- Not applied by this pull request. TEST only. Never production.
--- Rollback: supabase/rollbacks/20261131490000_mf094_notes_label.sql
+-- Rollback: supabase/rollbacks/20261201210000_mf094_notes_label.sql
 begin;
 set local lock_timeout = '3s';
 set local search_path = pg_catalog, public;
@@ -16,7 +18,7 @@ update public.task_templates t
 set fields = (
   select jsonb_agg(
     case
-      when elem->>'label' = 'Anything else we should know?'
+      when elem->>'k' = 'notes' and elem->>'label' = 'Anything else we should know?'
         then elem || jsonb_build_object('label', 'Additional instructions or notes')
       else elem
     end
@@ -24,10 +26,11 @@ set fields = (
   )
   from jsonb_array_elements(t.fields) with ordinality as x(elem, ord)
 )
-where jsonb_typeof(t.fields) = 'array'
+where t.code in ('personal_info', 'seller_proceeds')
+  and jsonb_typeof(t.fields) = 'array'
   and exists (
     select 1 from jsonb_array_elements(t.fields) f
-    where f->>'label' = 'Anything else we should know?'
+    where f->>'k' = 'notes' and f->>'label' = 'Anything else we should know?'
   );
 
 do $readback$
