@@ -37,6 +37,33 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## File Overview contact also shows on Contacts (MF-099)
+
+**How it should work.** A person added on File Overview shows on Contacts. A buyer, seller, agent, lender, or transaction coordinator added from Parties is one contact, and the same email is not saved twice. Staff also see the Processor, the Preprocessor, and a salesperson on Contacts when File Overview already shows them. Buyers, sellers, and agents do not see people they should not see. Staff Parties still says Selling Agent Transaction Coordinator or Listing Agent Transaction Coordinator. Contacts still says Transaction coordinator.
+
+**Status: In progress.** Matt Landsberg, Portal Feedback Dec 1 2026, 11:26 AM ET (Gmail 1a2326dd12b46efb), confirmed Dec 1 2026, 3:16 PM ET (Gmail 1a23340d083262bb). Tracker row MF-099 (Requests row 532). He thinks the person was a party to the transaction. No file number. Not Live until it is on TEST. No database file. Pull request: [PR 497](https://github.com/Johncoester/cla-portal-demo/pull/497).
+
+**What's built**
+
+- Contacts lists a buyer, seller, buyer's agent, listing agent, lender, or transaction coordinator added from File Overview, without a second contact for the same email.
+- Staff Contacts also lists the Processor, the Preprocessor, and a salesperson who already show on File Overview when the file has no person row for them. Remove from order uses the same save as File Overview. The page does not make another lookup.
+- Spec: [docs/specs/mf-099-file-overview-contacts.md](docs/specs/mf-099-file-overview-contacts.md).
+
+**What's still missing**
+
+- A closer typed in Edit order details is not a Contacts row. A lender company typed only in Edit order details, when Add lender was not used, stays on the Loan box and is not a separate Contacts row.
+
+**Links**
+
+- Pull request: [PR 497](https://github.com/Johncoester/cla-portal-demo/pull/497)
+- Spec: [docs/specs/mf-099-file-overview-contacts.md](docs/specs/mf-099-file-overview-contacts.md)
+
+**Decisions**
+
+- Dec 1 2026: do not add a database row for the Processor, Preprocessor, or salesperson. Contacts reads the file it already loaded, so buyers, sellers, and agents do not see a new person. No extra page lookup.
+
+---
+
 ## Parties role matches Contacts (FF-119)
 
 **How it should work.** The role on File Overview > Parties is the same role Contacts assigned. A transaction coordinator is not shown as the selling agent or the listing agent. Staff see Selling Agent Transaction Coordinator or Listing Agent Transaction Coordinator. Buyers, sellers, and agents see Transaction coordinator. The realtor who is the agent stays the agent. If that coordinator contact is the only agent on the side, the agent row stays.
@@ -4467,6 +4494,63 @@ Matt Landsberg, Portal Feedback Nov 25 2026. Tracker item MF-068.
 
 - Matt, Nov 27 2026 5:01 PM ET: confirmed in the read-back.
 
+## Hide Spouse information when Single (MF-098)
+
+**How it should work.** On Seller Personal information, if Marital status is Single, the Spouse information section is not shown. If the person picks Married, Divorced, Widowed, or clears the choice, Spouse information comes back. A spouse already saved is kept.
+
+**Status: Building.** Tracker row MF-098 (Requests row 531). Matt Landsberg, Portal Feedback Dec 1 2026, 11:26 AM ET, Gmail 1a2326dd12b46efb, Seller User item 7. Confirmed Dec 1, 3:16 PM ET, Gmail 1a23340d083262bb. No database file. Not Live until this is merged and Matt checks it on TEST.
+
+**What's built**
+
+- Personal information hides Spouse information while Marital status is Single, and shows it again for any other choice.
+- Buyer Personal information uses the same form, so Single hides Spouse information there too. The rule is the same one section, not a second feature.
+- Saving while the section is hidden does not require spouse answers and does not erase a spouse already saved.
+
+**What's still missing**
+
+- Not checked on TEST yet. Do not mark Live before that.
+- The notes label and the notes field from the same Dec 1 list are not in this item.
+- Contacts still shows a spouse that was already saved. That record is kept on purpose.
+
+**Links**
+
+- Spec: [docs/specs/mf-098-spouse-single.md](docs/specs/mf-098-spouse-single.md)
+
+**Decisions**
+
+- Matt did not say to keep the section hidden after the person changes away from Single, so it comes back.
+- Do not delete saved spouse answers just because the section is hidden. The save skips the spouse write while Single, the same way a hidden follow-up question is not required, without clearing the separate spouse record.
+- Related MF-042 is not a duplicate and is not part of this change.
+- The shell cache stamp is 202611315200 so the Personal information form is not served from the previous copy. The stylesheet stays at 202611315100.
+
+## Miscellaneous/Other stays selected on a phone (MF-091)
+
+**How it should work.** A buyer on a phone who picks Miscellaneous/Other and a file can upload it. The choice stays showing. If they leave the type on Choose…, the page says so and keeps the file. Sellers and agents use the same upload. Staff can still leave the type blank.
+
+**Status: Building.** Tracker item MF-091 (Requests row 524). Matt Landsberg, Portal Feedback Dec 1, Gmail 1a2326dd12b46efb, Dec 1 2026 11:26 AM ET. He confirmed the read-back on Dec 1 2026 at 3:16 PM ET (Gmail 1a23340d083262bb) and did not correct this item. On a phone, Miscellaneous/Other was not still showing, the file never got submitted, and it was basically deleted. No file number. No database file. TEST only. Not Live until this is merged and Matt checks it on TEST.
+
+**What's built**
+
+- The document type menu is next to its label, not inside it, so a phone does not drop Miscellaneous/Other.
+- On a phone the upload fields are 16px so the phone does not zoom and dismiss the menu.
+- Clearing the file box puts the chosen type back if the phone blanked it.
+- Miscellaneous/Other, Misc, and the same words typed in the free-text box are saved as Other. A different free-text label is still saved as typed (MF-005). Naming a file on upload is unchanged (MF-089).
+- A buyer, seller, or agent who leaves the type on Choose… is asked to choose one. The file stays in the list.
+- Staff can still upload with no type.
+
+**What's still missing**
+
+- Not checked on a real phone or on TEST yet. Do not mark Live before Matt checks it.
+
+**Links**
+
+- Spec: [docs/specs/mf-091-phone-misc-upload.md](docs/specs/mf-091-phone-misc-upload.md)
+
+**Decisions**
+
+- Matt, Dec 1 2026 3:16 PM ET: this was on a phone. Miscellaneous/Other was not showing, the file never got submitted, and it was basically deleted.
+- No database file. The existing list check is unchanged.
+
 ## Tighter space on task forms (MF-093)
 
 **How it should work.** On every seller, buyer, and agent task form, the vertical space between fields is tighter. Labels, fields, and what happens when you save stay the same. File Overview, Contacts, Place Order, CRM, and other pages keep their current spacing. A staff person opening the same form sees the same tighter spacing.
@@ -4492,4 +4576,3 @@ Matt Landsberg, Portal Feedback Nov 25 2026. Tracker item MF-068.
 
 - Matt, Dec 1 2026, 3:16 PM ET: every task form, including the buyer and agent sides.
 - The gap between fields goes from 16px to 8px. The gap beside fields stays 20px. Labels and inputs are not restyled.
-
