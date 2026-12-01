@@ -7,6 +7,11 @@
 import { isRealDate, phoneOk, fmtPhone, PHONE_MSG, routingOk, accountOk } from './constants.js?v=202611302300';
 const yn = ['Yes', 'No'];
 const F = (k, label, type, req = false, extra = {}) => ({ k, label, type, req, ...extra });
+/* MF-094 (Matt Landsberg, Portal Feedback Dec 1 2026, confirmed the same day): the optional notes
+ * line on Personal information and How you want your proceeds. Same field key (notes), not required.
+ * Every version that asked this question uses the new wording, because a saved copy still reads the
+ * label from the version it points at. */
+export const ADDITIONAL_NOTES_LABEL = 'Additional instructions or notes';
 const none = (label) => F('none', label, 'checkbox');
 const PERSONAL_V1 = [F('full_name', 'Full legal name', 'text', true), F('email', 'Email', 'email', true), F('cell_phone', 'Cell phone', 'phone', true),
   F('current_address', 'Current address', 'text', true), F('marital_status', 'Marital status', 'select', true, { opts: ['Single', 'Married', 'Divorced', 'Widowed'] }),
@@ -36,7 +41,7 @@ export const ENTITY_FIELDS = [F('is_entity', 'Add entity (I am buying / selling 
   F('entity_docs_note', 'Entity documents we need', 'info', false, { when: ENT, text: 'Please attach the Operating Agreement and any amendments, a Certificate of Good Standing, and the Articles of Organization. If you do not have one yet, save your progress and add it later, or upload it on the Documents tab.' }),
   ...ENTITY_DOCS.map(([k, label, docType]) => F(k, label, 'doc', false, { when: ENT, docType }))];
 const PERSONAL_V3 = [...PERSONAL_V1, F('settlement_type', 'In-person or online settlement?', 'select', true, { opts: ['In person', 'Online'], roles: ['Client-Seller'] }),
-  ...POA_FIELDS, ...ENTITY_FIELDS, F('notes', 'Anything else we should know?', 'textarea')];
+  ...POA_FIELDS, ...ENTITY_FIELDS, F('notes', ADDITIONAL_NOTES_LABEL, 'textarea')];
 // ---- Matt, Nov 3 (b) (migration 31, storage v23): "Entity Representative" when a buyer / seller is an entity: the person CLA deals with for the entity
 // (name, title or role, phone, email). Optional: often the same person as the authorized signer. Asked inside "+ Add entity", before the documents.
 // Place Order can record it too (per buyer / seller row); it is then pre-filled on that person's Personal information copy.
@@ -45,7 +50,7 @@ export const ENTITY_REP_FIELDS = [F('entity_rep_name', 'Entity Representative (f
   F('entity_rep_email', "Representative's email", 'email', false, { when: ENT })];
 const ENTITY_FIELDS_V4 = (() => { const i = ENTITY_FIELDS.findIndex((f) => f.k === 'entity_docs_note'); return [...ENTITY_FIELDS.slice(0, i), ...ENTITY_REP_FIELDS, ...ENTITY_FIELDS.slice(i)]; })();
 const PERSONAL_V4 = [...PERSONAL_V1, F('settlement_type', 'In-person or online settlement?', 'select', true, { opts: ['In person', 'Online'], roles: ['Client-Seller'] }),
-  ...POA_FIELDS, ...ENTITY_FIELDS_V4, F('notes', 'Anything else we should know?', 'textarea')];
+  ...POA_FIELDS, ...ENTITY_FIELDS_V4, F('notes', ADDITIONAL_NOTES_LABEL, 'textarea')];
 // FF-020 (Francis): buyer Personal information. Current address and "Will you attend the closing?" are already on this form.
 // The survey question is always shown: the file has no "survey is optional" flag. Maryland first-time is states: ['MD'] only.
 // Not included, waiting on John: full SSN, confirmed spouse match.
@@ -178,7 +183,7 @@ const PROCEEDS_V1 = [F('method', 'How do you want to receive your proceeds?', 's
       F('settlement_ack', 'I understand the conditions for receiving a check at settlement', 'checkbox', true, { when: ['method', 'Check at settlement'] })];
 const PROCEEDS_V2 = [...PROCEEDS_V1, F('proceeds_wire_note', 'Wire transfers', 'info', false, { text: PROCEEDS_WIRE_NOTE }),
   F('proceeds_statement', 'Seller proceeds acknowledgment', 'info', false, { text: PROCEEDS_STATEMENT }),
-  F('proceeds_ack', 'I acknowledge and understand the above statement.', 'checkbox', true), F('notes', 'Anything else we should know?', 'textarea')];
+  F('proceeds_ack', 'I acknowledge and understand the above statement.', 'checkbox', true), F('notes', ADDITIONAL_NOTES_LABEL, 'textarea')];
 /* CONNECT-5: seller_proceeds v3 keeps the same fields and options; only the method label and the
  * acknowledgment text change. "Check at settlement" stays as a third option. */
 const PROCEEDS_V3 = PROCEEDS_V2.map((f) => {
@@ -229,7 +234,7 @@ export const TEMPLATE_DEFS = [
   { code: 'personal_info', version: 1, title: 'Personal information', roles: ['Client-Buyer', 'Client-Seller'], dueDays: 7, clientOnly: true, agentRoles: [], description: 'Contact details and closing preferences.', fields: PERSONAL_V1 },
   { code: 'personal_info', version: 2, title: 'Personal information', roles: ['Client-Buyer', 'Client-Seller'], dueDays: 7, clientOnly: true, agentRoles: [], description: 'Contact details and closing preferences (v2 adds settlement type and power of attorney).',
     fields: [...PERSONAL_V1, F('settlement_type', 'In-person or online settlement?', 'select', true, { opts: ['In person', 'Online'] }),
-      F('power_of_attorney', 'Will you use a power of attorney?', 'select', false, { opts: yn }), F('notes', 'Anything else we should know?', 'textarea')] },
+      F('power_of_attorney', 'Will you use a power of attorney?', 'select', false, { opts: yn }), F('notes', ADDITIONAL_NOTES_LABEL, 'textarea')] },
   { code: 'title_vesting', version: 1, title: 'Title vesting', roles: ['Client-Buyer'], dueDays: 10, agentRoles: [], description: 'How the buyer(s) will hold title.',
     fields: [F('vesting_names', 'Name(s) exactly as they should appear on the deed', 'textarea', true),
       F('vesting_type', 'Manner of holding title', 'select', true, { opts: ['Sole owner', 'Tenants by the entirety', 'Joint tenants', 'Tenants in common', 'Entity (LLC/trust)'] }),
@@ -298,7 +303,7 @@ export const TEMPLATE_DEFS = [
       F('zip', 'ZIP', 'zip', true), F('effective', 'Mail should go there from (date)', 'date'), F('phone_after', 'Best phone after closing', 'phone')] },
   { code: 'seller_proceeds', version: 1, title: 'How you want your proceeds', roles: ['Client-Seller'], dueDays: 10, clientOnly: true, agentRoles: [], migration: 14,
     description: 'How you want to receive the money from your sale. Bank details are seen only by you and the CLA processor (others see the last 4 digits).',
-    fields: [...PROCEEDS_V1, F('notes', 'Anything else we should know?', 'textarea')] },
+    fields: [...PROCEEDS_V1, F('notes', ADDITIONAL_NOTES_LABEL, 'textarea')] },
   { code: 'seller_proceeds', version: 2, title: 'How you want your proceeds', roles: ['Client-Seller'], dueDays: 10, clientOnly: true, agentRoles: [], migration: 122,
     description: 'How you want to receive the money from your sale, and the seller proceeds acknowledgment. Bank details are seen only by you and the CLA processor (others see the last 4 digits).',
     fields: PROCEEDS_V2 },
