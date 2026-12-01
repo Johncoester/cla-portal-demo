@@ -62,8 +62,8 @@ ok(!page.includes("$('[data-import-file]', root).addEventListener('change', guar
 ok(page.includes('data-import-file-help') && page.includes('data-import-file-err') && page.includes('class="err-text"') && page.includes('role="alert"'), 'the upload card has a helper and a red alert');
 ok(read('css/portal.css').includes('.err-text { color: var(--bad);'), 'the alert uses the existing red text');
 ok(read('js/app.js').includes("pages/crm-janine.js?v=202611312900") && read('js/pages/crm.js').includes("crm-janine.js?v=202611312900") && read('js/pages/crm-forms.js').includes("crm-janine.js?v=202611312900") && read('js/pages/crm-home.js').includes("crm-janine.js?v=202611312900"), 'the import page loads at 202611247100 with the contact type list');
-ok(read('index.html').includes('js/app.js?v=202611314900') && read('js/app.js').includes("pages/crm.js?v=202611312900") && read('js/pages/crm.js').includes("crm-forms.js?v=202611312900") && read('js/pages/crm.js').includes("crm-home.js?v=202611312900") && read('js/pages/crm-home.js').includes("crm-forms.js?v=202611312900"), 'the note edit pages load with the tab row at 202611289980 and the shell is 202611290610');
-ok(!read('js/data/adapter.js').includes('202611242030') && read('js/app.js').includes("adapter.js?v=202611314900") && read('js/data/adapter.js').includes("supabase-adapter.js?v=202611314900") && read('js/data/adapter.js').includes("mock-adapter.js?v=202611314900"), 'the shell loads the adapter that reads the tax rate sheet');
+ok(read('index.html').includes('js/app.js?v=202611315400') && read('js/app.js').includes("pages/crm.js?v=202611312900") && read('js/pages/crm.js').includes("crm-forms.js?v=202611312900") && read('js/pages/crm.js').includes("crm-home.js?v=202611312900") && read('js/pages/crm-home.js').includes("crm-forms.js?v=202611312900"), 'the note edit pages load with the tab row at 202611289980 and the shell is 202611290610');
+ok(!read('js/data/adapter.js').includes('202611242030') && read('js/app.js').includes("adapter.js?v=202611315400") && read('js/data/adapter.js').includes("supabase-adapter.js?v=202611315400") && read('js/data/adapter.js').includes("mock-adapter.js?v=202611315400"), 'the shell loads the adapter that reads the tax rate sheet');
 // FF-101a: allow unchanged — the CRM PR that introduced this check required a non-empty stamp-only
 // diff; after that merged, any later branch that does not retouch crm-import-file.js has an empty diff.
 // CONNECT-8 (row 5.2) changes the over-limit wording in crm-import-file.js to "File is too large (max 2 MB)".
@@ -72,7 +72,7 @@ ok(read('js/data/crm-import-file.js').includes('uploadTooLargeMessage'), 'the fi
 // index.html changes only the cache stamp. crm.js also carries the Calls list route (Feedback 32 item 3), so it is not stamp-only.
 for (const rel of ['index.html']) {
   const diff = execFileSync('git', ['diff', '-U0', 'origin/main', '--', rel], { cwd: root, encoding: 'utf8' }).split('\n').filter((l) => (l.startsWith('+') || l.startsWith('-')) && !l.startsWith('+++') && !l.startsWith('---'));
-  ok(diff.length === 0 || diff.every((l) => /\?v=202611\d+/.test(l)), rel + ' changes only cache stamps');
+  ok(diff.length === 0 || diff.every((l) => /\?v=2026(11|12)\d+/.test(l)), rel + ' changes only cache stamps');
 }
 
 const { window, document } = parseHTML('<!doctype html><html><body><div id="app"></div><div id="toasts"></div></body></html>');
