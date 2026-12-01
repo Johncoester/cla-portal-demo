@@ -262,7 +262,7 @@ export const TEMPLATE_DEFS = [
   { code: 'hoa_info', version: 2, title: 'Confirm HOA Information', roles: ['Client-Seller'], dueDays: 7, agentRoles: ['Listing Agent'], migration: 121,
     description: 'Review the HOA or condo details and confirm they are right.',
     fields: HOA_V2 },
-  // MF-097 (migration 129 = SQL 20261131490000): optional Additional instructions or notes. v2 questions stay.
+  // MF-097 (migration 129 = SQL 20261201210000): optional Additional instructions or notes. v2 questions stay.
   { code: 'hoa_info', version: 3, title: 'Confirm HOA Information', roles: ['Client-Seller'], dueDays: 7, agentRoles: ['Listing Agent'], migration: 129,
     description: 'Review the HOA or condo details and confirm they are right. Add any extra instructions if you have them.',
     fields: HOA_V3 },
@@ -594,7 +594,7 @@ export function applyConnect5Questions(d, { at = new Date().toISOString(), by = 
   const sp = publishConnect5(d, TEMPLATE_DEFS.find((t) => t.code === 'seller_proceeds' && t.version === 3), isProceedsV3, { at, by });
   return { added: [...pi.added, ...sp.added], moved: pi.moved + sp.moved };
 }
-/* MF-097 (migration 129, mirrored in SQL 20261131490000): hoa_info v3 adds an optional notes box.
+/* MF-097 (migration 129, mirrored in SQL 20261201210000): hoa_info v3 adds an optional notes box.
  * Same move rule as personal_info: only untouched to-do copies with no answers move. Idempotent.
  * Recognised by hoa_notes. v2 stays as it was, including copies that already have answers. */
 const isHoaInfoV3 = (t) => t.code === 'hoa_info' && (t.fields || []).some((f) => f.k === 'hoa_notes');

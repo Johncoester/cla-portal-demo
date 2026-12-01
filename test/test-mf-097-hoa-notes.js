@@ -115,11 +115,11 @@ ok(buyerAgentComm && (await api.getTask(buyerAgentComm.id)).fields.some((f) => f
 const css = readFileSync('css/portal.css', 'utf8');
 ok(/@media \(max-width: 860px\)[\s\S]*\.form-grid \{ grid-template-columns: 1fr; \}/.test(css), 'the task form stacks to one column on a phone, so the notes box uses the full width');
 
-const sql = readFileSync('supabase/migrations/20261131490000_mf097_hoa_notes.sql', 'utf8');
-const roll = readFileSync('supabase/rollbacks/20261131490000_mf097_hoa_notes.sql', 'utf8');
+const sql = readFileSync('supabase/migrations/20261201210000_mf097_hoa_notes.sql', 'utf8');
+const roll = readFileSync('supabase/rollbacks/20261201210000_mf097_hoa_notes.sql', 'utf8');
 ok(/Additional instructions or notes/.test(sql) && /hoa_info v2 is not the active version/.test(sql) && /task\.saved_at is null/.test(sql) && /forwarding_address/.test(sql), 'the database file publishes the notes field from v2 and moves only untouched copies');
 ok(!/\bgrant\s+(select|insert|update|execute)\b/i.test(sql) && !/create policy/i.test(sql) && !/security definer/i.test(sql) && !/create or replace function/i.test(sql), 'the database file does not change grants, RLS, or functions');
-ok(/version = 3/.test(roll) && /version = 2/.test(roll) && /Forwarding address is not touched/.test(roll), 'the rollback returns untouched copies to v2 and leaves Forwarding address alone');
+ok(/version = 3/.test(roll) && /version = 2/.test(roll) && /Forwarding address is not touched/.test(roll) && /lock_timeout = '3s'/.test(roll), 'the rollback returns untouched copies to v2, leaves Forwarding address alone, and does not wait forever for a lock');
 
 console.log(fail ? fail + ' failed' : 'mf-097 hoa notes passed');
 if (fail) process.exit(1);

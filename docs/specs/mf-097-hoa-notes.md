@@ -15,4 +15,4 @@ On the seller task Confirm HOA Information, an optional box labeled "Additional 
 
 ## Database
 
-`supabase/migrations/20261131490000_mf097_hoa_notes.sql` publishes hoa_info v3 from v2 by adding one optional textarea. Only untouched to-do copies with no answers move to v3. Rollback: `supabase/rollbacks/20261131490000_mf097_hoa_notes.sql`. No RLS, GRANT, or function change. Not applied on TEST by this change.
+`supabase/migrations/20261201210000_mf097_hoa_notes.sql` publishes hoa_info v3 from v2 by adding one optional textarea. Only untouched to-do copies with no answers move to v3. Rollback: `supabase/rollbacks/20261201210000_mf097_hoa_notes.sql`. No RLS, GRANT, or function change. Not applied on TEST by this change. Apply it after the Forwarding address notes file (MF-096), because that file's check looks at the live HOA form.

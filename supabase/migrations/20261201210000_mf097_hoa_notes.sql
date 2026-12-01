@@ -4,7 +4,7 @@
 -- hoa_info v3 = v2 plus that one textarea. Forwarding address (MF-096) is not changed.
 -- Same publish rule as 20261131080000: only untouched to-do copies with no answers move to v3.
 -- Copies with saved answers keep their version and answers. Does not change who can read or write, and adds no functions.
--- Rollback: supabase/rollbacks/20261131490000_mf097_hoa_notes.sql
+-- Rollback: supabase/rollbacks/20261201210000_mf097_hoa_notes.sql
 begin;
 set local lock_timeout = '3s';
 

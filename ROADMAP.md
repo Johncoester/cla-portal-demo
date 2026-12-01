@@ -4123,7 +4123,7 @@ Rollback: `supabase/rollbacks/20261131420000_mf079_email_message_reads.sql`.
 
 **How it should work.** On the seller task Confirm HOA Information, there is an optional box labeled "Additional instructions or notes". The seller can leave it blank. Saving and opening the task again keeps what they typed. Forwarding address does not get this box.
 
-**Status: Building.** Tracker row MF-097 (Requests row 530). Matt Landsberg, Portal Feedback Dec 1 2026, 11:26 AM ET (Gmail 1a2326dd12b46efb), Seller User item 6. Confirmed Dec 1 2026, 3:16 PM ET (Gmail 1a23340d083262bb). Database file `supabase/migrations/20261131490000_mf097_hoa_notes.sql`, not applied on TEST. Not Live until this is merged, that file is applied, and Matt checks it on TEST. This database file needs a rule 27 review before merge.
+**Status: Building.** Tracker row MF-097 (Requests row 530). Matt Landsberg, Portal Feedback Dec 1 2026, 11:26 AM ET (Gmail 1a2326dd12b46efb), Seller User item 6. Confirmed Dec 1 2026, 3:16 PM ET (Gmail 1a23340d083262bb). Database file `supabase/migrations/20261201210000_mf097_hoa_notes.sql`, not applied on TEST. Apply it after MF-096. Not Live until this is merged, that file is applied, and Matt checks it on TEST. This database file needs a rule 27 review before merge.
 
 **What's built**
 
@@ -4146,6 +4146,7 @@ Rollback: `supabase/rollbacks/20261131420000_mf079_email_message_reads.sql`.
 - Only untouched to-do copies with no answers move to v3. That is the same rule as the other task-template versions.
 - Ticking "No HOA or condo association" hides this box with the other HOA questions, the same way Notes hides on Home warranty.
 - Forwarding address is MF-096 and is not part of this change. MF-042 is related and is not a duplicate.
+- Apply this database file after MF-096. The stamp is 20261201210000, which is after the latest file already on TEST (20261201015226) and after MF-096's current file (20261201120000).
 
 ## Require ID front and back (MF-070)
 
