@@ -154,6 +154,10 @@ const HOA_V2 = [
   F('payment_schedule', 'Payment schedule', 'select', true, { opts: ['Monthly', 'Quarterly', 'Annually'] }),
   F('confirm_hoa', 'I have reviewed and confirm these HOA details.', 'checkbox', true),
 ];
+/* MF-097 (Matt, Dec 1 2026): optional notes on Confirm HOA Information only. Same textarea as other task notes.
+ * Ticking "No HOA or condo association" hides it with the other HOA questions (the existing none rule). */
+export const HOA_NOTES_LABEL = 'Additional instructions or notes';
+const HOA_V3 = [...HOA_V2, F('hoa_notes', HOA_NOTES_LABEL, 'textarea')];
 const MORTGAGE_V2 = [
   none('No mortgage on this property'),
   F('mortgages', 'Mortgages', 'mortgages', false),
@@ -258,6 +262,10 @@ export const TEMPLATE_DEFS = [
   { code: 'hoa_info', version: 2, title: 'Confirm HOA Information', roles: ['Client-Seller'], dueDays: 7, agentRoles: ['Listing Agent'], migration: 121,
     description: 'Review the HOA or condo details and confirm they are right.',
     fields: HOA_V2 },
+  // MF-097 (migration 129 = SQL 20261131490000): optional Additional instructions or notes. v2 questions stay.
+  { code: 'hoa_info', version: 3, title: 'Confirm HOA Information', roles: ['Client-Seller'], dueDays: 7, agentRoles: ['Listing Agent'], migration: 129,
+    description: 'Review the HOA or condo details and confirm they are right. Add any extra instructions if you have them.',
+    fields: HOA_V3 },
   { code: 'mortgage_info', version: 1, title: 'Outstanding mortgage', roles: ['Client-Seller'], dueDays: 7, agentRoles: ['Listing Agent'], description: 'Loans to be paid off at closing.',
     fields: [none('No mortgage on this property'), F('lender_name', 'Mortgage lender', 'text', true), F('lender_phone', 'Lender phone', 'phone', true),
       F('loan_last4', 'Last 4 digits of loan number', 'digits4', true), F('loan_type', 'Loan type', 'select', false, { opts: ['First mortgage', 'Second mortgage', 'HELOC'] })] },
@@ -585,6 +593,27 @@ export function applyConnect5Questions(d, { at = new Date().toISOString(), by = 
   const pi = publishConnect5(d, TEMPLATE_DEFS.find((t) => t.code === 'personal_info' && t.version === 10), isPersonalV10, { at, by });
   const sp = publishConnect5(d, TEMPLATE_DEFS.find((t) => t.code === 'seller_proceeds' && t.version === 3), isProceedsV3, { at, by });
   return { added: [...pi.added, ...sp.added], moved: pi.moved + sp.moved };
+}
+/* MF-097 (migration 129, mirrored in SQL 20261131490000): hoa_info v3 adds an optional notes box.
+ * Same move rule as personal_info: only untouched to-do copies with no answers move. Idempotent.
+ * Recognised by hoa_notes. v2 stays as it was, including copies that already have answers. */
+const isHoaInfoV3 = (t) => t.code === 'hoa_info' && (t.fields || []).some((f) => f.k === 'hoa_notes');
+export function applyHoaInfoV3(d, { at = new Date().toISOString(), by = null } = {}) {
+  const def = TEMPLATE_DEFS.find((t) => t.migration === 129); const added = []; let moved = 0;
+  if (!def || !Array.isArray(d.taskTemplates) || !Array.isArray(d.tasks)) return { added, moved };
+  const vs = d.taskTemplates.filter((t) => t.code === def.code); let nt = vs.find(isHoaInfoV3);
+  if (!nt) {
+    const top = vs.slice().sort((a, b) => b.version - a.version)[0];
+    if (!top && !vs.length) return { added, moved };
+    const version = top ? Math.max(top.version + 1, def.version) : def.version;
+    nt = { ...JSON.parse(JSON.stringify(def)), id: `tt-${def.code}-v${version}`, version, agentRoles: top ? [...(top.agentRoles || [])] : [...def.agentRoles], active: true, publishedBy: by, publishedAt: at };
+    if (d.taskTemplates.some((t) => t.id === nt.id)) nt.id = `tt-${def.code}-v${version}-mf097`;
+    vs.forEach((t) => { t.active = false; }); d.taskTemplates.push(nt); added.push(nt.id);
+  }
+  if (nt.active) d.tasks.filter((t) => t.templateCode === def.code && t.templateId !== nt.id && t.kind === 'form' && t.status === 'todo' && !t.savedAt && !Object.keys(t.formData || {}).length
+      && (d.taskTemplates.find((z) => z.id === t.templateId) || { version: 0 }).version < nt.version)
+    .forEach((t) => { t.templateId = nt.id; t.templateVersion = nt.version; t.title = nt.title; t.description = nt.description; moved++; });
+  return { added, moved };
 }
 
 // Place Order entity (participant.entity) -> answers pre-filled on that person's Personal information copy (only when the copy has no answers yet)
