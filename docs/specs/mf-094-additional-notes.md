@@ -27,9 +27,9 @@ The box is still optional. A note already saved stays on the same answer. No new
 
 The wording is stored on the task template, so the hosted portal keeps the old question until this file is applied on TEST:
 
-`supabase/migrations/20261201210000_mf094_notes_label.sql`
+`supabase/migrations/20261201110000_mf094_notes_label.sql`
 
-Rollback: `supabase/rollbacks/20261201210000_mf094_notes_label.sql`
+Rollback: `supabase/rollbacks/20261201110000_mf094_notes_label.sql`
 
 The undo only restores the notes question on Personal information and How you want your proceeds. It does not change a later notes box that uses the same words on another task.
 

@@ -1,4 +1,4 @@
--- Undo 20261201210000_mf094_notes_label.sql (MF-094).
+-- Undo 20261201110000_mf094_notes_label.sql (MF-094).
 -- Puts the optional notes question back to "Anything else we should know?"
 -- only on Personal information and How you want your proceeds (field key notes).
 -- Later notes boxes that use "Additional instructions or notes" on other tasks

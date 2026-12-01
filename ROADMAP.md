@@ -41,7 +41,7 @@ This file lists the portal's major features: how each one should work, how far a
 
 **How it should work.** The optional question that used to read "Anything else we should know?" reads "Additional instructions or notes". Matt asked for that on the seller's form and then said to use it everywhere else that same question appears. It stays optional. A note already typed stays with the task.
 
-**Status: In progress.** Tracker row MF-094 (Requests row 527). Matt Landsberg, Portal Feedback Dec 1 2026, 11:26 AM ET (Gmail 1a2326dd12b46efb), confirmed Dec 1 2026, 3:16 PM ET (Gmail 1a23340d083262bb), answer C: "everywhere else also". Database file `supabase/migrations/20261201210000_mf094_notes_label.sql` (rollback in `supabase/rollbacks/`). Not applied. Not Live until this is merged, that file is applied on TEST, and someone checks it. Pull request: [PR 493](https://github.com/Johncoester/cla-portal-demo/pull/493).
+**Status: In progress.** Tracker row MF-094 (Requests row 527). Matt Landsberg, Portal Feedback Dec 1 2026, 11:26 AM ET (Gmail 1a2326dd12b46efb), confirmed Dec 1 2026, 3:16 PM ET (Gmail 1a23340d083262bb), answer C: "everywhere else also". Database file `supabase/migrations/20261201110000_mf094_notes_label.sql` (rollback in `supabase/rollbacks/`). Not applied. Not Live until this is merged, that file is applied on TEST, and someone checks it. Pull request: [PR 493](https://github.com/Johncoester/cla-portal-demo/pull/493).
 
 **What's built**
 

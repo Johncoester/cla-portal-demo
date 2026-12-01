@@ -32,11 +32,11 @@ for (const file of walk(path.join(root, 'js')).concat(walk(path.join(root, 'css'
 ok(portalHits.length === 0, 'the portal pages do not show the old question' + (portalHits.length ? ': ' + portalHits.join(', ') : ''));
 ok(!read('supabase/baseline/test_precondition.sql').includes(OLD), 'the fresh-database seed does not insert the old question');
 
-const sql = read('supabase/migrations/20261201210000_mf094_notes_label.sql');
-const roll = read('supabase/rollbacks/20261201210000_mf094_notes_label.sql');
+const sql = read('supabase/migrations/20261201110000_mf094_notes_label.sql');
+const roll = read('supabase/rollbacks/20261201110000_mf094_notes_label.sql');
 ok(sql.includes(OLD) && sql.includes(ADDITIONAL_NOTES_LABEL) && /jsonb_agg/.test(sql) && /saved answers stay on notes/i.test(sql), 'the database file renames the stored question and leaves the answer key');
 ok(/t\.code in \('personal_info', 'seller_proceeds'\)/.test(sql) && /elem->>\'k\' = 'notes'/.test(sql), 'the database file only renames the notes question on personal information and seller proceeds');
-ok(sql.includes('20261201210000') && !sql.includes('20261131490000_mf094'), 'the database file is stamped after the files already applied on TEST');
+ok(sql.includes('20261201110000') && !sql.includes('20261131490000_mf094'), 'the database file is stamped after the files already applied on TEST');
 ok(!/\bgrant\s+/i.test(sql) && !/security definer/i.test(sql) && !/create (or replace )?function/i.test(sql) && !/create policy/i.test(sql) && !/validate_form/i.test(sql), 'the database file does not change grants, functions, policies, or the validator');
 ok(roll.includes(OLD) && roll.includes(ADDITIONAL_NOTES_LABEL) && /commission notes label/i.test(roll) && !/create policy/i.test(roll), 'the rollback puts the previous question back and leaves commission Notes');
 ok(/t\.code in \('personal_info', 'seller_proceeds'\)/.test(roll) && /elem->>\'k\' = 'notes'/.test(roll) && /personal_info', 'seller_proceeds'\)/.test(roll), 'the rollback only restores notes on personal information and seller proceeds');

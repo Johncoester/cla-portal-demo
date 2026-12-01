@@ -7598,7 +7598,7 @@ $editors_pre$;
 -- 5 through 8 from this row. Inserted only when that code is absent.
 -- MF-094: the optional notes question on this row, and on seller proceeds below, is
 -- "Additional instructions or notes". Hosted TEST still has the previous wording until
--- 20261201210000_mf094_notes_label.sql is applied. This file is not applied to TEST.
+-- 20261201110000_mf094_notes_label.sql is applied. This file is not applied to TEST.
 insert into public.task_templates (code, version, title, description, roles, due_days, fields, active, agent_roles, client_only)
 select 'personal_info', 4, 'Personal information',
   'Contact details and closing preferences, power of attorney, and whether you are buying or selling as an entity (LLC, corporation, partnership or trust) and who represents it.',

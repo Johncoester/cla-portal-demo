@@ -5,11 +5,11 @@
 -- changes from "Anything else we should know?" to "Additional instructions or notes".
 -- Same field key (notes), same type, still not required. Saved answers stay on notes.
 -- Copies are not moved. Who can read or write is unchanged. No new function, grant, or policy.
--- Stamp 20261201210000 is after the files already applied on TEST (20261201015226)
+-- Stamp 20261201110000 is after the files already applied on TEST (20261201015226)
 -- and is not 20261131490000 (used by the HOA notes change) or
 -- 20261131460000_mf094_added_to_order_email.sql (a different, already merged change).
 -- Not applied by this pull request. TEST only. Never production.
--- Rollback: supabase/rollbacks/20261201210000_mf094_notes_label.sql
+-- Rollback: supabase/rollbacks/20261201110000_mf094_notes_label.sql
 begin;
 set local lock_timeout = '3s';
 set local search_path = pg_catalog, public;
