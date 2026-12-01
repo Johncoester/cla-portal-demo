@@ -186,6 +186,15 @@ const PROCEEDS_V3 = PROCEEDS_V2.map((f) => {
   if (f.k === 'proceeds_statement') return { ...f, text: PROCEEDS_STATEMENT_V3 };
   return f;
 });
+/* MF-092 (Matt Landsberg, Portal Feedback Dec 1 2026, 11:26 AM ET, Gmail 1a2326dd12b46efb; confirmed Dec 1, 3:16 PM ET,
+ * Gmail 1a23340d083262bb; tracker MF-092, Requests row 525). One question, only when Wire transfer is selected.
+ * The $5,000 wire note and the "Anything else we should know?" label stay as they are. */
+export const BANK_ADDRESS_QUESTION = 'What is the address associated with this bank account?';
+const PROCEEDS_V4 = (() => {
+  const field = F('bank_address', BANK_ADDRESS_QUESTION, 'text', true, { when: ['method', 'Wire transfer'] });
+  const i = PROCEEDS_V3.findIndex((f) => f.k === 'account_name');
+  return i < 0 ? [...PROCEEDS_V3, field] : [...PROCEEDS_V3.slice(0, i + 1), field, ...PROCEEDS_V3.slice(i + 1)];
+})();
 export const AGENT_FEES_NOTE = 'Your commission, admin fee and any other fees are entered in the Agent fees box under your agent task section on Tasks. That is the one place CLA Title keeps them, so they match Accounting, the Closing Disclosure and the ALTA statement.';
 /* FF-101b (Francis Nov 18 11 AM notes; John confirmed 2:13 PM ET): broker fee + total on Commission information, and how the commission is paid.
  * Commission $ still comes from Agent fees (amount already includes any additional amount on that side). Total = that commission + broker fee.
@@ -300,6 +309,9 @@ export const TEMPLATE_DEFS = [
   { code: 'seller_proceeds', version: 3, title: 'How you want your proceeds', roles: ['Client-Seller'], dueDays: 10, clientOnly: true, agentRoles: [], migration: 128,
     description: 'How you want to receive the money from your sale, and the seller proceeds acknowledgment. Bank details are seen only by you and the CLA processor (others see the last 4 digits).',
     fields: PROCEEDS_V3 },
+  { code: 'seller_proceeds', version: 4, title: 'How you want your proceeds', roles: ['Client-Seller'], dueDays: 10, clientOnly: true, agentRoles: [], migration: 129,
+    description: 'How you want to receive the money from your sale, and the seller proceeds acknowledgment. Bank details are seen only by you and the CLA processor (others see the last 4 digits).',
+    fields: PROCEEDS_V4 },
   { code: 'personal_info', version: 7, title: 'Personal information', roles: ['Client-Buyer', 'Client-Seller'], dueDays: 7, clientOnly: true, agentRoles: [], migration: 122,
     description: 'Buyer and seller personal details. Sellers also answer property and utility questions. Spouse information is a section on this form.',
     fields: PERSONAL_V7 },
@@ -563,7 +575,8 @@ export function applyIdUploadV3(d, { at = new Date().toISOString(), by = null } 
 const isPersonalV10 = (t) => t.code === 'personal_info'
   && (t.fields || []).some((f) => f.k === 'attending_closing' && f.label === CONNECT5_PI_LABELS.attending_closing);
 const isProceedsV3 = (t) => t.code === 'seller_proceeds'
-  && (t.fields || []).some((f) => f.k === 'method' && f.label === PROCEEDS_METHOD_V3);
+  && (t.fields || []).some((f) => f.k === 'method' && f.label === PROCEEDS_METHOD_V3)
+  && !(t.fields || []).some((f) => f.k === 'bank_address');
 function publishConnect5(d, def, isThis, { at, by }) {
   const added = []; let moved = 0;
   if (!def || !Array.isArray(d.taskTemplates) || !Array.isArray(d.tasks)) return { added, moved };
@@ -585,6 +598,29 @@ export function applyConnect5Questions(d, { at = new Date().toISOString(), by = 
   const pi = publishConnect5(d, TEMPLATE_DEFS.find((t) => t.code === 'personal_info' && t.version === 10), isPersonalV10, { at, by });
   const sp = publishConnect5(d, TEMPLATE_DEFS.find((t) => t.code === 'seller_proceeds' && t.version === 3), isProceedsV3, { at, by });
   return { added: [...pi.added, ...sp.added], moved: pi.moved + sp.moved };
+}
+/* MF-092 (migration 129, mirrored in SQL 20261201193000): seller_proceeds v4.
+ * Adds the bank-address question for Wire transfer only. Same move rule as v3: only untouched
+ * to-do copies with no answers move. A copy with saved answers stays on its version. Idempotent.
+ * Recognised by the bank_address field, so a later Admin version is left alone. */
+const isProceedsV4 = (t) => t.code === 'seller_proceeds' && (t.fields || []).some((f) => f.k === 'bank_address');
+export function applySellerProceedsBankAddress(d, { at = new Date().toISOString(), by = null } = {}) {
+  const def = TEMPLATE_DEFS.find((t) => t.code === 'seller_proceeds' && t.version === 4);
+  const added = []; let moved = 0;
+  if (!def || !d || !Array.isArray(d.taskTemplates) || !Array.isArray(d.tasks)) return { added, moved };
+  const vs = d.taskTemplates.filter((t) => t.code === def.code); let nt = vs.find(isProceedsV4);
+  if (!nt) {
+    const top = vs.slice().sort((a, b) => b.version - a.version)[0];
+    if (!top && !vs.length) return { added, moved };
+    const version = top ? Math.max(top.version + 1, def.version) : def.version;
+    nt = { ...JSON.parse(JSON.stringify(def)), id: `tt-${def.code}-v${version}`, version, agentRoles: top ? [...(top.agentRoles || [])] : [...def.agentRoles], active: true, publishedBy: by, publishedAt: at };
+    if (d.taskTemplates.some((t) => t.id === nt.id)) nt.id = `tt-${def.code}-v${version}-mf092`;
+    vs.forEach((t) => { t.active = false; }); d.taskTemplates.push(nt); added.push(nt.id);
+  }
+  if (nt.active) d.tasks.filter((t) => t.templateCode === def.code && t.templateId !== nt.id && t.kind === 'form' && t.status === 'todo' && !t.savedAt && !Object.keys(t.formData || {}).length
+      && (d.taskTemplates.find((z) => z.id === t.templateId) || { version: 0 }).version < nt.version)
+    .forEach((t) => { t.templateId = nt.id; t.templateVersion = nt.version; t.title = nt.title; t.description = nt.description; moved++; });
+  return { added, moved };
 }
 
 // Place Order entity (participant.entity) -> answers pre-filled on that person's Personal information copy (only when the copy has no answers yet)

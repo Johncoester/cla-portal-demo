@@ -13,6 +13,34 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Bank address on seller proceeds (MF-092)
+
+**How it should work.** On the seller task "How you want your proceeds", choosing Wire transfer also asks "What is the address associated with this bank account?" The question is hidden for a check by FedEx or a check at settlement. Marking the task complete with Wire and a blank address asks the seller to fill it in. Switching away from Wire and back keeps what they typed, until they save a different payout method.
+
+**Status: In progress.** Tracker item MF-092 (Requests row 525). Matt Landsberg, Portal Feedback Dec 1 2026, 11:26 AM ET, Gmail 1a2326dd12b46efb, confirmed Dec 1, 3:16 PM ET, Gmail 1a23340d083262bb. Database file `supabase/migrations/20261201193000_mf092_seller_wire_bank_address.sql`, not applied. Not Live until this is merged, that file is applied on TEST, and Matt checks it. Needs a rule 27 review before merge.
+
+**What's built**
+
+- seller_proceeds v4 adds that one question after the name on the account. It shows only when Wire transfer is selected, and it is required to mark the task complete.
+- Untouched to-do copies with no answers move to v4. Copies that already have an answer stay on their current version.
+- The $5,000 wire note and "Anything else we should know?" are unchanged. Buyer, agent, and staff forms still open and save.
+
+**What's still missing**
+
+- The database file must be applied once on TEST after merge. CONNECT-5 (seller proceeds v3) has to be active first.
+- Not checked on TEST yet.
+
+**Links**
+
+- Spec: [docs/specs/mf-092-seller-wire-bank-address.md](docs/specs/mf-092-seller-wire-bank-address.md)
+
+**Decisions**
+
+- One text field, not a separate street, city, state, and ZIP. Matt asked for that one question.
+- Related to MF-029 and not a duplicate. MF-094, MF-095, MF-096, and MF-097 are separate.
+
+---
+
 ## Go-live checklist (portal features only)
 
 **How it should work.** Before the team lets people use the new portal, they walk a written checklist on TEST. The list covers portal features only: sign-in, roles, orders, documents, messages, and tasks. It is not a sign-off of full title production. The portal runs on Supabase and does not depend on Zoho. The team keeps testing title production before a full launch.
