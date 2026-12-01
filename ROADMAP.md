@@ -37,6 +37,35 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Additional instructions or notes (MF-094)
+
+**How it should work.** The optional question that used to read "Anything else we should know?" reads "Additional instructions or notes". Matt asked for that on the seller's form and then said to use it everywhere else that same question appears. It stays optional. A note already typed stays with the task.
+
+**Status: In progress.** Tracker row MF-094 (Requests row 527). Matt Landsberg, Portal Feedback Dec 1 2026, 11:26 AM ET (Gmail 1a2326dd12b46efb), confirmed Dec 1 2026, 3:16 PM ET (Gmail 1a23340d083262bb), answer C: "everywhere else also". Database file `supabase/migrations/20261131490000_mf094_notes_label.sql` (rollback in `supabase/rollbacks/`). Not applied. Not Live until this is merged, that file is applied on TEST, and someone checks it. Pull request link will be added when the pull request is open.
+
+**What's built**
+
+- Personal information (buyer and seller, including a copy that was already saved) and How you want your proceeds ask "Additional instructions or notes".
+- Task Templates, for an Admin or Super admin, lists the same wording.
+- The answer key is still `notes`. Nothing new was added. Buyer agents, listing agents, and sales do not see this question.
+
+**What's still missing**
+
+- The database file is not applied on TEST. Until it is, the hosted portal still shows the old question, because that wording is stored with the template.
+- Not Live. Matt has not been asked to test it yet.
+
+**Links**
+
+- Spec: [docs/specs/mf-094-additional-notes.md](docs/specs/mf-094-additional-notes.md)
+
+**Decisions**
+
+- Matt, Dec 1 2026, 3:16 PM ET: change the question everywhere it appears, not only on the seller screen he was looking at.
+- The label is updated on the existing template versions. A saved copy reads the label from the version it already points at, so the new wording shows there too, and the saved note stays. This is a rename of one question, not a new template version.
+- `20261131460000_mf094_added_to_order_email.sql` is a different change already on main. This item does not edit it.
+
+---
+
 ## Parties role matches Contacts (FF-119)
 
 **How it should work.** The role on File Overview > Parties is the same role Contacts assigned. A transaction coordinator is not shown as the selling agent or the listing agent. Staff see Selling Agent Transaction Coordinator or Listing Agent Transaction Coordinator. Buyers, sellers, and agents see Transaction coordinator. The realtor who is the agent stays the agent. If that coordinator contact is the only agent on the side, the agent row stays.
