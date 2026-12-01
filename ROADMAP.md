@@ -4438,6 +4438,35 @@ Matt Landsberg, Portal Feedback Nov 25 2026. Tracker item MF-068.
 
 - Matt, Nov 27 2026 5:01 PM ET: confirmed in the read-back.
 
+## Hide Spouse information when Single (MF-098)
+
+**How it should work.** On Seller Personal information, if Marital status is Single, the Spouse information section is not shown. If the person picks Married, Divorced, Widowed, or clears the choice, Spouse information comes back. A spouse already saved is kept.
+
+**Status: Building.** Tracker row MF-098 (Requests row 531). Matt Landsberg, Portal Feedback Dec 1 2026, 11:26 AM ET, Gmail 1a2326dd12b46efb, Seller User item 7. Confirmed Dec 1, 3:16 PM ET, Gmail 1a23340d083262bb. No database file. Not Live until this is merged and Matt checks it on TEST.
+
+**What's built**
+
+- Personal information hides Spouse information while Marital status is Single, and shows it again for any other choice.
+- Buyer Personal information uses the same form, so Single hides Spouse information there too. The rule is the same one section, not a second feature.
+- Saving while the section is hidden does not require spouse answers and does not erase a spouse already saved.
+
+**What's still missing**
+
+- Not checked on TEST yet. Do not mark Live before that.
+- The notes label and the notes field from the same Dec 1 list are not in this item.
+- Contacts still shows a spouse that was already saved. That record is kept on purpose.
+
+**Links**
+
+- Spec: [docs/specs/mf-098-spouse-single.md](docs/specs/mf-098-spouse-single.md)
+
+**Decisions**
+
+- Matt did not say to keep the section hidden after the person changes away from Single, so it comes back.
+- Do not delete saved spouse answers just because the section is hidden. The save skips the spouse write while Single, the same way a hidden follow-up question is not required, without clearing the separate spouse record.
+- Related MF-042 is not a duplicate and is not part of this change.
+- The shell cache stamp is 202611315200 so the Personal information form is not served from the previous copy. The stylesheet stays at 202611315100.
+
 ## Miscellaneous/Other stays selected on a phone (MF-091)
 
 **How it should work.** A buyer on a phone who picks Miscellaneous/Other and a file can upload it. The choice stays showing. If they leave the type on Choose…, the page says so and keeps the file. Sellers and agents use the same upload. Staff can still leave the type blank.
@@ -4491,4 +4520,3 @@ Matt Landsberg, Portal Feedback Nov 25 2026. Tracker item MF-068.
 
 - Matt, Dec 1 2026, 3:16 PM ET: every task form, including the buyer and agent sides.
 - The gap between fields goes from 16px to 8px. The gap beside fields stays 20px. Labels and inputs are not restyled.
-
