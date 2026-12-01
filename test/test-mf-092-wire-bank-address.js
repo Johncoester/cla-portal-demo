@@ -21,14 +21,15 @@ const wire = {
 const v1 = TEMPLATE_DEFS.find((t) => t.code === 'seller_proceeds' && t.version === 1);
 const v2 = TEMPLATE_DEFS.find((t) => t.code === 'seller_proceeds' && t.version === 2);
 const v3 = TEMPLATE_DEFS.find((t) => t.code === 'seller_proceeds' && t.version === 3);
-const v4 = TEMPLATE_DEFS.find((t) => t.code === 'seller_proceeds' && t.version === 4);
-const field = (t) => t.fields.find((f) => f.k === 'bank_address');
-ok(v1 && v2 && v3 && v4 && !field(v1) && !field(v2) && !field(v3) && field(v4), 'v4 is the only proceeds version with the bank address question');
-ok(field(v4).label === Q && field(v4).type === 'text' && field(v4).req === true && JSON.stringify(field(v4).when) === '["method","Wire transfer"]', 'the question, type, required flag and Wire-only rule match what Matt asked');
-ok(v4.fields[v4.fields.findIndex((f) => f.k === 'account_name') + 1].k === 'bank_address', 'the question sits with the other wire fields');
-ok(v4.fields.find((f) => f.k === 'proceeds_wire_note').text === PROCEEDS_WIRE_NOTE && v4.fields.find((f) => f.k === 'notes').label === 'Anything else we should know?', 'the $5,000 wire note and the notes label are unchanged');
-ok(v4.fields.length === v3.fields.length + 1 && v4.fields.filter((f) => f.k === 'bank_address').length === 1, 'v4 adds one field and does not copy it twice');
-ok(JSON.stringify(v4.fields.find((f) => f.k === 'method').opts) === JSON.stringify(v3.fields.find((f) => f.k === 'method').opts), 'the payout choices are unchanged');
+const v5 = TEMPLATE_DEFS.find((t) => t.code === 'seller_proceeds' && t.version === 5);
+const field = (t) => t && t.fields.find((f) => f.k === 'bank_address');
+ok(v1 && v2 && v3 && v5 && !field(v1) && !field(v2) && !field(v3) && field(v5), 'v5 is the only proceeds version with the bank address question');
+ok(field(v5).label === Q && field(v5).type === 'text' && field(v5).req === true && JSON.stringify(field(v5).when) === '["method","Wire transfer"]', 'the question, type, required flag and Wire-only rule match what Matt asked');
+ok(v5.fields[v5.fields.findIndex((f) => f.k === 'account_name') + 1].k === 'bank_address', 'the question sits with the other wire fields');
+ok(!v5.fields.some((f) => f.k === 'proceeds_wire_note') && v3.fields.find((f) => f.k === 'proceeds_wire_note').text === PROCEEDS_WIRE_NOTE, 'v5 does not put the $5,000 sentence back; v3 still has it');
+ok(v5.fields.find((f) => f.k === 'notes').label === v3.fields.find((f) => f.k === 'notes').label, 'v5 keeps the notes label from the previous proceeds form');
+ok(v5.fields.length === v3.fields.filter((f) => f.k !== 'proceeds_wire_note').length + 1 && v5.fields.filter((f) => f.k === 'bank_address').length === 1, 'v5 adds the address question and does not copy it twice');
+ok(JSON.stringify(v5.fields.find((f) => f.k === 'method').opts) === JSON.stringify(v3.fields.find((f) => f.k === 'method').opts), 'the payout choices are unchanged');
 
 const kept = { taskTemplates: [{ ...v3, id: 'tt-seller_proceeds-v3', active: true }], tasks: [
   { id: 'saved', templateCode: 'seller_proceeds', templateId: 'tt-seller_proceeds-v3', kind: 'form', status: 'todo', savedAt: 'x', formData: { method: 'Wire transfer', bank_name: 'Sample Bank (fake)' } },
@@ -36,19 +37,19 @@ const kept = { taskTemplates: [{ ...v3, id: 'tt-seller_proceeds-v3', active: tru
   { id: 'done', templateCode: 'seller_proceeds', templateId: 'tt-seller_proceeds-v3', templateVersion: 3, kind: 'form', status: 'done', savedAt: null, formData: {} },
 ] };
 const published = applySellerProceedsBankAddress(kept);
-ok(published.added.length === 1 && published.moved === 1, 'v4 is published and only the untouched to-do moves');
+ok(published.added.length === 1 && published.moved === 1, 'v5 is published and only the untouched to-do moves');
 ok(kept.tasks[0].templateId === 'tt-seller_proceeds-v3' && kept.tasks[0].formData.bank_name === 'Sample Bank (fake)', 'a copy with answers stays on v3');
-ok(kept.tasks[1].templateVersion === 4, 'the empty to-do moves to v4');
+ok(kept.tasks[1].templateVersion === 5, 'the empty to-do moves to v5');
 ok(kept.tasks[2].templateVersion === 3 && kept.tasks[2].templateId === 'tt-seller_proceeds-v3', 'a finished copy stays on v3');
 ok(applySellerProceedsBankAddress(kept).added.length === 0 && applySellerProceedsBankAddress(kept).moved === 0, 'running it again changes nothing');
 
-const show = validateForm(v4.fields, wire, true);
+const show = validateForm(v5.fields, wire, true);
 ok(show.errors.length === 0 && show.data.bank_address === addr, 'a filled wire address is saved');
-const blank = validateForm(v4.fields, { ...wire, bank_address: '   ' }, true);
+const blank = validateForm(v5.fields, { ...wire, bank_address: '   ' }, true);
 ok(blank.errors.some((e) => e.k === 'bank_address' && e.msg === `${Q} is required.`), 'a blank address cannot be marked complete');
-const fedex = validateForm(v4.fields, { method: 'Check sent by FedEx', mail_street: '9 Oak', mail_city: 'Rockville', mail_state: 'MD', mail_zip: '20850', proceeds_ack: true, bank_address: addr }, true);
+const fedex = validateForm(v5.fields, { method: 'Check sent by FedEx', mail_street: '9 Oak', mail_city: 'Rockville', mail_state: 'MD', mail_zip: '20850', proceeds_ack: true, bank_address: addr }, true);
 ok(!fedex.errors.some((e) => e.k === 'bank_address') && !('bank_address' in fedex.data), 'FedEx does not ask for or keep the bank address');
-const atSettlement = validateForm(v4.fields, { method: 'Check at settlement', settlement_ack: true, proceeds_ack: true, bank_address: addr }, true);
+const atSettlement = validateForm(v5.fields, { method: 'Check at settlement', settlement_ack: true, proceeds_ack: true, bank_address: addr }, true);
 ok(atSettlement.errors.length === 0 && !('bank_address' in atSettlement.data), 'a check at settlement does not ask for the bank address');
 
 const api = createMockAdapter({ storage: mem(), sessionStorage: mem() });
@@ -61,10 +62,10 @@ await api.addParticipant(deal.id, 'c-lagent', 'Listing Agent');
 await api.signInDev('u-seller');
 const sellerTasks = await api.listTasks(deal.id);
 const proceeds = await api.getTask(sellerTasks.find((t) => t.templateCode === 'seller_proceeds' && t.mine).id);
-ok(proceeds.templateVersion === 4, 'a new seller proceeds task is v4');
+ok(proceeds.templateVersion === 5, 'a new seller proceeds task is v5');
 const html = toText(intakeFormHtml({ ...proceeds, canFill: true }, { page: true }));
 ok(html.includes(Q) && html.includes('form-grid') && html.includes('data-k="bank_address"'), 'the seller form includes the question in the existing form layout');
-ok(html.includes(PROCEEDS_WIRE_NOTE) && html.includes('Anything else we should know?'), 'the wire note and the notes question are still on the form');
+ok(!html.includes(PROCEEDS_WIRE_NOTE) && html.includes('Anything else we should know?'), 'the new form does not show the $5,000 sentence and still has the notes question');
 
 let blocked = '';
 try { await api.saveTaskForm(proceeds.id, { ...wire, bank_address: '' }, { complete: true }); } catch (e) { blocked = e.message; }
@@ -155,9 +156,9 @@ ok(/@media \(max-width: 860px\)[\s\S]*\.form-grid \{ grid-template-columns: 1fr;
 
 const sql = readFileSync('supabase/migrations/20261201193000_mf092_seller_wire_bank_address.sql', 'utf8');
 const roll = readFileSync('supabase/rollbacks/20261201193000_mf092_seller_wire_bank_address.sql', 'utf8');
-ok(sql.includes(Q) && sql.includes('seller_proceeds v3 is not the active version') && sql.includes('task.saved_at is null') && sql.includes(PROCEEDS_WIRE_NOTE) && sql.includes('Anything else we should know?'), 'the database file publishes v4 from v3, moves only untouched copies, and checks the note and the notes label');
+ok(sql.includes(Q) && sql.includes('v4 without the $5,000 wire note is not the active version') && sql.includes('task.saved_at is null') && sql.includes('the notes label changed from v4') && sql.includes("nxt.version = 5") && !sql.includes('if sp_active = 4 then'), 'the database file publishes v5 from MF-095 v4, refuses a different v4, and copies the notes label');
 ok(!/\bgrant\s+(select|insert|update|execute)\b/i.test(sql) && !/security definer/i.test(sql) && !/create (or replace )?function/i.test(sql) && !/validate_form/i.test(sql) && !/policy/i.test(sql), 'the database file does not change grants, functions, the validator, or policies');
-ok(roll.includes('version = 3') && roll.includes('version = 4') && roll.includes('task.saved_at is null') && !/delete from public\.task_templates/i.test(roll), 'the rollback returns untouched copies to v3 and does not delete saved answers');
+ok(roll.includes('version = 4') && roll.includes('version = 5') && roll.includes("set local lock_timeout = '3s'") && roll.includes('task.saved_at is null') && !/delete from public\.task_templates/i.test(roll), 'the rollback returns untouched copies to v4 and sets a lock timeout');
 
 console.log(fail ? fail + ' failed' : 'mf-092 wire bank address passed');
 if (fail) process.exit(1);

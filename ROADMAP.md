@@ -21,7 +21,7 @@ This file lists the portal's major features: how each one should work, how far a
 
 **What's built**
 
-- seller_proceeds v4 adds that one question after the name on the account. It shows only when Wire transfer is selected, and it is required to mark the task complete.
+- seller_proceeds v5 adds that one question after the name on the account. It shows only when Wire transfer is selected, and it is required to mark the task complete. v5 is copied from MF-095's v4, so it does not put the $5,000 wire sentence back. The notes label is copied, not rewritten.
 - Untouched to-do copies with no answers move to v4. Copies that already have an answer stay on their current version.
 - The $5,000 wire note and "Anything else we should know?" are unchanged. Buyer, agent, and staff forms still open and save.
 

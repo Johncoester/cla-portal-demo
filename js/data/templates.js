@@ -188,12 +188,14 @@ const PROCEEDS_V3 = PROCEEDS_V2.map((f) => {
 });
 /* MF-092 (Matt Landsberg, Portal Feedback Dec 1 2026, 11:26 AM ET, Gmail 1a2326dd12b46efb; confirmed Dec 1, 3:16 PM ET,
  * Gmail 1a23340d083262bb; tracker MF-092, Requests row 525). One question, only when Wire transfer is selected.
- * The $5,000 wire note and the "Anything else we should know?" label stay as they are. */
+ * Rule 27 restack: MF-095 publishes seller_proceeds v4 without the $5,000 wire note. This is v5, that shape
+ * plus the bank-address question. v1–v3 still carry the sentence. The notes label is not rewritten here. */
 export const BANK_ADDRESS_QUESTION = 'What is the address associated with this bank account?';
-const PROCEEDS_V4 = (() => {
+const PROCEEDS_V5 = (() => {
+  const base = PROCEEDS_V3.filter((f) => f.k !== 'proceeds_wire_note');
   const field = F('bank_address', BANK_ADDRESS_QUESTION, 'text', true, { when: ['method', 'Wire transfer'] });
-  const i = PROCEEDS_V3.findIndex((f) => f.k === 'account_name');
-  return i < 0 ? [...PROCEEDS_V3, field] : [...PROCEEDS_V3.slice(0, i + 1), field, ...PROCEEDS_V3.slice(i + 1)];
+  const i = base.findIndex((f) => f.k === 'account_name');
+  return i < 0 ? [...base, field] : [...base.slice(0, i + 1), field, ...base.slice(i + 1)];
 })();
 export const AGENT_FEES_NOTE = 'Your commission, admin fee and any other fees are entered in the Agent fees box under your agent task section on Tasks. That is the one place CLA Title keeps them, so they match Accounting, the Closing Disclosure and the ALTA statement.';
 /* FF-101b (Francis Nov 18 11 AM notes; John confirmed 2:13 PM ET): broker fee + total on Commission information, and how the commission is paid.
@@ -309,9 +311,9 @@ export const TEMPLATE_DEFS = [
   { code: 'seller_proceeds', version: 3, title: 'How you want your proceeds', roles: ['Client-Seller'], dueDays: 10, clientOnly: true, agentRoles: [], migration: 128,
     description: 'How you want to receive the money from your sale, and the seller proceeds acknowledgment. Bank details are seen only by you and the CLA processor (others see the last 4 digits).',
     fields: PROCEEDS_V3 },
-  { code: 'seller_proceeds', version: 4, title: 'How you want your proceeds', roles: ['Client-Seller'], dueDays: 10, clientOnly: true, agentRoles: [], migration: 129,
+  { code: 'seller_proceeds', version: 5, title: 'How you want your proceeds', roles: ['Client-Seller'], dueDays: 10, clientOnly: true, agentRoles: [], migration: 129,
     description: 'How you want to receive the money from your sale, and the seller proceeds acknowledgment. Bank details are seen only by you and the CLA processor (others see the last 4 digits).',
-    fields: PROCEEDS_V4 },
+    fields: PROCEEDS_V5 },
   { code: 'personal_info', version: 7, title: 'Personal information', roles: ['Client-Buyer', 'Client-Seller'], dueDays: 7, clientOnly: true, agentRoles: [], migration: 122,
     description: 'Buyer and seller personal details. Sellers also answer property and utility questions. Spouse information is a section on this form.',
     fields: PERSONAL_V7 },
@@ -599,13 +601,13 @@ export function applyConnect5Questions(d, { at = new Date().toISOString(), by = 
   const sp = publishConnect5(d, TEMPLATE_DEFS.find((t) => t.code === 'seller_proceeds' && t.version === 3), isProceedsV3, { at, by });
   return { added: [...pi.added, ...sp.added], moved: pi.moved + sp.moved };
 }
-/* MF-092 (migration 129, mirrored in SQL 20261201193000): seller_proceeds v4.
- * Adds the bank-address question for Wire transfer only. Same move rule as v3: only untouched
- * to-do copies with no answers move. A copy with saved answers stays on its version. Idempotent.
- * Recognised by the bank_address field, so a later Admin version is left alone. */
+/* MF-092 (migration 129, mirrored in SQL 20261201193000): seller_proceeds v5.
+ * Adds the bank-address question for Wire transfer only, on the shape without the $5,000 wire note
+ * (MF-095's v4). Same move rule: only untouched to-do copies with no answers move. A copy with
+ * saved answers stays on its version. Idempotent. Recognised by the bank_address field. */
 const isProceedsV4 = (t) => t.code === 'seller_proceeds' && (t.fields || []).some((f) => f.k === 'bank_address');
 export function applySellerProceedsBankAddress(d, { at = new Date().toISOString(), by = null } = {}) {
-  const def = TEMPLATE_DEFS.find((t) => t.code === 'seller_proceeds' && t.version === 4);
+  const def = TEMPLATE_DEFS.find((t) => t.code === 'seller_proceeds' && t.version === 5);
   const added = []; let moved = 0;
   if (!def || !d || !Array.isArray(d.taskTemplates) || !Array.isArray(d.tasks)) return { added, moved };
   const vs = d.taskTemplates.filter((t) => t.code === def.code); let nt = vs.find(isProceedsV4);

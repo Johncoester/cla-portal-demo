@@ -18,14 +18,15 @@ const tasks = await api.listTasks(deal.id);
 const proceeds = await api.getTask(tasks.find((t) => t.templateCode === 'seller_proceeds' && t.mine).id);
 const personal = await api.getTask(tasks.find((t) => t.templateCode === 'personal_info' && t.mine).id);
 const keys = proceeds.fields.map((f) => f.k);
-ok(keys.includes('proceeds_wire_note') && keys.includes('proceeds_statement') && keys.includes('proceeds_ack'), 'the proceeds task has the wire note, statement and checkbox');
+const v3note = TEMPLATE_DEFS.find((t) => t.code === 'seller_proceeds' && t.version === 3);
+ok(!keys.includes('proceeds_wire_note') && keys.includes('proceeds_statement') && keys.includes('proceeds_ack'), 'a new proceeds task keeps the statement and checkbox and does not put the $5,000 sentence back');
 ok(keys.indexOf('proceeds_ack') > keys.indexOf('method') && keys[keys.length - 1] === 'notes', 'they sit after the payout questions, before notes');
 ok(proceeds.fields.find((f) => f.k === 'proceeds_ack').req === true, 'the checkbox is required');
-ok(proceeds.fields.find((f) => f.k === 'proceeds_wire_note').text === PROCEEDS_WIRE_NOTE && /\$5,000\.00 or more/.test(PROCEEDS_WIRE_NOTE), 'the $5,000 wire note');
+ok(v3note.fields.find((f) => f.k === 'proceeds_wire_note').text === PROCEEDS_WIRE_NOTE && /\$5,000\.00 or more/.test(PROCEEDS_WIRE_NOTE), 'seller_proceeds v3 still has the $5,000 wire note');
 ok(!personal.fields.some((f) => f.k === 'proceeds_ack' || f.k === 'proceeds_statement'), 'Personal information no longer has it');
 ok(personal.fields.some((f) => f.k === 'water_meter') && personal.fields.some((f) => f.k === 'citizenship'), 'Personal information keeps the seller questions');
 const html = toText(intakeFormHtml({ ...proceeds, canFill: true }, { page: true, state: 'MD' }));
-ok(html.includes(PROCEEDS_WIRE_NOTE) && html.includes('I acknowledge and understand the above statement.'), 'the seller sees the note and the checkbox');
+ok(!html.includes(PROCEEDS_WIRE_NOTE) && html.includes('I acknowledge and understand the above statement.'), 'the new seller form shows the checkbox and not the $5,000 sentence');
 
 let blocked = '';
 try { await api.saveTaskForm(proceeds.id, { method: 'Check at settlement', settlement_ack: true }, { complete: true }); } catch (e) { blocked = e.message; }
