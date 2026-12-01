@@ -72,7 +72,7 @@ ok(read('js/data/crm-import-file.js').includes('uploadTooLargeMessage'), 'the fi
 // index.html changes only the cache stamp. crm.js also carries the Calls list route (Feedback 32 item 3), so it is not stamp-only.
 for (const rel of ['index.html']) {
   const diff = execFileSync('git', ['diff', '-U0', 'origin/main', '--', rel], { cwd: root, encoding: 'utf8' }).split('\n').filter((l) => (l.startsWith('+') || l.startsWith('-')) && !l.startsWith('+++') && !l.startsWith('---'));
-  ok(diff.length === 0 || diff.every((l) => /\?v=202611\d+/.test(l)), rel + ' changes only cache stamps');
+  ok(diff.length === 0 || diff.every((l) => /\?v=\d+/.test(l)), rel + ' changes only cache stamps');
 }
 
 const { window, document } = parseHTML('<!doctype html><html><body><div id="app"></div><div id="toasts"></div></body></html>');
