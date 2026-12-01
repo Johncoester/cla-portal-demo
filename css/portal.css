@@ -170,6 +170,16 @@ ul.plain { list-style: none; margin: 0; padding: 0; } ul.plain li { padding: 8px
 .fileico { height: 30px; }
 /* ---------- forms ---------- */
 .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s4) var(--s5); align-items: start; }
+/* MF-093 (Matt Landsberg, Dec 1 2026): seller, buyer, and agent task forms only.
+   The space between fields uses the existing --s2 token (8px) instead of --s4 (16px).
+   The space beside fields stays --s5. Labels, inputs, and other .form-grid pages are unchanged.
+   Staff opening the same form (the task page or Expand all) get this spacing too.
+   A phone still stacks the fields in one column; the inputs keep their size. */
+form[data-intake-form].form-grid,
+form[data-intake-form] .form-grid,
+form#atf.form-grid,
+form#atf .form-grid,
+form#signf.form-grid { row-gap: var(--s2); }
 .form-grid label { display: block; font-size: var(--fs-sm); color: var(--ink-2); font-weight: 600; } .form-grid label input, .form-grid label select, .form-grid label textarea { margin-top: 6px; font-weight: 400; }
 .form-grid label .muted { font-weight: 400; }
 .field-hint { display: block; font-size: var(--fs-xs); color: var(--ink-3); font-weight: 400; margin-top: 5px; line-height: 1.45; }
