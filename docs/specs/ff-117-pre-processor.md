@@ -2,7 +2,7 @@
 
 **Requested by:** Francis Santos, Gmail 1a22e3ad93af96d3 (3:52 PM ET Nov 30 2026), confirmed Gmail 1a22e6b74a570a23 (4:45 PM ET Nov 30). Tracker row 520.
 
-**Status:** In progress. Database file `supabase/migrations/20261131470000_ff117_pre_processor_designation.sql` is in the repo and is not applied by this pull request. Not Live until that file is applied on TEST and someone checks it there.
+**Status:** In progress. Database file `supabase/migrations/20261131480000_ff117_pre_processor_designation.sql` is in the repo and is not applied by this pull request. Not Live until that file is applied on TEST and someone checks it there.
 
 ## What Francis saw
 

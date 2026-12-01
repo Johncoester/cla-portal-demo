@@ -20,7 +20,7 @@ import { buyerSellerEntry, manualPartyEntry, directoryModel, directoryChoice, di
 import { ENTITY_TYPES } from '../data/templates.js?v=202611312500';
 import { showMdQuestions, processorChoices, referralPartyByRole, encodeReferral, referralFromForm } from '../data/place-order.js?v=202611247700';
 import { closerChoices, resolveCloser } from '../data/closer.js?v=202611247700';
-import { preprocessorChoices, paintPreprocessorSelect, NO_PREPROCESSOR_HOWTO } from '../data/preprocessor-pick.js?v=202611314700';
+import { preprocessorChoices, paintPreprocessorSelect, NO_PREPROCESSOR_HOWTO } from '../data/preprocessor-pick.js?v=202611314800';
 import { duplicateNotice } from '../data/order-duplicates.js?v=202611247700';
 import { CLA_REPRESENTATION, claRepresentationLabel, claRepresentationWritesEnabled, draftKeepsUnrecordedRepresentation, representationPayload } from '../data/cla-representation.js?v=202611090950';
 import { orderDraftKey, readOrderDraft, writeOrderDraft, collectOrderFields, rememberedFiles, applyOrderDraft, claimOrderDraft, releaseOrderClaim, tombstoneOrderDraft } from '../data/order-draft.js?v=202611242810';

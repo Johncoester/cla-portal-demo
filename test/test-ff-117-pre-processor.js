@@ -22,8 +22,8 @@ ok(portalRoleForDesignation('pre processor') === 'Preprocessor' && portalRoleFor
 ok(portalRoleForDesignation('Processor') === 'Processor', 'Processor is unchanged');
 for (const n of ['Administrator', 'CEO', 'Manager', 'Vice-President']) ok(portalRoleForDesignation(n) === 'Employee', n + ' stays HR only');
 
-const mig = read('supabase/migrations/20261131470000_ff117_pre_processor_designation.sql');
-const rb = read('supabase/rollbacks/20261131470000_ff117_pre_processor_designation.sql');
+const mig = read('supabase/migrations/20261131480000_ff117_pre_processor_designation.sql');
+const rb = read('supabase/rollbacks/20261131480000_ff117_pre_processor_designation.sql');
 ok(/insert into public\.hr_designations \(name, sort\)[\s\S]*'Pre-Processor'[\s\S]*where not exists/.test(mig), 'the database file adds Pre-Processor once');
 ok(mig.includes("when 'pre-processor' then 'Preprocessor'") && mig.includes("when 'pre processor' then 'Preprocessor'") && mig.includes("when 'preprocessor' then 'Preprocessor'"), 'the database map accepts both spellings');
 ok(!/create policy|alter policy|drop policy/i.test(mig) && !/update public\.profiles/i.test(mig), 'no visibility policy and no change to existing logins');

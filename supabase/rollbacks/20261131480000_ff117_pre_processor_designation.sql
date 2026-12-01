@@ -1,4 +1,4 @@
--- Rollback of 20261131470000_ff117_pre_processor_designation.sql.
+-- Rollback of 20261131480000_ff117_pre_processor_designation.sql.
 -- Archives the Pre-Processor designation when no active employee uses it
 -- (hr_designations cannot be deleted; archiving is HR's own remove).
 -- Restores the portal-role map from before FF-117. Refuses to do that while an

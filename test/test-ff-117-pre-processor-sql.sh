@@ -47,9 +47,9 @@ as $$
 $$;
 SQL
 
-psql_super -f "$ROOT/supabase/migrations/20261131470000_ff117_pre_processor_designation.sql"
+psql_super -f "$ROOT/supabase/migrations/20261131480000_ff117_pre_processor_designation.sql"
 # A second apply does not add a second row.
-psql_super -f "$ROOT/supabase/migrations/20261131470000_ff117_pre_processor_designation.sql"
+psql_super -f "$ROOT/supabase/migrations/20261131480000_ff117_pre_processor_designation.sql"
 test "$(val "select count(*) from public.hr_designations where name = 'Pre-Processor' and archived_at is null;")" = "1"
 test "$(val "select private.hr_portal_role_for(id) from public.hr_designations where name = 'Pre-Processor';")" = "Preprocessor"
 test "$(val "select private.hr_portal_role_for(id) from public.hr_designations where name = 'Processor';")" = "Processor"
@@ -61,13 +61,13 @@ test "$(val "select private.hr_portal_role_for('$SPACE');")" = "Preprocessor"
 
 DES=$(val "select id from public.hr_designations where name = 'Pre-Processor' and archived_at is null;")
 psql_super -c "insert into public.hr_employees (designation_id) values ('$DES');"
-if psql_super -f "$ROOT/supabase/rollbacks/20261131470000_ff117_pre_processor_designation.sql" >/tmp/cla-ff117-undo.out 2>/tmp/cla-ff117-undo.err; then
+if psql_super -f "$ROOT/supabase/rollbacks/20261131480000_ff117_pre_processor_designation.sql" >/tmp/cla-ff117-undo.out 2>/tmp/cla-ff117-undo.err; then
   echo "FAIL undo ran while an employee still has Pre-Processor" >&2
   exit 1
 fi
 grep -q 'Pre-Processor' /tmp/cla-ff117-undo.err
 psql_super -c "delete from public.hr_employees;"
-psql_super -f "$ROOT/supabase/rollbacks/20261131470000_ff117_pre_processor_designation.sql"
+psql_super -f "$ROOT/supabase/rollbacks/20261131480000_ff117_pre_processor_designation.sql"
 test "$(val "select count(*) from public.hr_designations where name = 'Pre-Processor' and archived_at is null;")" = "0"
 test "$(val "select private.hr_portal_role_for(id) from public.hr_designations where name = 'Pre-Processor';")" = "Employee"
 test "$(val "select private.hr_portal_role_for(id) from public.hr_designations where name = 'Processor';")" = "Processor"

@@ -9,11 +9,11 @@
  *   d.hrChangeHistory    [{id, seq, tableName, rowId, employeeId, field, column, oldValue, newValue, action, changedBy, changedByName, changedAt}]   (append only)
  * Nothing is ever deleted: archive / deactivate instead. No SSNs or other government ID numbers. */
 import { isSuperAdmin, isOutside, EMPLOYEE_ROLE } from './constants.js?v=202611302300';
-import { ensureHrFeedback, hrFeedbackPart } from './mock-part-hr-feedback.js?v=202611312900';
+import { ensureHrFeedback, hrFeedbackPart } from './mock-part-hr-feedback.js?v=202611314800';
 import { moduleAccess } from './modules.js?v=202611247700';
 import { ensureModules } from './mock-part-modules.js?v=202611247700';
 import { HR_INVITE_DAYS, portalRoleForDesignation, SELF_FIELDS, HR_FIELDS, SENSITIVE_FIELDS, FIELD_LABEL, COLUMN_OF, cleanEmployee, cleanSelfPatch, nextEmployeeCode, basicOf, fullNameOf, employeesCsv, historyCsv, csvStamp,
-  EMPLOYMENT_TYPES, EMPLOYMENT_STATUSES, PAY_TYPES, labelOf } from './hr.js?v=202611314700';
+  EMPLOYMENT_TYPES, EMPLOYMENT_STATUSES, PAY_TYPES, labelOf } from './hr.js?v=202611314800';
 const rnd = () => { const a = new Uint8Array(16); (globalThis.crypto || { getRandomValues: (x) => x.map(() => Math.floor(Math.random() * 256)) }).getRandomValues(a); return [...a].map((b) => b.toString(16).padStart(2, '0')).join(''); };
 const plusDays = (iso, n) => new Date(Date.parse(iso) + n * 864e5).toISOString();
 const fromNow = (n) => new Date(Date.now() + n * 864e5).toISOString();

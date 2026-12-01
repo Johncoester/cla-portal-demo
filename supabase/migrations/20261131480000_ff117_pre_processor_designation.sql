@@ -11,7 +11,7 @@
 -- Rule 27: replacing hr_portal_role_for changes which portal role a designation
 -- gives, and that role decides which files the person can open. CRM Bot review
 -- before merge. TEST only. Do not apply on production.
--- Rollback: supabase/rollbacks/20261131470000_ff117_pre_processor_designation.sql
+-- Rollback: supabase/rollbacks/20261131480000_ff117_pre_processor_designation.sql
 begin;
 set local lock_timeout = '3s';
 
