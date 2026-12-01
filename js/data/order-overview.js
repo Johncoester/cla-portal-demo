@@ -44,6 +44,7 @@ export function buildOrderOverview({ deal, me, tasks = [], documents = [], threa
   };
   const parties = [...all('Client-Buyer').map((p) => party(refi ? 'Borrower' : 'Buyer', p)), ...(all('Client-Buyer').length ? [] : [party(refi ? 'Borrower' : 'Buyer', null)]),
     { label: 'Processor', name: deal.processorName || 'Not specified', company: 'CLA Title & Escrow', email: deal.processorEmail || '', phone: deal.processorPhone || '', contactHidden: false, profileId: deal.processorId || null, canMessage: !!(deal.processorId && deal.processorId !== me.id && !readOnly) },
+    { label: 'Preprocessor', name: deal.preprocessorName || 'Not specified', company: 'CLA Title & Escrow', email: deal.preprocessorEmail || '', phone: deal.preprocessorPhone || '', contactHidden: false, profileId: deal.preprocessorUserId || null, canMessage: !!(deal.preprocessorUserId && deal.preprocessorUserId !== me.id && !readOnly) },
     { label: 'Title Company', name: 'CLA Title & Escrow', company: '', email: '', phone: CLA_PHONE, contactHidden: false, profileId: null, canMessage: false },
     ...salesReps(), ...opt('Buyer Agent', 'Buyer Agent'), ...opt('Listing Agent', 'Listing Agent'),
     ...(refi ? all('Lender').map((p) => party('Lender', p)) : []), ...all('Client-Seller').map((p) => party('Seller', p))];

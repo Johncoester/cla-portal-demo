@@ -2,7 +2,7 @@
 import { html, fmtDate, pill, $, $$, raw, options } from '../ui.js?v=202611161500';
 import { runsOrders, isClient, isAgent, isProcessor, isOutside, isClientOnlyUser, localDate, TX_TYPES, STAGES } from '../data/constants.js?v=202611302300';
 import { clientHomeFiles, clientHomeCards } from './client-home.js?v=202611313900';
-import { filterDeals, sortDeals, DEAL_SORT_DIR } from '../data/task-board.js?v=202611314500';
+import { filterDeals, sortDeals, DEAL_SORT_DIR } from '../data/task-board.js?v=202611314800';
 import { isUnassigned } from '../data/processor-assign.js?v=202611091600';
 import { orderMailCount } from '../data/file-email-unread.js?v=202611314520';
 
@@ -48,6 +48,7 @@ export async function render({ api, user }) {
     deals.forEach((d) => { if (d.myOpenTasks == null) d.myOpenTasks = n.get(d.id) || 0; }); }
   deals.forEach((d) => { if (!d.stageName) d.stageName = STAGES[Number(d.stage) || 0] || ''; });   // hosted rows carry the stage number only
   const pf = showRole ? '' : (['unassigned', 'assigned'].includes(q.get('p')) ? q.get('p') : ''); const unassigned = deals.filter(isUnassigned).length;   // ?p=unassigned (Work Queue link)
+  const ppf = showRole ? '' : (['unassigned', 'assigned'].includes(q.get('pp')) ? q.get('pp') : '');   // FF-117: already on the loaded rows; no extra read
   const rows = deals.map((d) => html`<tr data-deal="${d.id}" data-search="${(d.fileNumber + ' ' + d.address + ' ' + (d.county || '') + ' ' + (d.fileTitle || '') + ' ' + d.transactionType + ' ' + (d.processorName || '')).toLowerCase()}">
     <td class="nowrap">${mailCell(orderMailCount(d, mailFlags))}</td>
     <td>${fmtDate(d.openDate)}</td><td>${fmtDate(d.closingDate)}</td><td>${d.fileNumber}${d.fileTitle ? html` <br><span class="muted small" data-file-title>${d.fileTitle}</span>` : ''}${partyBadge(d)}${showRole ? '' : unassignedBadge(d)}</td>${showRole ? html`<td data-your-role>${roleCell(d)}</td>` : ''}
@@ -68,6 +69,7 @@ export async function render({ api, user }) {
       <label>${showRole ? 'Your role' : 'Parties'}<select name="role"><option value="">Any</option>${showRole ? options(Object.keys(SIDE), '', (r) => SIDE[r]) : html`<option value="agent-party">Agent is a party</option>`}</select></label>
       <label>Type<select name="txType"><option value="">Any</option>${options(TX_TYPES, '')}</select></label>
       ${showRole ? '' : html`<label>Processor<select name="processor" data-processor-filter><option value="">Any</option><option value="unassigned" ${pf === 'unassigned' ? raw('selected') : ''}>Unassigned (${unassigned})</option><option value="assigned" ${pf === 'assigned' ? raw('selected') : ''}>Assigned</option></select></label>`}
+      ${showRole ? '' : html`<label>Preprocessor<select name="preprocessor" data-preprocessor-filter><option value="">Any</option><option value="unassigned" ${ppf === 'unassigned' ? raw('selected') : ''}>Unassigned</option><option value="assigned" ${ppf === 'assigned' ? raw('selected') : ''}>Assigned</option></select></label>`}
       <label>Overdue tasks<select name="overdue"><option value="">Any</option><option value="on">Has overdue tasks</option></select></label>
       <label>Closing date<select name="noClosing"><option value="">Any</option><option value="on">Not set yet</option></select></label></form>
     <table class="tbl striped" id="otable"><thead><tr><th></th>${COLS.filter(([k]) => showRole || k !== 'role').map(([k, label]) => html`<th data-sort="${k}" ${k === 'openDate' ? raw('aria-sort="descending"') : ''}><button type="button" class="th-sort" title="Sort by ${label}">${label} <span class="sort-arrows" aria-hidden="true"><span class="up">&#9650;</span><span class="dn ${k === 'openDate' ? 'on' : ''}">&#9660;</span></span></button></th>`)}</tr></thead>
@@ -78,12 +80,12 @@ export async function render({ api, user }) {
     const marks = () => $$('th[data-sort]', root).forEach((th) => { const on = th.dataset.sort === sort; if (on) th.setAttribute('aria-sort', dir === 'asc' ? 'ascending' : 'descending'); else th.removeAttribute('aria-sort');
       $('.up', th).classList.toggle('on', on && dir === 'asc'); $('.dn', th).classList.toggle('on', on && dir === 'desc'); });
     const apply = () => { const f = new FormData(form); const flt = { q: f.get('q'), closingFrom: f.get('closingFrom'), closingTo: f.get('closingTo'), role: f.get('role'), txType: f.get('txType'),
-        overdue: f.get('overdue') === 'on', noClosing: f.get('noClosing') === 'on', processor: f.get('processor') || '' };
+        overdue: f.get('overdue') === 'on', noClosing: f.get('noClosing') === 'on', processor: f.get('processor') || '', preprocessor: f.get('preprocessor') || '' };
       const vis = new Set(filterDeals(deals, flt).map((d) => d.id)); const none = $('[data-nomatch]', root);
       sortDeals(deals, sort, dir).forEach((d) => { const tr = $(`tr[data-deal="${d.id}"]`, tbody); if (tr) { tbody.insertBefore(tr, none); tr.hidden = !vis.has(d.id); } });
       if (none) none.hidden = vis.size > 0 || !deals.length;
       const fc = $('[data-filter-count]', root); fc.textContent = vis.size === deals.length ? '' : `${vis.size} shown`; };
-    form.addEventListener('submit', (e) => e.preventDefault()); form.addEventListener('input', apply); form.addEventListener('change', apply); if (pf) apply();
+    form.addEventListener('submit', (e) => e.preventDefault()); form.addEventListener('input', apply); form.addEventListener('change', apply); if (pf || ppf) apply();
     $$('th[data-sort] button', root).forEach((b) => b.addEventListener('click', () => { const k = b.closest('th').dataset.sort;
       dir = k === sort ? (dir === 'asc' ? 'desc' : 'asc') : (DEAL_SORT_DIR[k] || 'asc'); sort = k; marks(); apply(); }));
   } };

@@ -675,6 +675,36 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Pre-Processor designation and order role (FF-117)
+
+**How it should work.** On an employee profile, Work information, Designation includes Pre-Processor. Choosing it gives that person the Preprocessor portal role. On an order, staff assign a Preprocessor the same way they assign a Processor (Place Order, Edit order details, and the File Overview row). The order stores both. A file can have a Processor and a Preprocessor at the same time. Buyers, sellers, agents, transaction coordinators, and sales see the Preprocessor only where they already see the Processor.
+
+**Status: In progress.** Tracker row 520. Francis Santos, Gmail 1a22e3ad93af96d3 (3:52 PM ET Nov 30 2026), confirmed Gmail 1a22e6b74a570a23 (4:45 PM ET Nov 30). Pull request: [PR 488](https://github.com/Johncoester/cla-portal-demo/pull/488). Not Live until `supabase/migrations/20261131480000_ff117_pre_processor_designation.sql` is applied on TEST. This pull request does not apply it and does not change Ellen Ahern's login.
+
+**What's built**
+
+- Designation Pre-Processor, mapped to the Preprocessor portal role. The older name Preprocessor still maps the same way.
+- File Overview row with Choose pre-processor / Change pre-processor, saved on the order. The Processor on that order is left as it is.
+- Staff Orders filter for Preprocessor, using the orders already on the page.
+- Buyers and sellers see an assigned Preprocessor in the same CLA Title list where they see the Processor.
+
+**What's still missing**
+
+- Not applied on TEST and not checked there. Do not mark Live before that.
+- No warning badge for a file that simply has no Preprocessor.
+
+**Links**
+
+- Spec: [docs/specs/ff-117-pre-processor.md](docs/specs/ff-117-pre-processor.md)
+- Database file: `supabase/migrations/20261131480000_ff117_pre_processor_designation.sql`
+- Rollback: `supabase/rollbacks/20261131480000_ff117_pre_processor_designation.sql`
+
+**Decisions**
+
+- The designation words are Pre-Processor. The order role stays Preprocessor, which is the word already on Closing Team and Edit order details.
+- Ellen is not reassigned by the database file. Francis sets the designation herself on TEST.
+- Rule 27: the database file changes which portal role that designation gives. It does not add a new visibility policy. `preprocessor_user_id` stays on the same order update as `processor_id`.
+
 ## Preprocessor dropdown (MF-065)
 
 **How it should work.** On Place Order and on Edit order details, the Preprocessor dropdown lists every active staff login that has the Preprocessor role, shown as "Name (Preprocessor) — email", with (none) first. It is not a fixed list of names. When an Admin gives another login the Preprocessor role (under Users, or from the HR designation), that person appears after **Refresh list**, and Refresh keeps everything else typed on the form. If nobody has the role yet, a hint says how to add someone. A person already on the file stays selectable even after they lose the role, and saving the order without changing the Preprocessor does not clear or reject them. Ellen Ahern stays a Transaction Coordinator. Matt (Nov 25 2026, 9:29 PM ET): many people will get the role, and any random names are fine for testing.

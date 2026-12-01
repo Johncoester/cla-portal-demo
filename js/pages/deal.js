@@ -14,21 +14,21 @@ import { composeModal } from './compose.js?v=202611312900';
 import { sourceChoices, processorChoices, fileReferralState, referralContacts, referralPartyByCode, encodeReferral, applyReferralChange } from '../data/place-order.js?v=202611247700';
 import { processorPickLabel, processorPickError } from '../data/processor-pick.js?v=202611222000';
 import { closerChoices, closerInputValue, resolveCloser } from '../data/closer.js?v=202611247700';
-import { preprocessorChoices, paintPreprocessorSelect, NO_PREPROCESSOR_HOWTO } from '../data/preprocessor-pick.js?v=202611313100';
+import { preprocessorChoices, paintPreprocessorSelect, preprocessorPickLabel, preprocessorPickError, NO_PREPROCESSOR_HINT, NO_PREPROCESSOR_HOWTO } from '../data/preprocessor-pick.js?v=202611314800';
 import { canManageClosingLocations } from '../data/closing-location.js?v=202611247700';
 import { settlementSectionHtml, mountSettlement } from './settlement-section.js?v=202611247700';
 import { sampleFacts, SAMPLE } from './theme-cards.js?v=202611247700';
 import { themeOn } from '../theme.js?v=202611070139';
-import { renderClientOverview, clientSide, isPureClient, clientTabChrome } from './client-overview.js?v=202611314650';
+import { renderClientOverview, clientSide, isPureClient, clientTabChrome } from './client-overview.js?v=202611314800';
 import { renderTcOverview, tcTabChrome } from './tc-overview.js?v=202611314650';
 import { gatherReads } from '../data/read-batch.js?v=202611111200';
-import { prefetchDealTab } from './deal-tab.js?v=202611314750';
+import { prefetchDealTab } from './deal-tab.js?v=202611314800';
 import { placeText } from '../data/cla-offices.js?v=202611247700';
 import { CLA_REPRESENTATION, claRepresentationWritesEnabled } from '../data/cla-representation.js?v=202611090950';
 import { lenderRoleLabel } from '../data/lender-file.js?v=202611247700';
 import { partyDisplayName } from '../data/party-name.js?v=202611102000';
 import { existingContactByEmail, reuseContactMessage } from '../data/contact-reuse.js?v=202611249950';
-import { myTasksHref } from '../data/task-board.js?v=202611314500';
+import { myTasksHref } from '../data/task-board.js?v=202611314800';
 import { earnestView } from '../data/earnest-commission.js?v=202611246500';
 import { emdHolderSelect, wireEmdHolderFields, applyNoEmdToForm, emdDueDisplay, emdHolderDisplay } from '../data/emd-holder.js?v=202611312000';
 import { AGENT_TC_PICK, BUYER_AGENT_TC, LISTING_AGENT_TC, agentTcLabel, coordinatorContactType, fileAgents, isAgentTcPick, isAgentTcRole, isAlreadyTcMessage, linkedAgentIdsFor, selfTcOnOrderProblem, sideAgentName, tcAgentChoices, tcRolesFromLinks, tcRolesToSave, tcSideProblem } from '../data/agent-tc.js?v=202611301500';
@@ -249,7 +249,7 @@ function overview({ api, user, refresh, demoLocked, settlement = null }, d, crum
       <ol class="tracker op-steps" data-milestones>${tracker}</ol>${edit ? html`<p class="muted small op-hint">Click a milestone to check or uncheck it, in any order. Checking Disbursed Funds closes an open order. Unchecking it does not reopen the file.</p>` : ''}
       ${staffView ? staffStatus : glance}</section>
     ${staffView ? '' : html`<div class="op-title deal-head"><h1 class="op-address" data-op-address>${d.street}, ${d.city}, ${d.state} ${d.zip}</h1><span class="op-order-no order-no" data-op-order-no>Order # ${d.fileNumber}</span>${d.fileTitle ? html` <span class="file-title" data-file-title>${d.fileTitle}</span>` : ''}${d.agentParties && d.agentParties.length ? html` <span class="pill warn agent-party">Agent is a party</span>` : ''}</div>`}
-    ${staffView ? (edit && !d.processorId ? html`<div class="notice warn" data-unassigned-processor>This file has no processor yet. Click the Processor row to assign one.</div>` : '') : html`<p class="op-sub muted" data-op-sub>${d.transactionType || 'Purchase'}${d.county ? html` &middot; <span data-county-head>${d.county} County</span>` : ''}${d.parcelId ? html` &middot; Parcel <span data-parcel-id>${d.parcelId}</span>` : ''}<span data-county hidden>${d.county || '\u2014'}</span> &middot; Opened ${fmtDate(d.openDate)} &middot; Processor ${d.processorId ? html`<span data-processor-name>${d.processorName || 'assigned'}</span>` : staffView ? html`<span class="pill warn" data-unassigned-processor title="Click the Processor row to assign one">Unassigned</span>` : 'not set'}${d.preprocessorName ? html` &middot; Preprocessor ${d.preprocessorName}` : ''}${staffView ? html` &middot; Closer <span data-closer>${d.closerName || 'not set'}</span>` : ''}${d.tcUserId ? html` &middot; TC <span data-tc-name>${d.tcName || 'assigned'}</span>` : staffView ? html` &middot; TC <span class="muted" data-tc-none>not assigned</span>` : ''}${staffView && (claRepresentationWritesEnabled(api) || d.claRepresentation) ? html` &middot; <span data-cla-representation>CLA represents: ${d.claRepresentationLabel || 'Not recorded'}</span>` : ''}${staffView ? html` &middot; <span data-source-of-business>Source of business: ${d.sourceOfBusinessLabel || 'Not set'}</span>` : ''}${ov && ov.orderDetails.agencyLicenseId ? html` &middot; Agency License ID <span data-license>${ov.orderDetails.agencyLicenseId}</span>` : ''}</p>`}
+    ${staffView ? (edit && !d.processorId ? html`<div class="notice warn" data-unassigned-processor>This file has no processor yet. Click the Processor row to assign one.</div>` : '') : html`<p class="op-sub muted" data-op-sub>${d.transactionType || 'Purchase'}${d.county ? html` &middot; <span data-county-head>${d.county} County</span>` : ''}${d.parcelId ? html` &middot; Parcel <span data-parcel-id>${d.parcelId}</span>` : ''}<span data-county hidden>${d.county || '\u2014'}</span> &middot; Opened ${fmtDate(d.openDate)} &middot; Processor ${d.processorId ? html`<span data-processor-name>${d.processorName || 'assigned'}</span>` : staffView ? html`<span class="pill warn" data-unassigned-processor title="Click the Processor row to assign one">Unassigned</span>` : 'not set'} &middot; Preprocessor ${d.preprocessorUserId || d.preprocessorName ? html`<span data-preprocessor-name>${d.preprocessorName || 'assigned'}</span>` : 'not set'}${staffView ? html` &middot; Closer <span data-closer>${d.closerName || 'not set'}</span>` : ''}${d.tcUserId ? html` &middot; TC <span data-tc-name>${d.tcName || 'assigned'}</span>` : staffView ? html` &middot; TC <span class="muted" data-tc-none>not assigned</span>` : ''}${staffView && (claRepresentationWritesEnabled(api) || d.claRepresentation) ? html` &middot; <span data-cla-representation>CLA represents: ${d.claRepresentationLabel || 'Not recorded'}</span>` : ''}${staffView ? html` &middot; <span data-source-of-business>Source of business: ${d.sourceOfBusinessLabel || 'Not set'}</span>` : ''}${ov && ov.orderDetails.agencyLicenseId ? html` &middot; Agency License ID <span data-license>${ov.orderDetails.agencyLicenseId}</span>` : ''}</p>`}
     ${staffView ? '' : html`${moneyRow(d, { canWire: staffView ? false : canWire, staffView, showEmd })}${earnestBlock(d, showEmd)}`}
     ${!staffView && portalN ? html`<div class="op-actions"><a class="new-msg" href="#/deals/${d.id}/inbox" data-portal-unread="${portalN}">${portalN} new message(s)</a></div>` : ''}
     ${d.agentParties && d.agentParties.length ? html`<div class="notice warn" data-agent-party><strong>Agent is a party.</strong> ${d.agentParties.map((p) => `${p.name} is the ${p.label}`).join('; ')} on this file (a licensee buying or selling for themselves). Make sure the licensee disclosure is on file.</div>` : ''}
@@ -659,14 +659,16 @@ export function partiesList(d, ov, staffView, { splits = [], edit = false, sourc
     const row = (p, i) => { const hid = p.contactHidden; const tel = hid ? '' : telOf(p.phone); const em = hid ? '' : p.email || '';
     const at = p.rowIndex != null ? p.rowIndex : i;
     const pickProcessor = p.label === 'Processor' && edit;
+    const pickPreprocessor = p.label === 'Preprocessor' && edit;
     const title = staffView ? staffRoleTitle(p) : p.label;
-    return html`<div class="op-prow${p.salesRep ? ' sales-rep-party' : ''}${p.placeholder ? ' is-placeholder' : ''}" data-party="${p.label}"${p.placeholder ? html` data-party-placeholder` : ''}${pickProcessor ? html` data-processor-editable` : ''}${p.salesRep ? html` data-sales-rep="${p.profileId || ''}"` : ''} data-party-row="${at}">
+    return html`<div class="op-prow${p.salesRep ? ' sales-rep-party' : ''}${p.placeholder ? ' is-placeholder' : ''}" data-party="${p.label}"${p.placeholder ? html` data-party-placeholder` : ''}${pickProcessor ? html` data-processor-editable` : ''}${pickPreprocessor ? html` data-preprocessor-editable` : ''}${p.salesRep ? html` data-sales-rep="${p.profileId || ''}"` : ''} data-party-row="${at}">
       <span class="op-role">${title}${p.agentNote ? html` · ${p.agentNote}` : ''}</span><span class="op-nm">${avatar(p)}${p.entity && p.name === p.entity.name ? '' : entityLine(p.entity)}<strong>${p.name}</strong>${p.entity && p.name === p.entity.name && (p.entity.repName || p.entity.type) ? html`<small data-entity-rep>${[p.entity.type, p.entity.repName].filter(Boolean).join(' · ')}</small>` : ''}${p.company ? html`<small>${p.company}</small>` : ''}</span>
       ${hid ? html`<span class="op-ph op-hidden muted small contact-hidden" data-contact-hidden>${HIDDEN_CONTACT}</span><span class="op-em"></span>` : html`<span class="op-ph">${tel ? html`<span class="op-copy-val">${fmtPhone(p.phone)}</span>${partyCopyButton('phone', fmtPhone(p.phone))}` : html`<span class="muted">&mdash;</span>`}</span><span class="op-em">${em ? html`<span class="op-copy-val">${em}</span>${partyCopyButton('email', em)}` : html`<span class="muted">&mdash;</span>`}</span>`}
       <span class="op-acts">${tel ? html`<a class="op-act" href="tel:${tel}" data-call aria-label="Call ${p.name}">&#9742; Call</a>` : html`<span class="op-act is-off" aria-disabled="true">&#9742; Call</span>`}
         ${em ? html`<a class="op-act" href="mailto:${em}" data-email aria-label="Email ${p.name} (opens your mail app)">&#9993; Email</a>` : html`<span class="op-act is-off" aria-disabled="true">&#9993; Email</span>`}
         ${p.canMessage ? html`<button type="button" class="op-act" data-message-to="${p.profileId}">Message</button>` : ''}
         ${pickProcessor ? html`<button type="button" class="op-act" data-pick-processor>${processorPickLabel(p.name)}</button>` : ''}
+        ${pickPreprocessor ? html`<button type="button" class="op-act" data-pick-preprocessor>${preprocessorPickLabel(p.name)}</button>` : ''}
         ${p.placeholder && edit && !p.agentTc ? html`<a class="op-act" href="#/deals/${d.id}/contacts" data-add-role="${p.label}" aria-label="Add ${p.label.toLowerCase()} on Contacts">+ Add</a>` : ''}
         ${p.agentTc && edit ? html`<button type="button" class="op-act" data-add-party="${p.addRole}"${p.replaceId ? html` data-replace-party="${p.replaceId}"` : ''}>${p.placeholder ? '+ Add' : 'Change'}</button>` : ''}</span></div>`; };
   const one = (p) => row(p, p.rowIndex);
@@ -735,6 +737,36 @@ function mountParties(root, { api, d, refresh, canEdit, meId } = {}) {
   $$('[data-processor-editable]', root).forEach((row) => row.addEventListener('click', (e) => {
     if (e.target.closest('a, button, input, label, select, textarea')) return;
     openProcessorPicker();
+  }));
+  const openPreprocessorPicker = guard(async () => {
+    let list = [];
+    try { list = api.listPreprocessors ? await api.listPreprocessors() : []; }
+    catch (e) { throw new Error('The Preprocessor list could not be loaded. Close this and try again.'); }
+    const choices = preprocessorChoices(list, d.preprocessorUserId || '', d.preprocessorName || '');
+    if (!choices.available && !choices.kept) throw new Error(NO_PREPROCESSOR_HINT);
+    const m = modal('Preprocessor', html`<form id="prepick" class="form-grid" data-preprocessor-pick>
+      <p class="span2">Choose the Preprocessor on this file. The Processor stays as they are. A file can have both.</p>
+      <label class="span2">Preprocessor<select name="preprocessorUserId" data-preprocessor-select aria-label="Preprocessor"></select></label>
+      <p class="muted small span2">Only an active Preprocessor can be chosen. (none) clears it. Nothing else on the file is changed.</p>
+      <div class="span2"><button class="m-btn" type="submit">Save</button> <button type="button" class="ghost" data-close>Cancel</button></div></form>`, { wide: true });
+    const sel = $('[name=preprocessorUserId]', m);
+    for (const o of choices.options) { const opt = document.createElement('option'); opt.value = o.value; opt.textContent = o.label; sel.appendChild(opt); }
+    sel.value = [...sel.options].some((o) => o.value === (d.preprocessorUserId || '')) ? (d.preprocessorUserId || '') : '';
+    $('#prepick', m).addEventListener('submit', guard(async (e) => {
+      e.preventDefault();
+      const nextId = sel.value || '';
+      const why = preprocessorPickError({ currentId: d.preprocessorUserId || '', nextId });
+      if (why) throw new Error(why);
+      await api.updateDeal(d.id, { preprocessorUserId: nextId });
+      closeModal();
+      toast(nextId ? 'Preprocessor saved' : 'Preprocessor cleared');
+      refresh();
+    }));
+  });
+  $$('[data-pick-preprocessor]', root).forEach((b) => b.addEventListener('click', openPreprocessorPicker));
+  $$('[data-preprocessor-editable]', root).forEach((row) => row.addEventListener('click', (e) => {
+    if (e.target.closest('a, button, input, label, select, textarea')) return;
+    openPreprocessorPicker();
   }));
   const sel = $('[data-referral-source-select]', root);
   if (sel) sel.addEventListener('change', async () => {

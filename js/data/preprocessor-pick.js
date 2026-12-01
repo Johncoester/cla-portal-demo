@@ -5,8 +5,26 @@ import { tidyPersonName } from './place-order.js?v=202611247700';
  * the person shows up here (Refresh list picks them up without clearing the form).
  * Labels follow the other staff pickers: "Name (Role) — email". No network. */
 export const PREPROCESSOR_ROLE = 'Preprocessor';
-export const NO_PREPROCESSOR_HOWTO = 'An Admin can give a staff login the Preprocessor role under Users. The person then appears after Refresh list.';
+export const NO_PREPROCESSOR_HOWTO = 'An Admin can set Designation to Pre-Processor on the employee profile (Work information), or give a staff login the Preprocessor role under Users. The person then appears after Refresh list.';
 export const NO_PREPROCESSOR_HINT = `No preprocessor is available for this login. ${NO_PREPROCESSOR_HOWTO}`;
+const MISSING = new Set(['', 'Not specified', 'Unassigned', '(none)']);
+
+export function preprocessorNameMissing(name) {
+  return MISSING.has(String(name == null ? '' : name).trim());
+}
+
+/* Same buttons as the Processor row: Choose when the file has nobody, Change when someone is already on it. */
+export function preprocessorPickLabel(name) {
+  return preprocessorNameMissing(name) ? 'Choose pre-processor' : 'Change pre-processor';
+}
+
+/* Blank is only a problem when the file already has no Preprocessor. Choosing (none) when someone is assigned clears them. */
+export function preprocessorPickError({ currentId, nextId }) {
+  const next = nextId == null ? '' : String(nextId);
+  const current = currentId == null ? '' : String(currentId);
+  if (!next && !current) return 'Choose a Preprocessor, or close this window.';
+  return '';
+}
 
 export function preprocessorLabel(p) {
   const names = tidyPersonName(p);

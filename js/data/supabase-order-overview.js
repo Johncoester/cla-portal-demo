@@ -2,7 +2,7 @@
 // RLS decides the file, the other side's contact, tasks, documents, threads, and demo world.
 // activity_log is not read here. The Activity tab loads it.
 // A failed read is thrown. An empty list is only what the database returned.
-import { buildOrderOverview } from './order-overview.js?v=202611314500';
+import { buildOrderOverview } from './order-overview.js?v=202611314800';
 import { canUseGmail } from './gmail-email.js?v=202611191000';
 import { shapeGmailThreads, mergeConversationLists } from './gmail-in-messages.js?v=202611314520';
 
@@ -16,17 +16,21 @@ export async function profileReadAllowed(sb) {
     return !!(got && got.data && got.data.session && got.data.session.access_token);
   } catch (e) { return false; }
 }
-/* Email/phone is extra. A denied column or a read that never returns must not leave the file on "Loading this page." */
-async function processorContact(sb, id) {
-  if (!id || !(await profileReadAllowed(sb))) return null;
+/* Email/phone is extra. One profiles read covers the Processor and the Preprocessor together.
+ * A denied column or a read that never returns must not leave the file on "Loading this page." */
+async function staffContacts(sb, ids) {
+  const want = [...new Set((ids || []).filter(Boolean))];
+  if (!want.length || !(await profileReadAllowed(sb))) return [];
   let timer;
   try {
     const res = await new Promise((resolve) => {
       timer = setTimeout(() => resolve(null), CONTACT_MS);
-      const q = sb.from('profiles').select('id,first_name,last_name,email,phone').eq('id', id).maybeSingle();
+      let q;
+      try { q = sb.from('profiles').select('id,first_name,last_name,email,phone').in('id', want); }
+      catch (e) { resolve(null); return; }
       Promise.resolve(q).then((row) => resolve(row), () => resolve(null));
     });
-    if (!res || res.error || res.data == null) return null;
+    if (!res || res.error || !Array.isArray(res.data)) return [];
     return res.data;
   } finally {
     if (timer) clearTimeout(timer);
@@ -68,13 +72,23 @@ export function orderOverviewSupabase({ sb, ok, camel, me, api }) {
       // Francis, Nov 9: processorNames fills processorName first, so the old "!processorName" gate
       // skipped email/phone. Load them whenever someone is assigned, but a failed or stuck read
       // leaves the address blank instead of rejecting the whole file page.
-      if (deal.processorId) {
-        const raw = await processorContact(sb, deal.processorId);
-        const row = raw ? camel(raw) : null;
-        if (row && row.id) {
-          if (!deal.processorName) deal.processorName = `${row.firstName || ''} ${row.lastName || ''}`.trim();
-          deal.processorEmail = row.email || '';
-          deal.processorPhone = row.phone || '';
+      const staffIds = [deal.processorId, deal.preprocessorUserId].filter(Boolean);
+      if (staffIds.length) {
+        const rows = await staffContacts(sb, staffIds);
+        for (const raw of rows) {
+          const row = raw ? camel(raw) : null;
+          if (!row || !row.id) continue;
+          const name = `${row.firstName || ''} ${row.lastName || ''}`.trim();
+          if (row.id === deal.processorId) {
+            if (!deal.processorName) deal.processorName = name;
+            deal.processorEmail = row.email || '';
+            deal.processorPhone = row.phone || '';
+          }
+          if (row.id === deal.preprocessorUserId) {
+            if (!deal.preprocessorName) deal.preprocessorName = name;
+            deal.preprocessorEmail = row.email || '';
+            deal.preprocessorPhone = row.phone || '';
+          }
         }
       }
       const ids = threads.map((t) => t.id);
