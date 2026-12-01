@@ -1,6 +1,6 @@
 # Additional instructions or notes (MF-094)
 
-Asked by Matt Landsberg, Portal Feedback, Dec 1 2026, 11:26 AM ET (Gmail 1a2326dd12b46efb). Seller User item 3. Confirmed Dec 1 2026, 3:16 PM ET (Gmail 1a23340d083262bb). His answer was C, verbatim: "everywhere else also". Tracker row MF-094 (Requests row 527).
+Asked by Matt Landsberg, Portal Feedback, Dec 1 2026, 11:26 AM ET (Gmail 1a2326dd12b46efb). Seller User item 3. Confirmed Dec 1 2026, 3:16 PM ET (Gmail 1a23340d083262bb). His answer was C, verbatim: "everywhere else also". Tracker row MF-094 (Requests row 527). Pull request: [PR 493](https://github.com/Johncoester/cla-portal-demo/pull/493).
 
 ## What it does
 
