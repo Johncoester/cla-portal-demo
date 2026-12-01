@@ -17,7 +17,7 @@ This file lists the portal's major features: how each one should work, how far a
 
 **How it should work.** On the seller task "How you want your proceeds", choosing Wire transfer also asks "What is the address associated with this bank account?" The question is hidden for a check by FedEx or a check at settlement. Marking the task complete with Wire and a blank address asks the seller to fill it in. Switching away from Wire and back keeps what they typed, until they save a different payout method.
 
-**Status: In progress.** Tracker item MF-092 (Requests row 525). Matt Landsberg, Portal Feedback Dec 1 2026, 11:26 AM ET, Gmail 1a2326dd12b46efb, confirmed Dec 1, 3:16 PM ET, Gmail 1a23340d083262bb. Database file `supabase/migrations/20261201193000_mf092_seller_wire_bank_address.sql`, not applied. Not Live until this is merged, that file is applied on TEST, and Matt checks it. Needs a rule 27 review before merge. Pull request: [PR 495](https://github.com/Johncoester/cla-portal-demo/pull/495).
+**Status: In progress.** Tracker item MF-092 (Requests row 525). Matt Landsberg, Portal Feedback Dec 1 2026, 11:26 AM ET, Gmail 1a2326dd12b46efb, confirmed Dec 1, 3:16 PM ET, Gmail 1a23340d083262bb. Database file `supabase/migrations/20261201193000_mf092_seller_wire_bank_address.sql`, not applied. Not Live until this is merged, that file is applied on TEST after MF-095, and Matt checks it. Rule 27 confirmed on the version-5 file. Pull request: [PR 495](https://github.com/Johncoester/cla-portal-demo/pull/495).
 
 **What's built**
 
@@ -4465,4 +4465,30 @@ Matt Landsberg, Portal Feedback Nov 25 2026. Tracker item MF-068.
 **Decisions**
 
 - Matt, Nov 27 2026 5:01 PM ET: confirmed in the read-back.
+
+## Tighter space on task forms (MF-093)
+
+**How it should work.** On every seller, buyer, and agent task form, the vertical space between fields is tighter. Labels, fields, and what happens when you save stay the same. File Overview, Contacts, Place Order, CRM, and other pages keep their current spacing. A staff person opening the same form sees the same tighter spacing.
+
+**Status: In progress.** Tracker item MF-093 (Requests row 526). Matt Landsberg, Portal Feedback Dec 1, Gmail 1a2326dd12b46efb, Dec 1, 2026, 11:26 AM ET. Seller User item 2: "Tighten up the vertical space between all the fields." He confirmed on Dec 1, 2026, 3:16 PM ET, Gmail 1a23340d083262bb, answer B: "every task form - do the same for the buyer and agent sides." No database file. TEST only. Not Live until this is merged and Matt checks it on TEST.
+
+**What's built**
+
+- Seller, buyer, and agent task forms use the existing 8px spacing token between fields. Other forms still use 16px.
+- The same forms on a phone still stack in one column, with the same field size.
+- Staff Expand all and the task page use that same form, so they match.
+
+**What's still missing**
+
+- Not checked on TEST yet. Do not mark Live before that.
+
+**Links**
+
+- Spec: [docs/specs/mf-093-task-form-spacing.md](docs/specs/mf-093-task-form-spacing.md)
+- Branch: `cursor/mf-093-task-form-spacing-2d26`
+
+**Decisions**
+
+- Matt, Dec 1 2026, 3:16 PM ET: every task form, including the buyer and agent sides.
+- The gap between fields goes from 16px to 8px. The gap beside fields stays 20px. Labels and inputs are not restyled.
 
