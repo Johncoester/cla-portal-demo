@@ -41,7 +41,7 @@ This file lists the portal's major features: how each one should work, how far a
 
 **How it should work.** A person added on File Overview shows on Contacts. A buyer, seller, agent, lender, or transaction coordinator added from Parties is one contact, and the same email is not saved twice. Staff also see the Processor, the Preprocessor, and a salesperson on Contacts when File Overview already shows them. Buyers, sellers, and agents do not see people they should not see. Staff Parties still says Selling Agent Transaction Coordinator or Listing Agent Transaction Coordinator. Contacts still says Transaction coordinator.
 
-**Status: In progress.** Matt Landsberg, Portal Feedback Dec 1 2026, 11:26 AM ET (Gmail 1a2326dd12b46efb), confirmed Dec 1 2026, 3:16 PM ET (Gmail 1a23340d083262bb). Tracker row MF-099 (Requests row 532). He thinks the person was a party to the transaction. No file number. Not Live until it is on TEST. No database file.
+**Status: In progress.** Matt Landsberg, Portal Feedback Dec 1 2026, 11:26 AM ET (Gmail 1a2326dd12b46efb), confirmed Dec 1 2026, 3:16 PM ET (Gmail 1a23340d083262bb). Tracker row MF-099 (Requests row 532). He thinks the person was a party to the transaction. No file number. Not Live until it is on TEST. No database file. Pull request: [PR 497](https://github.com/Johncoester/cla-portal-demo/pull/497).
 
 **What's built**
 
@@ -55,6 +55,7 @@ This file lists the portal's major features: how each one should work, how far a
 
 **Links**
 
+- Pull request: [PR 497](https://github.com/Johncoester/cla-portal-demo/pull/497)
 - Spec: [docs/specs/mf-099-file-overview-contacts.md](docs/specs/mf-099-file-overview-contacts.md)
 
 **Decisions**
