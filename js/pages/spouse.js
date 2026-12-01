@@ -51,11 +51,18 @@ const citizenshipSelect = (name, value, label = 'Citizenship') => {
 };
 const SPOUSE_FIELDS = [['spouseFullName', 'fullName', 'Full name'], ['spouseCitizenship', 'citizenship', 'Citizenship'], ['spouseCellPhone', 'cellPhone', 'Cell phone'], ['spouseHomePhone', 'homePhone', 'Home phone'], ['spouseWorkPhone', 'workPhone', 'Work phone'], ['spouseEmail', 'email', 'Email']];
 
-export function spouseSectionHtml(row, staff) {
+/* MF-098 (Matt Landsberg, Dec 1 2026): hide Spouse information only while this person's Marital status is Single.
+ * Married, Divorced, Widowed, and a blank choice still show it. The answers stay in the form so they come back. */
+export function spouseSectionHidden(status) {
+  return String(status || '') === 'Single';
+}
+
+export function spouseSectionHtml(row, staff, opts = {}) {
   if (!row) return '';
   const ssn = row.ssn || '';
+  const hidden = !!(opts && opts.hidden);
   const choice = (name, value, options) => html`<label>${name === 'spouseGender' ? 'Gender' : name === 'spouseMaritalStatus' ? 'Marital status' : 'POA given'}<select name="${name}"><option value="">Choose&hellip;</option>${options.map((o) => html`<option ${o === value ? raw('selected') : ''}>${o}</option>`)}</select></label>`;
-  return html`<fieldset class="span2" data-spouse-section data-spouse="${row.participantId}" data-spouse-task="${row.taskId || ''}">
+  return html`<fieldset class="span2" data-spouse-section ${hidden ? raw('hidden') : ''} data-spouse="${row.participantId}" data-spouse-task="${row.taskId || ''}">
     <legend>Spouse information</legend>
     <p class="span2 muted">This is separate from the primary person's information. The same record is saved for this person.</p>
     ${SPOUSE_FIELDS.map(([name, key, label]) => (name === 'spouseCitizenship' ? citizenshipSelect(name, row[key], label) : /Phone$/.test(name) ? html`<label>${label}<input name="${name}" value="${row[key] || ''}" ${raw(PHONE_ATTRS)}></label>` : html`<label>${label}<input name="${name}" value="${row[key] || ''}" maxlength="${name === 'spouseEmail' || name === 'spouseFullName' ? 200 : 40}"></label>`))}
