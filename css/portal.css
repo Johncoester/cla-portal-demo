@@ -170,6 +170,16 @@ ul.plain { list-style: none; margin: 0; padding: 0; } ul.plain li { padding: 8px
 .fileico { height: 30px; }
 /* ---------- forms ---------- */
 .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s4) var(--s5); align-items: start; }
+/* MF-093 (Matt Landsberg, Dec 1 2026): seller, buyer, and agent task forms only.
+   The space between fields uses the existing --s2 token (8px) instead of --s4 (16px).
+   The space beside fields stays --s5. Labels, inputs, and other .form-grid pages are unchanged.
+   Staff opening the same form (the task page or Expand all) get this spacing too.
+   A phone still stacks the fields in one column; the inputs keep their size. */
+form[data-intake-form].form-grid,
+form[data-intake-form] .form-grid,
+form#atf.form-grid,
+form#atf .form-grid,
+form#signf.form-grid { row-gap: var(--s2); }
 .form-grid label { display: block; font-size: var(--fs-sm); color: var(--ink-2); font-weight: 600; } .form-grid label input, .form-grid label select, .form-grid label textarea { margin-top: 6px; font-weight: 400; }
 .form-grid label .muted { font-weight: 400; }
 .field-hint { display: block; font-size: var(--fs-xs); color: var(--ink-3); font-weight: 400; margin-top: 5px; line-height: 1.45; }
@@ -259,6 +269,9 @@ ul.checklist li.warn-text::before { content: '!'; background: var(--warn-bg); co
 .modal-box { background: var(--surface); border-radius: var(--r-xl); width: min(540px, 94vw); box-shadow: var(--sh-4); overflow: hidden; } .modal-box.wide { width: min(760px, 94vw); }
 .modal-head { display: flex; justify-content: space-between; align-items: center; padding: var(--s4) var(--s5); border-bottom: 1px solid var(--line); background: var(--surface-2); } .modal-head h3 { font-size: var(--fs-md); font-weight: 600; }
 .modal-x { background: none; border: 0; font-size: 24px; line-height: 1; cursor: pointer; color: var(--ink-3); border-radius: var(--r-sm); padding: 2px 8px; } .modal-x:hover { background: var(--line); color: var(--ink); } .modal-body { padding: var(--s5); }
+/* Document type sits beside its label, not inside it, so a phone keeps Miscellaneous/Other. 16px stops the phone from zooming and dropping the choice. */
+.form-grid .doc-type-field select { margin-top: 6px; font-weight: 400; }
+@media (max-width: 700px) { #uf input, #uf select, #uf textarea, #mf input, #mf select, #mf textarea { font-size: 16px; } }
 #toasts { position: fixed; right: 20px; bottom: 20px; z-index: 60; display: flex; flex-direction: column; gap: 8px; }
 .toast { background: var(--navy-950); color: #fff; padding: 11px 16px 11px 14px; border-radius: var(--r); border-left: 4px solid var(--brand); max-width: 400px; box-shadow: var(--sh-3); font-size: var(--fs-sm); line-height: 1.45; animation: toast-in .18s ease-out; } .toast.err { border-left-color: #f04438; }
 /* John, t1500u: an error stays until dismissed; technical detail is folded away under the plain sentence */

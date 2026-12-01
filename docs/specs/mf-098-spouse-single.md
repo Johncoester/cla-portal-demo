@@ -20,4 +20,4 @@ No database file. Nothing is applied on TEST or production.
 
 ## Cache stamp
 
-Personal information and the pages that open it load at cache stamp 202611314900, including the shell, so a saved copy of the old form is not reused.
+Personal information and the pages that open it load at cache stamp 202611315200, including the shell, so a saved copy of the old form is not reused. The stylesheet stays at 202611315100.
