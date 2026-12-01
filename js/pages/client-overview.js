@@ -8,6 +8,7 @@ import { composeModal } from './compose.js?v=202611312900';
 import { slotText } from './dealclosing.js?v=202611314600';
 import { yourAgentHtml, withContactPhone } from './your-agent.js?v=202611312900';
 import { partyDisplayName } from '../data/party-name.js?v=202611102000';
+import { shownAsOwnAgent, shownAsSideCoordinator } from '../data/party-role.js?v=202611314650';
 import { UPDATE_TOPICS } from '../data/agent-portal.js?v=202611247700';
 
 // The signed-in buyer or seller is not part of their own closing team. Match the
@@ -106,7 +107,7 @@ export async function renderClientOverview(ctx, d, here) {
     const acts = you || via || c.contactHidden ? '' : html`<div class="co-acts">${pid && canMsg.has(pid) ? html`<button type="button" data-co-message="${pid}">Message</button>` : ''}${c.phone ? html`<a href="tel:${tel(c.phone)}" data-co-call>Call</a>` : ''}</div>`;
     return html`<div class="${big ? 'co-ya' : 'co-prow'}" data-co-person="${name}" data-co-role="${chip}"${you ? raw(' data-co-you') : ''}${via ? raw(' data-co-via-agent') : ''}><div class="co-av" aria-hidden="true">${initials(bits[0] || '', bits[1] || '')}</div>
       <div class="co-who"><div class="co-nm">${name}${you ? html` <span class="co-you">(you)</span>` : ''}</div>${c.company && c.company !== name && !via ? html`<div class="co-em">${c.company}</div>` : ''}<div class="co-em">${em}</div><span class="co-chip${cla ? ' cla' : ''}">${chip}</span></div>${acts}</div>`; };
-  const ownAgentRole = side === 'buyer' ? 'Buyer Agent' : 'Listing Agent'; const otherAgentRole = side === 'buyer' ? 'Listing Agent' : 'Buyer Agent';
+  const otherAgentRole = side === 'buyer' ? 'Listing Agent' : 'Buyer Agent';
   const myRole = side === 'buyer' ? 'Client-Buyer' : 'Client-Seller'; const otherRole = side === 'buyer' ? 'Client-Seller' : 'Client-Buyer';
   const B = refi ? 'Borrower' : 'Buyer'; const L = { 'Client-Buyer': B, 'Client-Seller': 'Seller', 'Buyer Agent': "Buyer's agent", 'Listing Agent': 'Listing agent' };
   const listed = ps.filter((p) => !closingTeamSelf(p, user));
@@ -116,13 +117,13 @@ export async function renderClientOverview(ctx, d, here) {
     const bits = String(d.preprocessorName || 'Preprocessor').trim().split(/\s+/).filter(Boolean);
     listed.push({ role: 'Preprocessor', contactId: 'deal-preprocessor', contact: { profileId: d.preprocessorUserId || null, firstName: bits[0] || 'Preprocessor', lastName: bits.slice(1).join(' '), company: 'CLA Title & Escrow', email: d.preprocessorEmail || '', phone: d.preprocessorPhone || '', contactHidden: false } });
   }
-  const ownAgents = listed.filter((p) => p.role === ownAgentRole && p.contactId !== (meC && meC.contactId));
+  const ownAgents = listed.filter((p) => shownAsOwnAgent(p, listed, side) && p.contactId !== (meC && meC.contactId));
   // CLA Title & Escrow: the processor, the sales rep(s) and a transaction coordinator who works for CLA (company on the contact)
   const claTc = (p) => /\bCLA\b/i.test(p.contact.company || '');
   const cla = [...listed.filter((p) => p.role === 'Processor').map((p) => [p, 'Settlement processor']), ...listed.filter((p) => p.role === 'Preprocessor').map((p) => [p, 'Preprocessor']), ...listed.filter((p) => ['Sales Person', 'Sales Team'].includes(p.role)).map((p) => [p, 'CLA Sales Rep']),
     ...listed.filter((p) => p.role === 'Transaction Coordinator' && claTc(p)).map((p) => [p, 'Transaction coordinator'])];
   const seenCla = new Set(); const claRows = cla.filter(([p]) => (seenCla.has(p.contactId) ? false : seenCla.add(p.contactId)));
-  const mySide = [...listed.filter((p) => p.role === myRole && p.contactId !== (meC && meC.contactId)).map((p) => [p, L[myRole]]), ...listed.filter((p) => p.role === 'Transaction Coordinator' && !claTc(p)).map((p) => [p, 'Transaction coordinator']), ...(side === 'buyer' ? listed.filter((p) => p.role === 'Lender').map((p) => [p, 'Lender']) : [])];
+  const mySide = [...listed.filter((p) => p.role === myRole && p.contactId !== (meC && meC.contactId)).map((p) => [p, L[myRole]]), ...listed.filter((p) => shownAsSideCoordinator(p, listed, side)).map((p) => [p, 'Transaction coordinator']), ...listed.filter((p) => p.role === 'Transaction Coordinator' && !claTc(p)).map((p) => [p, 'Transaction coordinator']), ...(side === 'buyer' ? listed.filter((p) => p.role === 'Lender').map((p) => [p, 'Lender']) : [])];
   const other = pure ? [] : [...listed.filter((p) => p.role === otherAgentRole).map((p) => row(p, L[otherAgentRole])), ...listed.filter((p) => p.role === otherRole).map((p) => row(p, L[otherRole], { via: true }))];
   // "Your agent" for both (seller mirror, Nov 4): the buyer's agent for the buyer, the listing agent for the seller. Neither ever sees the other side's agent (adapter drops the row).
   const team = html`${(myAgents && myAgents.length) ? '' : ownAgents.map((p) => row(p, 'Your agent', { big: true }))}
