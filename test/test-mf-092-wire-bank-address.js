@@ -3,7 +3,7 @@
  * Other payout methods hide it. A blank address cannot be marked complete.
  * Fake data only. Does not apply SQL. */
 import { readFileSync } from 'node:fs';
-import { TEMPLATE_DEFS, validateForm, applySellerProceedsBankAddress, BANK_ADDRESS_QUESTION, PROCEEDS_WIRE_NOTE } from '../js/data/templates.js';
+import { TEMPLATE_DEFS, validateForm, applySellerProceedsBankAddress, BANK_ADDRESS_QUESTION, ADDITIONAL_NOTES_LABEL, PROCEEDS_WIRE_NOTE } from '../js/data/templates.js';
 import { createMockAdapter } from '../js/data/mock-adapter.js';
 import { intakeFormHtml, mountIntakeForm } from '../js/pages/dealtaskform.js';
 import { toText } from '../js/ui.js';
@@ -65,7 +65,7 @@ const proceeds = await api.getTask(sellerTasks.find((t) => t.templateCode === 's
 ok(proceeds.templateVersion === 5, 'a new seller proceeds task is v5');
 const html = toText(intakeFormHtml({ ...proceeds, canFill: true }, { page: true }));
 ok(html.includes(Q) && html.includes('form-grid') && html.includes('data-k="bank_address"'), 'the seller form includes the question in the existing form layout');
-ok(!html.includes(PROCEEDS_WIRE_NOTE) && html.includes('Anything else we should know?'), 'the new form does not show the $5,000 sentence and still has the notes question');
+ok(!html.includes(PROCEEDS_WIRE_NOTE) && html.includes(ADDITIONAL_NOTES_LABEL) && !html.includes('Anything else we should know?'), 'the new form does not show the $5,000 sentence and still has the notes question');
 
 let blocked = '';
 try { await api.saveTaskForm(proceeds.id, { ...wire, bank_address: '' }, { complete: true }); } catch (e) { blocked = e.message; }
