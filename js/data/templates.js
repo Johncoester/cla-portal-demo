@@ -299,7 +299,7 @@ export const TEMPLATE_DEFS = [
   { code: 'forwarding_address', version: 1, title: 'Forwarding address', roles: ['Client-Seller'], dueDays: 10, agentRoles: [], migration: 14,
     description: 'Where should we send your mail after closing (the recorded deed, any escrow refund, your 1099-S and other closing papers)?',
     fields: FORWARDING_V1_FIELDS },
-  // MF-096 (Matt, Dec 1 2026; migration 129 = SQL 20261201120000): optional notes on the seller Forwarding address task only.
+  // MF-096 (Matt, Dec 1 2026; migration 129 = SQL 20261201130000): optional notes on the seller Forwarding address task only.
   { code: 'forwarding_address', version: 2, title: 'Forwarding address', roles: ['Client-Seller'], dueDays: 10, agentRoles: [], migration: 129,
     description: 'Where should we send your mail after closing (the recorded deed, any escrow refund, your 1099-S and other closing papers)?',
     fields: FORWARDING_V2_FIELDS },
@@ -598,7 +598,7 @@ export function applyConnect5Questions(d, { at = new Date().toISOString(), by = 
   const sp = publishConnect5(d, TEMPLATE_DEFS.find((t) => t.code === 'seller_proceeds' && t.version === 3), isProceedsV3, { at, by });
   return { added: [...pi.added, ...sp.added], moved: pi.moved + sp.moved };
 }
-/* MF-096 (migration 129, mirrored in SQL 20261201120000): forwarding_address v2 adds an optional notes box.
+/* MF-096 (migration 129, mirrored in SQL 20261201130000): forwarding_address v2 adds an optional notes box.
  * Same move rule as personal_info: only untouched to-do copies with no answers move. A copy with answers
  * keeps its version and its answers. Idempotent. Recognised by the notes question. Confirm HOA is not this task. */
 const isForwardingV2 = (t) => t.code === 'forwarding_address'

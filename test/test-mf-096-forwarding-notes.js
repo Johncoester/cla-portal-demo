@@ -50,10 +50,10 @@ ok(applyForwardingNotes(d).added.length === 0 && applyForwardingNotes(d).moved =
 const css = readFileSync('css/portal.css', 'utf8');
 ok(/@media \(max-width: 860px\)[\s\S]*\.form-grid \{ grid-template-columns: 1fr; \}/.test(css) && css.includes('textarea { resize: vertical; min-height: 44px; }'), 'on a phone the form stacks in one column and the notes box uses the existing text area');
 
-const sql = readFileSync('supabase/migrations/20261201120000_mf096_forwarding_notes.sql', 'utf8');
-const roll = readFileSync('supabase/rollbacks/20261201120000_mf096_forwarding_notes.sql', 'utf8');
-ok(/Additional instructions or notes/.test(sql) && /task\.saved_at is null/.test(sql) && /drift: forwarding_address v1 is not the active version/.test(sql) && /hoa_info/.test(sql) && !/\bgrant\s+(select|insert|update|execute)\b/i.test(sql) && !/security definer/i.test(sql) && !/create (or replace )?function/i.test(sql), 'the database file publishes version 2 from version 1, moves only untouched copies, and does not change grants, RLS, or functions');
-ok(/version = 2/.test(roll) && /version = 1/.test(roll) && /Confirm HOA is not touched/.test(roll), 'the rollback returns untouched copies to version 1 and leaves Confirm HOA alone');
+const sql = readFileSync('supabase/migrations/20261201130000_mf096_forwarding_notes.sql', 'utf8');
+const roll = readFileSync('supabase/rollbacks/20261201130000_mf096_forwarding_notes.sql', 'utf8');
+ok(/Additional instructions or notes/.test(sql) && /task\.saved_at is null/.test(sql) && /drift: forwarding_address v1 is not the active version/.test(sql) && /hoa_info' and t\.active/.test(sql) && !/\bgrant\s+(select|insert|update|execute)\b/i.test(sql) && !/security definer/i.test(sql) && !/create (or replace )?function/i.test(sql), 'the database file publishes version 2 from version 1, moves only untouched copies, checks only the live HOA form, and does not change grants, RLS, or functions');
+ok(/lock_timeout/.test(roll) && /version = 2/.test(roll) && /version = 1/.test(roll) && /Confirm HOA is not touched/.test(roll), 'the rollback waits at most 3 seconds, returns untouched copies to version 1, and leaves Confirm HOA alone');
 
 const api = createMockAdapter({ storage: mem(), sessionStorage: mem() });
 await api.signInDev('u-admin');

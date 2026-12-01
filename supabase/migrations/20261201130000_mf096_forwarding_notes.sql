@@ -5,7 +5,7 @@
 -- Same publish rule as 20261131080000: only untouched to-do copies with no answers move to v2.
 -- A copy with saved answers keeps its version and its answers. Confirm HOA (MF-097) is not changed.
 -- Existing question labels are not changed (MF-094). Does not change who can read or write, and adds no functions.
--- Not applied by this pull request. Rollback: supabase/rollbacks/20261201120000_mf096_forwarding_notes.sql
+-- Not applied by this pull request. Rollback: supabase/rollbacks/20261201130000_mf096_forwarding_notes.sql
 begin;
 set local lock_timeout = '3s';
 
@@ -78,9 +78,9 @@ begin
   if exists (
     select 1 from public.task_templates t
     cross join lateral jsonb_array_elements(t.fields) x
-    where t.code = 'hoa_info' and x->>'label' = 'Additional instructions or notes'
+    where t.code = 'hoa_info' and t.active and x->>'label' = 'Additional instructions or notes'
   ) then
-    raise exception 'readback: notes landed on Confirm HOA';
+    raise exception 'readback: notes landed on the live Confirm HOA form';
   end if;
   select count(*) into hoa from public.task_templates where code = 'hoa_info';
   if hoa is null then raise exception 'readback: hoa count'; end if;

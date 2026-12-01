@@ -18,6 +18,6 @@ On the seller Forwarding address task, a new box labeled Additional instructions
 
 ## Database
 
-`supabase/migrations/20261201120000_mf096_forwarding_notes.sql` publishes forwarding_address version 2 from version 1 by appending the optional notes question. Only untouched to-do copies with no answers move to version 2. Rollback: `supabase/rollbacks/20261201120000_mf096_forwarding_notes.sql`. No RLS, GRANT, or function change. Not applied by the pull request.
+`supabase/migrations/20261201130000_mf096_forwarding_notes.sql` publishes forwarding_address version 2 from version 1 by appending the optional notes question. Only untouched to-do copies with no answers move to version 2. The readback looks at the live Confirm HOA form only, so an inactive older HOA version that already has this label does not block it. Rollback: `supabase/rollbacks/20261201130000_mf096_forwarding_notes.sql`. No RLS, GRANT, or function change. Not applied by the pull request.
 
 This database file needs a rule 27 review before merge.

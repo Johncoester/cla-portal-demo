@@ -1,7 +1,8 @@
--- Rollback for 20261201120000_mf096_forwarding_notes.sql.
+-- Rollback for 20261201130000_mf096_forwarding_notes.sql.
 -- forwarding_address v1 becomes active again. Untouched v2 copies move back.
 -- A copy that already has answers stays on v2 (nothing is deleted). Confirm HOA is not touched.
 begin;
+set local lock_timeout = '3s';
 update public.tasks task
 set template_id = prev.id, template_version = prev.version, title = prev.title, description = prev.description
 from public.task_templates prev

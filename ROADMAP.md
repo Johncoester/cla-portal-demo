@@ -4444,7 +4444,7 @@ Matt Landsberg, Portal Feedback Nov 25 2026. Tracker item MF-068.
 
 **How it should work.** On the seller Forwarding address task, under the address questions, there is an optional box labeled Additional instructions or notes. What the seller types is still there after they save and open the task again. Leaving it blank is fine. Confirm HOA does not get this box. The existing address labels stay as they are.
 
-**Status: Building.** Tracker row MF-096 (Requests row 529). Matt Landsberg, Portal Feedback Dec 1 2026, 11:26 AM ET (Gmail 1a2326dd12b46efb), Seller User item 5. Confirmed Dec 1, 3:16 PM ET (Gmail 1a23340d083262bb). Database file `supabase/migrations/20261201120000_mf096_forwarding_notes.sql` (rollback in `supabase/rollbacks/`). Not applied. Not Live until this is merged, that file is applied on TEST, and Matt checks it. Needs a rule 27 review before merge.
+**Status: Building.** Tracker row MF-096 (Requests row 529). Matt Landsberg, Portal Feedback Dec 1 2026, 11:26 AM ET (Gmail 1a2326dd12b46efb), Seller User item 5. Confirmed Dec 1, 3:16 PM ET (Gmail 1a23340d083262bb). Database file `supabase/migrations/20261201130000_mf096_forwarding_notes.sql` (rollback in `supabase/rollbacks/`). Not applied. Not Live until this is merged, that file is applied on TEST, and Matt checks it. Needs a rule 27 review before merge.
 
 **What's built**
 
