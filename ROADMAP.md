@@ -17,7 +17,7 @@ This file lists the portal's major features: how each one should work, how far a
 
 **How it should work.** On the seller task "How you want your proceeds", choosing Wire transfer also asks "What is the address associated with this bank account?" The question is hidden for a check by FedEx or a check at settlement. Marking the task complete with Wire and a blank address asks the seller to fill it in. Switching away from Wire and back keeps what they typed, until they save a different payout method.
 
-**Status: In progress.** Tracker item MF-092 (Requests row 525). Matt Landsberg, Portal Feedback Dec 1 2026, 11:26 AM ET, Gmail 1a2326dd12b46efb, confirmed Dec 1, 3:16 PM ET, Gmail 1a23340d083262bb. Database file `supabase/migrations/20261201193000_mf092_seller_wire_bank_address.sql`, not applied. Not Live until this is merged, that file is applied on TEST, and Matt checks it. Needs a rule 27 review before merge.
+**Status: In progress.** Tracker item MF-092 (Requests row 525). Matt Landsberg, Portal Feedback Dec 1 2026, 11:26 AM ET, Gmail 1a2326dd12b46efb, confirmed Dec 1, 3:16 PM ET, Gmail 1a23340d083262bb. Database file `supabase/migrations/20261201193000_mf092_seller_wire_bank_address.sql`, not applied. Not Live until this is merged, that file is applied on TEST, and Matt checks it. Needs a rule 27 review before merge. Pull request: [PR 495](https://github.com/Johncoester/cla-portal-demo/pull/495).
 
 **What's built**
 

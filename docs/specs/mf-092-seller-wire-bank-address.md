@@ -1,6 +1,6 @@
 # Bank address on seller proceeds (MF-092)
 
-Asked by Matt Landsberg, Portal Feedback Dec 1 2026, 11:26 AM ET (Gmail 1a2326dd12b46efb). Confirmed Dec 1, 3:16 PM ET (Gmail 1a23340d083262bb). Tracker row MF-092 (Requests row 525).
+Asked by Matt Landsberg, Portal Feedback Dec 1 2026, 11:26 AM ET (Gmail 1a2326dd12b46efb). Confirmed Dec 1, 3:16 PM ET (Gmail 1a23340d083262bb). Tracker row MF-092 (Requests row 525). Pull request: [PR 495](https://github.com/Johncoester/cla-portal-demo/pull/495).
 
 ## How it works
 
