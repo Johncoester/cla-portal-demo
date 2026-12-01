@@ -28,7 +28,7 @@ Seller Proceeds:
 
 - The method question reads **Proceeds Instructions: Overnight Check or Wire?**
 - The acknowledgment reads: "Any seller proceeds are required to be disbursed to the SELLER OF RECORD. If the seller is an Entity/Trust, the proceeds will be disbursed to the Entity/Trust only."
-- The existing options stay: Wire transfer, Check sent by FedEx, and Check at settlement. The $5,000 wire note and the acknowledgment checkbox stay.
+- The existing options stay: Wire transfer, Check sent by FedEx, and Check at settlement. The acknowledgment checkbox stays. The $5,000 wire note was on this version; MF-095 later removes it from the current seller proceeds form (seller_proceeds v4). Buyer cash-to-close is not changed.
 
 Only untouched to-do copies with no answers move to the new versions. Copies with saved answers keep their version and answers.
 
