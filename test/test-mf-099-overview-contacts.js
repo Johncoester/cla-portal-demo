@@ -2,7 +2,7 @@
  * A person added on File Overview shows on Contacts. A buyer, seller, agent, lender,
  * or transaction coordinator is saved once. Processor, Preprocessor, and a salesperson
  * show even when the file has no participant row for them. Fake data only.
- * Rule 5: stamp checks move to 202612011700 so the browser loads this Contacts page. */
+ * Rule 5: stamp checks move to 202611315300 so the browser loads this Contacts page. */
 import { createMockAdapter } from '../js/data/mock-adapter.js';
 import { buyerSellerEntry, manualPartyEntry } from '../js/data/file-party.js';
 import { existingContactByEmail } from '../js/data/contact-reuse.js';
