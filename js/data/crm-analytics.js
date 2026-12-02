@@ -57,7 +57,9 @@ const BASE = {
   deals: [F('name', 'Deal Name', 'text', { link: '_link' }), F('fileNumber', 'File Number', 'text', { link: '_link' }), F('propertyAddress', 'Property Address', 'text', { link: '_link' }), F('amount', 'Amount', 'currency'),
     F('loanAmount', 'Loan Amount', 'currency'), F('stage', 'Stage', 'picklist', { options: DEAL_STAGES, dealStage: true }), F('closingDate', 'Closing Date', 'date'), F('openDate', 'Open Date', 'date'),
     F('clientName', "Client's Name", 'text', { link: '_clientLink' }), F('contactName', 'Contact Name'), F('ownerId', 'Deal Owner', 'user', { labelKey: 'ownerName' }), F('salesReps', 'Sales Reps'),
-    F('county', 'County'), F('city', 'City'), F('transactionType', 'Transaction Type'), F('lenderName', 'Lender'), F('createdAt', 'Created Time', 'datetime'), F('modifiedAt', 'Modified Time', 'datetime'), F('lastActivityAt', 'Last Activity Time', 'datetime'),
+    F('county', 'County'), F('city', 'City'), F('state', 'State'), F('transactionType', 'Transaction Type'), F('lenderName', 'Lender'),
+    F('loanOfficerName', 'Loan Officer'), F('buyerAgentTcName', 'Buyer Agent TC'), F('listingAgentTcName', 'Listing Agent TC'), F('processorName', 'Processor'),
+    F('createdAt', 'Created Time', 'datetime'), F('modifiedAt', 'Modified Time', 'datetime'), F('lastActivityAt', 'Last Activity Time', 'datetime'),
     // Janine, Nov 4 (video "Disbursement Details - Deals"): the Disbursement Details section of a deal (crm-disbursement.js; table deal_disbursements)
     F('disbursementDate', 'Disbursement Date', 'date'), F('actualRevenue', 'Actual Revenue', 'currency'), F('netTitleInsurance', 'Net Title Insurance', 'currency'),
     F('settlementFee', 'Settlement Fee', 'currency'), F('netEndorsementFee', 'Net Endorsement Fee', 'currency'), F('qualiaFee', 'Qualia Fee', 'currency'), F('shippingFee', 'Shipping Fee', 'currency'),
@@ -77,12 +79,13 @@ const BASE = {
 const CF_TYPE = { text: 'text', textarea: 'text', email: 'email', phone: 'phone', url: 'text', number: 'number', decimal: 'number', longint: 'number', autonumber: 'text', currency: 'currency', percent: 'percent',
   date: 'date', datetime: 'datetime', checkbox: 'boolean', dropdown: 'picklist', radio: 'picklist', multiselect: 'text', user: 'user', lookup: 'text', formula: 'number', rollup: 'number', address: 'text', file: 'text', image: 'text' };
 // FILE COLUMNS FOR REPORTS (RPT-1, John, Nov 22 2026: "maybe it would be easier just to report it from there").
-// A Deal is a portal file. John's daily pre-closing report needs the processor, the source of business with a phone and email, and each agent
+// A Deal is a portal file. John's daily pre-closing report needs the source of business with a phone and email, and each agent
 // with a phone and email. These columns are offered on a Deals REPORT only (reportFields). They are not on the Deals list or its column picker,
 // because only a report loads them (one extra read: crm_deal_report_fields, migration 20261129010000).
+// JN-CRM-FIELDS-1: State and Processor are deal fields now (the list and the record). They stay off this report-only list so a report does not offer them twice.
 export const FILE_REPORT_FIELDS = [
-  F('state', 'State'), F('zip', 'Zip Code'), F('contractDate', 'Contract Date', 'date'), F('fileStep', 'File Step'),
-  F('processorName', 'Processor'), F('preprocessorName', 'Pre-processor'), F('tcName', 'Transaction Coordinator'), F('closerName', 'Closer'),
+  F('zip', 'Zip Code'), F('contractDate', 'Contract Date', 'date'), F('fileStep', 'File Step'),
+  F('preprocessorName', 'Pre-processor'), F('tcName', 'Transaction Coordinator'), F('closerName', 'Closer'),
   F('buyerNames', 'Buyer'), F('sellerNames', 'Seller'),
   F('sourceOfBusiness', 'Source of Business'), F('sourceContactName', 'Source of Business: Contact'), F('sourceCompany', 'Source of Business: Company'), F('sourcePhone', 'Source of Business: Phone', 'phone'), F('sourceEmail', 'Source of Business: Email', 'email'),
   F('buyerAgentName', 'Buyer Agent'), F('buyerAgentCompany', 'Buyer Agent: Company'), F('buyerAgentPhone', 'Buyer Agent: Phone', 'phone'), F('buyerAgentEmail', 'Buyer Agent: Email', 'email'),
@@ -94,6 +97,9 @@ export function withFileColumns(row, extra, stages = []) {
   for (const k of FILE_REPORT_KEYS) if (k !== 'fileStep') out[k] = x[k] == null ? (k === 'contractDate' ? null : '') : x[k];
   out.fileStep = Number.isInteger(x.stageNo) && stages[x.stageNo] ? stages[x.stageNo] : '';
   if (!out.lenderName && x.lenderName) out.lenderName = x.lenderName;   // the hosted Deals row has no lender name
+  // State and Processor are deal fields (JN-CRM-FIELDS-1). A report still fills them from this read when the deal row left them blank.
+  if (out.state == null || out.state === '') out.state = x.state == null ? '' : x.state;
+  if (out.processorName == null || out.processorName === '') out.processorName = x.processorName == null ? '' : x.processorName;
   return out;
 }
 // TASK DATES AS REPORT COLUMNS (RPT-2, John, Nov 22 2026). John's pre-closing report shows when "Confirm EMD Receipt" and "Title - CLEAR TO CLOSE"

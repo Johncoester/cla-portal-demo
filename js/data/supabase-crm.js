@@ -11,9 +11,10 @@ import { ensureSettings, activeFields, cleanCustomValue, cleanLabel, gatherCusto
 import { crmTemplatesSupabase } from './supabase-crm-templates.js?v=202611247700';
 import { crmCallsSupabase } from './supabase-crm-calls.js?v=202611247700';
 import { withDealName, cleanUiModule, cleanUiPrefs } from './crm-columns.js?v=202611160300';
-import { dealStageOf } from './crm-analytics.js?v=202611302100';
+import { dealStageOf } from './crm-analytics.js?v=202612021200';
+import { applyOrderFields } from './crm-deal-order-fields.js?v=202612021200';
 import { crmJanineSupabase } from './supabase-crm-janine.js?v=202611312900';
-import { crmSurfaceSupabase } from './supabase-crm-surface.js?v=202611310200';
+import { crmSurfaceSupabase } from './supabase-crm-surface.js?v=202612021200';
 import { contactTypeSaveError } from './contact-insert.js?v=202611247700';
 import { propertyAddressOf } from './nov5-rules.js?v=202611247700';
 
@@ -153,6 +154,25 @@ export function crmSupabase({ sb, ok, camel, me, flags }) {
       } catch { /* a missing activities read leaves the filter blank, not broken */ }
     }
     return (rows || []).map((r) => { const hit = best.get(r.id); return { ...r, lastActivityAt: (hit && hit.stamp) || r.lastActivityAt || null, lastActivityBy: (hit && hit.by) || r.lastActivityBy || null }; });
+  };
+  // One read for the whole list. A missing function (the database file is not applied yet) leaves the six fields blank.
+  // The first failure is remembered for this visit so later lists do not ask again.
+  let orderFieldsOff = false;
+  const orderFieldRows = async () => {
+    if (orderFieldsOff) return [];
+    try {
+      let raw = await rpc('crm_deal_order_fields');
+      if (typeof raw === 'string') { try { raw = JSON.parse(raw); } catch { raw = []; } }
+      return Array.isArray(raw) ? raw : [];
+    } catch (e) {
+      if (e && e.message === CRM_OFF) throw e;
+      orderFieldsOff = true;
+      return [];
+    }
+  };
+  const withOrderFields = (rows, extra) => {
+    const by = new Map((extra || []).filter((r) => r && r.id).map((r) => [r.id, r]));
+    return (rows || []).map((r) => applyOrderFields(r, by.get(r.id)));
   };
   // ---------- CRM Settings (migration 25) ----------
   const settingsRaw = async () => ensureSettings(await rpc('crm_settings'));
@@ -355,8 +375,15 @@ export function crmSupabase({ sb, ok, camel, me, flags }) {
     async getCrmAttachmentContent() { on(); throw new Error('CRM attachments are not set up on this portal yet.'); },
     async crmReport({ from = '', to = '' } = {}) { return rpc('crm_report', { p_from: from || null, p_to: to || null }); },
     // John, Nov 3 (migration 32): CRM Deals list with filters. public.crm_deals() applies the scope (a Sales Person gets only their own deals) on the server.
-    async listCrmDeals(f = {}) { const rows = await rpc('crm_deals', { p_status: f.status || null, p_owner: f.ownerId || null, p_client: f.clientId || null, p_source: f.source || null });
-      return withActivity((rows || []).map((r) => withDealName({ ...r, stage: dealStageOf(r.stage || r.status), _link: `#/crm/deals/${r.id}`, _portalLink: `#/deals/${r.id}`, _clientLink: '' })), 'deal'); },
+    // JN-CRM-FIELDS-1: one more read for every row (public.crm_deal_order_fields). Not one read per deal.
+    // Until that database file is applied, the six fields stay blank. The list still opens. The error is not shown.
+    async listCrmDeals(f = {}) {
+      const [rows, extra] = await Promise.all([
+        rpc('crm_deals', { p_status: f.status || null, p_owner: f.ownerId || null, p_client: f.clientId || null, p_source: f.source || null }),
+        orderFieldRows(),
+      ]);
+      return withActivity(withOrderFields((rows || []).map((r) => withDealName({ ...r, stage: dealStageOf(r.stage || r.status), _link: `#/crm/deals/${r.id}`, _portalLink: `#/deals/${r.id}`, _clientLink: '' })), extra), 'deal');
+    },
     async listCrmDealFilters() { return rpc('crm_deal_filters'); },
     // One crm_deals call (the same scope as the list). One deal_contacts call for this deal only. No per-row helper.
     async getCrmDeal(id) {
@@ -364,6 +391,7 @@ export function crmSupabase({ sb, ok, camel, me, flags }) {
       let raw = await rpc('crm_deals', { p_status: 'All', p_owner: null, p_client: null, p_source: null });
       if (typeof raw === 'string') { try { raw = JSON.parse(raw); } catch { raw = []; } }
       const row = (Array.isArray(raw) ? raw : []).find((r) => r && r.id === want); if (!row) throw new Error('Deal not found.');
+      const extra = (await orderFieldRows()).find((r) => r && r.id === want) || null;
       let people = [];
       try {
         const contacts = await rpc('deal_contacts', { p_deal: want }) || [];
@@ -376,7 +404,7 @@ export function crmSupabase({ sb, ok, camel, me, flags }) {
         if (row.contactName) people.push({ role: 'Agent', name: row.contactName, email: '', link: '' });
       }
       const emails = await this.listCrmEmails('deal', want); const u = await me();
-      return withDealName({ ...row, stage: dealStageOf(row.stage || row.status), _link: `#/crm/deals/${row.id}`, _portalLink: `#/deals/${row.id}`, people, emails: Array.isArray(emails) ? emails : [], notes: row.notes || '', canEdit: !crmReadOnly(u) });
+      return withDealName(applyOrderFields({ ...row, stage: dealStageOf(row.stage || row.status), _link: `#/crm/deals/${row.id}`, _portalLink: `#/deals/${row.id}`, people, emails: Array.isArray(emails) ? emails : [], notes: row.notes || '', canEdit: !crmReadOnly(u) }, extra));
     },
     async listCrmEmails(entity, id) {
       on(); const e = String(entity || ''); const rid = String(id || '');

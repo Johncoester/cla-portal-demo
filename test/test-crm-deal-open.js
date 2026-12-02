@@ -96,8 +96,9 @@ check(opened.people.length === 1 && opened.people[0].name === 'Ada Buyer' && ope
 check(opened.emails.length === 0, 'a missing email table does not fail the deal');
 const dealRpcs = calls.filter((c) => c.op === 'rpc' && c.name === 'crm_deals');
 const contactRpcs = calls.filter((c) => c.op === 'rpc' && c.name === 'deal_contacts');
-check(dealRpcs.length === 1 && dealRpcs[0].args.p_status === 'All' && contactRpcs.length === 1 && contactRpcs[0].args.p_deal === DEAL, 'opening one deal is one list read and one contacts read');
-check(calls.filter((c) => c.op === 'from').every((c) => c.table === 'crm_emails') && calls.filter((c) => c.op === 'rpc').every((c) => c.name === 'crm_deals' || c.name === 'deal_contacts'), 'the open path does not call a per-row access helper');
+const orderRpcs = calls.filter((c) => c.op === 'rpc' && c.name === 'crm_deal_order_fields');
+check(dealRpcs.length === 1 && dealRpcs[0].args.p_status === 'All' && contactRpcs.length === 1 && contactRpcs[0].args.p_deal === DEAL && orderRpcs.length === 1, 'opening one deal is one list read, one order-fields read, and one contacts read');
+check(calls.filter((c) => c.op === 'from').every((c) => c.table === 'crm_emails') && calls.filter((c) => c.op === 'rpc').every((c) => c.name === 'crm_deals' || c.name === 'deal_contacts' || c.name === 'crm_deal_order_fields'), 'the open path does not call a per-row access helper');
 
 let missing = '';
 try { await api.getCrmDeal('missing-deal'); } catch (e) { missing = e.message; }
