@@ -2,7 +2,7 @@
 // CLA staff see who acknowledged what, and when. The wording is SAMPLE text until CLA supplies the final versions.
 import { html, $$, guard, fmtDateTime, pill, toast } from '../ui.js?v=202611161500';
 
-export async function render({ api, deal, refresh }) {
+export async function render({ api, deal, refresh, go, user }) {
   const r = await api.listAgreements(deal.id);
   const card = (a) => html`<div class="card" data-agreement="${a.code}"><div class="deal-card-head"><h3>${a.title}</h3>${a.myAck ? pill('Acknowledged.', 'ok') : r.needed ? pill('Please read and acknowledge.', 'warn') : ''}</div>
     <p>${a.body}</p>
@@ -17,6 +17,10 @@ export async function render({ api, deal, refresh }) {
     <p class="muted small">Sample wording on CLA Portal Live Test: CLA Title supplies the final text.${r.needed ? ' Each person on the file acknowledges for themselves; agents cannot acknowledge for their clients.' : ''}</p>
     ${staffTable}${r.agreements.map(card)}`;
   return { title: 'Agreements', crumbs: [['Agreements']], body, mount(root) {
-    $$('form.ackf', root).forEach((f) => f.addEventListener('submit', guard(async (e) => { e.preventDefault(); await api.acknowledgeAgreement(deal.id, f.dataset.code); toast('Thank you. Your acknowledgement is recorded.'); refresh(); })));
+    // MF-103 (Matt, Dec 2): the SELLER who just acknowledged the last agreement goes straight to My Tasks (no button). Buyers, agents and staff stay here as before.
+    $$('form.ackf', root).forEach((f) => f.addEventListener('submit', guard(async (e) => { e.preventDefault(); const lastOne = $$('form.ackf', root).length === 1;
+      await api.acknowledgeAgreement(deal.id, f.dataset.code);
+      if (lastOne && user && typeof go === 'function' && (await import('./client-overview.js?v=202612021630')).isPureSeller(user)) { toast('Thank you. Your agreements are done. Here are your tasks.'); go(`/deals/${deal.id}/tasks?mine=1`); return; }
+      toast('Thank you. Your acknowledgement is recorded.'); refresh(); })));
   } };
 }
