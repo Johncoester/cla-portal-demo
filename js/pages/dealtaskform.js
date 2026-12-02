@@ -6,7 +6,7 @@ import { ssnStaff } from '../data/buyer-ssn.js?v=202611120200';
 import { spouseSectionHtml, spouseSectionHidden, spousePayload, spousePhoneError, loadSpouseRows, applySpouse, bindSsnDash, showSsnMask } from './spouse.js?v=202611315800';
 import { MAX_UPLOAD_BYTES, ALLOWED_UPLOAD_EXT, phoneOk, PHONE_MSG, isRefi } from '../data/constants.js?v=202611302300';
 import { formatUploadMax, assertUploadSize } from '../data/upload-limit.js?v=202611312900';
-import { CLS, LABEL } from './dealtasks.js?v=202612021400';
+import { CLS, LABEL } from './dealtasks.js?v=202612021510';
 import { bindAddressFill } from '../data/address-fill.js?v=202611247700';
 import { AGENT_ROLE_SIDE } from '../data/agent-fees.js?v=202611246500';
 import { nameTasks, taskRoleLabel } from '../data/task-party-names.js?v=202611300600';
@@ -131,51 +131,57 @@ export function mountIntakeForm(root, { api, t, afterSave }) {
   let mode = 'save'; $$('button[data-mode]', form).forEach((b) => b.addEventListener('click', () => { mode = b.dataset.mode; }));
   bindSsnDash(form);   // FF-068 #9: visible SSN with automatic dashes
   const ssnBtn = $('[data-ssn-save]', form);
-  if (ssnBtn) ssnBtn.addEventListener('click', async () => {
+  const showError = (err) => {
+    (err.fieldErrors || []).forEach((fe) => { const el = $(`.fld[data-k="${fe.k}"]`, form); if (el) { el.classList.add('has-err'); $('.ferr', el).textContent = fe.msg; } });
+    toast(err.fieldErrors ? `Please fix ${err.fieldErrors.length} field(s).` : err.message, 'err');
+  };
+  const clearErrors = () => { $$('.ferr', form).forEach((x) => { x.textContent = ''; }); $$('.fld', form).forEach((x) => x.classList.remove('has-err')); };
+  /* One save for every button: the answers, the spouse section and the Social Security number go together, in that order of risk.
+   * MF-110: the Save Social Security number button used to save the number alone and then reload the form from the server, which threw away
+   * every answer typed since the last save. It now runs this same save, so nothing on the screen is lost. */
+  const saveAll = async (saveMode) => {
+    let m = saveMode;
+    for (const fi of $$('input[data-file]', form)) { const file = fi.files[0]; if (!file) continue;
+      assertUploadSize(file.size, MAX_UPLOAD_BYTES);
+      const up = await api.uploadForTask(t.id, { name: file.name, mimeType: file.type, size: file.size, dataUrl: await readFile(file), field: fi.dataset.file }); form.elements[fi.dataset.file].value = up.id; fi.value = ''; }   // stored once: a retry after a form error must not upload it again
+    writeMortgages();
+    const mortBox = $('[data-mortgages] input[type="hidden"]', form);   // FF-069 #14: a mortgage phone must be exactly 10 digits (blank is fine)
+    if (mortBox && JSON.parse(mortBox.value || '[]').some((x) => String(x.phone || '').trim() && !phoneOk(x.phone))) throw new Error(`Mortgage phone ${PHONE_MSG}.`);
+    const data = {}; new FormData(form).forEach((val, k) => { if (typeof val === 'string' && !k.startsWith('spouse')) data[k] = val; });
+    const spouseBox = $('[data-spouse-section]', form);
+    const maritalEl = form.querySelector('[name="marital_status"]');
+    // Hidden while Single: do not check or rewrite spouse answers. The saved record stays as it is.
+    const spouseOpen = !!(spouseBox && !spouseSectionHidden(maritalEl ? maritalEl.value : data.marital_status));
+    if (spouseBox) spouseBox.hidden = !spouseOpen;
+    if (spouseOpen) { const bad = spousePhoneError(spousePayload(form)); if (bad) throw new Error(bad); }
+    if (spouseOpen && api.saveSpouse) await api.saveSpouse(t.dealId, spouseBox.dataset.spouse, spousePayload(form));
+    const spouseSsn = $('[data-spouse-ssn-input]', form);
+    if (spouseOpen && spouseSsn && spouseSsn.value && spouseBox && spouseBox.dataset.spouseTask) {
+      await api.savePartySsn(spouseBox.dataset.spouseTask, 'spouse', spouseSsn.value);
+      showSsnMask(spouseSsn);
+    }
     const ssnInput = $('[data-buyer-ssn]', form);
-    try {
-      if (!ssnInput || !ssnInput.value) throw new Error('Enter a 9-digit Social Security number.');
+    if (ssnInput && ssnInput.value) {
       await api.saveBuyerSsn(t.id, ssnInput.value);
       showSsnMask(ssnInput);
-      toast('Social Security number saved');
-      if (afterSave) afterSave('save');
-    } catch (err) { toast(err.message, 'err'); }
+    }
+    const complete = intakeCompletes(t, data, m);
+    await api.saveTaskForm(t.id, data, { complete });
+    m = complete ? 'complete' : m;
+    if (afterSave) afterSave(m);
+  };
+  if (ssnBtn) ssnBtn.addEventListener('click', async () => {
+    const ssnInput = $('[data-buyer-ssn]', form);
+    clearErrors();
+    try {
+      if (!ssnInput || !ssnInput.value) throw new Error('Enter a 9-digit Social Security number.');
+      // A finished task stays finished (same as "Save and keep complete"); an open one saves as progress.
+      await saveAll(t.status === 'done' && t.canComplete !== false ? 'complete' : 'save');
+    } catch (err) { showError(err); }
   });
   form.addEventListener('submit', async (e) => {
-    e.preventDefault(); $$('.ferr', form).forEach((x) => { x.textContent = ''; }); $$('.fld', form).forEach((x) => x.classList.remove('has-err'));
-    try {
-      for (const fi of $$('input[data-file]', form)) { const file = fi.files[0]; if (!file) continue;
-        assertUploadSize(file.size, MAX_UPLOAD_BYTES);
-        const up = await api.uploadForTask(t.id, { name: file.name, mimeType: file.type, size: file.size, dataUrl: await readFile(file), field: fi.dataset.file }); form.elements[fi.dataset.file].value = up.id; fi.value = ''; }   // stored once: a retry after a form error must not upload it again
-      writeMortgages();
-      const mortBox = $('[data-mortgages] input[type="hidden"]', form);   // FF-069 #14: a mortgage phone must be exactly 10 digits (blank is fine)
-      if (mortBox && JSON.parse(mortBox.value || '[]').some((m) => String(m.phone || '').trim() && !phoneOk(m.phone))) throw new Error(`Mortgage phone ${PHONE_MSG}.`);
-      const data = {}; new FormData(form).forEach((val, k) => { if (typeof val === 'string' && !k.startsWith('spouse')) data[k] = val; });
-      const spouseBox = $('[data-spouse-section]', form);
-      const maritalEl = form.querySelector('[name="marital_status"]');
-      // Hidden while Single: do not check or rewrite spouse answers. The saved record stays as it is.
-      const spouseOpen = !!(spouseBox && !spouseSectionHidden(maritalEl ? maritalEl.value : data.marital_status));
-      if (spouseBox) spouseBox.hidden = !spouseOpen;
-      if (spouseOpen) { const bad = spousePhoneError(spousePayload(form)); if (bad) throw new Error(bad); }
-      if (spouseOpen && api.saveSpouse) await api.saveSpouse(t.dealId, spouseBox.dataset.spouse, spousePayload(form));
-      const spouseSsn = $('[data-spouse-ssn-input]', form);
-      if (spouseOpen && spouseSsn && spouseSsn.value && spouseBox && spouseBox.dataset.spouseTask) {
-        await api.savePartySsn(spouseBox.dataset.spouseTask, 'spouse', spouseSsn.value);
-        showSsnMask(spouseSsn);
-      }
-      const ssnInput = $('[data-buyer-ssn]', form);
-      if (ssnInput && ssnInput.value) {
-        await api.saveBuyerSsn(t.id, ssnInput.value);
-        showSsnMask(ssnInput);
-      }
-      const complete = intakeCompletes(t, data, mode);
-      await api.saveTaskForm(t.id, data, { complete });
-      mode = complete ? 'complete' : mode;
-      if (afterSave) afterSave(mode);
-    } catch (err) {
-      (err.fieldErrors || []).forEach((fe) => { const el = $(`.fld[data-k="${fe.k}"]`, form); if (el) { el.classList.add('has-err'); $('.ferr', el).textContent = fe.msg; } });
-      toast(err.fieldErrors ? `Please fix ${err.fieldErrors.length} field(s).` : err.message, 'err');
-    }
+    e.preventDefault(); clearErrors();
+    try { await saveAll(mode); } catch (err) { showError(err); }
   });
 }
 
@@ -244,4 +250,4 @@ function signView({ api, deal, t, refresh, go }) {
 }
 
 // Francis, Nov 3: agent tasks (kind 'agent') have their own page
-async function ctx0(c) { const t = await c.api.getTask(c.params.sub).catch(() => null); if (!t || t.kind !== 'agent') return null; const m = await import('./dealagenttask.js?v=202612021400'); return m.render(c); }
+async function ctx0(c) { const t = await c.api.getTask(c.params.sub).catch(() => null); if (!t || t.kind !== 'agent') return null; const m = await import('./dealagenttask.js?v=202612021510'); return m.render(c); }
