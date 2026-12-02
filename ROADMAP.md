@@ -4766,3 +4766,26 @@ Matt Landsberg, Portal Feedback Nov 25 2026. Tracker item MF-068.
 
 - Matt, Dec 2 2026, 11:20 AM ET: remove the lender phone number on Outstanding Mortgage Information.
 - An older phone is kept, not deleted, so Payoffs can still copy it.
+
+## Unread email stands out on the file Email tab (MF-101)
+
+**How it should work.** On a file's Email tab, a message you have not opened is easy to spot: a stronger color, the word “Unread” on the row, and an Unread choice next to All / Received / Sent that shows only unread messages.
+
+**Status: Building.** Tracker row MF-101 (Requests row 539). Matt Landsberg confirmed Dec 2 2026, 11:20 AM ET (Gmail 1a2378f2929feda0), after the Matts Feed Back ticket. TEST only. No database file. Not Live until John checks it signed in on TEST.
+
+**What's built**
+
+- Unread rows (MF-079) have a stronger blue-grey background, a thicker left bar and a darker sender name. The old small “New” tag is replaced by an orange “Unread” tag.
+- An Unread choice sits next to All / Received / Sent (MF-083). It works with the search box and uses the messages already loaded: no extra page calls.
+- Opening a message (Show message) still marks it read: its tag goes away and the “N unread” count drops. A message you just opened stays on screen until you change the filter.
+- If nothing is unread, the Unread choice says “No unread email on this file.”
+- Everyone who can see the file Email tab gets it (Processor, Preprocessor, Sales Person, Sales Team, Transaction Coordinator, Admin, Super admin).
+
+**What's still missing**
+
+- Not checked signed in on TEST yet. The Messages page (portal messages) and the Open Orders unread numbers are not changed.
+
+**Decisions**
+
+- Matt, Dec 2 2026: “yes” to an “Unread” tag on each unread email and an Unread filter next to Sent / Received.
+- The Unread choice is a fourth radio button in the same group, so only one of All / Unread / Received / Sent applies at a time.
