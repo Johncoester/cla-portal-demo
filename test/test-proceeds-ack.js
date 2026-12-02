@@ -1,4 +1,5 @@
-/* FF-066 #6 (Janine's Nov 12 video; Francis confirm-back Nov 12 6:14 PM ET): the seller proceeds acknowledgment lives in the proceeds task. */
+/* FF-066 #6 (Janine's Nov 12 video; Francis confirm-back Nov 12 6:14 PM ET): the seller proceeds acknowledgment lives in the proceeds task.
+ * MF-095 (Matt, Dec 1 2026): a new seller proceeds form no longer shows the $5,000 wire sentence. v2 still has it, and the old migration still stores it. */
 import { readFileSync } from 'node:fs';
 import { createMockAdapter } from '../js/data/mock-adapter.js';
 import { intakeFormHtml } from '../js/pages/dealtaskform.js';
@@ -18,14 +19,16 @@ const tasks = await api.listTasks(deal.id);
 const proceeds = await api.getTask(tasks.find((t) => t.templateCode === 'seller_proceeds' && t.mine).id);
 const personal = await api.getTask(tasks.find((t) => t.templateCode === 'personal_info' && t.mine).id);
 const keys = proceeds.fields.map((f) => f.k);
-ok(keys.includes('proceeds_wire_note') && keys.includes('proceeds_statement') && keys.includes('proceeds_ack'), 'the proceeds task has the wire note, statement and checkbox');
+ok(!keys.includes('proceeds_wire_note') && keys.includes('proceeds_statement') && keys.includes('proceeds_ack'), 'a new proceeds task has the statement and checkbox, and not the $5,000 wire note (MF-095)');
 ok(keys.indexOf('proceeds_ack') > keys.indexOf('method') && keys[keys.length - 1] === 'notes', 'they sit after the payout questions, before notes');
 ok(proceeds.fields.find((f) => f.k === 'proceeds_ack').req === true, 'the checkbox is required');
-ok(proceeds.fields.find((f) => f.k === 'proceeds_wire_note').text === PROCEEDS_WIRE_NOTE && /\$5,000\.00 or more/.test(PROCEEDS_WIRE_NOTE), 'the $5,000 wire note');
+ok(proceeds.templateVersion === 4, 'a new proceeds task is seller_proceeds v4');
+const kept = TEMPLATE_DEFS.filter((t) => t.code === 'seller_proceeds' && t.version < 4 && (t.fields || []).some((f) => f.k === 'proceeds_wire_note' && f.text === PROCEEDS_WIRE_NOTE)).map((t) => t.version);
+ok(kept.join(',') === '2,3' && /\$5,000\.00 or more/.test(PROCEEDS_WIRE_NOTE), 'seller_proceeds v2 and v3 still carry the $5,000 wire note');
 ok(!personal.fields.some((f) => f.k === 'proceeds_ack' || f.k === 'proceeds_statement'), 'Personal information no longer has it');
 ok(personal.fields.some((f) => f.k === 'water_meter') && personal.fields.some((f) => f.k === 'citizenship'), 'Personal information keeps the seller questions');
 const html = toText(intakeFormHtml({ ...proceeds, canFill: true }, { page: true, state: 'MD' }));
-ok(html.includes(PROCEEDS_WIRE_NOTE) && html.includes('I acknowledge and understand the above statement.'), 'the seller sees the note and the checkbox');
+ok(!html.includes(PROCEEDS_WIRE_NOTE) && html.includes('I acknowledge and understand the above statement.'), 'the seller sees the checkbox and does not see the $5,000 wire sentence');
 
 let blocked = '';
 try { await api.saveTaskForm(proceeds.id, { method: 'Check at settlement', settlement_ack: true }, { complete: true }); } catch (e) { blocked = e.message; }
