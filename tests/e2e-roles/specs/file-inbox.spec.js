@@ -13,7 +13,8 @@ test.describe.configure({ mode: 'serial' });
 test.skip(targetMode() !== 'test', 'The file inbox checks need a no-Processor file on TEST.');
 
 const run = runId();
-const subject = (who) => `E2E-RUN-${run} inbox ${who}`;
+// The brackets keep one subject from being a piece of another ("buyer" is inside "buyerAgent").
+const subject = (who) => `E2E-RUN-${run} inbox [${who}]`;
 const text = (who) => `E2E-RUN-${run} ${who} file inbox message`;
 let file = { id: '', fileNumber: '' };
 let procId = '';
