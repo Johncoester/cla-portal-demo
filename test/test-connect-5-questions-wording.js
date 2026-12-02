@@ -103,10 +103,11 @@ ok(sellerOpen.fields.some((f) => f.k === 'forwarding_address') && !sellerOpen.fi
 
 const sp = sellerTasks.find((t) => t.templateCode === 'seller_proceeds' && t.assignedRole === 'Client-Seller');
 const spOpen = await api.getTask(sp.id);
-ok(spOpen.templateVersion === 3, 'a new Seller Proceeds task is v3');
+ok(spOpen.templateVersion === 4, 'a new Seller Proceeds task is v4 (MF-095 removes the wire sentence from the current form)');
 const spHtml = toText(intakeFormHtml({ ...spOpen, fields: spOpen.fields }, { page: true }));
 ok(spHtml.includes('Proceeds Instructions: Overnight Check or Wire?') && spHtml.includes('SELLER OF RECORD') && spHtml.includes('Entity/Trust'), 'the proceeds form shows the new instructions and acknowledgment');
 ok(spHtml.includes('Check at settlement') && spHtml.includes('Wire transfer'), 'the existing proceeds options are still offered');
+ok(!spHtml.includes('Proceeds of $5,000.00 or more must be sent by wire transfer.'), 'the current proceeds form does not show the $5,000 wire sentence');
 
 const sql = readFileSync('supabase/migrations/20261131240000_connect_5_questions_wording.sql', 'utf8');
 const roll = readFileSync('supabase/rollbacks/20261131240000_connect_5_questions_wording.sql', 'utf8');
