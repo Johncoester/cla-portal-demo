@@ -21,4 +21,4 @@ The staff Intake page, the staff Tasks page and a finished task's read-only view
 
 None. The mortgages answer is a list saved inside the task's answers; no table, function, policy or template changes.
 
-Note: re-checked against main 3ce3c9c3 (MF-101) on Dec 2 2026; stamps now 202612022400.
+Note: re-checked against main 3ce3c9c3 (MF-101) on Dec 2 2026; stamps now 202612022500.
