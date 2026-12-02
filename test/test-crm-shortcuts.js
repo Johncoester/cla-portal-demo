@@ -218,7 +218,7 @@ const chain = [
   ['js/pages/crm-shortcuts.js', '202611289980'],
   ['js/pages/crm-deals.js', '202612021200'],
   ['js/pages/crm.js', '202612021200'],
-  ['js/app.js', '202612022010'],
+  ['js/app.js', '202612022110'],
 ];
 const issues = [];
 for (const [target, stamp] of chain) {
@@ -227,8 +227,8 @@ for (const [target, stamp] of chain) {
 }
 ok(issues.length === 0, 'cache stamps agree' + (issues.length ? ': ' + issues.join('; ') : ''));
 const appFrom = [...(hits.get('js/app.js') || [])];
-ok(read('index.html').includes('js/app.js?v=202612022010') && appFrom.length === 1 && appFrom[0] === '202612022010', 'index.html loads the shell at 202612021300');
-ok(read('js/app.js').includes('adapter.js?v=202612022010'), 'the shell loads the adapter at 202611315800 so Home reads company and deal names');
+ok(read('index.html').includes('js/app.js?v=202612022110') && appFrom.length === 1 && appFrom[0] === '202612022110', 'index.html loads the shell at 202612021300');
+ok(read('js/app.js').includes('adapter.js?v=202612022110'), 'the shell loads the adapter at 202611315800 so Home reads company and deal names');
 
 console.log('cache-stamp issues', issues.length);
 console.log('dual-stamp', dual.length);

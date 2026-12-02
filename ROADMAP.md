@@ -4855,3 +4855,23 @@ Matt Landsberg, Portal Feedback Nov 25 2026. Tracker item MF-068.
 
 - Matt, Dec 2 2026: "Can the message just go to a general file inbox - not assigned to a particular processor?" and "apply to buyers and agents too".
 - The existing rules for who can start, read and answer a conversation are not changed. This adds a separate start function (only while the file has no Processor), a flag on the conversation, and the Processor-join trigger.
+
+## Seller: after the last agreement, go to My Tasks (MF-103)
+
+**How it should work.** When a seller acknowledges the last agreement still waiting, the portal takes them to My Tasks by itself, so they see what to do next. There is no button and no extra step. Sellers only: buyers, agents and CLA staff stay on the Agreements page as before.
+
+**Status: Building.** Tracker row MF-103. Matt Landsberg confirmed Dec 2 2026, 11:20 AM ET (Gmail 1a2378f2929feda0): “automatically”. TEST only. No database file. Not Live until John checks it signed in on TEST.
+
+**What's built**
+
+- Agreements page: acknowledging the last agreement as a seller opens My Tasks with a short thank-you message. Earlier agreements still refresh the page in place.
+- No extra page calls: the page already knows how many agreements are left.
+
+**What's still missing**
+
+- Not checked signed in on TEST yet.
+
+**Decisions**
+
+- Matt, Dec 2 2026, 11:20 AM ET: “Should we take the seller to My Tasks automatically, or show a message with a Go to My Tasks button?” “automatically”.
+- A seller who opens the Agreements page when everything is already done is not moved; only finishing the last agreement moves them.
