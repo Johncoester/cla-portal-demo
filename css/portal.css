@@ -1256,3 +1256,24 @@ body.theme-cards .nav-fold .nav-label { white-space: normal; overflow: visible; 
 
 .mail-dir-filter { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 8px 0; }
 .mail-dir-filter label { font-weight: 500; }
+
+/* FF-037 / FF-057: buyer Wire Fraud Prevention Buyer Acknowledgment (warning callout, DO / NEVER DO THIS table, numbered steps, acknowledgement bullets). */
+.wf-buyer { margin: var(--s3) 0 var(--s4); }
+.wf-buyer .wf-warning { margin-top: 0; } .wf-buyer .wf-warning p { margin: 0; } .wf-buyer .wf-warning p + p { margin-top: var(--s2); font-weight: 600; }
+.wf-buyer .wf-h { font-size: var(--fs-md); font-weight: 600; margin: var(--s5) 0 var(--s2); }
+.wf-buyer p[data-wf-policy] { margin: 0 0 var(--s3); }
+.wf-buyer .wf-table { margin-bottom: 0; table-layout: fixed; }
+.wf-buyer .wf-table th { text-transform: none; letter-spacing: 0; font-size: var(--fs); color: var(--ink); } .wf-buyer .wf-table th:first-child { background: var(--ok-bg); color: var(--ok); } .wf-buyer .wf-table th:last-child { background: var(--bad-bg); color: var(--bad); }
+.wf-buyer .wf-table td { overflow-wrap: anywhere; }
+.wf-buyer .wf-steps, .wf-buyer .wf-ack { margin: 0; padding-left: 22px; } .wf-buyer .wf-steps li, .wf-buyer .wf-ack li { margin: 4px 0; } .wf-buyer .wf-steps li::marker { font-weight: 600; }
+@media (max-width: 600px) {
+  .right-bar .wf-buyer .wf-table, .wf-buyer .wf-table { display: block; overflow: visible; border: 0; box-shadow: none; background: transparent; }
+  .wf-buyer .wf-table thead { display: none; }
+  .wf-buyer .wf-table tbody { display: block; }
+  .wf-buyer .wf-table tr { display: block; margin-bottom: var(--s3); border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); overflow: hidden; }
+  .wf-buyer .wf-table td { display: block; border-bottom: 0; padding: var(--s2) var(--s3); }
+  .wf-buyer .wf-table td::before { content: attr(data-label); display: block; font-size: 11.5px; font-weight: 700; letter-spacing: .04em; margin-bottom: 2px; }
+  .wf-buyer .wf-table td:first-child { background: var(--ok-bg); } .wf-buyer .wf-table td:first-child::before { color: var(--ok); }
+  .wf-buyer .wf-table td:last-child { background: var(--bad-bg); } .wf-buyer .wf-table td:last-child::before { color: var(--bad); }
+  .wf-buyer .wf-table tbody tr:hover td { background: inherit; } .wf-buyer .wf-table tbody tr:hover td:first-child { background: var(--ok-bg); } .wf-buyer .wf-table tbody tr:hover td:last-child { background: var(--bad-bg); }
+}
