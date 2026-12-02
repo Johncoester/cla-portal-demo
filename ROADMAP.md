@@ -4854,3 +4854,24 @@ Matt Landsberg, Portal Feedback Nov 25 2026. Tracker item MF-068.
 
 - Matt, Dec 2 2026, 11:20 AM ET: “Should we take the seller to My Tasks automatically, or show a message with a Go to My Tasks button?” “automatically”.
 - A seller who opens the Agreements page when everything is already done is not moved; only finishing the last agreement moves them.
+
+## Seller: no "agent filled this in" note on tasks the seller filled in (MF-107)
+
+**How it should work.** The note “Your agent filled this in for you. Please check the answers and correct anything that is wrong.” no longer shows on a seller task the seller saved or completed themselves (Matt first saw it on Upload Identification). It still shows on a seller task that someone else, such as the agent, really filled in.
+
+**Status: Building.** Tracker row MF-107. Matt Landsberg confirmed Dec 2 2026, 11:20 AM ET (Gmail 1a2378f2929feda0): “on any task filled in”. TEST only. No database file. Not Live until John checks it signed in on TEST.
+
+**What's built**
+
+- Cause: on the live portal a task row carries its owner as `ownerProfileId`, not `ownerId`, so the page's test “saved by someone other than the owner” was always true once anything was saved. Seller tasks now compare against the real owner (or the signed-in seller, who owns their own copy).
+- Seller tasks only. No extra page calls.
+
+**What's still missing**
+
+- Buyer and agent tasks keep the old check, so a buyer who filled their own task can still see the note. Questions for Matt: (1) should the same fix apply to buyer and agent tasks? (2) what should the seller see when an agent really did fill a task (keep the note as is, or something else)?
+- Not checked signed in on TEST yet.
+
+**Decisions**
+
+- Matt, Dec 2 2026, 11:20 AM ET: “Should we remove that message only on Upload Identification, or on any task the seller filled in?” “on any task filled in”.
+- Matt did not say what should happen for an agent-filled task or for buyer and agent tasks. Nothing was invented for those: the note stays exactly as it was.
