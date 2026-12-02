@@ -101,7 +101,7 @@ const sellerPiView = await opened('u-seller', sellerPi.id);
 const sellerProceeds = await opened('u-seller', proceeds.id);
 const sellerBuyer = await opened('u-seller', buyerPi.id);
 ok(seesQuestion(sellerPiView), 'a seller sees the new question on Personal information');
-ok(seesQuestion(sellerProceeds) && sellerProceeds.version === 4, 'a seller sees the new question on How you want your proceeds v4');
+ok(seesQuestion(sellerProceeds) && sellerProceeds.version === 5, 'a seller sees the new question on How you want your proceeds v5');
 ok(doesNotSeeQuestion(sellerBuyer), 'a seller does not see the buyer form');
 
 for (const id of ['u-proc', 'u-preproc', 'u-admin', 'u-adam']) {
