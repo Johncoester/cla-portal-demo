@@ -47,12 +47,12 @@ await api.addParticipant(deal.id, 'c-seller', 'Client-Seller');
 await api.signInDev('u-buyer');
 const buyerTask = (await api.listTasks(deal.id)).find((t) => t.templateCode === 'personal_info' && t.assignedRole === 'Client-Buyer' && t.mine);
 const buyerOpen = await api.getTask(buyerTask.id);
-ok(buyerOpen.templateVersion === 10 && !buyerOpen.fields.some((f) => f.k === 'forwarding_address'), 'a new buyer Personal information task is the current version (v10, after CONNECT-5) and has no forwarding address');
+ok(buyerOpen.templateVersion === 11 && !buyerOpen.fields.some((f) => f.k === 'forwarding_address'), 'a new buyer Personal information task is the current version (v11, after MF-108) and has no forwarding address');
 ok(buyerOpen.fields.some((f) => f.k === 'current_address'), 'the buyer current address question stays');
 await api.signInDev('u-seller');
 const sellerPi = (await api.listTasks(deal.id)).find((t) => t.templateCode === 'personal_info' && t.assignedRole === 'Client-Seller');
 const sellerOpen = await api.getTask(sellerPi.id);
-ok(sellerOpen.fields.some((f) => f.k === 'forwarding_address'), 'the seller Personal information task still has forwarding address');
+ok(!sellerOpen.fields.some((f) => f.k === 'forwarding_address'), 'the seller Personal information task no longer has forwarding address (MF-108; the separate Forwarding address task still does)');
 const sellerFwd = (await api.listTasks(deal.id)).find((t) => t.templateCode === 'forwarding_address' && t.assignedRole === 'Client-Seller');
 ok(sellerFwd, 'the standalone seller Forwarding address task is still created');
 

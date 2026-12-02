@@ -53,7 +53,7 @@ ok(!vaOpen.fields.some((f) => f.k === 'md_first_time') && vaOpen.fields.some((f)
 await api.signInDev('u-seller');
 const seller = (await api.listTasks(md.id)).find((t) => t.templateCode === 'personal_info' && t.assignedRole === 'Client-Seller');
 const sellerOpen = await api.getTask(seller.id);
-ok(sellerOpen.fields.some((f) => f.k === 'citizenship') && sellerOpen.fields.some((f) => f.k === 'forwarding_address') && !sellerOpen.fields.some((f) => f.k === 'md_first_time' || f.k === 'survey'), 'the seller copy keeps citizenship and forwarding address, and not the buyer-only Maryland or survey questions');
+ok(sellerOpen.fields.some((f) => f.k === 'citizenship') && !sellerOpen.fields.some((f) => f.k === 'forwarding_address') && !sellerOpen.fields.some((f) => f.k === 'md_first_time' || f.k === 'survey'), 'the seller copy keeps citizenship, has no forwarding address (MF-108), and not the buyer-only Maryland or survey questions');
 
 // FF-101a: agents no longer read other parties' tasks at all (was formHidden with empty answers).
 await api.signInDev('u-bagent');
