@@ -23,6 +23,7 @@
  *   documents:  listDocuments, addDocument, moveDocument, updateDocumentMeta, renameDocument, shareDocumentWithClient (staff: share an upload with the buyer), shareDocumentWithSeller (staff: the same for the seller), getDocumentContent, listDealFolders, createFolder, renameFolder,
  *               listLibrary, addLibraryDocument
  *   messages:   listMessageRecipients, listThreads, getThread, createThread, postMessage, markThreadRead
+ *               MF-111: createFileInboxThread(dealId, {subject, body}) = a buyer, seller or agent writes to the CLA Title inbox of a file with no Processor yet (migration 20261202180000). Threads carry fileInbox.
  *   file mail:  orderMailUnread() -> { [dealId]: { portal, gmail, total } } for files with unread mail (portal threads this person is on, plus Gmail).
  *               filePortalUnread(dealId), fileEmailUnreadCount(dealId), emailReadCursor(dealId), emailReadIds(dealId), markDealEmailRead(dealId, emailId), markDealEmailsRead(dealId).
  *               Gmail read state is per person per message (deal_email_message_reads, migration 20261131420000; older file cursors in deal_email_reads are still honored). If that table is not there yet, the cursor stays in this browser and the page still opens.
@@ -78,7 +79,7 @@ export function getAdapter() {
 }
 async function loadAdapter() {
   const cfg = (typeof window !== 'undefined' && window.CLA_PORTAL_CONFIG) || { mode: 'mock' };
-  if (cfg.mode === 'supabase') { const m = await importWithRetry(() => import('./supabase-adapter.js?v=202612021800')); return m.createSupabaseAdapter(cfg); }
-  const m = await importWithRetry(() => import('./mock-adapter.js?v=202612021800'));
+  if (cfg.mode === 'supabase') { const m = await importWithRetry(() => import('./supabase-adapter.js?v=202612022100')); return m.createSupabaseAdapter(cfg); }
+  const m = await importWithRetry(() => import('./mock-adapter.js?v=202612022100'));
   return m.createMockAdapter();
 }

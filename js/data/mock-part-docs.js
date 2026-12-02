@@ -1,5 +1,5 @@
 /* mock adapter: contacts, participants, documents (deal files). NOTE: there is no delete for documents, for anyone (Admin included). */
-import { cleanEntity } from './mock-part-nov3b.js?v=202612021800';
+import { cleanEntity } from './mock-part-nov3b.js?v=202612022100';
 import { uploadTooLargeMessage, isOverUploadLimit } from './upload-limit.js?v=202611312900';
 import { cleanLenderRole } from './lender-file.js?v=202611247700';
 import { isRefi, REFI_BLOCKED_ROLES, refiRoleMsg } from './constants.js?v=202611302300';
@@ -129,6 +129,7 @@ export function contactsTasksDocs(x) {
       if (role === 'Processor' && login) {
         const prev = deal.processorId || null;
         deal.processorId = login.id; deal.processorUnassigned = false;
+        if (prev !== login.id) x.joinProcessorToFileInbox(dealId, login.id);
         const staffRow = (row) => { const who = d.contacts.find((z) => z.id === row.contactId); return !!(who && who.profileId); };
         const dropped = d.participants.filter((row) => row.dealId === dealId && row.role === 'Processor' && row.id !== p.id && staffRow(row));
         d.tasks.filter((t) => dropped.some((row) => row.id === t.participantId) && ['todo', 'in_progress', 'blocked'].includes(t.status)).forEach((t) => { t.status = 'cancelled'; });
