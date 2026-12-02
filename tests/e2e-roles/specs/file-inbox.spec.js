@@ -150,9 +150,15 @@ test('a Processor login sees every file inbox conversation and can reply', async
   const reply = `E2E-RUN-${run} CLA reply`;
   await page.locator('#rf [data-rte]').fill(reply);
   await page.locator('#rf [data-send]').click();
-  await expect(await view(page), `the reply did not appear. Toasts: ${(await page.locator('.toast').allInnerTexts()).join(' | ')}`).toContainText(reply);
+  // The reply is on the page as a message bubble. (The text also sits in the reply box until it is sent, so look at the bubbles only.)
+  const bubble = page.locator('.thread .bubble', { hasText: reply });
+  try {
+    await expect(bubble).toBeVisible();
+  } catch (e) {
+    throw new Error(`The reply was not sent. Page messages: ${(await page.locator('.toast').allInnerTexts()).join(' | ') || 'none'}. ${e.message}`);
+  }
   await page.reload();
-  await expect(await view(page)).toContainText(reply);
+  await expect(page.locator('.thread .bubble', { hasText: reply })).toBeVisible();
   // Replying put this staff member on the conversation. The other three are still sender-only until someone joins.
   expect(await threadPeople(buyer.id)).toContain(procId);
   expect(freshIssues(issues)).toEqual([]);
