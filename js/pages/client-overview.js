@@ -10,7 +10,7 @@ import { yourAgentHtml, withContactPhone } from './your-agent.js?v=202611312900'
 import { partyDisplayName } from '../data/party-name.js?v=202611102000';
 import { shownAsOwnAgent, shownAsSideCoordinator } from '../data/party-role.js?v=202611314650';
 import { UPDATE_TOPICS } from '../data/agent-portal.js?v=202611247700';
-import { agreementsForViewer } from '../data/wire-fraud-buyer.js?v=202612022200';
+import { agreementsForViewer } from '../data/wire-fraud-buyer.js?v=202612022300';
 
 // The signed-in buyer or seller is not part of their own closing team. Match the
 // portal login when the contact row has it, and the email when that login id was not loaded.

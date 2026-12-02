@@ -1,7 +1,7 @@
 // Agreements tab (Matt, Oct 31): agents and clients acknowledge the Wire Fraud Warning, privacy notice and e-consent, each for themselves.
 // CLA staff see who acknowledged what, and when. The wording is SAMPLE text until CLA supplies the final versions.
 import { html, $$, guard, fmtDateTime, pill, toast } from '../ui.js?v=202611161500';
-import { BUYER_WIRE_FRAUD as W, agreementsForViewer } from '../data/wire-fraud-buyer.js?v=202612022200';
+import { BUYER_WIRE_FRAUD as W, agreementsForViewer } from '../data/wire-fraud-buyer.js?v=202612022300';
 
 // FF-037 / FF-057: Francis's buyer wording for the Wire Fraud Prevention Buyer Acknowledgment, laid out in the portal's look.
 const buyerWireFraud = () => html`<div class="wf-buyer" data-wire-fraud-buyer>
@@ -34,7 +34,7 @@ export async function render({ api, deal, refresh, go, user }) {
     // MF-103 (Matt, Dec 2): the SELLER who just acknowledged the last agreement goes straight to My Tasks (no button). Buyers, agents and staff stay here as before.
     $$('form.ackf', root).forEach((f) => f.addEventListener('submit', guard(async (e) => { e.preventDefault(); const lastOne = $$('form.ackf', root).length === 1;
       await api.acknowledgeAgreement(deal.id, f.dataset.code);
-      if (lastOne && user && typeof go === 'function' && (await import('./client-overview.js?v=202612022200')).isPureSeller(user)) { toast('Thank you. Your agreements are done. Here are your tasks.'); go(`/deals/${deal.id}/tasks?mine=1`); return; }
+      if (lastOne && user && typeof go === 'function' && (await import('./client-overview.js?v=202612022300')).isPureSeller(user)) { toast('Thank you. Your agreements are done. Here are your tasks.'); go(`/deals/${deal.id}/tasks?mine=1`); return; }
       toast('Thank you. Your acknowledgement is recorded.'); refresh(); })));
   } };
 }
