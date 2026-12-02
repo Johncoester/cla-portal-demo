@@ -20,7 +20,7 @@ import { roleAllowed } from './role-access.js?v=202611100100';
 import { referralLabel, REFERRALS } from './place-order.js?v=202611247700';
 import { cleanHomeTitle } from './crm-home-charts.js?v=202611247000';
 import { uploadTooLargeMessage, isOverUploadLimit } from './upload-limit.js?v=202611312900';
-import { orderFieldsOf } from './crm-deal-order-fields.js?v=202612021200';
+import { orderFieldsOf } from './crm-deal-order-fields.js?v=202612021300';
 
 
 export const SEND_NOTE = 'Not sent: Gmail is not connected yet. The email was saved on this record only.';

@@ -1,5 +1,6 @@
 /* JN-CRM-FIELDS-1. State, lender, loan officer, buyer agent TC, listing agent TC, and processor
  * on the CRM deal record and the Deals list. Fake data only. No network and no database. */
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { parseHTML } from '/tmp/domtest/node_modules/linkedom/worker.js';
 import { createMockAdapter } from '../js/data/mock-adapter.js';
@@ -58,6 +59,23 @@ const fallback = orderFieldsOf({
   participants: [party('Lender', { firstName: 'Casey', lastName: 'Company', company: 'Fallback Bank' }), party('Processor', { firstName: 'Pat', lastName: 'File' })],
 });
 ok(fallback.lenderName === 'Fallback Bank' && fallback.loanOfficerName === 'Typed Contact' && fallback.processorName === 'Pat File' && fallback.state === '', 'with no order lender, loan officer, or processor id, the file party and the typed contact are used');
+const sameCompany = orderFieldsOf({
+  lenderName: '123 Test lender', lenderContact: '  123 TEST lender ',
+  participants: [party('Lender', { firstName: '', lastName: '', company: 'Other Co (fake)' })],
+});
+ok(sameCompany.lenderName === '123 Test lender' && sameCompany.loanOfficerName === '', 'a lender contact that is the lender company, apart from case and outer spaces, is not the loan officer');
+const companyFallback = orderFieldsOf({
+  lenderName: '', lenderContact: 'TowneBank Mortgage',
+  participants: [party('Lender', { firstName: '', lastName: '', company: 'TowneBank Mortgage' })],
+});
+ok(companyFallback.lenderName === 'TowneBank Mortgage' && companyFallback.loanOfficerName === '', 'when the order has no lender name, a contact equal to the lender company is still blank');
+const namedOfficer = orderFieldsOf({
+  lenderName: 'TowneBank Mortgage', lenderContact: 'TowneBank Mortgage',
+  participants: [party('Lender', { firstName: 'Lila', lastName: 'Officer', company: 'TowneBank Mortgage', lenderRole: 'loan_officer' })],
+});
+ok(namedOfficer.lenderName === 'TowneBank Mortgage' && namedOfficer.loanOfficerName === 'Lila Officer', 'a loan officer on the file still wins when the typed contact repeats the company');
+const spaced = orderFieldsOf({ lenderName: 'Foo  Bar', lenderContact: 'Foo Bar' });
+ok(spaced.lenderName === 'Foo Bar' && spaced.loanOfficerName === 'Foo Bar', 'a contact that differs inside the text, not only by outer spaces, is still the loan officer');
 const kept = applyOrderFields({ id: 'd', lenderName: 'Kept Bank', state: 'MD' }, { id: 'd', lenderName: '', state: '', loanOfficerName: 'Lila Officer' });
 ok(kept.lenderName === 'Kept Bank' && kept.state === 'MD' && kept.loanOfficerName === 'Lila Officer' && kept.buyerAgentTcName === '', 'a blank extra read does not wipe a value the deal already has');
 
@@ -84,6 +102,10 @@ ok(row.buyerAgentTcName === 'Riley Buyer-TC' && row.listingAgentTcName === 'Aver
 ok(row.buyerAgentTcName === 'Riley Buyer-TC' && !row.buyerAgentTcName.includes('Coordinator'), 'the buyer agent transaction coordinator is that role only');
 const detail = await api.getCrmDeal(made.id);
 ok(detail.state === 'VA' && detail.loanOfficerName === 'Lila Officer' && detail.buyerAgentTcName === 'Riley Buyer-TC' && detail.listingAgentTcName === 'Avery Listing-TC' && detail.processorName === procName, 'the deal record has the same six values');
+const same = await api.createDeal({ street: '8 Same Lender Ln', city: 'Rockville', state: 'MD', zip: '20850', openDate: '2026-06-01', closingDate: '2026-07-15', purchasePrice: '100', loanAmount: '80', lenderName: '123 Test lender', lenderContact: '123 Test lender' });
+const sameRow = (await api.listCrmDeals({ status: 'All' })).find((r) => r.id === same.id);
+const sameDetail = await api.getCrmDeal(same.id);
+ok(sameRow && sameRow.lenderName === '123 Test lender' && sameRow.loanOfficerName === '' && sameDetail.loanOfficerName === '', 'the Deals list and the deal record leave Loan Officer blank when the contact is the lender company');
 const sampleDetail = await api.getCrmDeal('deal-1');
 ok((sampleDetail.people || []).some((p) => p.role === 'Transaction Coordinator') && sampleDetail.buyerAgentTcName === '' && sampleDetail.listingAgentTcName === '', 'CLA\'s transaction coordinator stays in the people list and does not fill either agent transaction coordinator');
 const seeded = (await api.listCrmDeals({ status: 'All' })).find((r) => r.fileNumber === 'MD-26-97183');
@@ -176,6 +198,24 @@ const fn = sql.slice(sql.indexOf('create function public.crm_deal_order_fields')
 ok(!fn.includes('tc_user_id') && !fn.includes('Transaction Coordinator') && !/^\s*create policy|^\s*alter policy|enable row level security/im.test(sql), 'the read does not use CLA\'s transaction coordinator and does not change a policy');
 ok(rb.includes('drop function if exists public.crm_deal_order_fields()') && !/create policy|alter table/i.test(rb), 'the rollback drops only that function');
 ok((fn.match(/c\.is_demo = v_demo/g) || []).length >= 5 && (fn.match(/private\.viewer_is_demo\(\)/g) || []).length === 1 && !fn.includes('private.crm_name('), 'the demo flag is read once and every contacts join uses it; the processor name is read from profiles');
+
+const sqlb = read('../supabase/migrations/20261202130000_crm_deal_order_fields_loan_officer.sql');
+const rbb = read('../supabase/rollbacks/20261202130000_crm_deal_order_fields_loan_officer.sql');
+const bodyOf = (text) => { const at = text.indexOf('as $$'); const start = at + 'as $$'.length; return text.slice(start, text.indexOf('$$', start)); };
+const md5 = (s) => createHash('md5').update(s).digest('hex');
+const oldBody = bodyOf(sql);
+const newBody = bodyOf(sqlb);
+const backBody = bodyOf(rbb);
+const cut = (body) => { const a = body.indexOf("      'loanOfficerName',"); const b = body.indexOf("      'buyerAgentTcName',"); return [body.slice(0, a), body.slice(a, b), body.slice(b)]; };
+const [oldBefore, oldOfficer, oldAfter] = cut(oldBody);
+const [newBefore, newOfficer, newAfter] = cut(newBody);
+ok(sqlb.includes("set local lock_timeout = '3s'") && rbb.includes("set local lock_timeout = '3s'"), 'the follow-up database file and its rollback set a 3 second lock timeout');
+ok(newBefore === oldBefore && newAfter === oldAfter && newOfficer !== oldOfficer, 'only the loan officer fallback changed from the JN-CRM-FIELDS-1 body');
+ok(newOfficer.includes('lower(btrim(g.lender_contact)) = lower(btrim(g.lender_name))') && newOfficer.includes('nullif(btrim(ln.company)'), 'the fallback skips a contact equal to the lender name or the resolved lender');
+ok(backBody === oldBody, 'the rollback restores the JN-CRM-FIELDS-1 body byte for byte');
+ok(sqlb.includes(md5(oldBody)) && rbb.includes(md5(newBody)) && sqlb.includes(md5(newBody)) && rbb.includes(md5(oldBody)), 'the guards and readbacks name the md5 of the body they expect');
+ok((newBody.match(/private\.viewer_is_demo\(\)/g) || []).length === 1 && !newBody.includes('private.crm_name(') && (newBody.match(/c\.is_demo = v_demo/g) || []).length >= 5, 'the follow-up still reads the demo flag once, joins profiles for the processor, and filters every contacts join');
+ok(sqlb.includes('security definer') && sqlb.includes('set search_path = pg_catalog, public') && sqlb.includes('grant execute on function public.crm_deal_order_fields() to authenticated') && sqlb.includes('revoke all on function public.crm_deal_order_fields() from public, anon'), 'the follow-up keeps the definer, the search path, and the authenticated-only grant');
 
 console.log(fail ? fail + ' failed' : 'crm deal order fields passed');
 process.exit(fail ? 1 : 0);

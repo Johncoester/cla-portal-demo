@@ -4,6 +4,8 @@
  * State is the order's property state (deals.state), not a word pulled out of the address.
  * Lender is the order's lender name, then the lender company's name on the file.
  * Loan officer is a Lender party whose contact is a loan officer, then the order's lender contact.
+ * That contact is left blank when it is the same text as the lender (the company), comparing
+ * trim and lower case the way the database compares lower(btrim()).
  * Buyer Agent TC and Listing Agent TC are those file roles. They are not CLA's Transaction Coordinator.
  * Processor is CLA's processor on the order (deals.processor_id). A Processor party is used only when
  * that id is empty. PURE. FAKE DATA ONLY when called from the demo. */
@@ -28,10 +30,15 @@ export function orderFieldsOf({ state, lenderName, lenderContact, processorId, p
   const officer = first('Lender', (c) => isLoanOfficerContact(c));
   const named = clean(processorName);
   const processorParty = processorId ? null : first('Processor');
+  const trim = (v) => String(v == null ? '' : v).trim();
+  const sameText = (a, b) => trim(a).toLowerCase() === trim(b).toLowerCase();
+  /* Resolved lender matches the database: the order's lender name, or the lender company's name when that is blank. */
+  const resolvedLender = trim(lenderName) || trim(contact(lenderParty).company);
+  const contactIsLender = sameText(lenderContact, resolvedLender) || sameText(lenderContact, lenderName);
   return {
     state: clean(state),
     lenderName: clean(lenderName) || clean(contact(lenderParty).company),
-    loanOfficerName: personName(contact(officer)) || clean(lenderContact),
+    loanOfficerName: personName(contact(officer)) || (contactIsLender ? '' : clean(lenderContact)),
     buyerAgentTcName: personName(contact(first('Buyer Agent TC'))),
     listingAgentTcName: personName(contact(first('Listing Agent TC'))),
     processorName: processorId ? named : (named || personName(contact(processorParty))),
