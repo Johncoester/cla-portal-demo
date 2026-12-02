@@ -15,8 +15,10 @@ const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 const rf = reportFields('deals', [], null).map((f) => f.key); const lf = moduleFields('deals', null).map((f) => f.key);
 ok(['processorName', 'sourceOfBusiness', 'sourceContactName', 'sourceCompany', 'sourcePhone', 'sourceEmail', 'buyerAgentName', 'buyerAgentPhone', 'buyerAgentEmail', 'listingAgentName', 'listingAgentPhone', 'listingAgentEmail', 'state', 'fileStep', 'buyerNames', 'sellerNames'].every((k) => rf.includes(k)),
   'a Deals report offers the processor, the source of business with phone and email, both agents with phone and email, state, file step, buyer and seller');
-ok(FILE_REPORT_KEYS.every((k) => !lf.includes(k)) && new Set(rf).size === rf.length && FILE_REPORT_FIELDS.length === 23, 'the 23 file columns are on reports only, not on the Deals list or its column picker, and no column is listed twice');
-ok(!reportFields('contacts', [], null).some((f) => f.key === 'processorName') && !reportFields('contacts', ['deals'], null).some((f) => f.key === 'deals.processorName'), 'other report types are unchanged');
+ok(FILE_REPORT_KEYS.every((k) => !lf.includes(k)) && new Set(rf).size === rf.length && FILE_REPORT_FIELDS.length === 21, 'the remaining 21 file columns are on reports only, not on the Deals list, and no column is listed twice');
+ok(lf.includes('state') && lf.includes('processorName') && rf.includes('state') && rf.includes('processorName') && rf.filter((k) => k === 'state').length === 1 && rf.filter((k) => k === 'processorName').length === 1, 'state and processor are deal fields, so the list and a report both offer them once');
+ok(!reportFields('contacts', [], null).some((f) => f.key === 'processorName') && !reportFields('accounts', [], null).some((f) => f.key === 'processorName'), 'a Clients or Companies report does not grow its own processor column');
+ok(reportFields('contacts', ['deals'], null).some((f) => f.key === 'deals.processorName') && reportFields('contacts', ['deals'], null).some((f) => f.key === 'deals.lenderName'), 'a Clients report that adds Deals can show the deal processor, the same way it already shows the deal lender');
 
 // ---- merging a row with its file columns ----
 const merged = withFileColumns({ id: 'd1', fileNumber: 'MD-26-1', lenderName: '' }, { id: 'd1', stageNo: 5, processorName: 'Pat Processor', lenderName: 'Test Lender Bank', contractDate: '2026-06-01', sourcePhone: '301-555-0101' }, STAGES);
@@ -58,7 +60,7 @@ const again = await api.runCrmReport(saved.id);
 ok(again.columns.map((c) => c.key).join() === 'fileNumber,processorName,listingAgentEmail', 'a saved report keeps its file columns');
 // the Deals list itself is unchanged
 const list = await api.listCrmDeals({ status: 'All' });
-ok(list.length > 0 && !('processorName' in list[0]) && !('listingAgentEmail' in list[0]), 'the Deals list does not load the file columns');
+ok(list.length > 0 && ('processorName' in list[0]) && ('state' in list[0]) && !('listingAgentEmail' in list[0]) && !('buyerAgentPhone' in list[0]), 'the Deals list loads state and processor and does not load the report-only agent phone and email columns');
 
 // ---- a Sales Person still sees only their own files ----
 const sales = users.find((u) => u.role === 'Sales Person');

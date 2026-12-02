@@ -8,7 +8,7 @@
  * Nothing here deletes: dashboards, components and reports are RETIRED (hidden, restorable). Mirrored by migration 30. */
 import { withFileColumns, withTaskColumns, taskTitlesInUse, reportKeys, isTaskKey, MODULE_CODES, moduleName, SEARCH_MODULES, REPORT_MODULES, DASH_MODULES, SEARCH_COLUMNS, SEARCH_KEYS, SEARCH_MAX, parseQuery, searchMatch, moduleFields, reportFields,
   RELATED, joinRows, runReport, reportCsv, cleanCriteria, applyCriteria, criteriaText, chartData, measureOf, measureLabel, groupOf, display, dealStageOf, CALL_TYPES,
-  COMPONENT_CODES, CHART_CODES, VISIBILITY, DEPARTMENTS, SHARE_ROLES, dashboardVisible, dashboardEditable, reportVisible, reportEditable as reportEditableRule, NUMERIC, isDateType, calendarBucket, groupingWithCalendar, presetKey, withPresetKeys, DATE_PRESETS, AGG_FNS, CF_ENTITY_OF, DEFAULT_COLUMNS } from './crm-analytics.js?v=202611302100';
+  COMPONENT_CODES, CHART_CODES, VISIBILITY, DEPARTMENTS, SHARE_ROLES, dashboardVisible, dashboardEditable, reportVisible, reportEditable as reportEditableRule, NUMERIC, isDateType, calendarBucket, groupingWithCalendar, presetKey, withPresetKeys, DATE_PRESETS, AGG_FNS, CF_ENTITY_OF, DEFAULT_COLUMNS } from './crm-analytics.js?v=202612021200';
 import { ensureNov3b } from './crm-nov3b.js?v=202611070139';
 import { DISBURSEMENT_KEYS } from './crm-disbursement.js?v=202611070139';
 import { flattenCustom, optLabel, optionsOf } from './crm-config.js?v=202611247700';
@@ -20,6 +20,7 @@ import { roleAllowed } from './role-access.js?v=202611100100';
 import { referralLabel, REFERRALS } from './place-order.js?v=202611247700';
 import { cleanHomeTitle } from './crm-home-charts.js?v=202611247000';
 import { uploadTooLargeMessage, isOverUploadLimit } from './upload-limit.js?v=202611312900';
+import { orderFieldsOf } from './crm-deal-order-fields.js?v=202612021200';
 
 
 export const SEND_NOTE = 'Not sent: Gmail is not connected yet. The email was saved on this record only.';
@@ -54,11 +55,13 @@ export function crmNov3bPart(x, h) {
     const d = db(); const ps = d.participants.filter((p) => p.dealId === q.id); const cOf = (id) => d.contacts.find((c) => c.id === id);
     const clients = ps.filter((p) => isClientRole(p.role)).map((p) => cOf(p.contactId)).filter(Boolean); const agents = ps.filter((p) => C.isAgent(p.role)).map((p) => cOf(p.contactId)).filter(Boolean);
     const firstClient = clients[0]; const sales = salesOf(q.id); const people = ps.map((p) => cOf(p.contactId)).filter(Boolean);
+    const parties = ps.slice().sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')) || String(a.id).localeCompare(String(b.id))).map((p) => ({ ...p, contact: cOf(p.contactId) || null }));
+    const orderFields = orderFieldsOf({ state: q.state, lenderName: q.lenderName, lenderContact: q.lenderContact, processorId: q.processorId || null, processorName: q.processorId ? nameOf(q.processorId) : '', participants: parties });
     return { id: q.id, name: dealDisplayName(q), fileNumber: q.fileNumber, propertyAddress: dealDisplayName(q), amount: q.purchasePrice == null ? null : q.purchasePrice,
       loanAmount: q.loanAmount == null ? null : q.loanAmount, stage: dealStageOf(q.status), status: q.status, closingDate: q.closingDate || null, openDate: q.openDate || null,
       clientName: [...new Set(clients.map(fullName))].join(', '), _clientLink: firstClient && contactSeen(u, firstClient) ? `#/crm/contacts/${firstClient.id}` : '',
       contactName: [...new Set(agents.map(fullName))].join(', '), ownerId: sales[0] ? sales[0].salesId : null, ownerName: sales[0] ? nameOf(sales[0].salesId) : '', salesReps: sales.map((s) => nameOf(s.salesId)).join(', '),
-      county: q.county || '', city: q.city, transactionType: q.transactionType || '', lenderName: q.lenderName || '', createdBy: q.createdBy || null, createdByName: q.createdBy ? nameOf(q.createdBy) : '', createdAt: q.createdAt || null, modifiedAt: q.updatedAt || null,
+      county: q.county || '', city: q.city, transactionType: q.transactionType || '', ...orderFields, createdBy: q.createdBy || null, createdByName: q.createdBy ? nameOf(q.createdBy) : '', createdAt: q.createdAt || null, modifiedAt: q.updatedAt || null,
       ...(() => { const latest = [...(d.crmActivities || []).filter((a) => a.entity === 'deal' && a.entityId === q.id && a.createdAt).map((a) => ({ at: a.createdAt, by: a.createdBy })), ...(d.crmEmails || []).filter((m) => m.entity === 'deal' && m.entityId === q.id && m.createdAt).map((m) => ({ at: m.createdAt, by: m.createdBy }))].reduce((a, b) => (a && a.at > b.at ? a : b), null); return { lastActivityAt: latest ? latest.at : null, lastActivityBy: latest ? latest.by || null : null, lastActivityByName: latest && latest.by ? nameOf(latest.by) : '' }; })(),
       _link: `#/crm/deals/${q.id}`, _portalLink: `#/deals/${q.id}`,
       // John, Nov 3: SOURCE = the order's Source of business (the CRM Settings Lead Source list, staff only; Matt Nov 3 b) = who / what sent us the deal

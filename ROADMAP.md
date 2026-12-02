@@ -13,6 +13,36 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Order fields on a CRM deal (JN-CRM-FIELDS-1)
+
+**How it should work.** A CRM deal shows the order's state, lender, loan officer, the buyer's agent's transaction coordinator, the listing agent's transaction coordinator, and CLA's processor. The same six are columns on Deals. They start hidden, like County. Search, sort, and deal filters can use them. The agent transaction coordinators are not CLA's transaction coordinator on the file.
+
+**Status: In progress.** Janine Santos, Nov 27 2026 (Gmail 1a21e44825d25e5b) and Dec 1 2026 (Gmail 1a2338e0c896d16d). Not Live. The database file is not applied on TEST. Pull request: this change.
+
+**What's built**
+
+- The deal record shows the six fields. A blank one shows a dash.
+- Deals, Manage columns, lists them. The usual columns stay on until someone turns these on.
+- One read covers every deal on the list. The demo uses the same file parties the portal already stores.
+- Spec: [docs/specs/jn-crm-fields-1.md](docs/specs/jn-crm-fields-1.md).
+
+**What's still missing**
+
+- `supabase/migrations/20261202120000_crm_deal_order_fields.sql` is not applied on TEST. Until it is, the hosted deal list and the deal record show the fields blank. The fake-data demo already fills them.
+- A coordinator who is linked to an agent but is not a party on the file is not shown. A contact whose only "Loan Officer" mark is the CRM job title is not the loan officer.
+
+**Links**
+
+- Spec: [docs/specs/jn-crm-fields-1.md](docs/specs/jn-crm-fields-1.md)
+
+**Decisions**
+
+- State is the order's property state, not a word taken from the address.
+- Buyer Agent TC and Listing Agent TC are those file roles, oldest first, the same way the CRM already reads the buyer agent and the listing agent.
+- Processor is CLA's processor on the order.
+
+---
+
 ## Bank address on seller proceeds (MF-092)
 
 **How it should work.** On the seller task "How you want your proceeds", choosing Wire transfer also asks "What is the address associated with this bank account?" The question is hidden for a check by FedEx or a check at settlement. Marking the task complete with Wire and a blank address asks the seller to fill it in. Switching away from Wire and back keeps what they typed, until they save a different payout method.

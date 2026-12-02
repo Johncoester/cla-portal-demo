@@ -4,10 +4,10 @@
  * the login has none, or when the read fails. Deal's older hide-list is still that browser copy.
  * Chosen columns use the list's own keys (ownerName, place). A view stores the field key (ownerId, city). */
 import { activeFields, cfKey } from './crm-config.js?v=202611247700';
-import { moduleFields } from './crm-analytics.js?v=202611302100';
-import { DEAL_COLS, DEFAULT_HIDDEN, loadHidden } from './crm-deal-cols.js?v=202611070139';
+import { moduleFields } from './crm-analytics.js?v=202612021200';
+import { DEAL_COLS, DEFAULT_HIDDEN, loadHidden } from './crm-deal-cols.js?v=202612021200';
 import { COLUMN_CAP, columnKey, loadColumns, normalizeColumns } from './crm-columns.js?v=202611160300';
-import { placeNameColumn } from './crm-views.js?v=202611302100';
+import { placeNameColumn } from './crm-views.js?v=202612021200';
 
 const hiddenBuiltin = (cfg, scope, key) => !!(cfg && cfg.fields && cfg.fields[scope] && cfg.fields[scope][key] && cfg.fields[scope][key].hidden);
 const listedCustom = (cfg, entity) => activeFields(cfg, entity).filter((f) => f.showInList).map((f) => cfKey(f.id));
@@ -80,6 +80,9 @@ export function allListFirstPaint(module, cfg, storage, userId) {
       if (store && store.getItem(columnKey(userId, 'deals'))) return loadColumns(store, userId, 'deals', { known, defaults: known });
     } catch (e) { /* the older hide-list */ }
     const hidden = new Set(loadHidden(store, userId));
+    // JN-CRM-FIELDS-1. An older hide-list does not name these, so they would fill the 10-column cap.
+    // They stay off until this person turns them on in Manage columns (that save uses the login's column order).
+    ['state', 'lenderName', 'loanOfficerName', 'buyerAgentTcName', 'listingAgentTcName', 'processorName'].forEach((k) => hidden.add(k));
     const legacy = DEAL_COLS.map(([k]) => k).filter((k) => known.includes(k) && !hidden.has(k));
     return normalizeColumns(legacy.length ? legacy : known.filter((k) => !DEFAULT_HIDDEN.includes(k)), known, known);
   }

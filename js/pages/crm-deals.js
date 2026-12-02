@@ -2,17 +2,17 @@
  * in the portal); a deal has Send Email (saved, NOT sent) and its Emails list. Function only. */
 import { html, raw, toText, $, $$, fmtDate, formData, modal, closeModal, guard, toast } from '../ui.js?v=202611161500';
 import { crmSort } from '../data/crm.js?v=202611247700';
-import { DEAL_COLS } from '../data/crm-deal-cols.js?v=202611070139';
-import { display, moduleFields, DEAL_STAGES, dealStageOf, statusForDealStage } from '../data/crm-analytics.js?v=202611302100';
+import { DEAL_COLS } from '../data/crm-deal-cols.js?v=202612021200';
+import { display, moduleFields, DEAL_STAGES, dealStageOf, statusForDealStage } from '../data/crm-analytics.js?v=202612021200';
 import { runsOrders } from '../data/constants.js?v=202611302300';
 import { crmDealName, beginColumnPrefs, schedulePageSizeSave } from '../data/crm-columns.js?v=202611160300';
-import { allListCatalogKeys, allListDefaultKeys, allListFirstPaint } from '../data/crm-all-columns.js?v=202611302100';
+import { allListCatalogKeys, allListDefaultKeys, allListFirstPaint } from '../data/crm-all-columns.js?v=202612021200';
 import { columnChooserHtml, wireColumnChooser } from './crm-columns.js?v=202611249870';
 import { tabs, head, money, wireRowOpen, pageSizeControl, pageNav, dateOpControl, wireDateOps } from './crm-kit.js?v=202611289980';
 import { matchesDateWindow } from '../data/crm-date-filter.js?v=202611141300';
 import { sendEmailBtn, wireSendEmail, emailsCard, wireEmails } from './crm-compose.js?v=202611247700';
 import { recordShell, wireShortcuts } from './crm-shortcuts.js?v=202611289980';
-import { viewsBar, wireViewsBar } from './crm-views.js?v=202611302100';
+import { viewsBar, wireViewsBar } from './crm-views.js?v=202612021200';
 import { savedFiltersHtml, wireSavedFilters } from './crm-saved-filters.js?v=202611161500';
 import { DISBURSEMENT_FIELDS } from '../data/crm-disbursement.js?v=202611070139';
 import { pageOf, selectionState, selectPage, loadPageSize } from '../data/crm-bulk.js?v=202611160300';
@@ -20,6 +20,10 @@ import { filterFromValues, matchBannerState } from '../data/crm-match.js?v=20261
 import { bulkBar, wireBulk } from './crm-bulk.js?v=202611247100';
 
 export async function dealsPage(c) { return c.params.id ? dealPage(c) : dealsList(c); }
+
+// Search covers the same text columns the list can show, including the order fields.
+const dealHay = (r) => [r.name, r.fileNumber, r.propertyAddress, r.clientName, r.contactName, r.ownerName, r.salesReps, r.sourceText, r.state, r.lenderName, r.loanOfficerName, r.buyerAgentTcName, r.listingAgentTcName, r.processorName].join(' ').toLowerCase();
+const fieldRow = (key, label, value) => html`<tr><th>${label}</th><td data-deal-field="${key}">${value ? value : html`<span class="muted">&mdash;</span>`}</td></tr>`;
 
 // John, Nov 3: SORT (click a column header: up / down arrows, click again to reverse), HIDE COLUMNS (Columns chooser, remembered for this login;
 // this browser paints first) and FILTERS. Who sees which deals is the adapter's job (and migration 32's): an Admin / Super admin (and the Processor, read-only, and Sales Team)
@@ -72,7 +76,7 @@ async function dealsList(c) {
     const apply = () => { const words = String(f.q.value || '').toLowerCase().split(/\s+/).filter(Boolean); const v = formData(f);
       const nextSig = JSON.stringify({ ...v, sort, dir }); if (nextSig !== sig) { if (sig) { selected = new Set(); allMatching = false; page = 1; } sig = nextSig; }
       matchFilter = filterFromValues({ ...v, ownerId: v.owner || '', clientId: v.client || '', source: v.source || '', status: v.status || '' }); matchCount = 0;
-      const list = crmSort(rows.filter((r) => { const hay = [r.name, r.fileNumber, r.propertyAddress, r.clientName, r.contactName, r.ownerName, r.salesReps, r.sourceText].join(' ').toLowerCase();
+      const list = crmSort(rows.filter((r) => { const hay = dealHay(r);
         return words.every((w) => hay.includes(w)) && (matchFilter.dates || []).every((d) => matchesDateWindow(r[d.field], d)); }), sort, dir);
       const view = pageOf(list, page, pageSize); page = view.page; viewRows = view.rows; matchCount = list.length;
       const cols = useCols(); const span = cols.length + (canBulk ? 1 : 0);
@@ -103,7 +107,7 @@ async function dealsList(c) {
       setValues: (o) => { const p = new URLSearchParams(); if (o.status && o.status !== 'Open') p.set('status', o.status); ['owner', 'client', 'source'].forEach((k) => { if (o[k]) p.set(k, o[k]); }); if (o.q) p.set('q', o.q);
         const next = '#/crm/deals' + (p.toString() ? '?' + p.toString() : ''); if (location.hash === next) { f.q.value = o.q || ''; apply(); } else location.hash = next; },
       count: (o) => { const same = (o.status || 'Open') === cur.status && (o.owner || '') === cur.ownerId && (o.client || '') === cur.clientId && (o.source || '') === cur.source;
-        if (!same) return '·'; const words = String(o.q || '').toLowerCase().split(/\s+/).filter(Boolean); return rows.filter((r) => { const hay = [r.name, r.fileNumber, r.propertyAddress, r.clientName, r.contactName, r.ownerName, r.salesReps, r.sourceText].join(' ').toLowerCase(); return words.every((w) => hay.includes(w)); }).length; } });
+        if (!same) return '·'; const words = String(o.q || '').toLowerCase().split(/\s+/).filter(Boolean); return rows.filter((r) => { const hay = dealHay(r); return words.every((w) => hay.includes(w)); }).length; } });
     const defaults = allListDefaultKeys('deals', cfg);
     const dealUser = me.id || fl.me.id;
     const wiredCols = wireColumnChooser(root, { module: 'deals', userId: dealUser, fields: catalog.map(([k, l]) => ({ key: k, label: l })), visible, defaults, known, storage, api, onChange: (next) => { visible = next; apply(); } });
@@ -156,8 +160,9 @@ async function dealPage(c) {
   const canSetStage = runsOrders(me) && typeof api.setDealStatus === 'function';
   const stageField = html`<select data-deal-stage aria-label="Stage" ${canSetStage ? '' : raw('disabled')}>${stageChoices.map(([v, l]) => html`<option value="${v}" ${v === stageNow ? raw('selected') : ''}>${l}</option>`)}</select>`;
   const body = html`${tabs('deals')}${head(dealName, me, html`<span data-record-actions>${sendEmailBtn('deal', d.id, me)} <a class="ghost" href="${portal}" data-open-order>Open the order</a></span>`)}
-    ${recordShell(html`<div class="card" data-deal-summary><table class="tbl">${row('Deal Name', dealName)}${row('File Number', d.fileNumber)}${row('Property Address', d.propertyAddress || dealName)}${row('Amount', money(d.amount))}${row('Loan Amount', money(d.loanAmount))}
-      ${row('Stage', stageField)}${row('Closing Date', fmtDate(d.closingDate))}${row('Open Date', fmtDate(d.openDate))}${row('Deal Owner', d.ownerName)}${row('Sales Reps', d.salesReps)}${row('Transaction Type', d.transactionType)}</table></div>
+    ${recordShell(html`<div class="card" data-deal-summary><table class="tbl">${row('Deal Name', dealName)}${row('File Number', d.fileNumber)}${row('Property Address', d.propertyAddress || dealName)}${fieldRow('state', 'State', d.state)}${row('Amount', money(d.amount))}${row('Loan Amount', money(d.loanAmount))}
+      ${row('Stage', stageField)}${row('Closing Date', fmtDate(d.closingDate))}${row('Open Date', fmtDate(d.openDate))}${row('Deal Owner', d.ownerName)}${row('Sales Reps', d.salesReps)}${row('Transaction Type', d.transactionType)}
+      ${fieldRow('lenderName', 'Lender', d.lenderName)}${fieldRow('loanOfficerName', 'Loan Officer', d.loanOfficerName)}${fieldRow('buyerAgentTcName', 'Buyer Agent TC', d.buyerAgentTcName)}${fieldRow('listingAgentTcName', 'Listing Agent TC', d.listingAgentTcName)}${fieldRow('processorName', 'Processor', d.processorName)}</table></div>
     <div class="card" data-deal-people><h3>People on the file</h3><table class="tbl"><thead><tr><th>Role</th><th>Name</th><th>Email</th></tr></thead><tbody>${people.map((p) => html`<tr><td>${p.role}</td><td>${p.link ? html`<a href="${p.link}">${p.name}</a>` : p.name}</td><td>${p.email}</td></tr>`)}</tbody></table></div>
     ${disbCard(disb)}
     ${emailsCard(emails)}`)}`;

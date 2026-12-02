@@ -72,7 +72,7 @@ for (const file of files) {
     hits.get(target).push({ from: rel, stamp: m[3] });
   }
 }
-const want = new Map([['js/pages/crm.js', '202611312900'], ['js/app.js', '202611315800']]);
+const want = new Map([['js/pages/crm.js', '202612021200'], ['js/app.js', '202612021200']]);
 const issues = [];
 const dual = [];
 const missing = [];
@@ -89,9 +89,9 @@ ok(dual.length === 0, 'dual-stamp scan ' + dual.length + (dual.length ? ': ' + d
 ok(missing.length === 0, 'recursive import check missing ' + missing.length + (missing.length ? ': ' + missing.join('; ') : ''));
 ok(at1800.length === 0, 'the previous crm.js stamp 202611121800 is unused' + (at1800.length ? ': ' + at1800.join(',') : ''));
 const appImporters = (hits.get('js/app.js') || []).map((h) => h.from + '@' + h.stamp);
-ok(appImporters.length === 1 && appImporters[0] === 'index.html@202611315800', 'index.html loads app.js at 202611315800');
+ok(appImporters.length === 1 && appImporters[0] === 'index.html@202612021200', 'index.html loads app.js at 202612021200');
 const crmImporters = (hits.get('js/pages/crm.js') || []).map((h) => h.from + '@' + h.stamp);
-ok(crmImporters.length === 1 && crmImporters[0] === 'js/app.js@202611312900', 'app.js loads the CRM page at 202611290610');
+ok(crmImporters.length === 1 && crmImporters[0] === 'js/app.js@202612021200', 'app.js loads the CRM page at 202612021200');
 console.log('cache-stamp issues', issues.length);
 console.log('dual-stamp', dual.length);
 console.log('recursive-import missing', missing.length);
@@ -122,7 +122,9 @@ const ff118 = new Set(['js/data/tc-assigned.js']);
 const mf099 = new Set(['js/data/overview-contacts.js']);
 // MF-098: Spouse information hides when Marital status is Single. The form page is already in anyrole.
 const mf098 = new Set(['js/pages/spouse.js']);
-const unstamped = servedDirty.filter((f) => f.endsWith('.js') && f !== 'js/pages/crm.js' && f !== 'js/app.js' && !anyrole.has(f) && !tc4.has(f) && !ff113.has(f) && !e2eGreen1.has(f) && !connect6.has(f) && !connect7.has(f) && !connect8.has(f) && !ff117.has(f) && !ff118.has(f) && !mf099.has(f) && !mf098.has(f) && !stampOnly(f));
+// JN-CRM-FIELDS-1: deal list columns and the order-field read. These two files are not in the older allow lists.
+const jnCrmFields = new Set(['js/data/crm-all-columns.js', 'js/data/crm-deal-cols.js', 'js/data/crm-deal-order-fields.js']);
+const unstamped = servedDirty.filter((f) => f.endsWith('.js') && f !== 'js/pages/crm.js' && f !== 'js/app.js' && !anyrole.has(f) && !tc4.has(f) && !ff113.has(f) && !e2eGreen1.has(f) && !connect6.has(f) && !connect7.has(f) && !connect8.has(f) && !ff117.has(f) && !ff118.has(f) && !mf099.has(f) && !mf098.has(f) && !jnCrmFields.has(f) && !stampOnly(f));
 ok(unstamped.length === 0, 'no other served module changed except a cache stamp' + (unstamped.length ? ': ' + unstamped.join(', ') : ''));
 
 console.log(fail ? fail + ' failed' : 'crm contact times passed');

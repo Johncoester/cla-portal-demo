@@ -3,11 +3,13 @@
 export const DEAL_COLS = [['name', 'Deal Name'], ['fileNumber', 'File Number'], ['amount', 'Amount'], ['loanAmount', 'Loan Amount'], ['stage', 'Stage'], ['closingDate', 'Closing Date'],
   ['openDate', 'Open Date'], ['clientName', 'Client Name'], ['contactName', 'Contact Name'], ['ownerName', 'Deal Owner'], ['salesReps', 'Sales Reps'], ['sourceText', 'Source'],
   ['transactionType', 'Transaction Type'], ['county', 'County'],
+  // Janine, JN-CRM-FIELDS-1: order fields. Hidden until a person turns them on, same as County.
+  ['state', 'State'], ['lenderName', 'Lender'], ['loanOfficerName', 'Loan Officer'], ['buyerAgentTcName', 'Buyer Agent TC'], ['listingAgentTcName', 'Listing Agent TC'], ['processorName', 'Processor'],
   // Janine, Nov 4: Disbursement Details (hidden until a person turns them on)
   ['disbursementDate', 'Disbursement Date'], ['actualRevenue', 'Actual Revenue']];
 export const LOCKED_COLS = ['name'];
 // shown until the user changes it (the old list's 7 columns + Source)
-export const DEFAULT_HIDDEN = ['fileNumber', 'loanAmount', 'openDate', 'salesReps', 'transactionType', 'county', 'disbursementDate', 'actualRevenue'];
+export const DEFAULT_HIDDEN = ['fileNumber', 'loanAmount', 'openDate', 'salesReps', 'transactionType', 'county', 'state', 'lenderName', 'loanOfficerName', 'buyerAgentTcName', 'listingAgentTcName', 'processorName', 'disbursementDate', 'actualRevenue'];
 export const colsKey = (userId) => `cla-portal-new:crm-deals-cols:v1:${userId || 'anon'}`;
 const KNOWN = new Set(DEAL_COLS.map(([k]) => k));
 export function loadHidden(storage, userId) {
