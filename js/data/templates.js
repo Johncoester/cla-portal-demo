@@ -200,6 +200,14 @@ const PROCEEDS_V3 = PROCEEDS_V2.map((f) => {
  * CLA's policy for seller proceeds. v2 and v3 keep it so a copy that already has answers still shows
  * the words that seller saw. Buyer cash-to-close is not part of this form. */
 const PROCEEDS_V4 = PROCEEDS_V3.filter((f) => f.k !== 'proceeds_wire_note').map((f) => ({ ...f }));
+// MF-096: the seller Forwarding address task. Version 1 labels are unchanged (MF-094). Version 2 adds one optional notes box.
+// Confirm HOA is a different task (MF-097) and does not get this question.
+export const FORWARDING_NOTES_LABEL = 'Additional instructions or notes';
+export const FORWARDING_V1_FIELDS = [
+  F('street', 'Forwarding street address', 'text', true), F('unit', 'Apt / unit', 'text'), F('city', 'City', 'text', true), F('state', 'State', 'state', true),
+  F('zip', 'ZIP', 'zip', true), F('effective', 'Mail should go there from (date)', 'date'), F('phone_after', 'Best phone after closing', 'phone'),
+];
+const FORWARDING_V2_FIELDS = [...FORWARDING_V1_FIELDS, F('notes', FORWARDING_NOTES_LABEL, 'textarea')];
 export const AGENT_FEES_NOTE = 'Your commission, admin fee and any other fees are entered in the Agent fees box under your agent task section on Tasks. That is the one place CLA Title keeps them, so they match Accounting, the Closing Disclosure and the ALTA statement.';
 /* FF-101b (Francis Nov 18 11 AM notes; John confirmed 2:13 PM ET): broker fee + total on Commission information, and how the commission is paid.
  * Commission $ still comes from Agent fees (amount already includes any additional amount on that side). Total = that commission + broker fee.
@@ -306,10 +314,14 @@ export const TEMPLATE_DEFS = [
     description: 'Confirm your brokerage, license, broker fee and how you want your commission paid. Your commission amount stays in the Agent fees box.',
     fields: COMMISSIONS_V3_FIELDS },
   // ---- Matt, Oct 31 (migration 14): seller forwarding address + how the seller gets their proceeds ----
+  // MF-094: these labels stay as they are. MF-096 adds the notes question on version 2 only.
   { code: 'forwarding_address', version: 1, title: 'Forwarding address', roles: ['Client-Seller'], dueDays: 10, agentRoles: [], migration: 14,
     description: 'Where should we send your mail after closing (the recorded deed, any escrow refund, your 1099-S and other closing papers)?',
-    fields: [F('street', 'Forwarding street address', 'text', true), F('unit', 'Apt / unit', 'text'), F('city', 'City', 'text', true), F('state', 'State', 'state', true),
-      F('zip', 'ZIP', 'zip', true), F('effective', 'Mail should go there from (date)', 'date'), F('phone_after', 'Best phone after closing', 'phone')] },
+    fields: FORWARDING_V1_FIELDS },
+  // MF-096 (Matt, Dec 1 2026; migration 129 = SQL 20261201130000): optional notes on the seller Forwarding address task only.
+  { code: 'forwarding_address', version: 2, title: 'Forwarding address', roles: ['Client-Seller'], dueDays: 10, agentRoles: [], migration: 129,
+    description: 'Where should we send your mail after closing (the recorded deed, any escrow refund, your 1099-S and other closing papers)?',
+    fields: FORWARDING_V2_FIELDS },
   { code: 'seller_proceeds', version: 1, title: 'How you want your proceeds', roles: ['Client-Seller'], dueDays: 10, clientOnly: true, agentRoles: [], migration: 14,
     description: 'How you want to receive the money from your sale. Bank details are seen only by you and the CLA processor (others see the last 4 digits).',
     fields: [...PROCEEDS_V1, F('notes', ADDITIONAL_NOTES_LABEL, 'textarea')] },
@@ -612,8 +624,7 @@ export function applyConnect5Questions(d, { at = new Date().toISOString(), by = 
 /* MF-095 (migration 129, mirrored in SQL 20261201120000): seller_proceeds v4 drops the $5,000 wire note.
  * Same move rule as v3: only untouched to-do copies with no answers move. A copy with saved answers,
  * or one already in progress, keeps its version and its answers. Idempotent.
- * Recognised by the v3 method label and acknowledgment, and by the absence of proceeds_wire_note.
- * Stays version 4. The HOA notes publish does not replace this version. */
+ * Recognised by the v3 method label and acknowledgment, and by the absence of proceeds_wire_note. */
 const isProceedsV4 = (t) => t.code === 'seller_proceeds'
   && (t.fields || []).some((f) => f.k === 'method' && f.label === PROCEEDS_METHOD_V3)
   && (t.fields || []).some((f) => f.k === 'proceeds_ack')
@@ -636,10 +647,33 @@ export function applySellerProceedsV4(d, { at = new Date().toISOString(), by = n
     .forEach((t) => { t.templateId = nt.id; t.templateVersion = nt.version; t.title = nt.title; t.description = nt.description; moved++; });
   return { added, moved };
 }
+/* MF-096 (migration 129, mirrored in SQL 20261201130000): forwarding_address v2 adds an optional notes box.
+ * Same move rule as personal_info: only untouched to-do copies with no answers move. A copy with answers
+ * keeps its version and its answers. Idempotent. Recognised by the notes question. Confirm HOA is not this task.
+ * Looked up by code and version, because seller_proceeds v4 also uses migration 129. */
+const isForwardingV2 = (t) => t.code === 'forwarding_address'
+  && (t.fields || []).some((f) => f.k === 'notes' && f.label === FORWARDING_NOTES_LABEL && f.type === 'textarea' && !f.req);
+export function applyForwardingNotes(d, { at = new Date().toISOString(), by = null } = {}) {
+  const def = TEMPLATE_DEFS.find((t) => t.code === 'forwarding_address' && t.version === 2); const added = []; let moved = 0;
+  if (!def || !Array.isArray(d.taskTemplates) || !Array.isArray(d.tasks)) return { added, moved };
+  const vs = d.taskTemplates.filter((t) => t.code === def.code); let nt = vs.find(isForwardingV2);
+  if (!nt) {
+    const top = vs.slice().sort((a, b) => b.version - a.version)[0];
+    if (!top && !vs.length) return { added, moved };
+    const version = top ? Math.max(top.version + 1, def.version) : def.version;
+    nt = { ...JSON.parse(JSON.stringify(def)), id: `tt-${def.code}-v${version}`, version, agentRoles: top ? [...(top.agentRoles || [])] : [...def.agentRoles], active: true, publishedBy: by, publishedAt: at };
+    if (d.taskTemplates.some((t) => t.id === nt.id)) nt.id = `tt-${def.code}-v${version}-mf096`;
+    vs.forEach((t) => { t.active = false; }); d.taskTemplates.push(nt); added.push(nt.id);
+  }
+  if (nt.active) d.tasks.filter((t) => t.templateCode === def.code && t.templateId !== nt.id && t.kind === 'form' && t.status === 'todo' && !t.savedAt && !Object.keys(t.formData || {}).length
+      && (d.taskTemplates.find((z) => z.id === t.templateId) || { version: 0 }).version < nt.version)
+    .forEach((t) => { t.templateId = nt.id; t.templateVersion = nt.version; t.title = nt.title; t.description = nt.description; moved++; });
+  return { added, moved };
+}
 /* MF-097 (mock marker 130, SQL 20261201210000): hoa_info v3 adds an optional notes box.
  * Same move rule as personal_info: only untouched to-do copies with no answers move. Idempotent.
  * Recognised by hoa_notes. v2 stays as it was, including copies that already have answers.
- * Looks up hoa_info version 3, not migration 129, so seller_proceeds v4 stays version 4. */
+ * Looks up hoa_info version 3. Forwarding address stays version 2. Seller proceeds stays version 4. */
 const isHoaInfoV3 = (t) => t.code === 'hoa_info' && (t.fields || []).some((f) => f.k === 'hoa_notes');
 export function applyHoaInfoV3(d, { at = new Date().toISOString(), by = null } = {}) {
   const def = TEMPLATE_DEFS.find((t) => t.code === 'hoa_info' && t.version === 3); const added = []; let moved = 0;

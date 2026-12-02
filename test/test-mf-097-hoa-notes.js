@@ -1,4 +1,4 @@
-/* MF-097 (Matt, Dec 1 2026): Confirm HOA Information gets an optional notes box. Forwarding address does not. */
+/* MF-097 (Matt, Dec 1 2026): Confirm HOA Information gets an optional notes box. Forwarding address stays version 2. */
 import { readFileSync } from 'node:fs';
 import { TEMPLATE_DEFS, HOA_NOTES_LABEL, fieldsForRole, validateForm, applyHoaInfoV3, applySellerTasks } from '../js/data/templates.js';
 import { createMockAdapter } from '../js/data/mock-adapter.js';
@@ -18,8 +18,8 @@ ok(notes && notes.label === HOA_NOTES_LABEL && notes.type === 'textarea' && note
 ok(fieldsForRole(v3.fields, 'Client-Seller').some((f) => f.k === 'hoa_notes'), 'a seller copy shows the notes field');
 ok(v3.roles.length === 1 && v3.roles[0] === 'Client-Seller' && !v3.roles.includes('Client-Buyer'), 'the task stays seller-only');
 
-const fwd = TEMPLATE_DEFS.find((t) => t.code === 'forwarding_address');
-ok(fwd && !fwd.fields.some((f) => f.k === 'hoa_notes' || f.label === HOA_NOTES_LABEL), 'Forwarding address does not get this field');
+const fwds = TEMPLATE_DEFS.filter((t) => t.code === 'forwarding_address');
+ok(fwds.some((t) => t.version === 2) && fwds.every((t) => !(t.fields || []).some((f) => f.k === 'hoa_notes')), 'Forwarding address stays version 2 and does not get the HOA notes field');
 
 const hoaAnswers = { association_name: 'Oak HOA', assoc_type: 'HOA', dues_amount: '120', payment_schedule: 'Monthly', confirm_hoa: true };
 const withoutNotes = validateForm(v3.fields, hoaAnswers, true);
@@ -98,7 +98,7 @@ const procOpen = await api.getTask(sellerHoa.id);
 ok(procOpen.fields.some((f) => f.k === 'hoa_notes'), 'the processor still opens the seller HOA task and sees the notes');
 const procFwd = (await api.listTasks(deal.id)).find((t) => t.templateCode === 'forwarding_address' && t.assignedRole === 'Client-Seller');
 const fwdOpen = await api.getTask(procFwd.id);
-ok(fwdOpen && !fwdOpen.fields.some((f) => f.k === 'hoa_notes' || f.label === HOA_NOTES_LABEL), 'the seller Forwarding address task still has no notes field');
+ok(fwdOpen && fwdOpen.templateVersion === 2 && !fwdOpen.fields.some((f) => f.k === 'hoa_notes') && fwdOpen.fields.some((f) => f.k === 'notes'), 'the seller Forwarding address task stays version 2, with its own notes question and not the HOA notes field');
 
 await api.signInDev('u-lagent');
 const agentTasks = await api.listTasks(deal.id);

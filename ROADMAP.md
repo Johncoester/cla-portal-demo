@@ -4200,7 +4200,7 @@ Rollback: `supabase/rollbacks/20261131420000_mf079_email_message_reads.sql`.
 **Decisions**
 
 - v6–v8 are left historically correct. The change is a new version, not a rewrite of `SHARED_WITH_SELLER`.
-- The standalone seller Forwarding address task is not changed.
+- The standalone seller Forwarding address task is not changed by MF-074. MF-096 later adds an optional notes box on that task only.
 
 ## Additional instructions on Confirm HOA Information (MF-097)
 
@@ -4626,9 +4626,40 @@ Matt Landsberg, Portal Feedback Nov 25 2026. Tracker item MF-068.
 **Links**
 
 - Spec: [docs/specs/mf-093-task-form-spacing.md](docs/specs/mf-093-task-form-spacing.md)
-- Branch: `cursor/mf-093-task-form-spacing-2d26`
+- Pull request: [PR 489](https://github.com/Johncoester/cla-portal-demo/pull/489)
 
 **Decisions**
 
 - Matt, Dec 1 2026, 3:16 PM ET: every task form, including the buyer and agent sides.
 - The gap between fields goes from 16px to 8px. The gap beside fields stays 20px. Labels and inputs are not restyled.
+---
+
+## Additional instructions on the seller Forwarding address task (MF-096)
+
+**How it should work.** On the seller Forwarding address task, under the address questions, there is an optional box labeled Additional instructions or notes. What the seller types is still there after they save and open the task again. Leaving it blank is fine. Confirm HOA does not get this box. The existing address labels stay as they are.
+
+**Status: Building.** Tracker row MF-096 (Requests row 529). Matt Landsberg, Portal Feedback Dec 1 2026, 11:26 AM ET (Gmail 1a2326dd12b46efb), Seller User item 5. Confirmed Dec 1, 3:16 PM ET (Gmail 1a23340d083262bb). Database file `supabase/migrations/20261201130000_mf096_forwarding_notes.sql` (rollback in `supabase/rollbacks/`). Not applied. Not Live until this is merged, that file is applied on TEST, and Matt checks it. Needs a rule 27 review before merge.
+
+**What's built**
+
+- forwarding_address version 2 is version 1 plus an optional notes question. The other questions and their labels are unchanged.
+- A new seller copy, and an untouched to-do copy with no answers, uses version 2.
+- A copy that already has saved answers stays on its version, so those answers are kept.
+- Saving a bad ZIP (or any other failed save) does not wipe answers already stored. The form stays on the screen.
+- Buyers do not get this task. A processor can still open the seller's copy. Confirm HOA is unchanged.
+
+**What's still missing**
+
+- The database file must be applied once on TEST after merge. Do not mark Live before that.
+- Not checked on TEST yet.
+- Confirm HOA notes are MF-097, not this item.
+
+**Links**
+
+- Spec: [docs/specs/mf-096-forwarding-notes.md](docs/specs/mf-096-forwarding-notes.md)
+
+**Decisions**
+
+- Matt, Dec 1 2026, 3:16 PM ET: the notes box is on the seller Forwarding address task only.
+- Same move rule as the other seller intake versions: only untouched to-do copies with no answers move. Copies with answers are not rewritten.
+- Related to MF-028 and not a duplicate of it. MF-094 (existing labels) and MF-097 (Confirm HOA) are not part of this change.
