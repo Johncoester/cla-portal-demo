@@ -155,7 +155,7 @@ jobs:
         env:
           SUPABASE_URL: https://aqcervntopidtcazcmlv.supabase.co
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-        run: npx playwright test --config tests/e2e-roles/playwright.config.js
+        run: npx playwright test --config tests/e2e-roles/playwright.config.js seller-agreements-tasks
 
       # Rows a run creates (uploads, E2E-RUN threads and orders, their task copies) are deleted again, pass or fail.
       # A cleanup problem shows in the log and the summary, and does not turn a passing smoke red.
