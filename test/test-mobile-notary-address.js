@@ -12,7 +12,7 @@ ok(scheduledPlace({ location: 'CLA Title office' }, deal) === '', 'an office clo
 let err = ''; try { cleanManualAddress({ street: '1 Main St', city: '', state: 'VA', zip: '22312' }, { required: true }); } catch (e) { err = e.message; }
 ok(err === 'Enter the street, city, state, and ZIP.', 'a partial notary address is refused with the FF-025 message');
 const page = readFileSync(new URL('../js/pages/dealclosing.js', import.meta.url), 'utf8');
-ok(page.includes('async function whenModal(title, save, { notaryAddress = false, askWhere = true } = {}) {') && page.includes("toast('Closing scheduled. Everyone on the file can see it.'); }, { notaryAddress: true })"), 'only the processor\'s Schedule / Change the scheduled closing screen asks for the notary address');
+ok(page.includes('async function whenModal(title, save, { notaryAddress = false } = {}) {') && page.includes("toast('Closing scheduled. Everyone on the file can see it.'); }, { notaryAddress: true })"), 'only the processor\'s Schedule / Change the scheduled closing screen asks for the notary address');
 ok(page.includes('data-notary-place hidden') && page.includes('if (notary) notary.hidden = f.location.value !== MOBILE_NOTARY;'), 'the address fields appear only when Mobile notary is picked');
 ok(page.includes("if (notary && v.location === MOBILE_NOTARY) { const addr = cleanManualAddress({ street: v.nstreet, city: v.ncity, state: v.nstate, zip: v.nzip }, { required: true });"), 'the address is required and checked before saving');
 const ad = readFileSync(new URL('../js/data/supabase-adapter.js', import.meta.url), 'utf8');

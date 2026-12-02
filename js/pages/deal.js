@@ -6,7 +6,7 @@ import { occSelects, yesNo } from './occ-fields.js?v=202611242860';
 import { runsOrders, STAGES, DEAL_STATUSES, isProcessor, fmtPhone, localDate, US_STATE_NAMES, US_STATES, isRefi, moneyShow, moneyAmount, OUTSIDE_FILE_ROLES, contactTypeForRole } from '../data/constants.js?v=202611302300';
 import { officeDate } from '../data/office-date.js?v=202611102100';
 import { modOn } from '../data/modules.js?v=202611247700';
-import { slotText } from './dealclosing.js?v=202611314600';
+import { slotText } from './dealclosing.js?v=202612021400';
 import { pickerHtml, mountPicker } from './person-picker.js?v=202611247700';
 import { buyerSellerEntry, manualPartyEntry, directoryModel, directoryChoice, directoryGroups } from '../data/file-party.js?v=202611247700';
 import { cleanFileNumber } from '../data/file-number.js?v=202611222500';
@@ -15,14 +15,14 @@ import { sourceChoices, processorChoices, fileReferralState, referralContacts, r
 import { processorPickLabel, processorPickError } from '../data/processor-pick.js?v=202611222000';
 import { closerChoices, closerInputValue, resolveCloser } from '../data/closer.js?v=202611247700';
 import { preprocessorChoices, paintPreprocessorSelect, preprocessorPickLabel, preprocessorPickError, NO_PREPROCESSOR_HINT, NO_PREPROCESSOR_HOWTO } from '../data/preprocessor-pick.js?v=202611314800';
-import { canManageClosingLocations } from '../data/closing-location.js?v=202611247700';
-import { settlementSectionHtml, mountSettlement } from './settlement-section.js?v=202611247700';
+import { canManageClosingLocations } from '../data/closing-location.js?v=202612021400';
+import { settlementSectionHtml, mountSettlement } from './settlement-section.js?v=202612021400';
 import { sampleFacts, SAMPLE } from './theme-cards.js?v=202611247700';
 import { themeOn } from '../theme.js?v=202611070139';
-import { renderClientOverview, clientSide, isPureClient, clientTabChrome } from './client-overview.js?v=202611314800';
-import { renderTcOverview, tcTabChrome } from './tc-overview.js?v=202611314650';
+import { renderClientOverview, clientSide, isPureClient, clientTabChrome } from './client-overview.js?v=202612021400';
+import { renderTcOverview, tcTabChrome } from './tc-overview.js?v=202612021400';
 import { gatherReads } from '../data/read-batch.js?v=202611111200';
-import { prefetchDealTab } from './deal-tab.js?v=202611315800';
+import { prefetchDealTab } from './deal-tab.js?v=202612021400';
 import { placeText } from '../data/cla-offices.js?v=202611247700';
 import { CLA_REPRESENTATION, claRepresentationWritesEnabled } from '../data/cla-representation.js?v=202611090950';
 import { lenderRoleLabel } from '../data/lender-file.js?v=202611247700';
@@ -53,8 +53,6 @@ function staffSections(ctx, dealId) {
     ov: () => readOverview(dealId),
     ur: () => ctx.api.listUpdateRequests(dealId),
     inv: () => ctx.api.listSharedAccess(dealId),
-    locFlags: () => ctx.api.closingLocationFlags(dealId).catch(() => []),
-    promptHtml: () => locPromptHtml(ctx, { id: dealId }),
     splits: () => (!user.accountRole && user.role !== 'Outside user' && ctx.api.listUnderwriterSplits ? ctx.api.listUnderwriterSplits().then((r) => (r && r.rows) || []).catch(() => []) : Promise.resolve([])),
     demoLocked: () => (ctx.api.demoViewStatus ? ctx.api.demoViewStatus().then((d) => !!((d || {}).active)).catch(() => true) : Promise.resolve(false)),
     // PERF-OVERVIEW-1 (John, Nov 19 2026): these three ran one after another after the batch above. They now run with it.
@@ -120,14 +118,13 @@ export async function render(ctx) {
   // CLIENT OVERVIEW (John, Nov 4): the buyer / seller get the redesigned overview (client-overview.js) in place of the old overview + card summary (no Cash to Close / payoff mockup figures for clients).
   if (user.accountRole && clientSide(user)) {
     const ov0 = await ctx.api.getOrderOverview(deal.id);
-    { const co = await renderClientOverview({ ...ctx, wireModal, shareModal: (o) => shareModal(ctx, deal, ov0, o) }, deal, here); const lp = await locPromptHtml(ctx, deal); const body = lp ? { ...co, body: html`${lp}${co.body}` } : co; return { ...body, deal }; }   // John, Nov 4: the buyer / seller closing-location to-do also shows on the client overview
+    { const co = await renderClientOverview({ ...ctx, wireModal, shareModal: (o) => shareModal(ctx, deal, ov0, o) }, deal, here); return { ...co, deal }; }   // MF-112: the old "where will you be at closing" to-do no longer shows on the client overview
   }
   // The sections need the file id, not the party rows. They run with the file read, and the page still waits for every section.
   // FF-101c: Agent fees moved off File Overview onto the buyer/listing agent task sections (Tasks tab).
   const pack = await (earlySections || staffSections(ctx, deal.id));
-  const { ag, salesStaff, ov, ur, inv, locFlags, promptHtml, splits, demoLocked } = pack;
+  const { ag, salesStaff, ov, ur, inv, splits, demoLocked } = pack;
   deal.staffOrderNotes = pack.notes;   // John, Nov 4: staff-only order notes (Title module sticky notes; never clients / agents)
-  const flagHtml = locFlags.length ? html`<div class="notice warn" data-location-flags>${locFlags.map((f) => html`<div data-location-flag="${f.participantId}"><strong>${f.text}</strong> &middot; signing method: ${f.signingLabel} <a href="#/deals/${deal.id}/closing">scheduling</a></div>`)}</div>` : '';
   const staffView = !user.accountRole && user.role !== 'Outside user';
   const canEdit = runsOrders(user) && !demoLocked;
   const closerStaff = canEdit ? (pack.closerStaff || []) : [];
@@ -136,7 +133,7 @@ export async function render(ctx) {
   const settlement = { staffView, canEdit, canEditSigning: staffView && canManageClosingLocations(user) && !demoLocked, closerStaff, contactChoices, locations };
   const v = overview({ ...ctx, demoLocked, settlement }, deal, here, ag, salesStaff, ov, splits); const extra = agentPanels(ctx, deal, ov, ur, inv); const done = placedPanel(deal);
   const staffLayout = staffView ? html`${staffSummaryHtml(deal)}${closingTeamHtml(deal)}` : '';
-  return { ...v, deal, body: html`${done.html}${promptHtml}${flagHtml}${v.head}${extra.top}${staffLayout}${v.body}${extra.bottom}`, mount(root) { done.mount(root); v.mount(root); extra.mount(root); } };
+  return { ...v, deal, body: html`${done.html}${v.head}${extra.top}${staffLayout}${v.body}${extra.bottom}`, mount(root) { done.mount(root); v.mount(root); extra.mount(root); } };
 }
 
 // REDESIGN (John, Nov 3): the confirmation after Place Order. ordernew.js leaves a note in sessionStorage (key below) and opens the new order; the
@@ -880,8 +877,3 @@ function shareModal({ api, refresh }, d, ov, { buyer = false, seller = false } =
       $('#saf', m).addEventListener('submit', guard(async (e) => { e.preventDefault(); await api.shareAccess(d.id, formData(e.target)); closeModal(); toast('Access shared (recorded; no email sent)'); refresh(); }));
 }
 
-// John, Nov 4: a buyer / seller who has not said where they will be at closing (and the closing is not scheduled) gets a to-do card (order page + client overview)
-async function locPromptHtml(ctx, deal) {
-  const prompt = await ctx.api.closingLocationPrompt(deal.id).catch(() => []);
-  return prompt.length ? html`<div class="notice info" data-loc-prompt><strong>To do: where will you be at closing?</strong> Please tell us whether you will be in ${(US_STATE_NAMES.find(([c]) => c === prompt[0].propertyState) || [, prompt[0].propertyState])[1]} at the time of closing, so we can plan the signing (in person, remote online notarization or embassy). <a class="m-btn" href="#/deals/${deal.id}/closing">Answer now</a></div>` : '';
-}

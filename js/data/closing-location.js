@@ -1,7 +1,7 @@
 /* WHERE EACH BUYER / SELLER WILL BE AT CLOSING (John, Nov 4 2026): "sometimes sellers are selling a property, but they're living in a different
  * country. Well, we need to know that, cause then we need to either set up a RON closing for a seller, a buyer needs to go to the embassy."
- * Each Client-Buyer / Client-Seller answers "Will you be in <property state> at the time of closing?"; No -> another US state or a country outside
- * the US. CLA staff see a flag and set a per-party signing method (staff only). Mirrored by public.closing_party_locations (migration 58).
+ * MF-112 (Matt, Dec 2 2026): the question this was built for ("Will you be in <state> at the time of closing?") is no longer shown on any screen,
+ * and no reminders are created. The rules and the saved answers stay for CLA staff signing methods. Mirrored by public.closing_party_locations (migration 58).
  * Pure rules shared by the mock adapter, the Supabase adapter and the pages. FAKE data only. */
 import { US_STATE_NAMES, runsOrders } from './constants.js?v=202611302300';
 export const SIGNING_METHODS = [['in_person_office', 'In person at office'], ['mobile_notary', 'Mobile/in-state notary'], ['out_of_state_notary', 'Out-of-state notary'],
@@ -30,7 +30,7 @@ export const reminderTitle = (deal) => `Please tell us where you will be at clos
 // clean an answer: { inState: 'yes'|'no'|true|false, where: 'state'|'country', state, country } -> typed columns. Throws with a plain message.
 export function cleanLocationAnswer(input = {}, propertyState = '') {
   const yn = input.inState === true || input.inState === 'yes' ? true : input.inState === false || input.inState === 'no' ? false : null;
-  if (yn === null) throw new Error(`Answer Yes or No: will you be in ${stateName(propertyState) || 'the property\'s state'} at the time of closing?`);
+  if (yn === null) throw new Error('Choose Yes or No.');
   if (yn) return { inStateAtClosing: true, closingLocationState: null, closingLocationCountry: null };
   const st = String(input.state || '').trim().toUpperCase(); const co = String(input.country || '').trim().toUpperCase();
   const where = input.where || (co && !st ? 'country' : 'state');

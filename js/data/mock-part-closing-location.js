@@ -3,7 +3,7 @@
  * closingLocationState (US code), closingLocationCountry (ISO 3166-1 alpha-2), signingMethod (staff only), answeredAt / answeredBy, updatedAt / updatedBy.
  * Who: the party reads / answers their OWN row; CLA staff read every row on orders they can see; Processor / Admin / Super admin edit any answer and
  * set the signing method; an agent reads their own side's clients (answer only, never the signing method); nobody sees the other side; no deletes. */
-import { cleanLocationAnswer, canManageClosingLocations, locationFlag, whereText, CLIENT_PARTY_ROLES, SIGNING_CODES, signingLabel, reminderTitle, stateName } from './closing-location.js?v=202611247700';
+import { cleanLocationAnswer, canManageClosingLocations, locationFlag, whereText, CLIENT_PARTY_ROLES, SIGNING_CODES, signingLabel, reminderTitle, stateName } from './closing-location.js?v=202612021400';
 import { cleanSideSigning, sidePatch, sideFromDeal } from './closing-side.js?v=202611247700';
 import { senderFor } from './email-senders.js?v=202611247700';
 const AGENT_FOR = { 'Buyer Agent': 'Client-Buyer', 'Listing Agent': 'Client-Seller' };
@@ -39,24 +39,9 @@ export function closingLocationPart({ load, save, needUser, now, fail, nid, isSt
   // REMINDERS (John, Nov 4): while a buyer / seller on an OPEN order has not answered and the closing is not scheduled, they get one reminder a day:
   // a bell notification + an email QUEUED in the outbox (never sent) + a typed reminder row (closingLocationReminders) for reporting. Answered -> no more.
   const remRows = () => { const d = load(); if (!Array.isArray(d.closingLocationReminders)) d.closingLocationReminders = []; return d.closingLocationReminders; };
-  const due = (dealId = null) => { const d = load(); const out = [];
-    d.deals.filter((x) => (!dealId || x.id === dealId) && x.status === 'Open' && !x.scheduledClosing).forEach((deal) => parties(deal.id).forEach(({ p, c }) => {
-      const pr = c && c.profileId && prof(c.profileId); if (!pr || pr.status !== 'active') return;
-      const r = rows().find((z) => z.participantId === p.id); if (r && r.inStateAtClosing != null) return;
-      out.push({ deal, p, c, profileId: pr.id, email: pr.email }); })); return out; };
-  function sweep(dealId = null, by = null) { const today = localDate(); let n = 0;
-    for (const x of due(dealId)) {
-      if (remRows().some((z) => z.participantId === x.p.id && z.profileId === x.profileId && z.remindedOn === today)) continue;
-      const title = reminderTitle(x.deal); const link = `#/deals/${x.deal.id}/closing`;
-      notify([x.profileId], { kind: 'closing_location', dealId: x.deal.id, title, link });
-      const nn = load().notifications.filter((z) => z.profileId === x.profileId && z.kind === 'closing_location').slice(-1)[0];
-      const ob = { id: nid('ob'), channel: 'email', kind: 'closing_location_reminder', status: 'queued', toProfileId: x.profileId, toEmail: x.email, subject: title,
-        body: `Will you be in ${stateName(x.deal.state)} at the time of closing? If you will be in another state or outside the US, CLA Title will arrange a remote (RON), embassy or out-of-state signing. Answer here: ${link}`,
-        link, taskId: null, dealId: x.deal.id, createdBy: by, createdAt: now(), sentAt: null };
-      Object.assign(ob, senderFor(load(), 'processor', x.deal.id)); load().outbox.push(ob);
-      remRows().push({ id: nid('clr'), dealId: x.deal.id, participantId: x.p.id, profileId: x.profileId, partyRole: x.p.role, remindedOn: today, notificationId: nn ? nn.id : null, outboxId: ob.id, createdAt: now(), createdBy: by });
-      n++; }
-    if (n) save(); return n; }
+  // MF-112 (Matt, Dec 2 2026): nobody is asked "Will you be in <state> at the time of closing?" any more, so no reminder is created.
+  // The reminder rows already saved stay readable (listClosingLocationReminders).
+  function sweep() { return 0; }
   return {
     // send today's reminders (system sweep; also run at sign-in). Staff may run it for one order. Nothing is emailed: outbox only.
     async remindClosingLocations(dealId = null) { const u = needUser(); if (dealId) dealOr404(u, dealId); if (!isStaffView(u)) fail('CLA staff run the reminders.'); return sweep(dealId, u.id); },

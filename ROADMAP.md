@@ -4555,15 +4555,14 @@ Matt Landsberg, Portal Feedback Nov 25 2026. Tracker item MF-068.
 
 ## Remove the Maryland question from Propose a closing time (MF-088)
 
-**How it should work.** The Propose a closing time modal no longer asks “Will you be in Maryland at the time of closing?” (or the property's state). The standalone closing-location forms on the Closing tab still ask it.
+**How it should work.** The Propose a closing time modal no longer asks “Will you be in Maryland at the time of closing?” (or the property's state). (Dec 2 2026: MF-112 later removed the question from every other screen too.)
 
 **Status: Building.** Tracker item MF-088. Matt Landsberg, list Gmail 1a21ed5f538a0104; he confirmed the read-back on Nov 27 2026 at 5:01 PM ET (Gmail 1a21f07c5dea30c1). No database file. TEST only. Not Live until this is merged and Matt checks it on TEST.
 
 **What's built**
 
 - Propose a closing time no longer includes the in-state-at-closing question and does not save a location answer from that modal.
-- Schedule the closing and Change the scheduled closing still include it for non-staff, as they do today.
-- The Closing tab forms and the separate “where will you be” editor are unchanged.
+- (Superseded Dec 2 2026 by MF-112.) Schedule the closing and Change the scheduled closing, the Closing tab forms and the “where will you be” editor were left as they were in MF-088. MF-112 removes the question from all of them.
 
 ## Same copy icon everywhere (MF-080)
 
@@ -4722,3 +4721,26 @@ Matt Landsberg, Portal Feedback Nov 25 2026. Tracker item MF-068.
 - Matt, Dec 1 2026, 3:16 PM ET: the notes box is on the seller Forwarding address task only.
 - Same move rule as the other seller intake versions: only untouched to-do copies with no answers move. Copies with answers are not rewritten.
 - Related to MF-028 and not a duplicate of it. MF-094 (existing labels) and MF-097 (Confirm HOA) are not part of this change.
+
+## Remove the in-state question everywhere (MF-112)
+
+**How it should work.** Nobody is asked “Will you be in <state> at the time of closing?” any more, in any state (Florida and Maryland versions alike). It is gone from Propose a closing time (MF-088), Schedule the closing, Change the scheduled closing, the “Where will you be at closing?” card on the Closing tab, and the “To do: where will you be at closing?” card on the buyer / seller overview. The seller intake question “In-state resident?” (MF-042) is a different question and stays.
+
+**Status: Building.** Tracker row MF-112 (Requests row 536). Matt Landsberg confirmed Dec 2 2026, 10:10 AM ET (Gmail 1a2374f610c657fd), after the Matts Feed Back ticket. TEST only. No database file. Not Live until John checks it signed in on TEST.
+
+**What's built**
+
+- Schedule the closing and Change the scheduled closing open the same time and place window with no location question and no location answer saved from it.
+- The “Where will you be at closing?” card (client and agent form, the staff table and its Edit answer window) is removed from the Closing tab. The per-side signing date, time and place forms stay, and staff still set each person's signing method on File Overview Settlement.
+- The to-do card on the buyer / seller overview and the staff out-of-state banner on File Overview are removed. Both pages make fewer reads.
+- The demo (mock) data no longer creates the daily reminder that asked it.
+
+**What's still missing**
+
+- Database: the old function `private.remind_closing_locations` (reminder text) and the saved answers in `closing_party_locations` stay as they are. Nothing in the portal or any schedule calls the function, so no reminder goes out. A later database file could remove them.
+- Not checked signed in on TEST yet.
+
+**Decisions**
+
+- Matt, Dec 2 2026, 10:10 AM ET: “remove this anywhere (I saw Florida) in one of the forms also” and “remove it there too”.
+- MF-042 (seller intake “In-state resident?”) is a different question and is not changed. MF-090 and the folders question are not part of this.
