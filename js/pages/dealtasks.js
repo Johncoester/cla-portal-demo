@@ -4,12 +4,12 @@
 // section for editing on this page, and a green / navy / red / orange cue for done / open / settlement within 7 days / 7+ days past due (MF-078). Buyer, seller and agent lists stay the same shape.
 import { html, raw, $, $$, guard, formData, modal, closeModal, options, fmtDate, pill, toast, toText } from '../ui.js?v=202611161500';
 import { runsOrders, DEAL_ROLES as ROLES, isProcessor, isAgent, localDate, isRefi } from '../data/constants.js?v=202611302300';
-import { mortgageSummaryLines } from '../data/templates.js?v=202612021700';
+import { mortgageSummaryLines } from '../data/templates.js?v=202612021800';
 import { boxTasks, boxOfRole, tasksForViewer } from '../data/task-board.js?v=202611314800';
 import { annotatePartyTaskProgress, partyTaskStillOpen } from '../data/party-task-completion.js?v=202611314500';
 import { nameTasks, taskRoleLabel } from '../data/task-party-names.js?v=202611300600';
 import { isPortalTask, taskLaneOf } from '../data/nov5-rules.js?v=202611247700';
-import { taskOpenHref } from '../data/task-actions.js?v=202612021700';
+import { taskOpenHref } from '../data/task-actions.js?v=202612021800';
 import { ssnStaff } from '../data/buyer-ssn.js?v=202611120200';
 import { agentFeesPanel, FEE_SIDE_TASK_BOX } from './agent-fees-box.js?v=202611247700';
 import { taskUrgency, urgencyTone } from '../data/task-urgency.js?v=202611314500';
@@ -24,8 +24,8 @@ export async function render(ctx) {
   const { api, user, deal, refresh } = ctx;
   if (intakeDeal !== deal.id) { intakeDeal = deal.id; intakeOpen.clear(); }
   // Matt, Nov 3 (b): "Intake by person" = every buyer / seller / agent with all their intake sections and answers on one page (dealintake.js)
-  if (new URLSearchParams(location.hash.split('?')[1] || '').get('view') === 'people') return (await import('./dealintake.js?v=202612021700')).render(ctx);
-  const { isPureClient, isPureSeller, agreementTasks, tasksWithLenderOnFile } = await import('./client-overview.js?v=202612021400');
+  if (new URLSearchParams(location.hash.split('?')[1] || '').get('view') === 'people') return (await import('./dealintake.js?v=202612021800')).render(ctx);
+  const { isPureClient, isPureSeller, agreementTasks, sellerAgreementLink, tasksWithLenderOnFile } = await import('./client-overview.js?v=202612021630');
   // MF-061 (Matt, Nov 22): name the buyer / seller on each task. The tab opens on the file shell, so the parties are read on their own.
   const partiesP = (deal.participants && deal.participants.length) || !api.listTaskParties ? Promise.resolve(deal.participants || []) : api.listTaskParties(deal.id).catch(() => []);
   const [listed, parties] = await Promise.all([api.listTasks(deal.id), partiesP]);
@@ -68,10 +68,11 @@ export async function render(ctx) {
     return rows.length ? html`<dl class="task-answers" data-task-answers="${t.id}">${rows.map(([k, v]) => html`<div><dt>${k}</dt><dd>${k === 'mortgages' ? html`${mortgageSummaryLines(v).map((l) => html`<div>${l}</div>`)}` : v}</dd></div>`)}</dl>` : ''; };
   let agreements = null; let agreementsFailed = false;
   if (pure) { try { agreements = await api.listAgreements(deal.id); } catch (e) { agreementsFailed = true; } }
-  const agTodo = pure && !agreementsFailed ? agreementTasks(deal, agreements) : [];
+  // MF-102: the seller sees ONE Agreements link; the buyer keeps one row per agreement
+  const agTodo = pure && !agreementsFailed ? (isPureSeller(user) ? sellerAgreementLink(deal, agreements) : agreementTasks(deal, agreements)) : [];
   const agreementNote = agreementsFailed ? html`<p class="notice warn" data-agreements-state="error">Agreements could not be loaded. Nothing was marked as acknowledged.</p>`
     : !agreements || !(agreements.agreements || []).length ? html`<p class="muted" data-agreements-state="empty">No agreements are on this file yet.</p>`
-    : agTodo.length ? html`<table class="tbl striped" data-agreement-todos><tbody>${agTodo.map((a) => html`<tr data-co-agreement="${a.agreement}"><td><strong><a href="${a.href}">${a.title}</a></strong><br><span class="muted small">Opens the agreement to read and acknowledge</span></td><td class="nowrap"><a class="ghost" href="${a.href}">Open</a></td></tr>`)}</tbody></table>`
+    : agTodo.length ? html`<table class="tbl striped" data-agreement-todos><tbody>${agTodo.map((a) => html`<tr data-co-agreement="${a.agreement}"><td><strong><a href="${a.href}">${a.title}</a></strong><br><span class="muted small">${a.agreement === 'all' ? 'Opens the agreements to read and acknowledge each one' : 'Opens the agreement to read and acknowledge'}</span></td><td class="nowrap"><a class="ghost" href="${a.href}">Open</a></td></tr>`)}</tbody></table>`
     : html`<p class="muted" data-agreements-state="done">All agreements acknowledged.</p>`;
   const kindBit = (t, inline) => t.kind === 'form' ? (inline ? html`<span class="muted small">Form v${t.templateVersion}</span>` : html`<br><span class="muted small">Form &middot; template v${t.templateVersion}</span>`)
     : t.kind === 'sign' ? (inline ? html`<span class="muted small">Signature</span>` : html`<br><span class="muted small">Signature (demo e-sign)</span>`)
@@ -125,8 +126,8 @@ export async function render(ctx) {
     const slotOf = (id) => $(`[data-intake-slot="${(globalThis.CSS && CSS.escape ? CSS.escape(String(id)) : String(id).replace(/(["\\])/g, '\\$1'))}"]`, root);
     const showIntake = async (ids) => {
       if (!ids.length) return;
-      const { intakeFormHtml, mountIntakeForm } = await import('./dealtaskform.js?v=202612021700');
-      const { loadSpouseRows, applySpouse } = await import('./spouse.js?v=202612021700');
+      const { intakeFormHtml, mountIntakeForm } = await import('./dealtaskform.js?v=202612021800');
+      const { loadSpouseRows, applySpouse } = await import('./spouse.js?v=202612021800');
       const wantsSpouse = ids.some((id) => { const t = tasks.find((z) => z.id === id); return t && t.templateCode === 'personal_info' && (t.assignedRole === 'Client-Buyer' || t.assignedRole === 'Client-Seller'); });
       const spouseRows = wantsSpouse ? await loadSpouseRows(api, deal.id) : [];
       await Promise.all(ids.map(async (id) => {
