@@ -4790,6 +4790,26 @@ Matt Landsberg, Portal Feedback Nov 25 2026. Tracker item MF-068.
 - Matt, Dec 2 2026: “yes” to an “Unread” tag on each unread email and an Unread filter next to Sent / Received.
 - The Unread choice is a fourth radio button in the same group, so only one of All / Unread / Received / Sent applies at a time.
 
+## Seller: Agreements first, under one link (MF-102)
+
+**How it should work.** On the seller's To-do list and on the seller Overview, every agreement still to acknowledge sits under ONE link at the top (“Read and acknowledge your 3 agreements”). It opens the Agreements page, which lists them all. All other tasks stay open to start, as before. Seller only: the buyer keeps one row per agreement.
+
+**Status: Building.** Tracker row MF-102. Matt Landsberg confirmed Dec 2 2026, 11:20 AM ET (Gmail 1a2378f2929feda0), after the Matts Feed Back ticket. TEST only. No database file. Not Live until John checks it signed in on TEST.
+
+**What's built**
+
+- To-do list (seller): the “Agreements to acknowledge” box shows one link while two or more agreements are left, and names the agreement when only one is left.
+- Overview (seller): “Your outstanding tasks” lists that one Agreements row first, then the other tasks. The count on the To-do list tab counts it as one.
+- No extra page calls: the agreements are already read on both pages.
+
+**What's still missing**
+
+- Not checked signed in on TEST yet. MF-103 (take the seller to My Tasks after the last agreement) is a separate item.
+
+**Decisions**
+
+- Matt, Dec 2 2026, 11:20 AM ET: “Should the Agreements just be listed first, with the other tasks still open to start?” “yes”.
+
 ## Message CLA Title on a file with no Processor yet (MF-111)
 
 **How it should work.** A buyer, seller, buyer agent or listing agent can write to CLA Title on a file that has no Processor assigned yet. The message goes to the file's own inbox, not to one person. CLA staff who can open the file see it. Once a Processor is assigned, they see the same conversation, with nothing lost.

@@ -1,5 +1,5 @@
 /* mock adapter: messages (with notifications) and the activity log (with filters). User admin lives in mock-part-admin.js (Admin flag only). */
-import { withFileInbox } from './portal-threads.js?v=202612021900';
+import { withFileInbox } from './portal-threads.js?v=202612022000';
 export function messagesActivity(x) {
   const { load, save, nid, needUser, notViewOnly, dealOr404, onDeal, fileRole, dealsFor, log, nameOf, roleOf, threadVisible, unreadIn, participantsOf, notify, clone, now, fail, str, docVisible, taskVisible, localDayOf, C } = x;
   const withPeople = (t) => ({ ...t, participants: withFileInbox(t, t.participantIds.map((id) => ({ id, name: nameOf(id), role: x.fileRoleText(id, t.dealId), wireOk: x.wireAllowed(id, t.dealId) }))) });

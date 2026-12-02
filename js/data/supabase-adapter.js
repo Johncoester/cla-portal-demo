@@ -36,7 +36,7 @@ import { closingLocationSupabase } from './supabase-closing-location.js?v=202612
 import { tcSupabase } from './supabase-tc.js?v=202611247700';
 import { emailSendersSupabase } from './supabase-email-senders.js?v=202611247700';
 import { gmailSupabase } from './supabase-gmail.js?v=202611314640';
-import { nov5Supabase } from './supabase-nov5.js?v=202612021900';
+import { nov5Supabase } from './supabase-nov5.js?v=202612022000';
 import { orderOverviewSupabase, profileReadAllowed } from './supabase-order-overview.js?v=202611314800';
 import { agentInviteSupabase } from './supabase-agent-invite.js?v=202611312900';
 import { staffSupabase } from './supabase-staff.js?v=202611314510';
@@ -62,7 +62,7 @@ import { claRepresentationCode, claRepresentationLabel } from './cla-representat
 import { withMyAcknowledgements } from './agreement-link.js?v=202611091030';
 import { filterListedDocuments, shapeListedDocument } from './document-list.js?v=202611091030';
 import { nameDocSenders, sendersToLookUp, applyEmailSenders } from './doc-senders.js?v=202611310500';
-import { readThreadPeople, roleText, withThreadPeople, withFileInbox } from './portal-threads.js?v=202612021900';
+import { readThreadPeople, roleText, withThreadPeople, withFileInbox } from './portal-threads.js?v=202612022000';
 import { ensureShareInvite, waitingParticipant } from './share-invite.js?v=202611249900';
 import { activityFilters, actorList, applyActivityFilters, hasActivityFilter, matchesActivity, withActors } from './activity-filter.js?v=202611162000';
 import { resetRedirect } from './reset-redirect.js?v=202611161900';
