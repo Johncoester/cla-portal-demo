@@ -4744,3 +4744,25 @@ Matt Landsberg, Portal Feedback Nov 25 2026. Tracker item MF-068.
 
 - Matt, Dec 2 2026, 10:10 AM ET: “remove this anywhere (I saw Florida) in one of the forms also” and “remove it there too”.
 - MF-042 (seller intake “In-state resident?”) is a different question and is not changed. MF-090 and the folders question are not part of this.
+
+## Remove the lender phone from seller Outstanding Mortgage Information (MF-104)
+
+**How it should work.** The seller's Outstanding Mortgage Information asks for Lender, Loan number and Type for each mortgage. It no longer asks for a lender phone. Place Order's lender phone (MF-017) is not changed.
+
+**Status: Building.** Tracker row MF-104 (Requests row 540). Matt Landsberg confirmed Dec 2 2026, 11:20 AM ET (Gmail 1a2378f2929feda0), Seller User item 3. TEST only. No database file. Not Live until this is merged and John checks it signed in on TEST.
+
+**What's built**
+
+- The Phone question is gone from the first mortgage row and from "Add another mortgage" rows.
+- Older answers that have a phone still open, read and save. The phone is kept with its mortgage, never shown to the seller and never checked, so a short or odd old phone cannot block a save.
+- Staff Intake, staff Tasks and the finished-task read-only view show one plain line per mortgage instead of the raw saved list. Accounting > Payoffs shows the Phone column only when an older answer has a phone.
+- Spec: [docs/specs/mf-104-no-lender-phone.md](docs/specs/mf-104-no-lender-phone.md)
+
+**What's still missing**
+
+- Not checked signed in on TEST yet. MF-105 (servicer name) and MF-106 (other mortgages Yes/No) are separate items that follow on the same form.
+
+**Decisions**
+
+- Matt, Dec 2 2026, 11:20 AM ET: remove the lender phone number on Outstanding Mortgage Information.
+- An older phone is kept, not deleted, so Payoffs can still copy it.

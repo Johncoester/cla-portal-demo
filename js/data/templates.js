@@ -400,6 +400,12 @@ function cleanMortgages(raw) {
     loan_type: String((m && m.loan_type) || '').trim().slice(0, 40),
   })).filter((m) => m.lender || m.loan_number || m.phone);
 }
+/* MF-104 (Matt, Dec 2 2026): the seller is no longer asked for a lender phone, so an older answer's phone is kept as it was
+ * and never checked. This reads one saved mortgages answer for display (staff Tasks and Intake pages, and the read-only view):
+ * one line per mortgage, and a phone only where an older answer has one. */
+export function mortgageSummaryLines(value) {
+  return cleanMortgages(value).map((m) => [m.lender || 'Lender not given', m.loan_number ? `Loan number ${m.loan_number}` : '', m.loan_type ? `Type ${m.loan_type}` : '', m.phone ? `Phone ${m.phone}` : ''].filter(Boolean).join(' \u00b7 '));
+}
 export function validateForm(fields, input, complete) {
   const data = {}; const errors = [];
   for (const f of fields) {
@@ -418,7 +424,6 @@ export function validateForm(fields, input, complete) {
     if (f.type === 'mortgages') {
       if (!fieldActive(f, data)) { delete data[f.k]; continue; }
       if (complete && !cleanMortgages(data[f.k]).length) errors.push({ k: f.k, msg: 'Add at least one mortgage, or mark that there is none.' });
-      if (cleanMortgages(data[f.k]).some((m) => m.phone && !phoneOk(m.phone))) errors.push({ k: f.k, msg: `Mortgage phone ${PHONE_MSG}.` });   // FF-069 #14
       continue;
     }
     if (f.type === 'checkbox') { if (!fieldActive(f, data)) delete data[f.k]; else if (complete && f.req && !data[f.k]) errors.push({ k: f.k, msg: `Please tick: ${f.label}.` }); continue; }

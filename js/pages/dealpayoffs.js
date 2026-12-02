@@ -64,10 +64,11 @@ export function sellerMortgagesCard(list, P, can) {
   const rows = payoffRows(list, P.payoffs);
   const free = freePositions(P.payoffs);
   const waiting = rows.filter((r) => !r.onTab);
+  const anyPhone = rows.some((r) => r.phone);   // MF-104: the seller is no longer asked for a lender phone; older answers still have one
   return html`<div class="qc-card po-card" data-po-seller><div class="qc-card-head"><h4>From the seller's Outstanding Mortgage task</h4>${can && waiting.length > 1 && free.length >= waiting.length ? html`<div class="qc-card-btns"><button type="button" class="m-btn small" data-po-seller-all>Add all ${waiting.length} to Payoffs</button></div>` : ''}</div>
-    <table class="tbl striped small" data-po-seller-table><thead><tr><th>Lender</th><th>Phone</th><th>Loan #</th><th>Type</th><th>Payoffs</th></tr></thead><tbody>${rows.map((r) => html`<tr data-po-seller-row="${r.key}"><td>${r.lender}</td><td>${r.phone}</td><td>${r.loanNumber || html`<span class="muted">not given</span>`}</td><td>${r.loanType}</td>
+    <table class="tbl striped small" data-po-seller-table><thead><tr><th>Lender</th>${anyPhone ? html`<th>Phone</th>` : ''}<th>Loan #</th><th>Type</th><th>Payoffs</th></tr></thead><tbody>${rows.map((r) => html`<tr data-po-seller-row="${r.key}"><td>${r.lender}</td>${anyPhone ? html`<td>${r.phone}</td>` : ''}<td>${r.loanNumber || html`<span class="muted">not given</span>`}</td><td>${r.loanType}</td>
       <td>${r.onTab ? html`<a href="?v=payoffs&p=${r.position}" data-po-seller-on="${r.position}">On ${r.onTab}</a>` : can ? (free.length ? html`<button type="button" class="ghost small" data-po-seller-add="${r.key}">Add as ${PO.PAYOFF_TABS[free[0] - 1]}</button>` : html`<span class="muted small">All ${PO.MAX_PAYOFFS} payoff tabs are used</span>`) : html`<span class="muted small">Not on Payoffs yet</span>`}</td></tr>`)}</tbody></table>
-    <p class="small muted">Adding one fills a payoff tab with the lender, phone and loan number, ready to order the payoff. Amounts stay blank until the payoff statement comes in.</p></div>`;
+    <p class="small muted">Adding one fills a payoff tab with the lender, loan number and any phone on file, ready to order the payoff. Amounts stay blank until the payoff statement comes in.</p></div>`;
 }
 
 function mountSellerMortgages(root, api, deal, P, list, base, refresh) {
