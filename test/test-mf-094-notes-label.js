@@ -45,7 +45,7 @@ ok(sql.includes('20261131460000_mf094_added_to_order_email') && !read('supabase/
 const notesOf = (t) => (t.fields || []).filter((f) => f.k === 'notes');
 for (const t of TEMPLATE_DEFS) {
   for (const f of notesOf(t)) {
-    if (t.code === 'personal_info' || t.code === 'seller_proceeds') {
+    if (t.code === 'personal_info' || t.code === 'seller_proceeds' || t.code === 'forwarding_address') {
       ok(f.label === ADDITIONAL_NOTES_LABEL && f.type === 'textarea' && !f.req, `${t.code} v${t.version} notes is the new optional question`);
     } else {
       ok(f.label !== ADDITIONAL_NOTES_LABEL && f.label !== OLD, `${t.code} v${t.version} keeps its own notes label (${f.label})`);
