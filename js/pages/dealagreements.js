@@ -1,7 +1,7 @@
 // Agreements tab (Matt, Oct 31): agents and clients acknowledge the Wire Fraud Warning, privacy notice and e-consent, each for themselves.
 // CLA staff see who acknowledged what, and when. The wording is SAMPLE text until CLA supplies the final versions.
 import { html, $$, guard, fmtDateTime, pill, toast } from '../ui.js?v=202611161500';
-import { BUYER_WIRE_FRAUD as W, agreementsForViewer } from '../data/wire-fraud-buyer.js?v=202612021700';
+import { BUYER_WIRE_FRAUD as W, agreementsForViewer } from '../data/wire-fraud-buyer.js?v=202612021800';
 
 // FF-037 / FF-057: Francis's buyer wording for the Wire Fraud Prevention Buyer Acknowledgment, laid out in the portal's look.
 const buyerWireFraud = () => html`<div class="wf-buyer" data-wire-fraud-buyer>

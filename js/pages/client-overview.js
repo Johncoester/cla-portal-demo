@@ -10,7 +10,7 @@ import { yourAgentHtml, withContactPhone } from './your-agent.js?v=202611312900'
 import { partyDisplayName } from '../data/party-name.js?v=202611102000';
 import { shownAsOwnAgent, shownAsSideCoordinator } from '../data/party-role.js?v=202611314650';
 import { UPDATE_TOPICS } from '../data/agent-portal.js?v=202611247700';
-import { agreementsForViewer } from '../data/wire-fraud-buyer.js?v=202612021700';
+import { agreementsForViewer } from '../data/wire-fraud-buyer.js?v=202612021800';
 
 // The signed-in buyer or seller is not part of their own closing team. Match the
 // portal login when the contact row has it, and the email when that login id was not loaded.
@@ -43,6 +43,9 @@ const initials = (f, l) => `${(f || '')[0] || ''}${(l || '')[0] || ''}`.toUpperC
 const fact = (k, v, key) => html`<div class="co-fact" data-co-fact="${key}"><div class="k">${k}</div><div class="v">${v || '\u2014'}</div></div>`;
 // agreements still to acknowledge, as to-do rows that open the agreement (pure buyer and pure seller)
 export const agreementTasks = (d, ag) => ((ag && ag.agreements) || []).filter((a) => !a.myAck).map((a) => ({ id: `ag-${a.code}`, agreement: a.code, title: `Read and acknowledge: ${a.title}`, dueDate: '', href: `#/deals/${d.id}/agreements?a=${a.code}` }));
+// MF-102 (Matt, Dec 2): the SELLER sees every agreement still to acknowledge under ONE link (the Agreements page lists them all). The buyer keeps one row per agreement.
+export const sellerAgreementLink = (d, ag) => { const left = agreementTasks(d, ag); if (left.length < 2) return left;
+  return [{ id: 'ag-all', agreement: 'all', title: `Read and acknowledge your ${left.length} agreements`, dueDate: '', href: `#/deals/${d.id}/agreements` }]; };
 const tel = (p) => String(p || '').replace(/[^0-9+]/g, '');
 
 // PILL TABS (John, Nov 4: every buyer tab in the same light client layout): one nav for the Overview and every tab page.
@@ -78,7 +81,7 @@ export function clientNav(d, user, active, n = {}) {
 export async function clientTabChrome({ api, user }, d, active) {
   const pure = isPureClient(user);
   const [ov, tasks, ag] = await Promise.all([api.getOrderOverview(d.id).catch(() => ({ counts: {} })), pure ? api.listTasks(d.id).catch(() => []) : [], api.listAgreements(d.id).then((a) => agreementsForViewer(user, a)).catch(() => null)]);
-  const todo = pure ? tasksWithLenderOnFile(tasks, d).filter((t) => t.mine && OPEN.includes(t.status)).length + agreementTasks(d, ag).length : 0; const cnt = ov.counts || {};
+  const todo = pure ? tasksWithLenderOnFile(tasks, d).filter((t) => t.mine && OPEN.includes(t.status)).length + (isPureSeller(user) ? sellerAgreementLink(d, ag) : agreementTasks(d, ag)).length : 0; const cnt = ov.counts || {};
   const msgN = d.unread || cnt.inbox || 0;
   const what = isRefi(d) ? 'refinance' : clientSide(user) === 'buyer' ? 'home purchase' : 'home sale';
   return html`<h1 class="co-greet co-greet-sm" data-co-greet>Your ${what}</h1><p class="co-sub co-file" data-co-file>${d.street}, ${d.city}, ${d.state} ${d.zip} \u00b7 Order ${d.fileNumber}</p>
@@ -98,8 +101,11 @@ export async function renderClientOverview(ctx, d, here) {
   const mine = shownTasks.filter((t) => t.mine && OPEN.includes(t.status)).sort((a, b) => (a.dueDate || '9999').localeCompare(b.dueDate || '9999'));
   const hrefOf = (t) => (['form', 'sign', 'agent'].includes(t.kind) ? `#/deals/${d.id}/tasks/${t.id}` : `#/deals/${d.id}/tasks`);
   // AGREEMENTS AS TASKS (buyer, Nov 4 call; seller mirrored): each agreement still to acknowledge is a to-do that opens the agreement; no Agreements tab for either
-  const agTasks = pure ? agreementTasks(d, ag) : [];
-  const todo = [...mine.map((t) => ({ id: t.id, title: t.title, dueDate: t.dueDate, href: hrefOf(t) })), ...agTasks];
+  // MF-102: the seller gets ONE Agreements link, listed first; the buyer keeps one row per agreement after the other tasks.
+  const sellerOnly = pure && side === 'seller';
+  const agTasks = pure ? (sellerOnly ? sellerAgreementLink(d, ag) : agreementTasks(d, ag)) : [];
+  const mineRows = mine.map((t) => ({ id: t.id, title: t.title, dueDate: t.dueDate, href: hrefOf(t) }));
+  const todo = sellerOnly ? [...agTasks, ...mineRows] : [...mineRows, ...agTasks];
   const next = todo[0];
   // ---------- closing team ----------
   const ps = d.participants.filter((p) => !p.removed && p.contact); const meC = ps.find((p) => closingTeamSelf(p, user));
