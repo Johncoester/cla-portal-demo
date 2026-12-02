@@ -137,7 +137,7 @@ It does not use the seeded file MD-26-99001, whose Processor other specs need. I
 - MF-103: a seller who acknowledges the last agreement lands on My Tasks (with the thank-you message). A buyer stays on Agreements. A seller who already acknowledged everything is not moved when opening Agreements.
 - MF-107: no "Your agent filled this in for you" note on a Forwarding address task the seller saved themselves. A task the E2E Listing Agent really filled still shows the note, and it goes once the seller saves it.
 
-It runs on the suite's own fake file `E2E-INBOX-FILE` (`MD-26-99011`), never on `MD-26-99001` or a real file. `helpers/seller-agreements.js` refuses any other file, and puts the E2E buyer's and E2E seller's acknowledgements, the seller's Forwarding address task, and the audit lines those saves wrote, back to "nothing done" before and after the run (pass or fail). It leaves the wire-fraud and file-inbox specs' rows alone. No passwords are handled: the sign-in uses the existing role secrets.
+It runs on the suite's own fake file `E2E-INBOX-FILE` (`MD-26-99011`), never on `MD-26-99001` or a real file. `helpers/seller-agreements.js` refuses any other file, and puts the E2E buyer's and E2E seller's acknowledgements, and the seller's Forwarding address task, back to "nothing done" before and after the run (pass or fail). The audit-log lines a save or an acknowledgement writes stay (the service role may not delete them). It leaves the wire-fraud and file-inbox specs' rows alone. No passwords are handled: the sign-in uses the existing role secrets.
 
 ## Buyer wire-fraud acknowledgment checks (FF-037 / FF-057)
 

@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { TEST_PROJECT_REF, targetMode } from './gate.js';
 import { PEOPLE } from './people.js';
 import { INBOX_NOTES, INBOX_STREET } from './file-inbox.js';
@@ -9,6 +12,7 @@ import { INBOX_NOTES, INBOX_STREET } from './file-inbox.js';
  * so it can never touch MD-26-99001 or a real file. It does not touch the wire-fraud or file-inbox specs' own rows (threads, Processor, bell rows).
  * TEST only. Uses the service-role key the e2e-roles-test job already holds. Never prints a key, a password or an address. */
 const URL_BASE = `https://${TEST_PROJECT_REF}.supabase.co`;
+const here = path.dirname(fileURLToPath(import.meta.url));
 const eq = (v) => encodeURIComponent(String(v));
 
 function headers(write) {
@@ -84,35 +88,50 @@ export async function sellerTask(dealId, templateCode) {
   return rows[0];
 }
 
+/* A task's status can only be changed by a person who manages the file (a database guard: "You can only complete tasks assigned to you"),
+ * and the service-role key has no person behind it. So a status change is written signed in as the E2E Processor, the way
+ * helpers/seed-tasks.js reopens the seeded file's tasks. Everything else (answers, who saved it) is written with the service-role key. */
+async function patchStatusAsProcessor(taskId, status) {
+  const text = fs.readFileSync(path.join(here, '..', '..', '..', 'config.js'), 'utf8');
+  if (!text.includes(URL_BASE)) throw new Error('config.js does not point at CLA Portal Live Test. Refusing to sign in.');
+  const m = text.match(/anonKey:\s*'([^']+)'/);
+  if (!m) throw new Error('config.js has no portal key.');
+  const email = process.env[PEOPLE.processor.emailEnv] || '';
+  const password = process.env[PEOPLE.processor.passwordEnv] || '';
+  if (!email || !password) throw new Error(`Missing secret ${PEOPLE.processor.emailEnv} or ${PEOPLE.processor.passwordEnv}.`);
+  const login = await fetch(`${URL_BASE}/auth/v1/token?grant_type=password`, { method: 'POST', headers: { apikey: m[1], 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password }) });
+  if (!login.ok) throw new Error(`The E2E Processor sign-in for the task reset failed (HTTP ${login.status}).`);
+  const { access_token: token } = await login.json();
+  const res = await fetch(`${URL_BASE}/rest/v1/tasks?id=eq.${eq(taskId)}&select=id`, {
+    method: 'PATCH', headers: { apikey: m[1], Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Accept: 'application/json', Prefer: 'return=representation' }, body: JSON.stringify({ status }),
+  });
+  const body = await res.text();
+  if (!res.ok || !body || JSON.parse(body).length !== 1) throw new Error(`The status change did not reach the task (HTTP ${res.status}): ${body.slice(0, 200)}`);
+}
+
 // Puts that task back the way a new order has it: To do, no answers, nobody saved it.
 export async function resetSellerTask(dealId, templateCode) {
   const t = await sellerTask(dealId, templateCode);
-  await rest('PATCH', `tasks?id=eq.${eq(t.id)}&select=id`, { status: 'todo', form_data: {}, saved_at: null, saved_by: null, completed_at: null, completed_by: null });
+  await rest('PATCH', `tasks?id=eq.${eq(t.id)}&select=id`, { form_data: {}, saved_at: null, saved_by: null, completed_at: null, completed_by: null });
+  if (t.status !== 'todo') await patchStatusAsProcessor(t.id, 'todo');
   return t.id;
 }
 
-/* Makes the task look the way it does when the seller's own agent filled it in for them (the agent save path leaves the owner as the seller and
- * records the agent as the person who saved it). The agent is the E2E Listing Agent, who is on the fake file. */
+/* Makes the task look the way it does when the seller's own agent filled it in for them. The agent's save path leaves the owner as the seller and the
+ * status as it was, and records the agent as the person who saved it. The agent is the E2E Listing Agent, who is on the fake file. */
 export async function markFilledByAgent(dealId, templateCode, answers) {
   const t = await sellerTask(dealId, templateCode);
   const agent = await profileIdOf('listingAgent');
-  await rest('PATCH', `tasks?id=eq.${eq(t.id)}&select=id`, { status: 'todo', form_data: answers, saved_at: new Date().toISOString(), saved_by: agent, completed_at: null, completed_by: null });
+  await rest('PATCH', `tasks?id=eq.${eq(t.id)}&select=id`, { form_data: answers, saved_at: new Date().toISOString(), saved_by: agent });
   return t.id;
 }
 
-/* The audit lines a save or an acknowledgement on the fake file wrote since `since` (an ISO time). Best effort, like the file inbox cleanup. */
-export async function clearActivitySince(dealId, since) {
-  await assertFakeFile(dealId);
-  await rest('DELETE', `activity_log?deal_id=eq.${eq(dealId)}&created_at=gte.${eq(since)}&action=in.(${['agreement.acknowledged', 'task.saved', 'task.completed'].join(',')})&select=id`);
-}
-
 /* Leaves the fake file the way the first run found it for these checks. Returns the problems it could not fix (it never throws). */
-export async function cleanSellerAgreements(dealId, since, templateCodes = ['forwarding_address']) {
+export async function cleanSellerAgreements(dealId, templateCodes = ['forwarding_address']) {
   const problems = [];
   const step = async (label, fn) => { try { await fn(); } catch (e) { problems.push(`${label}: ${e.message}`); } };
   await step('acknowledgements', () => clearAcks(dealId));
   for (const code of templateCodes) await step(`task ${code}`, () => resetSellerTask(dealId, code));
-  await step('activity', () => clearActivitySince(dealId, since));
   if (problems.length) console.error(`Seller agreement cleanup left something behind:\n  ${problems.join('\n  ')}`);
   return problems;
 }

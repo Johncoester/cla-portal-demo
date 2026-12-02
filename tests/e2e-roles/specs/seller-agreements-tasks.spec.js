@@ -23,20 +23,18 @@ const TASK = 'forwarding_address';   // the seller's "Forwarding address" task: 
 const AGENT_NOTE = 'Your agent filled this in for you. Please check the answers and correct anything that is wrong.';
 
 let file = { id: '', fileNumber: '' };
-let startedAt = '';
 let agreements = [];
 
 test.beforeAll(async () => {
-  startedAt = new Date().toISOString();
   file = await ensureInboxFile();
   agreements = await agreementList();
   expect(agreements.length, 'the portal asks for at least two agreements').toBeGreaterThanOrEqual(2);
-  await cleanSellerAgreements(file.id, startedAt, [TASK]);
+  await cleanSellerAgreements(file.id, [TASK]);
   console.log(`MF-102/103/107 checks use ${file.fileNumber} (E2E-INBOX-FILE), ${agreements.length} agreements`);
 });
 
 test.afterAll(async () => {
-  if (file.id) await cleanSellerAgreements(file.id, startedAt, [TASK]);
+  if (file.id) await cleanSellerAgreements(file.id, [TASK]);
 });
 
 const overviewTodos = (page) => page.locator('ul.co-todo > li[data-co-todo]');
