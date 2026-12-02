@@ -56,8 +56,8 @@ await api.signInDev('u-proc');
 const procView = await api.getTask(sellerPi.id);
 ok(!procView.fields.some((f) => f.k === 'forwarding_address'), 'the processor sees the same form with no forwarding address');
 
-const sql = readFileSync('supabase/migrations/20261202143000_mf108_seller_personal_no_forwarding.sql', 'utf8');
-const roll = readFileSync('supabase/rollbacks/20261202143000_mf108_seller_personal_no_forwarding.sql', 'utf8');
+const sql = readFileSync('supabase/migrations/20261202185000_mf108_seller_personal_no_forwarding.sql', 'utf8');
+const roll = readFileSync('supabase/rollbacks/20261202185000_mf108_seller_personal_no_forwarding.sql', 'utf8');
 ok(/drift: personal_info v10/.test(sql) && /task\.saved_at is null/.test(sql) && !/\bgrant\s+(select|insert|update|execute)\b/i.test(sql) && !/security definer|create (or replace )?function|policy/i.test(sql), 'the database file publishes v11 from v10, moves only untouched copies, and changes no grants, RLS or functions');
 ok(/version = 11/.test(roll) && /version = 10/.test(roll) && /forwarding_address task is not touched/.test(roll), 'the rollback returns untouched copies to v10 and leaves the task alone');
 

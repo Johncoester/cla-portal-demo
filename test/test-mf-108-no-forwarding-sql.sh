@@ -3,8 +3,8 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DB="cla_mf108_$$"
-SQL="$ROOT/supabase/migrations/20261202143000_mf108_seller_personal_no_forwarding.sql"
-BACK="$ROOT/supabase/rollbacks/20261202143000_mf108_seller_personal_no_forwarding.sql"
+SQL="$ROOT/supabase/migrations/20261202185000_mf108_seller_personal_no_forwarding.sql"
+BACK="$ROOT/supabase/rollbacks/20261202185000_mf108_seller_personal_no_forwarding.sql"
 PSQL=(sudo -u postgres psql -v ON_ERROR_STOP=1 -X -q)
 cleanup() { sudo -u postgres psql -d postgres -c "drop database if exists \"$DB\";" >/dev/null 2>&1 || true; }
 trap cleanup EXIT

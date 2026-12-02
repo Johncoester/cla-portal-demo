@@ -1,6 +1,6 @@
 /* mock adapter, part 1: auth, profile, dashboard, deals. See mock-adapter.js. */
 import { autoCounty } from './county-auto.js?v=202611247700';
-import { checkSource } from './mock-part-nov3b.js?v=202612021850';
+import { checkSource } from './mock-part-nov3b.js?v=202612022010';
 import { isRefi, REFI_BLOCKED_FIELDS, STAFF_ACCOUNT_ROLES } from './constants.js?v=202611302300';
 import { closerChoices, resolveCloser } from './closer.js?v=202611247700';
 import { PROCESSOR_PICK_ROLES, SALES_PICK_ROLES, tidyPersonName, referralWriteError } from './place-order.js?v=202611247700';
@@ -250,7 +250,7 @@ export function dealsAndAuth(x) {
       if (patch.sourceOfBusiness !== undefined) { const src = checkSource(load(), patch.sourceOfBusiness, q.sourceOfBusiness, fail); const msg = referralWriteError({ source: src, contacts: d.contacts, profiles: d.profiles, actor: u, participants: d.participants, dealId: id }); if (msg) fail(msg); q.sourceOfBusiness = src; }   // Matt, Nov 3 (b); Nov 7: one contact on the file, or a legacy value left as stored
       if (patch.preprocessorUserId !== undefined) { const pre = checkPreprocessor(patch.preprocessorUserId || null); const next = pre ? pre.id : null; if (next !== (q.preprocessorUserId || null)) { q.preprocessorUserId = next; const c = next && contactOf(next); d.participants = d.participants.filter((p) => !(p.dealId === id && p.role === 'Preprocessor')); if (c) d.participants.push({ id: nid('dp'), dealId: id, contactId: c.id, role: 'Preprocessor', createdAt: now() }); log(id, u.id, 'deal.preprocessor', 'deal', id, `Preprocessor ${next ? 'set to ' + nameOf(next) : 'cleared'}`); } }
       if (patch.processorId !== undefined) { const next = checkProcessor(patch.processorId || null, u); const nextId = next ? next.id : null; const prev = q.processorId || null;
-        if (nextId !== prev) { q.processorId = nextId; q.processorUnassigned = !nextId; log(id, u.id, 'deal.processor', 'deal', id, nextId ? `Processor set to ${nameOf(nextId)}` : 'Processor unassigned'); }
+        if (nextId !== prev) { q.processorId = nextId; q.processorUnassigned = !nextId; log(id, u.id, 'deal.processor', 'deal', id, nextId ? `Processor set to ${nameOf(nextId)}` : 'Processor unassigned'); if (nextId) x.joinProcessorToFileInbox(id, nextId); }
         if (!nextId) clearProcessorParties(d, id);
         else { const linked = assignProcessorParty(d, { dealId: id, profile: next, actor: u, now, newParticipantId: () => nid('dp'), newContactId: () => nid('c'), actorId: u.id }); if (linked.error) fail(linked.error); } }
       // John, Nov 9: the file's Transaction Coordinator (informational; staff set / change / clear it any time). Same activity + one notification as the hosted trigger.

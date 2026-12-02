@@ -4794,7 +4794,7 @@ Matt Landsberg, Portal Feedback Nov 25 2026. Tracker item MF-068.
 
 **How it should work.** The seller's Personal information task no longer asks for a forwarding address. The seller still gives it in the separate Forwarding address task. Buyers are unchanged: they stopped seeing the question in MF-074.
 
-**Status: Building.** Tracker row MF-108 (Requests row 544). Matt Landsberg, confirmed Dec 2 2026, 11:20 AM ET (Gmail 1a2378f2929feda0; ticket from Matts Feed Back). TEST only. Database file `supabase/migrations/20261202143000_mf108_seller_personal_no_forwarding.sql` (rollback in `supabase/rollbacks/`), not applied until the CRM Bot review (rule 27) and the merge. Not Live until it is applied on TEST and John checks it signed in.
+**Status: Building.** Tracker row MF-108 (Requests row 544). Matt Landsberg, confirmed Dec 2 2026, 11:20 AM ET (Gmail 1a2378f2929feda0; ticket from Matts Feed Back). TEST only. Database file `supabase/migrations/20261202185000_mf108_seller_personal_no_forwarding.sql` (rollback in `supabase/rollbacks/`), not applied until the CRM Bot review (rule 27) and the merge. Not Live until it is applied on TEST and John checks it signed in.
 
 **What's built**
 
@@ -4810,3 +4810,48 @@ Matt Landsberg, Portal Feedback Nov 25 2026. Tracker item MF-068.
 **Decisions**
 
 - Matt, Dec 2 2026, 11:20 AM ET: "yes" (seller side only; the buyer one was already done).
+
+## Seller: Agreements first, under one link (MF-102)
+
+**How it should work.** On the seller's To-do list and on the seller Overview, every agreement still to acknowledge sits under ONE link at the top (“Read and acknowledge your 3 agreements”). It opens the Agreements page, which lists them all. All other tasks stay open to start, as before. Seller only: the buyer keeps one row per agreement.
+
+**Status: Building.** Tracker row MF-102. Matt Landsberg confirmed Dec 2 2026, 11:20 AM ET (Gmail 1a2378f2929feda0), after the Matts Feed Back ticket. TEST only. No database file. Not Live until John checks it signed in on TEST.
+
+**What's built**
+
+- To-do list (seller): the “Agreements to acknowledge” box shows one link while two or more agreements are left, and names the agreement when only one is left.
+- Overview (seller): “Your outstanding tasks” lists that one Agreements row first, then the other tasks. The count on the To-do list tab counts it as one.
+- No extra page calls: the agreements are already read on both pages.
+
+**What's still missing**
+
+- Not checked signed in on TEST yet. MF-103 (take the seller to My Tasks after the last agreement) is a separate item.
+
+**Decisions**
+
+- Matt, Dec 2 2026, 11:20 AM ET: “Should the Agreements just be listed first, with the other tasks still open to start?” “yes”.
+
+## Message CLA Title on a file with no Processor yet (MF-111)
+
+**How it should work.** A buyer, seller, buyer agent or listing agent can write to CLA Title on a file that has no Processor assigned yet. The message goes to the file's own inbox, not to one person. CLA staff who can open the file see it. Once a Processor is assigned, they see the same conversation, with nothing lost.
+
+**Status: Building.** Tracker row MF-111 (Requests row 542). Matt Landsberg confirmed Dec 2 2026, 11:20 AM ET (Gmail 1a2378f2929feda0) and answered at 12:23 PM ET (Gmail 1a237c8bc03146e6). TEST only. Spec: [docs/specs/mf-111-file-inbox.md](docs/specs/mf-111-file-inbox.md). Database file `supabase/migrations/20261202180000_mf111_file_inbox_thread.sql` (with rollback). Not Live until it is applied on TEST and checked signed in.
+
+**What's built**
+
+- Start conversation (Messages for a buyer or seller, Inbox for an agent) no longer stops with "This file has no Processor yet". A buyer or seller sees "To CLA Title (file inbox)". An agent gets a "CLA Title inbox for this file" choice next to the people list.
+- The sender is the only person on the conversation. Nobody else on either side of the order can read it.
+- Processor, Preprocessor, Admin, Super admin and Transaction Coordinator already read every conversation on a file, so they see it in the file's Inbox. They can open it and reply; the first reply puts them on the conversation.
+- When a Processor is assigned, they are added to the file's inbox conversations. Their Inbox shows them as unread and later messages notify them like any other conversation.
+- The sender sees "CLA Title (file inbox)" as the other party until someone from CLA joins.
+
+**What's still missing**
+
+- No one is notified when the message is sent. The existing message notification only reaches people on a conversation, and nobody from CLA is on it yet. Matt did not name a person to notify, so none was added.
+- A Sales Person or Sales Team login does not see these conversations. They are view-only and read only conversations they are on, same as every other conversation today.
+- Share Files and "message the Processor about a task" still need a Processor. They were not part of this request.
+
+**Decisions**
+
+- Matt, Dec 2 2026: "Can the message just go to a general file inbox - not assigned to a particular processor?" and "apply to buyers and agents too".
+- The existing rules for who can start, read and answer a conversation are not changed. This adds a separate start function (only while the file has no Processor), a flag on the conversation, and the Processor-join trigger.

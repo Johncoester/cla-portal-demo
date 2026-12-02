@@ -367,7 +367,7 @@ export const TEMPLATE_DEFS = [
   { code: 'personal_info', version: 10, title: 'Personal information', roles: ['Client-Buyer', 'Client-Seller'], dueDays: 7, clientOnly: true, agentRoles: [], migration: 128,
     description: 'Buyer and seller personal details. Sellers also answer property and utility questions, including a forwarding address. Spouse information is a section on this form.',
     fields: PERSONAL_V10 },
-  // ---- MF-108 (migration 132 = SQL 20261202143000): seller Personal information no longer asks for a forwarding address (the Forwarding address task still does).
+  // ---- MF-108 (migration 132 = SQL 20261202185000): seller Personal information no longer asks for a forwarding address (the Forwarding address task still does).
   { code: 'personal_info', version: 11, title: 'Personal information', roles: ['Client-Buyer', 'Client-Seller'], dueDays: 7, clientOnly: true, agentRoles: [], migration: 132,
     description: PERSONAL_V11_DESCRIPTION,
     fields: PERSONAL_V11 },
@@ -696,7 +696,7 @@ export function applyForwardingNotes(d, { at = new Date().toISOString(), by = nu
     .forEach((t) => { t.templateId = nt.id; t.templateVersion = nt.version; t.title = nt.title; t.description = nt.description; moved++; });
   return { added, moved };
 }
-/* MF-108 (migration 132, mirrored in SQL 20261202143000): personal_info v11 drops the forwarding address question.
+/* MF-108 (migration 132, mirrored in SQL 20261202185000): personal_info v11 drops the forwarding address question.
  * Same move rule as v9: only untouched to-do copies with no answers move. A copy with saved answers keeps its version and answers.
  * Idempotent. Recognised by a form that has no forwarding_address but still has the Leaving town question
  * (a later version that also drops Leaving town is not this one). The seller Forwarding address task is a different task. */

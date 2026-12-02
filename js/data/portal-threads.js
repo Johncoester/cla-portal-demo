@@ -29,6 +29,11 @@ export function withThreadPeople(profiles = [], people = []) {
   return [...out.values()];
 }
 
+// MF-111 (Matt, Dec 2): a conversation addressed to the file's general inbox has only its sender on it until CLA staff join.
+// It shows "CLA Title (file inbox)" so the sender can see who it went to. Once anyone else is on it, the real names show instead.
+export const FILE_INBOX_PERSON = { id: 'file-inbox', name: 'CLA Title', role: 'file inbox', wireOk: true };
+export const withFileInbox = (thread, participants) => (thread && thread.fileInbox && (participants || []).length <= 1 ? [...(participants || []), { ...FILE_INBOX_PERSON }] : participants);
+
 export function shapePortalThreads({ threads = [], messages = [], participants = [], profiles = [], userId = '' } = {}) {
   const who = new Map((profiles || []).map((p) => [p.id, p]));
   const nameOf = (id) => personName(who.get(id));
@@ -44,7 +49,7 @@ export function shapePortalThreads({ threads = [], messages = [], participants =
       ...thread,
       messages: msgs,
       participantIds: parts.map((p) => p.profileId),
-      participants: parts.map((p) => ({ id: p.profileId, name: nameOf(p.profileId), role: roleText((who.get(p.profileId) || {}).role) })),
+      participants: withFileInbox(thread, parts.map((p) => ({ id: p.profileId, name: nameOf(p.profileId), role: roleText((who.get(p.profileId) || {}).role) }))),
       count: msgs.length,
       lastAt: last ? last.createdAt : (thread.createdAt || ''),
       lastBody: last ? String(last.body || '') : '',

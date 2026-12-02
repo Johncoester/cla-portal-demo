@@ -224,6 +224,7 @@ export function agentPortal(x) {
     async sendMessage({ dealId, threadId, subject, to, bodyHtml, files } = {}) {
       let u = needUser(); const clean = sanitizeMessageHtml(bodyHtml); const text = htmlToText(clean).slice(0, 4000); if (!text && !(files || []).length) fail('Write a message first.');
       if (threadId) { const t = load().threads.find((z) => z.id === threadId) || fail('Conversation not found.'); u = onDeal(u, t.dealId); notViewOnly(u);
+        if (x.threadVisible(u, t)) x.joinFileInbox(u, t);
         if (!t.participantIds.includes(u.id)) fail('You are not part of this conversation.');
         wireGuard(u, t.participantIds, t.dealId, files); x.wireTextGuard(t.participantIds, t.dealId, text);
         const ids = await attach(u, t.dealId, files, shareVisibility(u, t.participantIds.filter((i) => i !== u.id), t.dealId));
