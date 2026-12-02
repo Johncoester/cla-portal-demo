@@ -14,7 +14,7 @@ import { TYPED_ROLES, cleanTypedRecipient, personByEmail, heldContactId, plainMe
 import { canUseGmail } from '../data/gmail-email.js?v=202611191000';
 import { isUnreadFileEmail } from '../data/file-email-unread.js?v=202611314520';
 import { shapeGmailThreads, mergeConversationLists, parseGmailThreadParam, isGmailThread } from '../data/gmail-in-messages.js?v=202611314520';
-import { composeEmailModal } from './dealemail.js?v=202611314640';
+import { composeEmailModal } from './dealemail.js?v=202612021500';
 
 const reSubject = (s) => (/^re:/i.test(String(s || '').trim()) ? String(s).trim() : `Re: ${String(s || '').trim()}`);
 const tabTitle = (deal) => (deal && isClient(deal.myRole) ? 'Messages' : 'Inbox');
