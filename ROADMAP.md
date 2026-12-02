@@ -3436,7 +3436,7 @@ Rollback: `supabase/rollbacks/20261131420000_mf079_email_message_reads.sql`.
 - Order change: [PR 360](https://github.com/Johncoester/cla-portal-demo/pull/360)
 - Call opens the Calls list: [PR 368](https://github.com/Johncoester/cla-portal-demo/pull/368)
 - Modules moved to the top tabs: [PR 404](https://github.com/Johncoester/cla-portal-demo/pull/404)
-- Deal shortcuts (JN-CRM-DEAL-SHORTCUTS-1, row 546): database file `supabase/migrations/20261202210000_crm_deal_related.sql`. Not applied on TEST. The pull request link is added when the request is open.
+- Deal shortcuts (JN-CRM-DEAL-SHORTCUTS-1, row 546): [PR 511](https://github.com/Johncoester/cla-portal-demo/pull/511). Database file `supabase/migrations/20261202210000_crm_deal_related.sql`. Not applied on TEST.
 
 **Decisions**
 
