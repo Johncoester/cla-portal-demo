@@ -119,6 +119,35 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Seller proceeds wire sentence (MF-095)
+
+**How it should work.** On How you want your proceeds, a seller does not see "Proceeds of $5,000.00 or more must be sent by wire transfer." That sentence is not CLA's policy for seller proceeds. It applies only when a buyer is bringing cash to close. The seller still chooses wire, overnight check, or a check at settlement, and still has to acknowledge that proceeds go to the seller of record. A buyer cash-to-close note is left as it is.
+
+**Status: In progress.** Matt Landsberg, Portal Feedback Dec 1 2026, 11:26 AM ET (Gmail 1a2326dd12b46efb), Seller User item 4. Confirmed Dec 1 2026, 3:16 PM ET (Gmail 1a23340d083262bb). Tracker row MF-095 (Requests row 528). Database file `supabase/migrations/20261201120000_mf095_seller_wire_note.sql` (not applied). Needs a rule 27 review before merge. Not Live. Pull request: [PR 490](https://github.com/Johncoester/cla-portal-demo/pull/490).
+
+**What's built**
+
+- seller_proceeds v4 is v3 without the $5,000 wire note. The method question, the three options, the seller-of-record acknowledgment, the required checkbox, the notes label and the bank fields stay. The shell cache stamp is 202611315400.
+- Only an untouched to-do copy with no answers moves to v4. A copy someone has started keeps its answers and still shows the old sentence.
+- seller_proceeds v2 and v3 keep the sentence, so those older copies are unchanged.
+- No buyer form, Cash to Close card, or accounting page gained or lost that sentence. There was no buyer cash-to-close note with that wording in the portal.
+
+**What's still missing**
+
+- The database file is not applied on TEST, so testportal.clatitle.com still shows the sentence until it is applied.
+- A seller who already saved How you want your proceeds still sees the old sentence on that copy.
+
+**Links**
+
+- Spec: [docs/specs/mf-095-seller-wire-note.md](docs/specs/mf-095-seller-wire-note.md)
+
+**Decisions**
+
+- Matt, Dec 1 2026: remove the sentence from seller proceeds only. Do not invent another dollar amount. Do not add a bank address (MF-092) or change the notes label (MF-094).
+- Copies with saved answers are not moved.
+
+---
+
 ## Parties role matches Contacts (FF-119)
 
 **How it should work.** The role on File Overview > Parties is the same role Contacts assigned. A transaction coordinator is not shown as the selling agent or the listing agent. Staff see Selling Agent Transaction Coordinator or Listing Agent Transaction Coordinator. Buyers, sellers, and agents see Transaction coordinator. The realtor who is the agent stays the agent. If that coordinator contact is the only agent on the side, the agent row stays.
@@ -724,7 +753,7 @@ This file lists the portal's major features: how each one should work, how far a
 - FF-069d (#16, #17): a finished task opens read-only for buyers, sellers and agents (no Save or Complete buttons), and its status reads "Done".
 - Walkthrough fix for FF-069d (Nov 13): every walkthrough run starts by putting the test buyer's and test seller's finished tasks on the test file MD-26-99001 back to To do (and again right before each buyer task test), because a Done task is now read-only. A scheduled run that skips the tests now shows as cancelled, not as a pass. No change to what the team sees. Decided but not built (waiting for Francis to confirm, rule 1): buyers and sellers get an Edit button on a finished task.
 - FF-063c (#3): when the processor sets the closing at a mobile notary, they enter the notary's street, city, state and ZIP, and the closing shows "Mobile notary at <address>".
-- FF-066 (#6): the seller proceeds acknowledgment (with the $5,000 wire note and a required checkbox) is on How you want your proceeds, not Personal information. Forms already started keep their answers.
+- FF-066 (#6): the seller proceeds acknowledgment (with the $5,000 wire note and a required checkbox) is on How you want your proceeds, not Personal information. Forms already started keep their answers. MF-095 later removes that wire sentence from the current seller proceeds form. Copies that already have answers keep the version they started.
 - FF-067 (#7): the seller's Outstanding Mortgage Information takes the full loan number (up to 30 letters, digits or dashes); several mortgages save without being cut off.
 - FF-068 (#8, #9, #11, #12): EIN/Tax ID for entities; the Social Security number is visible while typed with automatic dashes and masked after save (person and spouse); sellers read "Is the property your primary residence?"; "Where is the water meter?" is removed. Forms already started keep their answers.
 - FF-069b (#14): mortgage and spouse phone numbers must be exactly 10 digits (shown as xxx-xxx-xxxx) before the form saves.

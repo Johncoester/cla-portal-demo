@@ -107,6 +107,7 @@ ok(spOpen.templateVersion === 5, 'a new Seller Proceeds task is v5 (MF-092 bank 
 const spHtml = toText(intakeFormHtml({ ...spOpen, fields: spOpen.fields }, { page: true }));
 ok(spHtml.includes('Proceeds Instructions: Overnight Check or Wire?') && spHtml.includes('SELLER OF RECORD') && spHtml.includes('Entity/Trust'), 'the proceeds form shows the new instructions and acknowledgment');
 ok(spHtml.includes('Check at settlement') && spHtml.includes('Wire transfer'), 'the existing proceeds options are still offered');
+ok(!spHtml.includes('Proceeds of $5,000.00 or more must be sent by wire transfer.'), 'the current proceeds form does not show the $5,000 wire sentence');
 
 const sql = readFileSync('supabase/migrations/20261131240000_connect_5_questions_wording.sql', 'utf8');
 const roll = readFileSync('supabase/rollbacks/20261131240000_connect_5_questions_wording.sql', 'utf8');
