@@ -123,6 +123,12 @@ A Google app left in Testing makes that permission stop working after 7 days. Wh
 
 The nightly run does not need `E2E_GMAIL_CLIENT_ID`, `E2E_GMAIL_CLIENT_SECRET`, or `E2E_GMAIL_REFRESH_TOKEN` in GitHub. Those three stay in the TEST vault. If a value was already stored in GitHub, it is used instead and the vault is not read.
 
+## File inbox checks (MF-111)
+
+`specs/file-inbox.spec.js` checks that a buyer, seller, buyer agent and listing agent can message CLA Title on a file with no Processor, that each sees only their own conversation, that a Processor login sees all of them and can reply, and that assigning a Processor puts them on every one of them, unread. TEST only; the spec is skipped in mock mode.
+
+It does not use the seeded file MD-26-99001, whose Processor other specs need. It uses its own file, `E2E-INBOX-FILE` (street `101 E2E Inbox File`, file number `MD-26-99011`), which `helpers/file-inbox.js` creates on the first run with the same four client and agent people as the seeded file. The file stays; its notes do not start with `E2E-RUN-`, so `cleanup-runs.mjs` never deletes the order. At the start and end of every run the spec removes its own conversations, their messages and participants, the bell rows for that file, and the Processor, so the next run starts with no Processor. It needs the service-role key the job already has.
+
 ## What the email checks cover
 
 These portals send three kinds of mail. The suite covers those and nothing else.
