@@ -10,6 +10,7 @@ import { yourAgentHtml, withContactPhone } from './your-agent.js?v=202611312900'
 import { partyDisplayName } from '../data/party-name.js?v=202611102000';
 import { shownAsOwnAgent, shownAsSideCoordinator } from '../data/party-role.js?v=202611314650';
 import { UPDATE_TOPICS } from '../data/agent-portal.js?v=202611247700';
+import { agreementsForViewer } from '../data/wire-fraud-buyer.js?v=202612021600';
 
 // The signed-in buyer or seller is not part of their own closing team. Match the
 // portal login when the contact row has it, and the email when that login id was not loaded.
@@ -76,7 +77,7 @@ export function clientNav(d, user, active, n = {}) {
 // The top of every client TAB page: the file line and the same pill tabs as the Overview (counts read the same way as there)
 export async function clientTabChrome({ api, user }, d, active) {
   const pure = isPureClient(user);
-  const [ov, tasks, ag] = await Promise.all([api.getOrderOverview(d.id).catch(() => ({ counts: {} })), pure ? api.listTasks(d.id).catch(() => []) : [], api.listAgreements(d.id).catch(() => null)]);
+  const [ov, tasks, ag] = await Promise.all([api.getOrderOverview(d.id).catch(() => ({ counts: {} })), pure ? api.listTasks(d.id).catch(() => []) : [], api.listAgreements(d.id).then((a) => agreementsForViewer(user, a)).catch(() => null)]);
   const todo = pure ? tasksWithLenderOnFile(tasks, d).filter((t) => t.mine && OPEN.includes(t.status)).length + agreementTasks(d, ag).length : 0; const cnt = ov.counts || {};
   const msgN = d.unread || cnt.inbox || 0;
   const what = isRefi(d) ? 'refinance' : clientSide(user) === 'buyer' ? 'home purchase' : 'home sale';
@@ -87,7 +88,7 @@ export async function clientTabChrome({ api, user }, d, active) {
 export async function renderClientOverview(ctx, d, here) {
   const { api, user } = ctx; const side = clientSide(user); const refi = isRefi(d); const pure = isPureClient(user);
   const [ov, ur, tasks, recips, myAgents, ag, shares] = await Promise.all([api.getOrderOverview(d.id), api.listUpdateRequests(d.id).catch(() => []), api.listTasks(d.id).catch(() => []),
-    api.listMessageRecipients(d.id).catch(() => []), api.listMyAgents ? api.listMyAgents({ dealId: d.id }).catch(() => []) : [], api.listAgreements(d.id).catch(() => ({ pending: 0 })), api.listSharedAccess ? api.listSharedAccess(d.id).catch(() => []) : []]);
+    api.listMessageRecipients(d.id).catch(() => []), api.listMyAgents ? api.listMyAgents({ dealId: d.id }).catch(() => []) : [], api.listAgreements(d.id).then((a) => agreementsForViewer(user, a)).catch(() => ({ pending: 0 })), api.listSharedAccess ? api.listSharedAccess(d.id).catch(() => []) : []]);
   const canMsg = new Set(recips.map((r) => r.id)); const canWire = side === 'buyer';   // SAME rule as before: the buyer (and staff) only
   const closed = d.status === 'Closed'; const cur = Math.max(0, Math.min(9, Number(d.stage) || 0)); const done = closed ? 10 : cur; const pct = done * 10;
   const what = refi ? 'refinance' : side === 'buyer' ? 'home purchase' : 'home sale';
