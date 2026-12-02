@@ -33,7 +33,7 @@ const gate = (name, fn) => async (...args) => {
   return fn(...args);
 };
 
-const { getAdapter } = await import('../js/data/adapter.js?v=202612021300');
+const { getAdapter } = await import('../js/data/adapter.js?v=202612021400');
 const api = await getAdapter();
 await api.signInDev('u-admin');
 const orig = {
@@ -152,8 +152,9 @@ const ov0 = Date.now();
 const ovView = await dealRender({ api: ovApi, user: staff, params: { id: 'deal-1', tab: 'overview' }, refresh() {}, go() {} });
 const ovMs = Date.now() - ov0;
 check(ovView && ovView.body && ovMarks.length >= 8 && ovMs < 90, 'the overview starts its file reads together');
-const overviewNeeds = ['agreements', 'notes', 'sales', 'overview', 'updates', 'access', 'flags', 'prompt', 'splits', 'demo'];
-check(overviewNeeds.every((name) => ovMarks.includes(name)) && !ovMarks.includes('listDeals') && !ovMarks.includes('getWorkQueue'), 'overview waits on the sections it shows and not on the order list');
+// MF-112 (Matt, Dec 2): the in-state question is gone, so the overview no longer reads the 'flags' (out-of-state banner) or 'prompt' (to-do card) sections.
+const overviewNeeds = ['agreements', 'notes', 'sales', 'overview', 'updates', 'access', 'splits', 'demo'];
+check(overviewNeeds.every((name) => ovMarks.includes(name)) && !ovMarks.includes('flags') && !ovMarks.includes('prompt') && !ovMarks.includes('listDeals') && !ovMarks.includes('getWorkQueue'), 'overview waits on the sections it shows and not on the order list');
 
 const earlyMarks = [];
 let releaseFile;
@@ -175,7 +176,7 @@ const earlyOv = {
 };
 const earlyView = dealRender({ api: earlyOv, user: staff, params: { id: 'deal-1', tab: 'overview' }, refresh() {}, go() {} });
 await wait(20);
-check(overviewNeeds.every((name) => earlyMarks.includes(name)), 'overview section reads start before the file read finishes');
+check(overviewNeeds.every((name) => earlyMarks.includes(name)) && !earlyMarks.includes('flags') && !earlyMarks.includes('prompt'), 'overview section reads start before the file read finishes');
 releaseFile();
 const earlyDone = await earlyView;
 check(earlyDone && earlyDone.body && earlyDone.title === 'MD-26-97183' && String(earlyDone.body).includes('data-status-bar') && String(earlyDone.body).includes('data-parties'), 'overview still waits for the file and shows Order Status and Parties once the file is ready');

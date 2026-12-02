@@ -2,7 +2,7 @@
  * Date, closer, and signing method use columns that already exist.
  * closingTime is deals.closing_time (HH:MM). Agents are the existing participant rows. */
 import { runsOrders, isRefi, REFI_BLOCKED_ROLES } from './constants.js?v=202611302300';
-import { canManageClosingLocations } from './closing-location.js?v=202611247700';
+import { canManageClosingLocations } from './closing-location.js?v=202612021400';
 
 export const CLOSING_TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
