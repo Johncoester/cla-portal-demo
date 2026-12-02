@@ -6,7 +6,7 @@ import { ssnStaff } from '../data/buyer-ssn.js?v=202611120200';
 import { spouseSectionHtml, spouseSectionHidden, spousePayload, spousePhoneError, loadSpouseRows, applySpouse, bindSsnDash, showSsnMask } from './spouse.js?v=202612022310';
 import { MAX_UPLOAD_BYTES, ALLOWED_UPLOAD_EXT, phoneOk, PHONE_MSG, isRefi } from '../data/constants.js?v=202611302300';
 import { formatUploadMax, assertUploadSize } from '../data/upload-limit.js?v=202611312900';
-import { CLS, LABEL } from './dealtasks.js?v=202612022310';
+import { CLS, LABEL } from './dealtasks.js?v=202612022340';
 import { bindAddressFill } from '../data/address-fill.js?v=202611247700';
 import { AGENT_ROLE_SIDE } from '../data/agent-fees.js?v=202611246500';
 import { nameTasks, taskRoleLabel } from '../data/task-party-names.js?v=202611300600';
@@ -185,6 +185,15 @@ export function mountIntakeForm(root, { api, t, afterSave }) {
   });
 }
 
+// MF-107 (Matt, Dec 2): "Your agent filled this in for you" showed on tasks the seller filled in themselves. Hosted task rows carry ownerProfileId, not ownerId,
+// so savedBy !== ownerId was always true once anything was saved. A seller task now compares against the owner (falling back to the viewer, who owns their own copy):
+// the note shows only when someone else saved it. Buyer and agent tasks keep the old check until Matt says whether this covers them.
+export function agentFilledNote(t, viewerId) {
+  if (!t || !t.mine || !t.savedBy) return false;
+  if (t.assignedRole !== 'Client-Seller') return t.savedBy !== t.ownerId;
+  return t.savedBy !== (t.ownerId || t.ownerProfileId || viewerId || null);
+}
+
 export async function render(c0) {
   { const t0 = await ctx0(c0); if (t0) return t0; }
   const { api, deal, params, refresh, go } = c0;
@@ -221,7 +230,7 @@ export async function render(c0) {
       &middot; template ${tplLabel}${t.savedAt ? html` &middot; last saved ${fmtDateTime(t.savedAt)}` : ''}</p>
     ${t.completedByLabel ? html`<p class="done-by"><strong>${t.completedByLabel}</strong> on ${fmtDateTime(t.completedAt)}.</p>` : t.savedByLabel ? html`<p class="muted small done-by">${t.savedByLabel} on ${fmtDateTime(t.savedAt)}.</p>` : ''}
     ${t.forClient && t.canFill && !doneReadOnly ? html`<p class="note-box" data-agent-no-complete>Only <strong>${t.ownerName || `the ${taskRoleLabel(t, { refi: isRefi(deal) }).toLowerCase()}`}</strong> or CLA Title can mark this task complete.</p>` : ''}
-    ${t.mine && t.savedBy && t.savedBy !== t.ownerId ? html`<p class="note-box">Your agent filled this in for you. Please check the answers and correct anything that is wrong.</p>` : ''}
+    ${agentFilledNote(t, c0.user && c0.user.id) ? html`<p class="note-box">Your agent filled this in for you. Please check the answers and correct anything that is wrong.</p>` : ''}
     ${inner}</div>`;
   return { title: t.title, crumbs: [['All Tasks', `#/deals/${deal.id}/tasks`], [t.title]], body, mount(root) {
     mountIntakeForm(root, { api, t, afterSave(mode) { toast(mode === 'complete' ? 'Task complete. Thank you!' : 'Progress saved'); mode === 'complete' ? go(`/deals/${deal.id}/tasks`) : refresh(); } });
@@ -250,4 +259,4 @@ function signView({ api, deal, t, refresh, go }) {
 }
 
 // Francis, Nov 3: agent tasks (kind 'agent') have their own page
-async function ctx0(c) { const t = await c.api.getTask(c.params.sub).catch(() => null); if (!t || t.kind !== 'agent') return null; const m = await import('./dealagenttask.js?v=202612022310'); return m.render(c); }
+async function ctx0(c) { const t = await c.api.getTask(c.params.sub).catch(() => null); if (!t || t.kind !== 'agent') return null; const m = await import('./dealagenttask.js?v=202612022340'); return m.render(c); }
