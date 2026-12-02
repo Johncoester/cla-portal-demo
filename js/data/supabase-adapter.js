@@ -36,7 +36,7 @@ import { closingLocationSupabase } from './supabase-closing-location.js?v=202612
 import { tcSupabase } from './supabase-tc.js?v=202611247700';
 import { emailSendersSupabase } from './supabase-email-senders.js?v=202611247700';
 import { gmailSupabase } from './supabase-gmail.js?v=202611314640';
-import { nov5Supabase } from './supabase-nov5.js?v=202611313800';
+import { nov5Supabase } from './supabase-nov5.js?v=202612022000';
 import { orderOverviewSupabase, profileReadAllowed } from './supabase-order-overview.js?v=202611314800';
 import { agentInviteSupabase } from './supabase-agent-invite.js?v=202611312900';
 import { staffSupabase } from './supabase-staff.js?v=202611314510';
@@ -62,7 +62,7 @@ import { claRepresentationCode, claRepresentationLabel } from './cla-representat
 import { withMyAcknowledgements } from './agreement-link.js?v=202611091030';
 import { filterListedDocuments, shapeListedDocument } from './document-list.js?v=202611091030';
 import { nameDocSenders, sendersToLookUp, applyEmailSenders } from './doc-senders.js?v=202611310500';
-import { readThreadPeople, roleText, withThreadPeople } from './portal-threads.js?v=202611162200';
+import { readThreadPeople, roleText, withThreadPeople, withFileInbox } from './portal-threads.js?v=202612022000';
 import { ensureShareInvite, waitingParticipant } from './share-invite.js?v=202611249900';
 import { activityFilters, actorList, applyActivityFilters, hasActivityFilter, matchesActivity, withActors } from './activity-filter.js?v=202611162000';
 import { resetRedirect } from './reset-redirect.js?v=202611161900';
@@ -773,6 +773,12 @@ export async function createSupabaseAdapter(cfg) {
       const ids = new Set(w.map((r) => r.id)); return (camel(ok(await sb.rpc('message_recipients', { p_deal: dealId }))) || []).map((r) => ({ ...r, wireOk: ids.has(r.id) }));
     },
     async createThread(dealId, { subject, participantIds, body }) { return { id: ok(await sb.rpc('create_thread', { p_deal: dealId, p_subject: subject, p_participants: participantIds, p_body: body })) }; },
+    // MF-111 (Matt, Dec 2): a buyer, seller or agent writes to the CLA Title inbox of a file that has no Processor yet (migration 20261202180000).
+    async createFileInboxThread(dealId, { subject, body }) {
+      const res = await sb.rpc('create_file_inbox_thread', { p_deal: dealId, p_subject: subject, p_body: body });
+      if (res && res.error && /create_file_inbox_thread|PGRST202|42883/i.test(`${res.error.code || ''} ${res.error.message || ''}`)) throw new Error('Messaging CLA Title before a Processor is assigned is not turned on for this site yet. Please call or email your CLA Title contact.');
+      return { id: ok(res) };
+    },
     async postMessage(threadId, body) { const auth = await readAuthUser(); const user = auth && auth.data && auth.data.user; if (!user || auth.signedOut) throw new Error('Please sign in.'); return camel(ok(await sb.from('messages').insert({ thread_id: threadId, author_id: user.id, body }).select().single())); },
     // activity log: RLS returns rows to CLA staff only (migration 13)
     // FF-071b (Janine, Nov 12): the filters (type, person, from, to, text) now reach the query, and each entry gets a name and role.
@@ -1192,7 +1198,12 @@ export async function createSupabaseAdapter(cfg) {
     let thread = threadId || ''; let invited = null;
     if (thread) {
       const parts = camel(ok(await sb.from('thread_participants').select('profile_id').eq('thread_id', thread))) || [];
-      if (!parts.some((p) => p.profileId === user.id)) throw new Error('You are not part of this conversation.');
+      if (!parts.some((p) => p.profileId === user.id)) {
+        // MF-111: CLA staff who can read a file inbox conversation join it with their first reply. Anyone else is still refused.
+        const inbox = user.role !== 'Outside user' ? await sb.from('threads').select('file_inbox').eq('id', thread).single() : null;
+        if (!(inbox && !inbox.error && inbox.data && inbox.data.file_inbox)) throw new Error('You are not part of this conversation.');
+        ok(await sb.rpc('join_file_inbox_thread', { p_thread: thread }));
+      }
       const row = camel(ok(await sb.from('threads').select('deal_id').eq('id', thread).single()));
       dealId = row.dealId;
     } else {
@@ -1237,7 +1248,8 @@ export async function createSupabaseAdapter(cfg) {
     const t = await a.getThread(id);
     const parts = camel(ok(await sb.from('thread_participants').select('profile_id').eq('thread_id', id))) || [];
     const ids = parts.map((p) => p.profileId).filter(Boolean);
-    if (user && !ids.includes(user.id)) throw new Error('You are not part of this conversation.');
+    // MF-111: CLA staff can open a file inbox conversation they are not on yet (the database lets only staff who read the file see it)
+    if (user && !ids.includes(user.id) && !(t.fileInbox && user.role !== 'Outside user')) throw new Error('You are not part of this conversation.');
     // FF-070 (Janine, Nov 12): thread_people fills the name and role of people (usually CLA staff) the viewer's profiles read hides
     // FF-055 / MF-048: people the conversation is held for (invited, no portal login yet). A site without the function shows none.
     const held = sb.rpc('thread_invitees_list', { p_threads: [id] }).then((r) => (r && !r.error && Array.isArray(r.data) ? r.data : []), () => []);
@@ -1245,7 +1257,7 @@ export async function createSupabaseAdapter(cfg) {
     const profiles = withThreadPeople(camel(ok(read)) || [], people);
     const who = (pid) => profiles.find((p) => p.id === pid);
     const nameOf = (p) => (p ? `${p.firstName || ''} ${p.lastName || ''}`.trim() || roleText(p.role) : '') || 'Participant';
-    return { ...t, participantIds: ids, participants: [...ids.map((pid) => { const p = who(pid); return { id: pid, name: nameOf(p), role: p ? roleText(p.role) : '', wireOk: true }; }), ...waiting.map(waitingParticipant)],
+    return { ...t, participantIds: ids, participants: [...withFileInbox(t, ids.map((pid) => { const p = who(pid); return { id: pid, name: nameOf(p), role: p ? roleText(p.role) : '', wireOk: true }; })), ...waiting.map(waitingParticipant)],
       messages: (t.messages || []).map((m) => ({ ...m, authorName: nameOf(who(m.authorId)), mine: !!(user && m.authorId === user.id), body: m.body || '', attachments: m.attachments || [] })) };
   };
   a.cancelSignatureRequest = async () => { throw new Error(NOT_ENABLED); };

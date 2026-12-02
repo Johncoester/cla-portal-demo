@@ -72,7 +72,7 @@ for (const file of files) {
     hits.get(target).push({ from: rel, stamp: m[3] });
   }
 }
-const want = new Map([['js/pages/crm.js', '202612021200'], ['js/app.js', '202612021800']]);
+const want = new Map([['js/pages/crm.js', '202612021200'], ['js/app.js', '202612022100']]);
 const issues = [];
 const dual = [];
 const missing = [];
@@ -89,7 +89,7 @@ ok(dual.length === 0, 'dual-stamp scan ' + dual.length + (dual.length ? ': ' + d
 ok(missing.length === 0, 'recursive import check missing ' + missing.length + (missing.length ? ': ' + missing.join('; ') : ''));
 ok(at1800.length === 0, 'the previous crm.js stamp 202611121800 is unused' + (at1800.length ? ': ' + at1800.join(',') : ''));
 const appImporters = (hits.get('js/app.js') || []).map((h) => h.from + '@' + h.stamp);
-ok(appImporters.length === 1 && appImporters[0] === 'index.html@202612021800', 'index.html loads app.js at 202612021200');
+ok(appImporters.length === 1 && appImporters[0] === 'index.html@202612022100', 'index.html loads app.js at 202612021200');
 const crmImporters = (hits.get('js/pages/crm.js') || []).map((h) => h.from + '@' + h.stamp);
 ok(crmImporters.length === 1 && crmImporters[0] === 'js/app.js@202612021200', 'app.js loads the CRM page at 202612021200');
 console.log('cache-stamp issues', issues.length);
@@ -126,9 +126,11 @@ const mf098 = new Set(['js/pages/spouse.js']);
 const jnCrmFields = new Set(['js/data/crm-all-columns.js', 'js/data/crm-deal-cols.js', 'js/data/crm-deal-order-fields.js']);
 // MF-112: the in-state closing question is removed from Schedule / Change closing, the Closing tab and the client overview, and the demo reminder stops. Content changes, not stamp-only.
 const mf112 = new Set(['js/data/closing-location.js', 'js/data/mock-part-closing-location.js']);
+// MF-111: a buyer, seller or agent can message CLA on a file with no Processor yet. Content changes, not stamp-only (mock messages and the thread list shape).
+const mf111 = new Set(['js/data/mock-part-msgs.js', 'js/data/portal-threads.js']);
 // FF-037 / FF-057: the buyer Wire Fraud Prevention Buyer Acknowledgment wording. Content changes, not stamp-only.
 const ff037 = new Set(['js/data/wire-fraud-buyer.js', 'js/pages/dealagreements.js', 'js/pages/client-overview.js', 'js/pages/dealtasks.js']);
-const unstamped = servedDirty.filter((f) => f.endsWith('.js') && f !== 'js/pages/crm.js' && f !== 'js/app.js' && !anyrole.has(f) && !tc4.has(f) && !ff113.has(f) && !e2eGreen1.has(f) && !connect6.has(f) && !connect7.has(f) && !connect8.has(f) && !ff117.has(f) && !ff118.has(f) && !mf099.has(f) && !mf098.has(f) && !jnCrmFields.has(f) && !mf112.has(f) && !ff037.has(f) && !stampOnly(f));
+const unstamped = servedDirty.filter((f) => f.endsWith('.js') && f !== 'js/pages/crm.js' && f !== 'js/app.js' && !anyrole.has(f) && !tc4.has(f) && !ff113.has(f) && !e2eGreen1.has(f) && !connect6.has(f) && !connect7.has(f) && !connect8.has(f) && !ff117.has(f) && !ff118.has(f) && !mf099.has(f) && !mf098.has(f) && !jnCrmFields.has(f) && !mf112.has(f) && !ff037.has(f) && !mf111.has(f) && !stampOnly(f));
 ok(unstamped.length === 0, 'no other served module changed except a cache stamp' + (unstamped.length ? ': ' + unstamped.join(', ') : ''));
 
 console.log(fail ? fail + ' failed' : 'crm contact times passed');

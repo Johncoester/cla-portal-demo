@@ -129,6 +129,7 @@ export function contactsTasksDocs(x) {
       if (role === 'Processor' && login) {
         const prev = deal.processorId || null;
         deal.processorId = login.id; deal.processorUnassigned = false;
+        if (prev !== login.id) x.joinProcessorToFileInbox(dealId, login.id);
         const staffRow = (row) => { const who = d.contacts.find((z) => z.id === row.contactId); return !!(who && who.profileId); };
         const dropped = d.participants.filter((row) => row.dealId === dealId && row.role === 'Processor' && row.id !== p.id && staffRow(row));
         d.tasks.filter((t) => dropped.some((row) => row.id === t.participantId) && ['todo', 'in_progress', 'blocked'].includes(t.status)).forEach((t) => { t.status = 'cancelled'; });
