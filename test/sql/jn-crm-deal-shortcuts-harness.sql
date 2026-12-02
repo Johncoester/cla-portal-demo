@@ -83,6 +83,7 @@ create table if not exists public.crm_activities (
   body text not null default '',
   status text not null default 'done',
   system boolean not null default false,
+  owner_id uuid,
   created_by uuid,
   created_at timestamptz not null default now()
 );
@@ -212,6 +213,20 @@ language sql stable security definer set search_path = pg_catalog, public as $fn
       select 1 from public.deal_sales_people s where s.deal_id = d and s.sales_id = private.effective_uid())))
 $fn$;
 
+-- Set-based deal list, the same shape TEST uses for a task board. One pass, not one call per activity.
+create or replace function private.crm_visible_deal_ids()
+returns setof uuid
+language sql stable security definer set search_path = pg_catalog, public as $fn$
+  select d.id from public.deals d
+  where private.crm_user()
+    and private.can_access_deal(d.id)
+    and (private.crm_deal_scope_all()
+      or (coalesce(private.me_role() = 'Sales Person', false)
+          and exists (select 1 from public.deal_sales_people s where s.deal_id = d.id and s.sales_id = private.effective_uid())))
+$fn$;
+revoke all on function private.crm_visible_deal_ids() from public, anon;
+grant execute on function private.crm_visible_deal_ids() to authenticated;
+
 create or replace function private.is_viewing_as() returns boolean
 language sql stable security definer set search_path = pg_catalog, public as $fn$
   select exists (select 1 from private.view_as_sessions s
@@ -260,6 +275,7 @@ insert into public.deal_sales_people (deal_id, sales_id) values
 
 insert into public.crm_activities (id, entity, entity_id, kind, subject, body, created_by) values
   ('d1111111-1111-4111-8111-111111111111', 'lead', 'c1111111-1111-4111-8111-111111111111', 'note', 'Lead note', 'Lead note', 'a3333333-3333-4333-8333-333333333333'),
+  ('d5555555-5555-4555-8555-555555555555', 'lead', 'c1111111-1111-4111-8111-111111111111', 'task', 'Lead task', 'Call Casey', 'a3333333-3333-4333-8333-333333333333'),
   ('d2222222-2222-4222-8222-222222222222', 'contact', 'c2222222-2222-4222-8222-222222222222', 'note', 'Client note', 'Client note', 'a3333333-3333-4333-8333-333333333333'),
   ('d3333333-3333-4333-8333-333333333333', 'account', 'c3333333-3333-4333-8333-333333333333', 'note', 'Company note', 'Company note', 'a3333333-3333-4333-8333-333333333333');
 insert into public.crm_attachments (id, entity, entity_id, name, storage_path, uploaded_by) values
@@ -351,13 +367,15 @@ drop policy if exists crm_acts_insert on public.crm_activities;
 drop policy if exists crm_acts_update on public.crm_activities;
 drop policy if exists crm_att_select on public.crm_attachments;
 drop policy if exists crm_att_insert on public.crm_attachments;
+-- Live TEST policies, read on Dec 2 2026. A deal row is not gated here.
+-- The migration adds the deal gate. Lead, client, company, and opportunity stay on crm_user().
 create policy crm_acts_select on public.crm_activities for select to authenticated
-  using (private.crm_entity_visible(entity, entity_id));
+  using (( SELECT private.crm_user() AS crm_user));
 create policy crm_acts_insert on public.crm_activities for insert to authenticated
-  with check (private.crm_editor() and not system and private.crm_entity_visible(entity, entity_id));
+  with check ((( SELECT private.crm_user() AS crm_user) AND (NOT system) AND (( SELECT private.crm_editor() AS crm_editor) OR (owner_id = ( SELECT auth.uid() AS uid)) OR (owner_id IS NULL))));
 create policy crm_acts_update on public.crm_activities for update to authenticated
-  using (private.crm_editor() and private.crm_entity_visible(entity, entity_id))
-  with check (private.crm_editor());
+  using ((( SELECT private.crm_user() AS crm_user) AND (( SELECT private.is_admin() AS is_admin) OR (owner_id = ( SELECT auth.uid() AS uid)))))
+  with check (( SELECT private.crm_user() AS crm_user));
 create policy crm_att_select on public.crm_attachments for select to authenticated
   using (private.crm_entity_visible(entity, entity_id));
 create policy crm_att_insert on public.crm_attachments for insert to authenticated

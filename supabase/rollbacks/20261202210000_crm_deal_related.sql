@@ -20,6 +20,11 @@ begin
   if grd is distinct from '7218894798d67b2ffcaba68000b07e44' then
     raise exception 'drift: crm_note_file_guard is not the JN-CRM-DEAL-SHORTCUTS-1 body (md5 %)', grd;
   end if;
+  if (select md5(coalesce(pg_get_expr(pol.polqual, pol.polrelid), '') || '|' || coalesce(pg_get_expr(pol.polwithcheck, pol.polrelid), ''))
+        from pg_policy pol where pol.polrelid = 'public.crm_activities'::regclass and pol.polname = 'crm_acts_select')
+      is distinct from '9f1f6750814c61307cbd7e03a4800003' then
+    raise exception 'drift: crm_acts_select is not the JN-CRM-DEAL-SHORTCUTS-1 policy';
+  end if;
 end
 $guard$;
 
@@ -106,6 +111,18 @@ alter table public.crm_attachments add constraint crm_attachments_entity_check
   check (entity in ('lead', 'contact', 'account', 'template', 'email')) not valid;
 alter table public.crm_attachments validate constraint crm_attachments_entity_check;
 
+-- The three activity policies, byte for byte as read from TEST on Dec 2 2026.
+drop policy if exists crm_acts_select on public.crm_activities;
+create policy crm_acts_select on public.crm_activities for select to authenticated
+  using (( SELECT private.crm_user() AS crm_user));
+drop policy if exists crm_acts_insert on public.crm_activities;
+create policy crm_acts_insert on public.crm_activities for insert to authenticated
+  with check ((( SELECT private.crm_user() AS crm_user) AND (NOT system) AND (( SELECT private.crm_editor() AS crm_editor) OR (owner_id = ( SELECT auth.uid() AS uid)) OR (owner_id IS NULL))));
+drop policy if exists crm_acts_update on public.crm_activities;
+create policy crm_acts_update on public.crm_activities for update to authenticated
+  using ((( SELECT private.crm_user() AS crm_user) AND (( SELECT private.is_admin() AS is_admin) OR (owner_id = ( SELECT auth.uid() AS uid)))))
+  with check (( SELECT private.crm_user() AS crm_user));
+
 do $readback$
 declare
   vis text;
@@ -134,6 +151,21 @@ begin
     where c.conname = 'crm_attachments_entity_check' and c.conrelid = 'public.crm_attachments'::regclass;
   if att_def is distinct from '6c93426a0bb4c84715834631b6b0c46c' then
     raise exception 'rollback readback: attachments check md5 %', att_def;
+  end if;
+  if (select md5(coalesce(pg_get_expr(pol.polqual, pol.polrelid), '') || '|' || coalesce(pg_get_expr(pol.polwithcheck, pol.polrelid), ''))
+        from pg_policy pol where pol.polrelid = 'public.crm_activities'::regclass and pol.polname = 'crm_acts_select')
+      is distinct from '329c452607e60ab46b047aee095be44d' then
+    raise exception 'rollback readback: crm_acts_select is not the live policy';
+  end if;
+  if (select md5(coalesce(pg_get_expr(pol.polqual, pol.polrelid), '') || '|' || coalesce(pg_get_expr(pol.polwithcheck, pol.polrelid), ''))
+        from pg_policy pol where pol.polrelid = 'public.crm_activities'::regclass and pol.polname = 'crm_acts_insert')
+      is distinct from 'f7b969c0a90b88afc5acf9c91bbaf96f' then
+    raise exception 'rollback readback: crm_acts_insert is not the live policy';
+  end if;
+  if (select md5(coalesce(pg_get_expr(pol.polqual, pol.polrelid), '') || '|' || coalesce(pg_get_expr(pol.polwithcheck, pol.polrelid), ''))
+        from pg_policy pol where pol.polrelid = 'public.crm_activities'::regclass and pol.polname = 'crm_acts_update')
+      is distinct from 'a1afb37d3a77c0df897a5e5b1c33746f' then
+    raise exception 'rollback readback: crm_acts_update is not the live policy';
   end if;
 end
 $readback$;

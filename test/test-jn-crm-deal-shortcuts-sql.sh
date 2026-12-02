@@ -92,12 +92,17 @@ check_roles() {
   [[ "$sam_note" == "2" ]] || { echo "FAIL Sam should see the deal note and task ($sam_note)"; exit 1; }
   [[ "$sam_file" == "2" ]] || { echo "FAIL Sam should see the deal files ($sam_file)"; exit 1; }
   [[ "$quinn_note" == "0" && "$quinn_file" == "0" ]] || { echo "FAIL Quinn can see a deal they are not on ($quinn_note $quinn_file)"; exit 1; }
+  local quinn_tasks quinn_board sam_tasks
+  quinn_tasks=$(count_as "$db" "$QUINN" "select count(*) from public.crm_activities where kind='task' and entity='deal'")
+  quinn_board=$(count_as "$db" "$QUINN" "select count(*) from public.crm_activities where kind='task'")
+  sam_tasks=$(count_as "$db" "$SAM" "select count(*) from public.crm_activities where kind='task'")
+  [[ "$quinn_tasks" == "0" && "$quinn_board" == "1" ]] || { echo "FAIL Quinn's task list includes a deal task ($quinn_tasks board $quinn_board)"; exit 1; }
+  [[ "$sam_tasks" == "2" ]] || { echo "FAIL Sam should see the lead task and the deal task ($sam_tasks)"; exit 1; }
   [[ "$pat_note" == "2" ]] || { echo "FAIL the processor should see the deal ($pat_note)"; exit 1; }
   [[ "$ada_note" == "2" ]] || { echo "FAIL the admin should see the deal ($ada_note)"; exit 1; }
   [[ "$olive_note" == "0" ]] || { echo "FAIL a non-staff person can see the deal ($olive_note)"; exit 1; }
   [[ "$sam_other" == "0" ]] || { echo "FAIL the note was stored on the wrong deal"; exit 1; }
   expect_fail "$db" "$QUINN" "insert into public.crm_activities (entity, entity_id, kind, subject, created_by) values ('deal', '$DEAL', 'note', 'nope', '$QUINN');" "row-level security"
-  expect_fail "$db" "$PAT" "insert into public.crm_activities (entity, entity_id, kind, subject, created_by) values ('deal', '$DEAL', 'note', 'nope', '$PAT');" "row-level security"
   expect_fail "$db" "$OLIVE" "insert into public.crm_activities (entity, entity_id, kind, subject, created_by) values ('deal', '$DEAL', 'note', 'nope', '$OLIVE');" "row-level security"
   expect_fail "$db" "$QUINN" "insert into public.crm_attachments (entity, entity_id, name, storage_path, uploaded_by) values ('deal', '$DEAL', 'x.txt', 'files/x.txt', '$QUINN');" "row-level security"
   set +e
@@ -149,6 +154,8 @@ insert into public.crm_leads (id, owner_id, first_name, last_name)
 select gen_random_uuid(), '$SAM', 'Lead', g::text from generate_series(1, 110000) g;
 insert into public.crm_activities (entity, entity_id, kind, subject, created_by)
 select 'lead', id, 'note', 'Note', owner_id from public.crm_leads;
+insert into public.crm_activities (entity, entity_id, kind, subject, created_by)
+select 'lead', id, 'task', 'Task', owner_id from public.crm_leads order by id limit 15000;
 insert into public.crm_attachments (entity, entity_id, name, storage_path, uploaded_by)
 select 'lead', id, 'a.txt', 'files/' || id::text || '.txt', owner_id from public.crm_leads order by id limit 25000;
 insert into public.deals (id, file_number)
@@ -170,6 +177,8 @@ time_select() {
 echo "before staff/non-staff"
 time_select "before staff lead activity" "$SAM" "select count(*) from public.crm_activities where entity = 'lead' and entity_id = '$LEAD_ID'"
 time_select "before non-staff lead activity" "$OLIVE" "select count(*) from public.crm_activities where entity = 'lead' and entity_id = '$LEAD_ID'"
+time_select "before staff task list" "$SAM" "select count(*) from public.crm_activities where kind = 'task'"
+time_select "before non-staff task list" "$OLIVE" "select count(*) from public.crm_activities where kind = 'task'"
 time_select "before staff lead file" "$SAM" "select count(*) from public.crm_attachments where entity = 'lead' and entity_id = '$LEAD_ID'"
 time_select "before non-staff lead file" "$OLIVE" "select count(*) from public.crm_attachments where entity = 'lead' and entity_id = '$LEAD_ID'"
 
@@ -180,13 +189,39 @@ mig_t1=$(date +%s%3N)
 echo "migration_elapsed_ms $((mig_t1 - mig_t0))"
 
 echo "after staff/non-staff"
+"${PSQL[@]}" -d "$SCALE" -c "
+insert into public.crm_activities (entity, entity_id, kind, subject, created_by)
+select 'deal', id, 'task', 'Deal task', '$SAM' from public.deals
+where id <> '$DEAL' order by id limit 10000;
+insert into public.deal_sales_people (deal_id, sales_id)
+select a.entity_id, '$SAM' from public.crm_activities a
+where a.entity = 'deal' and a.kind = 'task'
+  and not exists (select 1 from public.deal_sales_people s where s.deal_id = a.entity_id and s.sales_id = '$SAM')
+limit 1;
+analyze public.crm_activities;
+"
+DEAL_ID=$("${PSQL[@]}" -d "$SCALE" -tAc "select s.deal_id from public.deal_sales_people s where s.sales_id = '$SAM' and s.deal_id <> '$DEAL' limit 1")
 time_select "after staff lead activity" "$SAM" "select count(*) from public.crm_activities where entity = 'lead' and entity_id = '$LEAD_ID'"
 time_select "after non-staff lead activity" "$OLIVE" "select count(*) from public.crm_activities where entity = 'lead' and entity_id = '$LEAD_ID'"
+time_select "after staff deal activity" "$SAM" "select count(*) from public.crm_activities where entity = 'deal' and entity_id = '$DEAL_ID'"
+time_select "after quinn deal activity" "$QUINN" "select count(*) from public.crm_activities where entity = 'deal' and entity_id = '$DEAL_ID'"
+time_select "after admin task list" "$ADA" "select count(*) from public.crm_activities where kind = 'task'"
+time_select "after sam task list" "$SAM" "select count(*) from public.crm_activities where kind = 'task'"
+time_select "after non-staff task list" "$OLIVE" "select count(*) from public.crm_activities where kind = 'task'"
+time_select "after quinn task list" "$QUINN" "select count(*) from public.crm_activities where kind = 'task'"
 time_select "after staff lead file" "$SAM" "select count(*) from public.crm_attachments where entity = 'lead' and entity_id = '$LEAD_ID'"
 time_select "after non-staff lead file" "$OLIVE" "select count(*) from public.crm_attachments where entity = 'lead' and entity_id = '$LEAD_ID'"
 
+echo "explain admin task list"
+"${PSQL[@]}" -d "$SCALE" -c "set request.jwt.claim.sub to '${ADA}'; set role authenticated; explain (analyze, buffers) select count(*) from public.crm_activities where kind = 'task';"
+TASK_PLAN=$("${PSQL[@]}" -d "$SCALE" -tAc "set request.jwt.claim.sub to '${ADA}'; set role authenticated; explain (analyze) select count(*) from public.crm_activities where kind = 'task';")
+if grep -q 'crm_deal_visible' <<<"$TASK_PLAN"; then echo "FAIL the task list calls crm_deal_visible per row"; echo "$TASK_PLAN"; exit 1; fi
+if ! grep -q 'hashed SubPlan' <<<"$TASK_PLAN"; then echo "FAIL the task list does not hash the visible-deal list once"; echo "$TASK_PLAN"; exit 1; fi
+if ! grep -q 'loops=1' <<<"$TASK_PLAN"; then echo "FAIL the visible-deal list ran more than once"; echo "$TASK_PLAN"; exit 1; fi
+
 # Put the checks back, then time the same ALTER the migration uses, with a read running during VALIDATE.
 "${PSQL[@]}" -d "$SCALE" -c "
+delete from public.crm_activities where entity = 'deal';
 alter table public.crm_activities drop constraint crm_activities_entity_check;
 alter table public.crm_activities add constraint crm_activities_entity_check
   check (entity in ('lead', 'contact', 'account', 'opportunity')) not valid;

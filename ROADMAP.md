@@ -3440,7 +3440,7 @@ Rollback: `supabase/rollbacks/20261131420000_mf079_email_message_reads.sql`.
 
 **Decisions**
 
-- The first panel did not add rows. JN-CRM-DEAL-SHORTCUTS-1 lets a deal use the same activity and attachment rows a client uses. Who can see the deal is the check emails already use (`private.crm_deal_visible`). No new per-row policy helper.
+- The first panel did not add rows. JN-CRM-DEAL-SHORTCUTS-1 lets a deal use the same activity and attachment rows a client uses. A deal note or task is visible only to someone who can see that deal. A list uses `private.crm_visible_deal_ids()` once. Saving one row uses `private.crm_deal_visible`. Lead, client, company, and opportunity notes stay on the live rule. No new per-row helper is added to a list.
 - Feedback 33 counts are not built here except Attachments. Empty shows no number. More than 10 shows 10+.
 - Module links live on the top tabs, not on this panel.
 

@@ -6,8 +6,13 @@
 --    same check emails already use. The lead, client, company and opportunity
 --    branches are unchanged.
 -- 3. A file on a note may belong to a deal.
--- No policy is replaced. No new per-row helper is added. Deals, tasks and
--- profiles are not touched. lock_timeout is 3 seconds.
+-- The three activity policies on TEST let any CRM user read every activity.
+-- This file keeps those predicates and adds a deal-only gate. A deal list uses
+-- private.crm_visible_deal_ids() once. A deal insert or update uses
+-- private.crm_deal_visible for that one row. Lead, client, company, and
+-- opportunity rows stay on the live predicate. No new per-row helper is added
+-- to a select. Deals, tasks, and profiles policies are not touched.
+-- lock_timeout is 3 seconds.
 -- Not applied by this pull request. TEST only, after merge. Never production.
 -- Rollback: supabase/rollbacks/20261202210000_crm_deal_related.sql
 begin;
@@ -56,6 +61,24 @@ begin
     where c.conname = 'crm_attachments_entity_check' and c.conrelid = 'public.crm_attachments'::regclass;
   if att_def is distinct from '6c93426a0bb4c84715834631b6b0c46c' then
     raise exception 'drift: crm_attachments_entity_check is not the TEST check (md5 %)', att_def;
+  end if;
+  if to_regprocedure('private.crm_visible_deal_ids()') is null then
+    raise exception 'drift: private.crm_visible_deal_ids() is missing';
+  end if;
+  if (select md5(coalesce(pg_get_expr(pol.polqual, pol.polrelid), '') || '|' || coalesce(pg_get_expr(pol.polwithcheck, pol.polrelid), ''))
+        from pg_policy pol where pol.polrelid = 'public.crm_activities'::regclass and pol.polname = 'crm_acts_select')
+      is distinct from '329c452607e60ab46b047aee095be44d' then
+    raise exception 'drift: crm_acts_select is not the live TEST policy';
+  end if;
+  if (select md5(coalesce(pg_get_expr(pol.polqual, pol.polrelid), '') || '|' || coalesce(pg_get_expr(pol.polwithcheck, pol.polrelid), ''))
+        from pg_policy pol where pol.polrelid = 'public.crm_activities'::regclass and pol.polname = 'crm_acts_insert')
+      is distinct from 'f7b969c0a90b88afc5acf9c91bbaf96f' then
+    raise exception 'drift: crm_acts_insert is not the live TEST policy';
+  end if;
+  if (select md5(coalesce(pg_get_expr(pol.polqual, pol.polrelid), '') || '|' || coalesce(pg_get_expr(pol.polwithcheck, pol.polrelid), ''))
+        from pg_policy pol where pol.polrelid = 'public.crm_activities'::regclass and pol.polname = 'crm_acts_update')
+      is distinct from 'a1afb37d3a77c0df897a5e5b1c33746f' then
+    raise exception 'drift: crm_acts_update is not the live TEST policy';
   end if;
 end
 $guard$;
@@ -150,6 +173,19 @@ alter table public.crm_attachments add constraint crm_attachments_entity_check
   check (entity in ('lead', 'contact', 'account', 'template', 'email', 'deal')) not valid;
 alter table public.crm_attachments validate constraint crm_attachments_entity_check;
 
+-- Live text, plus a deal-only gate. Select uses the set of visible deals once.
+-- Insert and update ask crm_deal_visible only when the row is a deal.
+drop policy crm_acts_select on public.crm_activities;
+create policy crm_acts_select on public.crm_activities for select to authenticated
+  using ((( SELECT private.crm_user() AS crm_user) AND ((entity IS DISTINCT FROM 'deal'::text) OR (entity_id IN ( SELECT private.crm_visible_deal_ids() AS crm_visible_deal_ids)))));
+drop policy crm_acts_insert on public.crm_activities;
+create policy crm_acts_insert on public.crm_activities for insert to authenticated
+  with check (((( SELECT private.crm_user() AS crm_user) AND (NOT system) AND (( SELECT private.crm_editor() AS crm_editor) OR (owner_id = ( SELECT auth.uid() AS uid)) OR (owner_id IS NULL))) AND ((entity IS DISTINCT FROM 'deal'::text) OR private.crm_deal_visible(entity_id))));
+drop policy crm_acts_update on public.crm_activities;
+create policy crm_acts_update on public.crm_activities for update to authenticated
+  using (((( SELECT private.crm_user() AS crm_user) AND (( SELECT private.is_admin() AS is_admin) OR (owner_id = ( SELECT auth.uid() AS uid)))) AND ((entity IS DISTINCT FROM 'deal'::text) OR private.crm_deal_visible(entity_id))))
+  with check (( SELECT private.crm_user() AS crm_user));
+
 do $readback$
 declare
   src text;
@@ -187,12 +223,30 @@ begin
   if att_def not like '%deal%' or att_def not like '%template%' or att_def not like '%email%' then
     raise exception 'readback: attachments check is %', att_def;
   end if;
+  if (select md5(coalesce(pg_get_expr(pol.polqual, pol.polrelid), '') || '|' || coalesce(pg_get_expr(pol.polwithcheck, pol.polrelid), ''))
+        from pg_policy pol where pol.polrelid = 'public.crm_activities'::regclass and pol.polname = 'crm_acts_select')
+      is distinct from '9f1f6750814c61307cbd7e03a4800003'
+     or position('crm_deal_visible' in coalesce((select pg_get_expr(pol.polqual, pol.polrelid) from pg_policy pol where pol.polrelid = 'public.crm_activities'::regclass and pol.polname = 'crm_acts_select'), '')) > 0
+     or position('crm_visible_deal_ids' in coalesce((select pg_get_expr(pol.polqual, pol.polrelid) from pg_policy pol where pol.polrelid = 'public.crm_activities'::regclass and pol.polname = 'crm_acts_select'), '')) = 0 then
+    raise exception 'readback: crm_acts_select is not the deal-list gate';
+  end if;
+  if (select md5(coalesce(pg_get_expr(pol.polqual, pol.polrelid), '') || '|' || coalesce(pg_get_expr(pol.polwithcheck, pol.polrelid), ''))
+        from pg_policy pol where pol.polrelid = 'public.crm_activities'::regclass and pol.polname = 'crm_acts_insert')
+      is distinct from '42d26ed690fcbc913bfcd84374a1cefe' then
+    raise exception 'readback: crm_acts_insert is not the deal gate';
+  end if;
+  if (select md5(coalesce(pg_get_expr(pol.polqual, pol.polrelid), '') || '|' || coalesce(pg_get_expr(pol.polwithcheck, pol.polrelid), ''))
+        from pg_policy pol where pol.polrelid = 'public.crm_activities'::regclass and pol.polname = 'crm_acts_update')
+      is distinct from '2c58709b151824b04f26ce22d91577de' then
+    raise exception 'readback: crm_acts_update is not the deal gate';
+  end if;
   select string_agg(c.relname || '.' || pol.polname, ', ' order by c.relname, pol.polname) into drifted
     from pg_policy pol
     join pg_class c on c.oid = pol.polrelid
     join pg_namespace n on n.oid = c.relnamespace
     join jn_deal_shortcut_policies before on before.relname = c.relname and before.polname = pol.polname
    where n.nspname = 'public'
+     and not (c.relname = 'crm_activities' and pol.polname in ('crm_acts_select', 'crm_acts_insert', 'crm_acts_update'))
      and (coalesce(pg_get_expr(pol.polqual, pol.polrelid), '') is distinct from before.using_expr
        or coalesce(pg_get_expr(pol.polwithcheck, pol.polrelid), '') is distinct from before.check_expr);
   if drifted is not null then
