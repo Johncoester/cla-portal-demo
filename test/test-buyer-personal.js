@@ -26,15 +26,16 @@ const mine = async (dealId, who) => {
 };
 const buyerTask = await mine(md.id, 'u-buyer');
 const opened = await api.getTask(buyerTask.id);
-for (const key of ['citizenship', 'gender', 'date_of_birth', 'leaving_town', 'divorce', 'primary_residence', 'survey', 'md_first_time', 'current_address', 'attending_closing']) {
+for (const key of ['citizenship', 'gender', 'date_of_birth', 'divorce', 'primary_residence', 'survey', 'md_first_time', 'current_address', 'attending_closing']) {
   ok(opened.fields.some((f) => f.k === key), `the buyer form includes ${key}`);
 }
+ok(!opened.fields.some((f) => f.k === 'leaving_town' || f.k === 'travel_dates'), 'MF-109: the buyer form no longer asks about leaving town');
 ok(!opened.fields.some((f) => f.k === 'forwarding_address'), 'MF-074: the buyer form no longer includes forwarding address');
 ok(!opened.fields.some((f) => /ssn|spouse/i.test(`${f.k} ${f.label}`)), 'SSN and spouse match are not on the form');
 
 const saved = await api.saveTaskForm(buyerTask.id, {
   citizenship: 'U.S. Citizen', gender: 'Female', date_of_birth: '1990-04-02',
-  leaving_town: 'No', divorce: 'No', primary_residence: 'Yes', survey: 'Yes', md_first_time: 'Yes',
+  divorce: 'No', primary_residence: 'Yes', survey: 'Yes', md_first_time: 'Yes',
 });
 ok(saved.formData.citizenship === 'U.S. Citizen' && saved.formData.md_first_time === 'Yes', 'saving keeps the new answers');
 const again = await api.getTask(buyerTask.id);
