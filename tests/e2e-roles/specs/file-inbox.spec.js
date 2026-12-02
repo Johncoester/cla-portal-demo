@@ -150,7 +150,7 @@ test('a Processor login sees every file inbox conversation and can reply', async
   const reply = `E2E-RUN-${run} CLA reply`;
   await page.locator('#rf [data-rte]').fill(reply);
   await page.locator('#rf [data-send]').click();
-  await expect(await view(page)).toContainText(reply);
+  await expect(await view(page), `the reply did not appear. Toasts: ${(await page.locator('.toast').allInnerTexts()).join(' | ')}`).toContainText(reply);
   await page.reload();
   await expect(await view(page)).toContainText(reply);
   // Replying put this staff member on the conversation. The other three are still sender-only until someone joins.
