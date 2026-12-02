@@ -1,4 +1,8 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { TEST_PROJECT_REF, targetMode } from './gate.js';
+import { PEOPLE } from './people.js';
 
 /* MF-111 (Matt, Dec 2 2026): a buyer, seller or agent can message CLA Title on a file that has no Processor yet.
  *
@@ -17,6 +21,7 @@ export const INBOX_NOTES = 'E2E-INBOX-FILE';
 export const INBOX_STREET = '101 E2E Inbox File';
 export const INBOX_FILE_NUMBER = 'MD-26-99011';
 const URL_BASE = `https://${TEST_PROJECT_REF}.supabase.co`;
+const here = path.dirname(fileURLToPath(import.meta.url));
 
 // Same people as the seeded file, matched by the sign-in address each secret holds.
 const PEOPLE_ON_FILE = [
@@ -45,6 +50,36 @@ async function rest(method, route, body) {
   });
   const text = await res.text();
   if (!res.ok) throw new Error(`${method} ${route.split('?')[0]} failed (HTTP ${res.status}): ${text.slice(0, 200)}`);
+  return text ? JSON.parse(text) : [];
+}
+
+/* Creating an order runs triggers that the service-role key may not execute (phone_or_raise), so the order and its people are
+ * written the way Place Order writes them: signed in as the E2E Processor, with the portal's public key. Everything else
+ * (the Processor assignment and the cleanup) uses the service-role key, like cleanup-runs.mjs. */
+async function processorSession() {
+  const text = fs.readFileSync(path.join(here, '..', '..', '..', 'config.js'), 'utf8');
+  if (!text.includes(URL_BASE)) throw new Error('config.js does not point at CLA Portal Live Test. Refusing to sign in.');
+  const m = text.match(/anonKey:\s*'([^']+)'/);
+  if (!m) throw new Error('config.js has no portal key.');
+  const email = process.env[PEOPLE.processor.emailEnv] || '';
+  const password = process.env[PEOPLE.processor.passwordEnv] || '';
+  if (!email || !password) throw new Error(`Missing secret ${PEOPLE.processor.emailEnv} or ${PEOPLE.processor.passwordEnv}.`);
+  const res = await fetch(`${URL_BASE}/auth/v1/token?grant_type=password`, {
+    method: 'POST', headers: { apikey: m[1], 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password }),
+  });
+  if (!res.ok) throw new Error(`The E2E Processor sign-in for the file inbox setup failed (HTTP ${res.status}).`);
+  const json = await res.json();
+  return { key: m[1], token: json.access_token, id: json.user && json.user.id };
+}
+
+async function asProcessor(session, method, route, body) {
+  const res = await fetch(`${URL_BASE}/rest/v1/${route}`, {
+    method,
+    headers: { apikey: session.key, Authorization: `Bearer ${session.token}`, 'Content-Type': 'application/json', Accept: 'application/json', Prefer: 'return=representation' },
+    body: JSON.stringify(body),
+  });
+  const text = await res.text();
+  if (!res.ok) throw new Error(`${method} ${route.split('?')[0]} as the Processor failed (HTTP ${res.status}): ${text.slice(0, 200)}`);
   return text ? JSON.parse(text) : [];
 }
 
@@ -78,14 +113,15 @@ export async function ensureInboxFile() {
     if (!row) throw new Error(`The seeded file has no ${role} with that sign-in address.`);
     return { role, contact_id: row.contact_id };
   });
-  const maker = await processorProfileId();
+  const session = await processorSession();
+  const maker = session.id || await processorProfileId();
   // No processor_id: this file has no Processor.
-  const [deal] = await rest('POST', 'deals', {
+  const [deal] = await asProcessor(session, 'POST', 'deals', {
     street: INBOX_STREET, city: 'Annapolis', state: 'MD', zip: '21401', county: 'Anne Arundel',
     transaction_type: 'Purchase', status: 'Open', stage: 0, purchase_price: 100000,
     notes: INBOX_NOTES, created_by: maker, file_number: INBOX_FILE_NUMBER, is_demo: false,
   });
-  await rest('POST', 'deal_participants', people.map((p) => ({ deal_id: deal.id, contact_id: p.contact_id, role: p.role })));
+  await asProcessor(session, 'POST', 'deal_participants', people.map((p) => ({ deal_id: deal.id, contact_id: p.contact_id, role: p.role })));
   return { id: deal.id, fileNumber: deal.file_number };
 }
 
