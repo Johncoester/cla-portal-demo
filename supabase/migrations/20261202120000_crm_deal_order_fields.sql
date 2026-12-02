@@ -51,8 +51,10 @@ stable
 security definer
 set search_path = pg_catalog, public
 as $$
+declare v_demo boolean;
 begin
   if not private.crm_user() then raise exception 'The CRM is for CLA staff only.' using errcode = '42501'; end if;
+  v_demo := private.viewer_is_demo();
   return coalesce((
     select jsonb_agg(jsonb_build_object(
       'id', g.id,
@@ -62,43 +64,44 @@ begin
       'buyerAgentTcName', coalesce(btc.name, ''),
       'listingAgentTcName', coalesce(ltc.name, ''),
       'processorName', case
-        when g.processor_id is not null then coalesce(private.crm_name(g.processor_id), '')
+        when g.processor_id is not null then coalesce(btrim(ppf.first_name || ' ' || ppf.last_name) || case when ppf.status = 'removed' then ' (removed)' else '' end, '')
         else coalesce(pr.name, '')
       end))
     from public.deals g
     join private.crm_visible_deal_ids() v(id) on v.id = g.id
+    left join public.profiles ppf on ppf.id = g.processor_id
     left join lateral (
       select coalesce(nullif(btrim(c.company), ''), '') as company
       from public.deal_participants p
-      join public.contacts c on c.id = p.contact_id and c.is_demo = private.viewer_is_demo()
+      join public.contacts c on c.id = p.contact_id and c.is_demo = v_demo
       where p.deal_id = g.id and p.role = 'Lender'
       order by case when c.lender_role = 'loan_officer' then 1 else 0 end, p.created_at, p.id
       limit 1) ln on true
     left join lateral (
       select btrim(c.first_name || ' ' || c.last_name) as name
       from public.deal_participants p
-      join public.contacts c on c.id = p.contact_id and c.is_demo = private.viewer_is_demo()
+      join public.contacts c on c.id = p.contact_id and c.is_demo = v_demo
       where p.deal_id = g.id and p.role = 'Lender' and c.lender_role = 'loan_officer'
       order by p.created_at, p.id
       limit 1) lo on true
     left join lateral (
       select btrim(c.first_name || ' ' || c.last_name) as name
       from public.deal_participants p
-      join public.contacts c on c.id = p.contact_id and c.is_demo = private.viewer_is_demo()
+      join public.contacts c on c.id = p.contact_id and c.is_demo = v_demo
       where p.deal_id = g.id and p.role = 'Buyer Agent TC'
       order by p.created_at, p.id
       limit 1) btc on true
     left join lateral (
       select btrim(c.first_name || ' ' || c.last_name) as name
       from public.deal_participants p
-      join public.contacts c on c.id = p.contact_id and c.is_demo = private.viewer_is_demo()
+      join public.contacts c on c.id = p.contact_id and c.is_demo = v_demo
       where p.deal_id = g.id and p.role = 'Listing Agent TC'
       order by p.created_at, p.id
       limit 1) ltc on true
     left join lateral (
       select btrim(c.first_name || ' ' || c.last_name) as name
       from public.deal_participants p
-      join public.contacts c on c.id = p.contact_id and c.is_demo = private.viewer_is_demo()
+      join public.contacts c on c.id = p.contact_id and c.is_demo = v_demo
       where g.processor_id is null and p.deal_id = g.id and p.role = 'Processor'
       order by p.created_at, p.id
       limit 1) pr on true)
@@ -128,8 +131,8 @@ begin
   if position('tc_user_id' in src) > 0 or position('Transaction Coordinator' in src) > 0 then
     raise exception 'readback: CLA''s transaction coordinator must not fill these fields';
   end if;
-  if (select count(*) from regexp_matches(src, 'c.is_demo = private.viewer_is_demo()', 'g')) < 5 then
-    raise exception 'readback: not every contacts join filters c.is_demo = private.viewer_is_demo()';
+  if (select count(*) from regexp_matches(src, 'c.is_demo = v_demo', 'g')) < 5 then
+    raise exception 'readback: not every contacts join filters c.is_demo = v_demo';
   end if;
   if position('create policy' in lower(src)) > 0 or position('alter policy' in lower(src)) > 0 then
     raise exception 'readback: this function must not change a policy';

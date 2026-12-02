@@ -175,7 +175,7 @@ ok(sql.includes('private.crm_visible_deal_ids()') && sql.includes('Buyer Agent T
 const fn = sql.slice(sql.indexOf('create function public.crm_deal_order_fields'), sql.indexOf('revoke all on function public.crm_deal_order_fields'));
 ok(!fn.includes('tc_user_id') && !fn.includes('Transaction Coordinator') && !/^\s*create policy|^\s*alter policy|enable row level security/im.test(sql), 'the read does not use CLA\'s transaction coordinator and does not change a policy');
 ok(rb.includes('drop function if exists public.crm_deal_order_fields()') && !/create policy|alter table/i.test(rb), 'the rollback drops only that function');
-ok((sql.match(/c\.is_demo = private\.viewer_is_demo\(\)/g) || []).length >= 5, 'every contacts join stays on the caller\'s demo or real files');
+ok((fn.match(/c\.is_demo = v_demo/g) || []).length >= 5 && (fn.match(/private\.viewer_is_demo\(\)/g) || []).length === 1 && !fn.includes('private.crm_name('), 'the demo flag is read once and every contacts join uses it; the processor name is read from profiles');
 
 console.log(fail ? fail + ' failed' : 'crm deal order fields passed');
 process.exit(fail ? 1 : 0);
