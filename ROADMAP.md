@@ -4771,6 +4771,28 @@ Matt Landsberg, Portal Feedback Nov 25 2026. Tracker item MF-068.
 - Matt, Dec 2 2026, 10:10 AM ET: “remove this anywhere (I saw Florida) in one of the forms also” and “remove it there too”.
 - MF-042 (seller intake “In-state resident?”) is a different question and is not changed. MF-090 and the folders question are not part of this.
 
+## Saving the Social Security number keeps the other answers (MF-110)
+
+**How it should work.** On Personal information (seller and buyer), clicking "Save Social Security number" saves the number and every answer typed on the form, together, the same as "Save progress". Nothing on the screen is erased, and the answers are still there when the task is reopened. A finished task stays finished.
+
+**Status: Building.** Tracker row MF-110 (Requests row 541). Matt Landsberg, confirmed Dec 2 2026, 11:20 AM ET (Gmail 1a2378f2929feda0), file FL-26-97545. TEST only. No database file. Not Live until John checks it signed in on TEST.
+
+**Cause.** The "Save Social Security number" button saved the number alone and then reloaded the form from the server. Answers typed since the last save had never been sent, so the reload showed them empty. The activity log on FL-26-97545 shows the same pattern (Social Security number saved at 9:07 AM ET with no progress save before it). The number's database function does not touch the answers.
+
+**What's built**
+
+- The button now runs the same save as the form's Save progress button: answers, the Spouse section and the number go together. A finished task is saved as "keep complete".
+- A bad number, a bad email or a bad phone leaves everything typed on the screen, shows the message, and does not reload.
+- The buyer form uses the same code, so it is fixed too.
+
+**What's still missing**
+
+- Not checked signed in on TEST yet. File FL-26-97545 has no tasks left on TEST, so the check uses a fresh seller file.
+
+**Decisions**
+
+- Matt, Dec 2 2026, 11:20 AM ET: "All completed fields were erased after the social security number was saved." All fields should save.
+
 ## Unread email stands out on the file Email tab (MF-101)
 
 **How it should work.** On a file's Email tab, a message you have not opened is easy to spot: a stronger color, the word “Unread” on the row, and an Unread choice next to All / Received / Sent that shows only unread messages.
