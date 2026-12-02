@@ -46,7 +46,7 @@ export async function render({ api, deal, user, refresh: reload }) {
     const fresh = isUnreadFileEmail(e, { userId, readAt, readIds });
     return html`<li class="mail-msg${fresh ? ' unread' : ''}" data-mail-msg="${e.id}" data-mail-dir="${e.direction}"${fresh ? raw(' data-mail-unread="1"') : ''}>
       <div class="small">${e.direction === 'in' ? pill('Received', 'info') : pill('Sent', 'ok')} <strong>${e.fromName || e.fromEmail}</strong> &lt;${e.fromEmail}&gt; to ${(e.toEmails || []).join(', ')}${(e.ccEmails || []).length ? html`, cc ${(e.ccEmails || []).join(', ')}` : ''}
-        <span class="muted">${fmtDateTime(e.sentAt)}</span>${fresh ? html` ${pill('New', 'info')}` : ''}${e.templateKey === 'intro' ? html` ${pill('Introduction', '')}` : e.templateKey ? html` ${pill('Template', '')}` : ''}</div>
+        <span class="muted">${fmtDateTime(e.sentAt)}</span>${fresh ? html` <span data-mail-unread-tag>${pill('Unread', 'warn')}</span>` : ''}${e.templateKey === 'intro' ? html` ${pill('Introduction', '')}` : e.templateKey ? html` ${pill('Template', '')}` : ''}</div>
       <div class="small muted">${e.snippet}</div>
       ${(e.attachmentNames || []).length ? html`<div class="small" data-mail-attachments>Attachments: ${(e.attachmentNames || []).join(', ')} <a href="#/deals/${deal.id}/documents">Documents</a> (CLA staff only)</div>` : ''}
       <button type="button" class="linkish small" data-mail-show="${e.id}">Show message</button> ${g.connected ? html`<button type="button" class="linkish small" data-mail-reply="${e.id}">Reply</button>` : ''}
@@ -61,6 +61,7 @@ export async function render({ api, deal, user, refresh: reload }) {
       <p class="small muted" data-mail-allowlist>Subjects get ${fileTag(deal.fileNumber, deal)} so replies are easy to find.</p>
       <div class="mail-dir-filter" role="group" aria-label="Filter email" data-mail-dir-filters>
         <label class="inline"><input type="radio" name="mailDirFilter" value="all" data-mail-dir-filter checked> All</label>
+        <label class="inline"><input type="radio" name="mailDirFilter" value="unread" data-mail-dir-filter> Unread</label>
         <label class="inline"><input type="radio" name="mailDirFilter" value="in" data-mail-dir-filter> Received</label>
         <label class="inline"><input type="radio" name="mailDirFilter" value="out" data-mail-dir-filter> Sent</label>
       </div>
@@ -69,7 +70,8 @@ export async function render({ api, deal, user, refresh: reload }) {
     </div>
     ${groups.length ? groups.map((ms) => html`<div class="card mail-thread" data-mail-thread="${ms[0].gmailThreadId}"><h3 class="small">${ms[ms.length - 1].subject} <span class="muted">(${ms.length} message${ms.length === 1 ? '' : 's'}, ${ms[0].mailboxEmail})</span></h3><ul class="plain">${ms.map(row)}</ul></div>`)
       : html`<p class="muted" data-mail-none>No email on this file yet.</p>`}
-    <p class="muted" data-mail-search-empty hidden>No email matches that search.</p>`;
+    <p class="muted" data-mail-search-empty hidden>No email matches that search.</p>
+    <p class="muted" data-mail-filter-empty hidden>No unread email on this file.</p>`;
   return { title: 'Email', crumbs: [['Email']], body, mount(root) {
     const byId = new Map(emails.map((e) => [e.id, e]));
     const search = $('[data-mail-search]', root);
@@ -85,7 +87,8 @@ export async function render({ api, deal, user, refresh: reload }) {
         let hit = 0;
         $$('[data-mail-msg]', card).forEach((li) => {
           const keepQ = emailMatchesQuery(byId.get(li.dataset.mailMsg), query);
-          const keepD = dir === 'all' || li.dataset.mailDir === dir;
+          // MF-101: Unread uses the rows already loaded (the unread mark is on the row); no extra page call.
+          const keepD = dir === 'all' || li.dataset.mailDir === dir || (dir === 'unread' && li.hasAttribute('data-mail-unread'));
           const keep = keepQ && keepD;
           li.hidden = !keep;
           if (keep) hit += 1;
@@ -95,6 +98,8 @@ export async function render({ api, deal, user, refresh: reload }) {
       });
       const empty = $('[data-mail-search-empty]', root);
       if (empty) empty.hidden = shown > 0 || !String(query || '').trim();
+      const noUnread = $('[data-mail-filter-empty]', root);
+      if (noUnread) noUnread.hidden = shown > 0 || dir !== 'unread' || !!String(query || '').trim() || !groups.length;
     };
     if (search) { search.addEventListener('input', applySearch); search.addEventListener('search', applySearch); }
     $$('[data-mail-dir-filter]', root).forEach((el) => el.addEventListener('change', applySearch));
@@ -103,7 +108,7 @@ export async function render({ api, deal, user, refresh: reload }) {
       if (!e || !isUnreadFileEmail(e, { userId, readAt, readIds })) return;
       readIds.add(emailId);
       const li = $(`[data-mail-msg="${emailId}"]`, root);
-      if (li) { li.classList.remove('unread'); li.removeAttribute('data-mail-unread'); }
+      if (li) { li.classList.remove('unread'); li.removeAttribute('data-mail-unread'); const tag = $('[data-mail-unread-tag]', li); if (tag) tag.remove(); }
       const badge = $('[data-mail-unread-count]', root);
       const left = countUnreadEmails(emails, { userId, readAt, readIds });
       if (badge) { if (left) badge.textContent = `${left} unread`; else badge.remove(); }
