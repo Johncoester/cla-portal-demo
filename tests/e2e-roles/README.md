@@ -129,6 +129,12 @@ The nightly run does not need `E2E_GMAIL_CLIENT_ID`, `E2E_GMAIL_CLIENT_SECRET`, 
 
 It does not use the seeded file MD-26-99001, whose Processor other specs need. It uses its own file, `E2E-INBOX-FILE` (street `101 E2E Inbox File`, file number `MD-26-99011`), which `helpers/file-inbox.js` creates on the first run with the same four client and agent people as the seeded file. The file stays; its notes do not start with `E2E-RUN-`, so `cleanup-runs.mjs` never deletes the order. At the start and end of every run the spec removes its own conversations, their messages and participants, the bell rows for that file, and the Processor, so the next run starts with no Processor. It needs the service-role key the job already has.
 
+## Buyer wire-fraud acknowledgment checks (FF-037 / FF-057)
+
+`specs/wire-fraud-buyer.spec.js` signs in as the E2E Buyer on TEST and checks Francis's Wire Fraud Prevention Buyer Acknowledgment: the To-do row title, the warning callout, Our Security Policy, the 4-row DO / NEVER DO THIS table, the 4 numbered steps and the 5 acknowledgement bullets (her wording is typed into the spec, not read from the portal). At 390px wide the table must stack (two columns on a computer). Acknowledge must be refused while the box is not ticked, with nothing saved. The E2E Seller, buyer agent and listing agent must still see the old "Wire Fraud Warning".
+
+It runs on the suite's own fake file `E2E-INBOX-FILE` (`MD-26-99011`), never on `MD-26-99001` or a real file. It never presses Acknowledge with the box ticked. `helpers/wire-fraud.js` clears any wire-fraud acknowledgement on that fake file before and after the run, so each run starts as "not acknowledged". No passwords are handled: the sign-in uses the existing role secrets.
+
 ## What the email checks cover
 
 These portals send three kinds of mail. The suite covers those and nothing else.
