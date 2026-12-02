@@ -4822,7 +4822,7 @@ Matt Landsberg, Portal Feedback Nov 25 2026. Tracker item MF-068.
 
 **How it should work.** The seller's Personal information task no longer asks for a forwarding address. The seller still gives it in the separate Forwarding address task. Buyers are unchanged: they stopped seeing the question in MF-074.
 
-**Status: Building.** Tracker row MF-108 (Requests row 544). Matt Landsberg, confirmed Dec 2 2026, 11:20 AM ET (Gmail 1a2378f2929feda0; ticket from Matts Feed Back). TEST only. Database file `supabase/migrations/20261202185000_mf108_seller_personal_no_forwarding.sql` (rollback in `supabase/rollbacks/`), not applied until the CRM Bot review (rule 27) and the merge. Not Live until it is applied on TEST and John checks it signed in.
+**Status: Merged + SQL applied on TEST (PR 507, Dec 2 2026), browser check pending.** Tracker row MF-108 (Requests row 544). Matt Landsberg, confirmed Dec 2 2026, 11:20 AM ET (Gmail 1a2378f2929feda0; ticket from Matts Feed Back). TEST only. Database file `supabase/migrations/20261202185000_mf108_seller_personal_no_forwarding.sql` (rollback in `supabase/rollbacks/`), applied once on TEST after the CRM Bot review (rule 27) and the merge. Not Live until John checks it signed in.
 
 **What's built**
 
@@ -4838,6 +4838,27 @@ Matt Landsberg, Portal Feedback Nov 25 2026. Tracker item MF-068.
 **Decisions**
 
 - Matt, Dec 2 2026, 11:20 AM ET: "yes" (seller side only; the buyer one was already done).
+
+## Personal information: no "Leaving town before closing?" question (MF-109)
+
+**How it should work.** Neither the seller's nor the buyer's Personal information task asks "Leaving town before closing?" any more. The "Travel dates" question only ever appeared under it (when the answer was Yes), so it is gone too.
+
+**Status: Building, PR open, waiting for the CRM Bot review (rule 27).** Tracker row MF-109. Matt Landsberg, confirmed Dec 2 2026, 11:20 AM ET (Gmail 1a2378f2929feda0; ticket from Matts Feed Back). TEST only. Database file `supabase/migrations/20261202215000_mf109_personal_no_leaving_town.sql` (rollback in `supabase/rollbacks/`), not applied until the review and the merge. Not Live until it is applied on TEST and John checks it signed in.
+
+**What's built**
+
+- personal_info v12 is v11 without leaving_town and travel_dates (48 questions). Nothing else on the form changes.
+- Same publish rule as MF-108: only untouched to-do copies with no answers move to v12. A copy with saved answers keeps its version and its saved answers.
+- Not touched: the seller "In-state resident?" Yes/No (MF-042), the Forwarding address task, and every other question.
+
+**What's still missing**
+
+- Not applied on TEST yet. Not checked signed in yet.
+- Copies that already have answers still show the question until a new copy is opened. Nothing is deleted.
+
+**Decisions**
+
+- Matt, Dec 2 2026, 11:20 AM ET: "yes" to removing Leaving town from seller and buyer Personal information, and its travel-dates follow-up if it only appears under that question (it does).
 
 ## Seller: Agreements first, under one link (MF-102)
 

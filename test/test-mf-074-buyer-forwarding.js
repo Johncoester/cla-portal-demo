@@ -47,7 +47,7 @@ await api.addParticipant(deal.id, 'c-seller', 'Client-Seller');
 await api.signInDev('u-buyer');
 const buyerTask = (await api.listTasks(deal.id)).find((t) => t.templateCode === 'personal_info' && t.assignedRole === 'Client-Buyer' && t.mine);
 const buyerOpen = await api.getTask(buyerTask.id);
-ok(buyerOpen.templateVersion === 11 && !buyerOpen.fields.some((f) => f.k === 'forwarding_address'), 'a new buyer Personal information task is the current version (v11, after MF-108) and has no forwarding address');
+ok(buyerOpen.templateVersion === 12 && !buyerOpen.fields.some((f) => f.k === 'forwarding_address'), 'a new buyer Personal information task is the current version (v12, after MF-108 and MF-109) and has no forwarding address');
 ok(buyerOpen.fields.some((f) => f.k === 'current_address'), 'the buyer current address question stays');
 await api.signInDev('u-seller');
 const sellerPi = (await api.listTasks(deal.id)).find((t) => t.templateCode === 'personal_info' && t.assignedRole === 'Client-Seller');
