@@ -133,6 +133,10 @@ const PERSONAL_V10 = PERSONAL_V9.map((f) => (CONNECT5_PI_LABELS[f.k] ? { ...f, l
  * Older versions keep the question, because a saved copy reads its labels from the version it points at. */
 const PERSONAL_V11 = PERSONAL_V10.filter((f) => f.k !== 'forwarding_address');
 export const PERSONAL_V11_DESCRIPTION = 'Buyer and seller personal details. Sellers also answer property and utility questions. Spouse information is a section on this form.';
+/* MF-109 (Matt, Dec 2 2026): personal_info v12 = v11 without "Leaving town before closing?" (buyer and seller) and its "Travel dates" follow-up,
+ * which only ever showed when Leaving town was Yes. Nothing else is removed (the seller "In-state resident?" from MF-042 stays). */
+export const LEAVING_TOWN_KEYS = ['leaving_town', 'travel_dates'];
+const PERSONAL_V12 = PERSONAL_V11.filter((f) => !LEAVING_TOWN_KEYS.includes(f.k));
 export const PROCEEDS_METHOD_V3 = 'Proceeds Instructions: Overnight Check or Wire?';
 export const PROCEEDS_STATEMENT_V3 = 'Any seller proceeds are required to be disbursed to the SELLER OF RECORD. If the seller is an Entity/Trust, the proceeds will be disbursed to the Entity/Trust only.';
 export const PROCEEDS_WIRE_NOTE = 'Proceeds of $5,000.00 or more must be sent by wire transfer.';
@@ -371,6 +375,10 @@ export const TEMPLATE_DEFS = [
   { code: 'personal_info', version: 11, title: 'Personal information', roles: ['Client-Buyer', 'Client-Seller'], dueDays: 7, clientOnly: true, agentRoles: [], migration: 132,
     description: PERSONAL_V11_DESCRIPTION,
     fields: PERSONAL_V11 },
+  // ---- MF-109 (migration 133 = SQL 20261202215000): Personal information no longer asks "Leaving town before closing?" (buyer and seller) or its Travel dates follow-up.
+  { code: 'personal_info', version: 12, title: 'Personal information', roles: ['Client-Buyer', 'Client-Seller'], dueDays: 7, clientOnly: true, agentRoles: [], migration: 133,
+    description: PERSONAL_V11_DESCRIPTION,
+    fields: PERSONAL_V12 },
 ];
 
 // Personal items stay client-only whatever the setting says: ID / identity, signatures, banking / wire / payment-account details, SSN.
@@ -712,6 +720,27 @@ export function applyPersonalNoForwarding(d, { at = new Date().toISOString(), by
     const version = top ? Math.max(top.version + 1, def.version) : def.version;
     nt = { ...JSON.parse(JSON.stringify(def)), id: `tt-${def.code}-v${version}`, version, agentRoles: top ? [...(top.agentRoles || [])] : [...def.agentRoles], active: true, publishedBy: by, publishedAt: at };
     if (d.taskTemplates.some((t) => t.id === nt.id)) nt.id = `tt-${def.code}-v${version}-mf108`;
+    vs.forEach((t) => { t.active = false; }); d.taskTemplates.push(nt); added.push(nt.id);
+  }
+  if (nt.active) d.tasks.filter((t) => t.templateCode === def.code && t.templateId !== nt.id && t.kind === 'form' && t.status === 'todo' && !t.savedAt && !Object.keys(t.formData || {}).length
+      && (d.taskTemplates.find((z) => z.id === t.templateId) || { version: 0 }).version < nt.version)
+    .forEach((t) => { t.templateId = nt.id; t.templateVersion = nt.version; t.title = nt.title; t.description = nt.description; moved++; });
+  return { added, moved };
+}
+/* MF-109 (migration 133, mirrored in SQL 20261202215000): personal_info v12 drops Leaving town and its Travel dates follow-up.
+ * Same move rule as v11: only untouched to-do copies with no answers move. A copy with saved answers keeps its version and answers.
+ * Idempotent. Recognised by a form with the EIN question, no forwarding_address and no leaving_town. */
+const isPersonalV12 = (t) => t.code === 'personal_info' && hasKey(t, 'entity_tax_id') && !hasKey(t, 'forwarding_address') && !hasKey(t, 'leaving_town');
+export function applyPersonalNoLeavingTown(d, { at = new Date().toISOString(), by = null } = {}) {
+  const def = TEMPLATE_DEFS.find((t) => t.code === 'personal_info' && t.version === 12); const added = []; let moved = 0;
+  if (!def || !d || !Array.isArray(d.taskTemplates) || !Array.isArray(d.tasks)) return { added, moved };
+  const vs = d.taskTemplates.filter((t) => t.code === def.code); let nt = vs.find(isPersonalV12);
+  if (!nt) {
+    const top = vs.slice().sort((a, b) => b.version - a.version)[0];
+    if (!top && !vs.length) return { added, moved };
+    const version = top ? Math.max(top.version + 1, def.version) : def.version;
+    nt = { ...JSON.parse(JSON.stringify(def)), id: `tt-${def.code}-v${version}`, version, agentRoles: top ? [...(top.agentRoles || [])] : [...def.agentRoles], active: true, publishedBy: by, publishedAt: at };
+    if (d.taskTemplates.some((t) => t.id === nt.id)) nt.id = `tt-${def.code}-v${version}-mf109`;
     vs.forEach((t) => { t.active = false; }); d.taskTemplates.push(nt); added.push(nt.id);
   }
   if (nt.active) d.tasks.filter((t) => t.templateCode === def.code && t.templateId !== nt.id && t.kind === 'form' && t.status === 'todo' && !t.savedAt && !Object.keys(t.formData || {}).length
