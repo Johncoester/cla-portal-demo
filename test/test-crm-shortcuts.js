@@ -135,11 +135,21 @@ company.host.querySelector('[data-crm-jump="deals"]').click();
 ok(scrolls.length === 1 && company.host.querySelector('[data-crm-orders]').id === 'crm-section-deals', 'Deals jumps to the orders already listed for the company');
 
 const deal = await open('deals', 'd1');
-ok(keys(deal.host).join('|') === 'emails:Emails', 'a deal lists Emails only');
-ok(!deal.host.querySelector('[data-crm-jump="notes"]') && !deal.host.querySelector('[data-crm-jump="attachments"]') && !deal.host.querySelector('[data-crm-jump="open"]') && !deal.host.querySelector('[data-crm-jump="deals"]'), 'Notes, Deals, Attachments, and Open Activities stay off a deal');
+ok(keys(deal.host).join('|') === RECORD, 'a deal lists Notes, Open Activities, Closed Activities, Emails, and Attachments');
+ok(!item(deal.host, 'deals'), 'a deal has no Deals shortcut');
+ok(deal.host.querySelector('[data-notes]') && deal.host.querySelector('[data-open-acts]') && deal.host.querySelector('[data-closed-acts]') && deal.host.querySelector('[data-attachments]') && deal.host.querySelector('[data-emails-list]'), 'the deal page draws the same related sections a client draws');
 ok(noModuleJumps(deal.host) && !deal.host.querySelector('[data-crm-shortcuts] a'), 'a deal panel has no module links');
 ok(tabEl(deal.host, 'deals').classList.contains('active') && tabEl(deal.host, 'tasks').getAttribute('href') === '#/crm', 'on a deal, Deals is the current tab and Tasks still opens CRM Home');
 ok(comingSoon(tabEl(deal.host, 'meetings')) && tabEl(deal.host, 'calls').getAttribute('href') === '#/crm/calls', 'on a deal, Meetings stays Coming soon and Calls opens the Calls list');
+scrolls.length = 0;
+deal.host.querySelector('[data-crm-jump="notes"]').click();
+ok(scrolls.length === 1 && scrolls[0].opts.behavior === 'smooth' && deal.host.querySelector('[data-notes]').id === 'crm-section-notes', 'Notes on a deal smooth-scrolls to the notes section');
+deal.host.querySelector('[data-crm-jump="open"]').click();
+ok(deal.host.querySelector('[data-open-acts]').id === 'crm-section-open' && deal.host.querySelector('[data-crm-jump="open"]').getAttribute('aria-current') === 'true', 'Open Activities on a deal jumps to the open activities section');
+deal.host.querySelector('[data-crm-jump="closed"]').click();
+ok(deal.host.querySelector('[data-closed-acts]').id === 'crm-section-closed', 'Closed Activities on a deal jumps to the closed activities section');
+deal.host.querySelector('[data-crm-jump="attachments"]').click();
+ok(deal.host.querySelector('[data-attachments]').id === 'crm-section-attachments', 'Attachments on a deal jumps to the attachments section');
 scrolls.length = 0;
 deal.host.querySelector('[data-crm-jump="emails"]').click();
 ok(scrolls.length === 1 && scrolls[0].opts.behavior === 'smooth' && deal.host.querySelector('[data-emails-list]').id === 'crm-section-emails', 'Emails smooth-scrolls to the emails section');
@@ -215,10 +225,10 @@ for (const file of walk(path.join(root, 'js')).concat(readdirSync(root).filter((
 const dual = [...hits.entries()].filter(([, stamps]) => stamps.size > 1);
 ok(dual.length === 0, 'dual-stamp scan ' + dual.length + (dual.length ? ': ' + dual.map(([t, s]) => t + ' ' + [...s].join(',')).join('; ') : ''));
 const chain = [
-  ['js/pages/crm-shortcuts.js', '202611289980'],
-  ['js/pages/crm-deals.js', '202612021200'],
-  ['js/pages/crm.js', '202612021200'],
-  ['js/app.js', '202612022000'],
+  ['js/pages/crm-shortcuts.js', '202612022100'],
+  ['js/pages/crm-deals.js', '202612022100'],
+  ['js/pages/crm.js', '202612022100'],
+  ['js/app.js', '202612022100'],
 ];
 const issues = [];
 for (const [target, stamp] of chain) {
@@ -227,8 +237,8 @@ for (const [target, stamp] of chain) {
 }
 ok(issues.length === 0, 'cache stamps agree' + (issues.length ? ': ' + issues.join('; ') : ''));
 const appFrom = [...(hits.get('js/app.js') || [])];
-ok(read('index.html').includes('js/app.js?v=202612022000') && appFrom.length === 1 && appFrom[0] === '202612022000', 'index.html loads the shell at 202612021300');
-ok(read('js/app.js').includes('adapter.js?v=202612022000'), 'the shell loads the adapter at 202611315800 so Home reads company and deal names');
+ok(read('index.html').includes('js/app.js?v=202612022100') && appFrom.length === 1 && appFrom[0] === '202612022100', 'index.html loads the shell at 202612022100');
+ok(read('js/app.js').includes('adapter.js?v=202612022100'), 'the shell loads the adapter at 202611315800 so Home reads company and deal names');
 
 console.log('cache-stamp issues', issues.length);
 console.log('dual-stamp', dual.length);

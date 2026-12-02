@@ -2,7 +2,7 @@
 // Feedback 36 (Janine, Nov 20 2026, 12:40 PM ET): the module links moved to the CRM top tabs.
 // This panel keeps only the record's own shortcuts, and only when that section is already on the page.
 // Order: Notes, Deals, Open Activities, Closed Activities, Emails, Attachments.
-// Deals stays when the record already lists its orders (a client or a company). A deal record has Emails only.
+// Deals stays when the record already lists its orders (a client or a company). A deal record has no Deals shortcut.
 // Feedback 33: no counts on these shortcuts except Attachments. An empty list shows no number. More than 10 shows 10+.
 // No extra reads: the count is the attachment rows the record page already drew.
 // On a wide screen the panel stays put while the record scrolls. On a narrow screen the shortcuts wrap across the top.

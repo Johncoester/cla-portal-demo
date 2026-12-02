@@ -72,7 +72,7 @@ for (const file of files) {
     hits.get(target).push({ from: rel, stamp: m[3] });
   }
 }
-const want = new Map([['js/pages/crm.js', '202612021200'], ['js/app.js', '202612022000']]);
+const want = new Map([['js/pages/crm.js', '202612022100'], ['js/app.js', '202612022100']]);
 const issues = [];
 const dual = [];
 const missing = [];
@@ -89,9 +89,9 @@ ok(dual.length === 0, 'dual-stamp scan ' + dual.length + (dual.length ? ': ' + d
 ok(missing.length === 0, 'recursive import check missing ' + missing.length + (missing.length ? ': ' + missing.join('; ') : ''));
 ok(at1800.length === 0, 'the previous crm.js stamp 202611121800 is unused' + (at1800.length ? ': ' + at1800.join(',') : ''));
 const appImporters = (hits.get('js/app.js') || []).map((h) => h.from + '@' + h.stamp);
-ok(appImporters.length === 1 && appImporters[0] === 'index.html@202612022000', 'index.html loads app.js at 202612021200');
+ok(appImporters.length === 1 && appImporters[0] === 'index.html@202612022100', 'index.html loads app.js at 202612022100');
 const crmImporters = (hits.get('js/pages/crm.js') || []).map((h) => h.from + '@' + h.stamp);
-ok(crmImporters.length === 1 && crmImporters[0] === 'js/app.js@202612021200', 'app.js loads the CRM page at 202612021200');
+ok(crmImporters.length === 1 && crmImporters[0] === 'js/app.js@202612022100', 'app.js loads the CRM page at 202612022100');
 console.log('cache-stamp issues', issues.length);
 console.log('dual-stamp', dual.length);
 console.log('recursive-import missing', missing.length);
@@ -128,7 +128,9 @@ const jnCrmFields = new Set(['js/data/crm-all-columns.js', 'js/data/crm-deal-col
 const mf112 = new Set(['js/data/closing-location.js', 'js/data/mock-part-closing-location.js']);
 // MF-111: a buyer, seller or agent can message CLA on a file with no Processor yet. Content changes, not stamp-only (mock messages and the thread list shape).
 const mf111 = new Set(['js/data/mock-part-msgs.js', 'js/data/portal-threads.js']);
-const unstamped = servedDirty.filter((f) => f.endsWith('.js') && f !== 'js/pages/crm.js' && f !== 'js/app.js' && !anyrole.has(f) && !tc4.has(f) && !ff113.has(f) && !e2eGreen1.has(f) && !connect6.has(f) && !connect7.has(f) && !connect8.has(f) && !ff117.has(f) && !ff118.has(f) && !mf099.has(f) && !mf098.has(f) && !jnCrmFields.has(f) && !mf112.has(f) && !mf111.has(f) && !stampOnly(f));
+// JN-CRM-DEAL-SHORTCUTS-1: deal joins the CRM record types, so the shared CRM module and every file that loads it moves its cache stamp.
+const jnDealShortcuts = new Set(['js/data/crm.js', 'js/data/crm-config.js', 'js/data/crm-import-status.js', 'js/data/crm-templates.js', 'js/data/locked-links.js', 'js/data/nov5-rules.js', 'js/data/supabase-crm-calls.js', 'js/data/supabase-crm-templates.js', 'js/pages/crm-builder.js', 'js/pages/crm-compose.js', 'js/pages/crm-rte.js', 'js/pages/crm-settings.js', 'js/pages/crm-shortcuts.js', 'js/pages/crm-templates.js', 'js/pages/task-admin.js']);
+const unstamped = servedDirty.filter((f) => f.endsWith('.js') && f !== 'js/pages/crm.js' && f !== 'js/app.js' && !anyrole.has(f) && !tc4.has(f) && !ff113.has(f) && !e2eGreen1.has(f) && !connect6.has(f) && !connect7.has(f) && !connect8.has(f) && !ff117.has(f) && !ff118.has(f) && !mf099.has(f) && !mf098.has(f) && !jnCrmFields.has(f) && !mf112.has(f) && !mf111.has(f) && !jnDealShortcuts.has(f) && !stampOnly(f));
 ok(unstamped.length === 0, 'no other served module changed except a cache stamp' + (unstamped.length ? ': ' + unstamped.join(', ') : ''));
 
 console.log(fail ? fail + ' failed' : 'crm contact times passed');

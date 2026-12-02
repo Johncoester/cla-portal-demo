@@ -1,0 +1,372 @@
+-- Scratch objects for JN-CRM-DEAL-SHORTCUTS-1. Not applied to TEST or production.
+-- The two functions and the two checks start as the TEST definitions. The
+-- migration's drift guard requires those exact bodies.
+create schema if not exists auth;
+create schema if not exists private;
+create schema if not exists public;
+
+do $roles$
+begin
+  if not exists (select 1 from pg_roles where rolname = 'anon') then create role anon nologin; end if;
+  if not exists (select 1 from pg_roles where rolname = 'authenticated') then create role authenticated nologin; end if;
+end
+$roles$;
+
+create or replace function auth.uid() returns uuid
+language sql stable as $fn$
+  select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
+$fn$;
+
+create table if not exists public.profiles (
+  id uuid primary key,
+  email text not null default '',
+  first_name text not null default '',
+  last_name text not null default '',
+  role text not null,
+  status text not null default 'active',
+  is_admin boolean not null default false
+);
+
+create table if not exists public.role_module_access (
+  role text not null,
+  module text not null,
+  allowed boolean not null,
+  primary key (role, module)
+);
+
+create table if not exists public.crm_leads (
+  id uuid primary key,
+  owner_id uuid,
+  first_name text not null default '',
+  last_name text not null default ''
+);
+
+create table if not exists public.contacts (
+  id uuid primary key,
+  crm_owner_id uuid,
+  account_id uuid,
+  first_name text not null default '',
+  last_name text not null default ''
+);
+
+create table if not exists public.crm_accounts (
+  id uuid primary key,
+  owner_id uuid,
+  name text not null default ''
+);
+
+create table if not exists public.crm_opportunities (
+  id uuid primary key,
+  owner_id uuid,
+  contact_id uuid,
+  account_id uuid,
+  name text not null default ''
+);
+
+create table if not exists public.deals (
+  id uuid primary key,
+  file_number text not null default ''
+);
+
+create table if not exists public.deal_sales_people (
+  deal_id uuid not null,
+  sales_id uuid not null,
+  primary key (deal_id, sales_id)
+);
+
+create table if not exists public.crm_activities (
+  id uuid primary key default gen_random_uuid(),
+  entity text not null check (entity in ('lead', 'contact', 'account', 'opportunity')),
+  entity_id uuid not null,
+  kind text not null,
+  subject text not null default 'Note',
+  body text not null default '',
+  status text not null default 'done',
+  system boolean not null default false,
+  created_by uuid,
+  created_at timestamptz not null default now()
+);
+create index if not exists crm_activities_entity_idx on public.crm_activities (entity, entity_id);
+
+create table if not exists public.crm_attachments (
+  id uuid primary key default gen_random_uuid(),
+  entity text not null,
+  entity_id uuid not null,
+  note_id uuid,
+  name text not null default 'file.txt',
+  mime_type text not null default 'text/plain',
+  size bigint not null default 1,
+  storage_path text not null default '',
+  uploaded_by uuid,
+  created_at timestamptz not null default now()
+);
+alter table public.crm_attachments drop constraint if exists crm_attachments_entity_check;
+alter table public.crm_attachments add constraint crm_attachments_entity_check
+  check (entity in ('lead', 'contact', 'account', 'template', 'email'));
+create index if not exists crm_attachments_entity_idx on public.crm_attachments (entity, entity_id);
+
+create table if not exists private.view_as_sessions (
+  actor_id uuid not null,
+  target_id uuid not null,
+  stopped_at timestamptz,
+  expires_at timestamptz not null
+);
+
+-- The scratch copies of these helpers follow the TEST rules the deal page
+-- depends on. crm_on stays on so the test is about who can see a record.
+create or replace function private.effective_uid() returns uuid
+language plpgsql stable security definer set search_path = pg_catalog, public as $fn$
+declare found uuid;
+begin
+  select coalesce(
+    (select s.target_id from private.view_as_sessions s
+      join public.profiles a on a.id = s.actor_id
+      where s.actor_id = auth.uid() and a.role = 'Super admin' and a.is_admin and a.status = 'active'
+        and s.stopped_at is null and s.expires_at > pg_catalog.now()),
+    auth.uid()) into found;
+  return found;
+end
+$fn$;
+
+create or replace function private.is_admin() returns boolean
+language sql stable security definer set search_path = pg_catalog, public as $fn$
+  select coalesce((select is_admin from public.profiles where id = private.effective_uid() and status = 'active'), false)
+$fn$;
+
+create or replace function private.me_role() returns text
+language sql stable security definer set search_path = pg_catalog, public as $fn$
+  select role from public.profiles where id = private.effective_uid() and status = 'active'
+$fn$;
+
+create or replace function private.crm_on() returns boolean
+language sql stable security definer set search_path = pg_catalog, public as $fn$
+  select true
+$fn$;
+
+create or replace function private.crm_user() returns boolean
+language sql stable security definer set search_path = pg_catalog, public as $fn$
+  select private.crm_on() and (private.is_admin() or coalesce(private.me_role() in ('Processor', 'Preprocessor', 'Sales Person', 'Sales Team'), false))
+$fn$;
+
+create or replace function private.crm_editor() returns boolean
+language sql stable security definer set search_path = pg_catalog, public as $fn$
+  select private.crm_user() and coalesce((select p.is_admin or (p.role in ('Sales Person', 'Sales Team')
+      and coalesce((select r.allowed from public.role_module_access r where r.role = p.role and r.module = 'crm'), false))
+    from public.profiles p where p.id = private.effective_uid() and p.status = 'active'), false)
+$fn$;
+
+create or replace function private.crm_all() returns boolean
+language sql stable security definer set search_path = pg_catalog, public as $fn$
+  select private.crm_user() and coalesce((select p.is_admin or (p.role in ('Processor', 'Preprocessor')
+      and coalesce((select r.allowed from public.role_module_access r where r.role = p.role and r.module = 'crm'), false))
+    from public.profiles p where p.id = private.effective_uid() and p.status = 'active'), false)
+$fn$;
+
+create or replace function private.crm_sales_profile(p_owner uuid) returns boolean
+language sql stable security definer set search_path = pg_catalog, public as $fn$
+  select exists (select 1 from public.profiles where id = p_owner and status = 'active' and role in ('Sales Person', 'Sales Team'))
+$fn$;
+
+create or replace function private.crm_owner_ok(p_owner uuid) returns boolean
+language sql stable security definer set search_path = pg_catalog, public as $fn$
+  select private.crm_user() and (private.crm_all() or p_owner = private.effective_uid()
+    or (coalesce(private.me_role() = 'Sales Team', false) and (p_owner is null or private.crm_sales_profile(p_owner))))
+$fn$;
+
+create or replace function private.crm_contact_visible(p_contact uuid) returns boolean
+language sql stable security definer set search_path = pg_catalog, public as $fn$
+  select private.crm_user() and exists (select 1 from public.contacts c where c.id = p_contact)
+    and private.crm_owner_ok((select crm_owner_id from public.contacts where id = p_contact))
+$fn$;
+
+create or replace function private.crm_account_visible(p_account uuid) returns boolean
+language sql stable security definer set search_path = pg_catalog, public as $fn$
+  select private.crm_user() and exists (select 1 from public.crm_accounts a where a.id = p_account)
+    and private.crm_owner_ok((select owner_id from public.crm_accounts where id = p_account))
+$fn$;
+
+create or replace function private.crm_opp_visible(p_opp uuid) returns boolean
+language sql stable security definer set search_path = pg_catalog, public as $fn$
+  select private.crm_user() and exists (select 1 from public.crm_opportunities o where o.id = p_opp and private.crm_owner_ok(o.owner_id))
+$fn$;
+
+create or replace function private.can_access_deal(d uuid) returns boolean
+language sql stable security definer set search_path = pg_catalog, public as $fn$
+  select private.me_role() is not null and (
+    private.is_admin() or private.me_role() in ('Processor', 'Sales Team', 'Transaction Coordinator')
+    or (private.me_role() in ('Sales Person', 'Sales Team') and exists (
+      select 1 from public.deal_sales_people s where s.deal_id = d and s.sales_id = private.effective_uid())))
+$fn$;
+
+create or replace function private.crm_deal_scope_all() returns boolean
+language sql stable security definer set search_path = pg_catalog, public as $fn$
+  select private.crm_user() and coalesce((select p.is_admin or (p.role in ('Processor', 'Preprocessor', 'Sales Person', 'Sales Team')
+      and coalesce((select bool_and(r.allowed) and count(*) = 2 from public.role_module_access r where r.role = p.role and r.module in ('crm', 'crm_all_deals')), false))
+    from public.profiles p where p.id = private.effective_uid() and p.status = 'active'), false)
+$fn$;
+
+create or replace function private.crm_deal_visible(d uuid) returns boolean
+language sql stable security definer set search_path = pg_catalog, public as $fn$
+  select private.crm_user() and private.can_access_deal(d) and (private.crm_deal_scope_all()
+    or (coalesce(private.me_role() = 'Sales Person', false) and exists (
+      select 1 from public.deal_sales_people s where s.deal_id = d and s.sales_id = private.effective_uid())))
+$fn$;
+
+create or replace function private.is_viewing_as() returns boolean
+language sql stable security definer set search_path = pg_catalog, public as $fn$
+  select exists (select 1 from private.view_as_sessions s
+    where s.actor_id = auth.uid() and s.stopped_at is null and s.expires_at > pg_catalog.now())
+$fn$;
+
+create or replace function private.view_as_readonly() returns trigger
+language plpgsql security definer set search_path = pg_catalog, public as $fn$
+begin
+  if private.is_viewing_as() then
+    raise exception 'View as is read-only. Go back to your account to make changes.' using errcode = '42501';
+  end if;
+  return coalesce(new, old);
+end
+$fn$;
+
+-- The TEST bodies of crm_entity_visible and crm_note_file_guard are appended
+-- by the test script so the bytes match the drift guard.
+
+-- People. Sales Person Pat is on one deal. Sales Person Quinn is on none.
+insert into public.profiles (id, email, first_name, last_name, role, is_admin) values
+  ('a1111111-1111-4111-8111-111111111111', 'ada@example.test', 'Ada', 'Admin', 'Admin', true),
+  ('a2222222-2222-4222-8222-222222222222', 'pat.proc@example.test', 'Pat', 'Processor', 'Processor', false),
+  ('a3333333-3333-4333-8333-333333333333', 'sam.sales@example.test', 'Sam', 'Sales', 'Sales Person', false),
+  ('a4444444-4444-4444-8444-444444444444', 'quinn.sales@example.test', 'Quinn', 'Sales', 'Sales Person', false),
+  ('a5555555-5555-4555-8555-555555555555', 'out@example.test', 'Olive', 'Outside', 'Outside user', false),
+  ('a6666666-6666-4666-8666-666666666666', 'sue@example.test', 'Sue', 'Super', 'Super admin', true);
+insert into public.role_module_access (role, module, allowed) values
+  ('Processor', 'crm', true),
+  ('Processor', 'crm_all_deals', true),
+  ('Sales Person', 'crm', true),
+  ('Sales Team', 'crm', true),
+  ('Sales Team', 'crm_all_deals', true);
+
+insert into public.crm_leads (id, owner_id, first_name, last_name) values
+  ('c1111111-1111-4111-8111-111111111111', 'a3333333-3333-4333-8333-333333333333', 'Casey', 'Lead');
+insert into public.contacts (id, crm_owner_id, first_name, last_name) values
+  ('c2222222-2222-4222-8222-222222222222', 'a3333333-3333-4333-8333-333333333333', 'Casey', 'Client');
+insert into public.crm_accounts (id, owner_id, name) values
+  ('c3333333-3333-4333-8333-333333333333', 'a3333333-3333-4333-8333-333333333333', 'Harbor Realty');
+insert into public.deals (id, file_number) values
+  ('b1111111-1111-4111-8111-111111111111', 'MD-26-97350'),
+  ('b2222222-2222-4222-8222-222222222222', 'MD-26-00000');
+insert into public.deal_sales_people (deal_id, sales_id) values
+  ('b1111111-1111-4111-8111-111111111111', 'a3333333-3333-4333-8333-333333333333');
+
+insert into public.crm_activities (id, entity, entity_id, kind, subject, body, created_by) values
+  ('d1111111-1111-4111-8111-111111111111', 'lead', 'c1111111-1111-4111-8111-111111111111', 'note', 'Lead note', 'Lead note', 'a3333333-3333-4333-8333-333333333333'),
+  ('d2222222-2222-4222-8222-222222222222', 'contact', 'c2222222-2222-4222-8222-222222222222', 'note', 'Client note', 'Client note', 'a3333333-3333-4333-8333-333333333333'),
+  ('d3333333-3333-4333-8333-333333333333', 'account', 'c3333333-3333-4333-8333-333333333333', 'note', 'Company note', 'Company note', 'a3333333-3333-4333-8333-333333333333');
+insert into public.crm_attachments (id, entity, entity_id, name, storage_path, uploaded_by) values
+  ('e1111111-1111-4111-8111-111111111111', 'lead', 'c1111111-1111-4111-8111-111111111111', 'lead.txt', 'files/lead.txt', 'a3333333-3333-4333-8333-333333333333'),
+  ('e2222222-2222-4222-8222-222222222222', 'contact', 'c2222222-2222-4222-8222-222222222222', 'client.txt', 'files/client.txt', 'a3333333-3333-4333-8333-333333333333'),
+  ('e3333333-3333-4333-8333-333333333333', 'account', 'c3333333-3333-4333-8333-333333333333', 'company.txt', 'files/company.txt', 'a3333333-3333-4333-8333-333333333333');
+
+create or replace function private.crm_entity_visible(p_entity text, p_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = pg_catalog, public, extensions
+as $crm_entity_visible_body$
+  select case p_entity when 'lead' then private.crm_owner_ok((select owner_id from public.crm_leads where id = p_id)) and exists (select 1 from public.crm_leads where id = p_id)
+    when 'contact' then private.crm_contact_visible(p_id) when 'account' then private.crm_account_visible(p_id) when 'opportunity' then private.crm_opp_visible(p_id) else false end $crm_entity_visible_body$;
+
+create or replace function private.crm_note_file_guard()
+returns trigger
+language plpgsql
+volatile
+security definer
+set search_path = pg_catalog, public, extensions
+as $crm_note_file_guard_body$
+declare
+  note_entity text;
+  note_record uuid;
+  note_author uuid;
+  note_system boolean;
+  admin_ok boolean;
+begin
+  if tg_op <> 'INSERT' then
+    raise exception 'Attachments are kept as uploaded; they cannot be changed or deleted.'
+      using errcode = 'P0001';
+  end if;
+  if new.note_id is null then
+    if new.storage_path like 'notes/%' then
+      raise exception 'A record attachment cannot use a note file path.'
+        using errcode = '23514';
+    end if;
+    return new;
+  end if;
+  if new.entity not in ('lead', 'contact', 'account') then
+    raise exception 'A file on a note belongs to a lead, client, or company.'
+      using errcode = 'P0001';
+  end if;
+  select n.entity, n.entity_id, n.created_by, n.system
+    into note_entity, note_record, note_author, note_system
+  from public.crm_activities n
+  where n.id = new.note_id and n.kind = 'note';
+  if note_entity is null or note_entity is distinct from new.entity or note_record is distinct from new.entity_id then
+    raise exception 'That file has to be attached to a note on this record.'
+      using errcode = 'P0001';
+  end if;
+  if coalesce(note_system, false) then
+    raise exception 'This note was added by the CRM and cannot be changed.'
+      using errcode = 'P0001';
+  end if;
+  if auth.uid() is not null and auth.uid() is distinct from note_author then
+    select coalesce(p.is_admin, false) and p.status = 'active' and p.role in ('Admin', 'Super admin')
+      into admin_ok
+    from public.profiles p
+    where p.id = auth.uid();
+    if not coalesce(admin_ok, false) then
+      raise exception 'Only the person who wrote this note, or an admin, can attach a file to it.'
+        using errcode = '42501';
+    end if;
+  end if;
+  if new.storage_path !~ ('^notes/' || new.entity || '/' || new.entity_id::text || '/' || new.note_id::text || '/' || new.id::text || '/[^/]+$') then
+    raise exception 'That file was not stored with the note.'
+      using errcode = '23514';
+  end if;
+  return new;
+end
+$crm_note_file_guard_body$;
+
+drop trigger if exists aaa_view_as_readonly on public.crm_activities;
+drop trigger if exists aaa_view_as_readonly on public.crm_attachments;
+
+alter table public.crm_activities enable row level security;
+alter table public.crm_attachments enable row level security;
+revoke all on public.crm_activities from public, anon, authenticated;
+revoke all on public.crm_attachments from public, anon, authenticated;
+grant select, insert, update on public.crm_activities to authenticated;
+grant select, insert on public.crm_attachments to authenticated;
+
+drop policy if exists crm_acts_select on public.crm_activities;
+drop policy if exists crm_acts_insert on public.crm_activities;
+drop policy if exists crm_acts_update on public.crm_activities;
+drop policy if exists crm_att_select on public.crm_attachments;
+drop policy if exists crm_att_insert on public.crm_attachments;
+create policy crm_acts_select on public.crm_activities for select to authenticated
+  using (private.crm_entity_visible(entity, entity_id));
+create policy crm_acts_insert on public.crm_activities for insert to authenticated
+  with check (private.crm_editor() and not system and private.crm_entity_visible(entity, entity_id));
+create policy crm_acts_update on public.crm_activities for update to authenticated
+  using (private.crm_editor() and private.crm_entity_visible(entity, entity_id))
+  with check (private.crm_editor());
+create policy crm_att_select on public.crm_attachments for select to authenticated
+  using (private.crm_entity_visible(entity, entity_id));
+create policy crm_att_insert on public.crm_attachments for insert to authenticated
+  with check (private.crm_editor() and private.crm_entity_visible(entity, entity_id));
+
+
+create trigger aaa_view_as_readonly before insert or update or delete on public.crm_activities
+  for each row execute function private.view_as_readonly();
+create trigger aaa_view_as_readonly before insert or update or delete on public.crm_attachments
+  for each row execute function private.view_as_readonly();
+create trigger crm_note_file_guard before insert on public.crm_attachments
+  for each row execute function private.crm_note_file_guard();

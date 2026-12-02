@@ -4,19 +4,19 @@
  * With the browser flag off every method refuses before calling the database. Meetings never send invitations; nothing is emailed. */
 import { CRM_OFF } from './features.js?v=202611070139';
 import { assertUploadSize, mapUploadError } from './upload-limit.js?v=202611312900';
-import { canUseCrm, crmReadOnly, orderTotals, normTags, crmStageLabel, LINK_KEYS, taskOpen, meetingOpen, localStamp, entityLabel, TASK_CLOSED, companyKey } from './crm.js?v=202611247700';
+import { canUseCrm, crmReadOnly, orderTotals, normTags, crmStageLabel, LINK_KEYS, taskOpen, meetingOpen, localStamp, entityLabel, TASK_CLOSED, companyKey } from './crm.js?v=202612022100';
 import { localDate, runsOrders as runsOrdersCI, MAX_UPLOAD_BYTES, ALLOWED_UPLOAD_EXT } from './constants.js?v=202611302300';
 import { uploadBytes, uploadFileName } from './upload-bytes.js?v=202611141400';
-import { ensureSettings, activeFields, cleanCustomValue, cleanLabel, gatherCustom } from './crm-config.js?v=202611247700';
-import { crmTemplatesSupabase } from './supabase-crm-templates.js?v=202611247700';
-import { crmCallsSupabase } from './supabase-crm-calls.js?v=202611247700';
+import { ensureSettings, activeFields, cleanCustomValue, cleanLabel, gatherCustom } from './crm-config.js?v=202612022100';
+import { crmTemplatesSupabase } from './supabase-crm-templates.js?v=202612022100';
+import { crmCallsSupabase } from './supabase-crm-calls.js?v=202612022100';
 import { withDealName, cleanUiModule, cleanUiPrefs } from './crm-columns.js?v=202611160300';
-import { dealStageOf } from './crm-analytics.js?v=202612021200';
+import { dealStageOf } from './crm-analytics.js?v=202612022100';
 import { applyOrderFields } from './crm-deal-order-fields.js?v=202612021300';
-import { crmJanineSupabase } from './supabase-crm-janine.js?v=202611312900';
-import { crmSurfaceSupabase } from './supabase-crm-surface.js?v=202612021200';
+import { crmJanineSupabase } from './supabase-crm-janine.js?v=202612022100';
+import { crmSurfaceSupabase } from './supabase-crm-surface.js?v=202612022100';
 import { contactTypeSaveError } from './contact-insert.js?v=202611247700';
-import { propertyAddressOf } from './nov5-rules.js?v=202611247700';
+import { propertyAddressOf } from './nov5-rules.js?v=202612022100';
 
 export function crmSupabase({ sb, ok, camel, me, flags }) {
   const on = () => { if (!flags.crm) throw new Error(CRM_OFF); };
@@ -48,7 +48,7 @@ export function crmSupabase({ sb, ok, camel, me, flags }) {
   const leadRow = (l, os) => ({ ...camel(l), ...personOut(l), name: `${l.first_name} ${l.last_name}`.trim(), ownerName: nameOf(os, l.owner_id), converted: !!l.converted_at, archived: !!l.archived_at,
     leadSource: l.source, relationshipStatus: l.status, description: l.notes, accountId: l.account_id || null, accountName: l.account_id ? l.company : '', companyText: l.account_id ? '' : l.company });
   const contactRow = (c) => ({ ...c, stageLabel: crmStageLabel(c.stage) });
-  const linkOf = (e, id) => (e === 'opportunity' ? '#/crm/pipeline' : `#/crm/${e === 'lead' ? 'leads' : e === 'contact' ? 'contacts' : 'accounts'}/${id}`);
+  const linkOf = (e, id) => (e === 'opportunity' ? '#/crm/pipeline' : e === 'deal' ? `#/crm/deals/${id}` : `#/crm/${e === 'lead' ? 'leads' : e === 'contact' ? 'contacts' : 'accounts'}/${id}`);
   // Home My Tasks (Janine, Feedback 29). Contact Name is the record the task was created under: lead, client, company, or deal.
   // The activity row stores that id, not the name, and entity_id is not a foreign key, so the activities read cannot embed it.
   // One primary-key read per table this list actually uses. A lead-only list is one extra read. Never one read per task.
@@ -345,7 +345,7 @@ export function crmSupabase({ sb, ok, camel, me, flags }) {
       const note = ok(await sb.from('crm_activities').select('id, kind, system, entity, entity_id, created_by').eq('id', noteId).maybeSingle());
       if (!note || note.kind !== 'note') throw new Error('Note not found.');
       if (note.system) throw new Error('This note was added by the CRM and cannot be changed.');
-      if (!['lead', 'contact', 'account'].includes(note.entity)) throw new Error('Attach a file to a note on a lead, client, or company.');
+      if (!['lead', 'contact', 'account', 'deal'].includes(note.entity)) throw new Error('Attach a file to a note on a lead, client, company, or deal.');
       if (!u.isAdmin && note.created_by !== u.id) throw new Error('Only the person who wrote this note, or an admin, can change it.');
       const name = uploadFileName(file.name, file.mimeType); const dot = name.lastIndexOf('.'); const ext = dot > 0 ? name.slice(dot + 1).toLowerCase() : '';
       if (!ALLOWED_UPLOAD_EXT.includes(ext)) throw new Error(`${ext ? '.' + ext + ' files are' : 'Files without an extension are'} not allowed. Allowed: ${ALLOWED_UPLOAD_EXT.join(', ')}.`);
@@ -404,7 +404,12 @@ export function crmSupabase({ sb, ok, camel, me, flags }) {
         if (row.contactName) people.push({ role: 'Agent', name: row.contactName, email: '', link: '' });
       }
       const emails = await this.listCrmEmails('deal', want); const u = await me();
-      return withDealName(applyOrderFields({ ...row, stage: dealStageOf(row.stage || row.status), _link: `#/crm/deals/${row.id}`, _portalLink: `#/deals/${row.id}`, people, emails: Array.isArray(emails) ? emails : [], notes: row.notes || '', canEdit: !crmReadOnly(u) }, extra));
+      const pairs = [['deal', want]];
+      const packed = await attachmentPack(pairs);
+      let invitedMeetings = [];
+      try { invitedMeetings = await invited('deal', want); } catch { invitedMeetings = []; }
+      return withDealName(applyOrderFields({ ...row, stage: dealStageOf(row.stage || row.status), _link: `#/crm/deals/${row.id}`, _portalLink: `#/deals/${row.id}`, people, emails: Array.isArray(emails) ? emails : [], notes: row.notes || '', canEdit: !crmReadOnly(u),
+        activities: await acts(pairs), invitedMeetings, attachments: packed.attachments, noteFiles: packed.noteFiles, noteFilesReady: packed.noteFilesReady }, extra));
     },
     async listCrmEmails(entity, id) {
       on(); const e = String(entity || ''); const rid = String(id || '');
