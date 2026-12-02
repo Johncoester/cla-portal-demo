@@ -7,7 +7,7 @@ import { raw } from '../ui.js?v=202611161500';
 import { loadFileOutbox, notSentPanel } from './outbox-not-sent.js?v=202611314640';
 import { sanitizeMessageHtml } from '../data/agent-portal.js?v=202611247700';
 import { editorHtml, mountEditor, filesHtml, mountFiles, composeModal } from './compose.js?v=202611312900';
-import { presentThread } from '../data/portal-threads.js?v=202611162200';
+import { presentThread } from '../data/portal-threads.js?v=202612021650';
 import { noLoginContactId, canShareInvite, shareInviteToast } from '../data/share-invite.js?v=202611249900';
 import { autoSendInvite } from '../data/invite-send.js?v=202611312900';
 import { TYPED_ROLES, cleanTypedRecipient, personByEmail, heldContactId, plainMessageHtml, addTypedRecipient } from '../data/typed-recipient.js?v=202611249900';
@@ -20,14 +20,18 @@ const reSubject = (s) => (/^re:/i.test(String(s || '').trim()) ? String(s).trim(
 const tabTitle = (deal) => (deal && isClient(deal.myRole) ? 'Messages' : 'Inbox');
 
 /* MF-087 (Matt, Nov 27): a buyer or seller starting a conversation has no To picker.
- * The To field is the file's Processor by name. Agents and CLA staff still pick recipients. */
+ * The To field is the file's Processor by name. Agents and CLA staff still pick recipients.
+ * MF-111 (Matt, Dec 2): while a file has no Processor, a buyer, seller or agent can still write to CLA Title.
+ * The message goes to the file's own inbox (fileInbox: true), not to one person, and the Processor sees it once assigned. */
+const AGENT_ROLES = ['Buyer Agent', 'Listing Agent'];
 export function startConversationTo(deal) {
-  if (!deal || !isClient(deal.myRole)) return { mode: 'picker' };
+  if (!deal || !isClient(deal.myRole)) return { mode: 'picker', fileInbox: !!deal && AGENT_ROLES.includes(deal.myRole) && !deal.processorId };
   const name = String(deal.processorName || '').trim() || 'Processor';
-  if (!deal.processorId) return { mode: 'processor', missing: true, id: '', name };
-  return { mode: 'processor', missing: false, id: deal.processorId, name };
+  if (!deal.processorId) return { mode: 'processor', missing: true, fileInbox: true, id: '', name };
+  return { mode: 'processor', missing: false, fileInbox: false, id: deal.processorId, name };
 }
-
+// CLA staff (not a client or agent login) can open and answer a file inbox conversation without being listed on it.
+const isStaffUser = (u) => !!u && !u.accountRole && u.role !== 'Outside user';
 
 export async function render(ctx) {
   const { api, user, deal, refresh, params } = ctx; const notViewOnly = !viewOnly(user);
@@ -77,11 +81,12 @@ export async function render(ctx) {
       // MF-087: buyers and sellers have no picker; To is the file Processor, by name.
       const noLogin = (p) => !!noLoginContactId(p, parts);
       const canType = toField.mode === 'picker' && !!(runsOrders(user) || user.isAdmin);
-      const processorTo = toField.mode === 'processor' ? html`<div class="span2" data-conversation-to-processor><p><span class="muted">To</span> <strong data-to-processor-name>${toField.name}</strong> <span class="muted">(Processor)</span></p>${toField.missing ? html`<p class="notice warn" data-no-processor>This file has no Processor yet, so a conversation cannot be started.</p>` : ''}</div>` : '';
+      const processorTo = toField.mode === 'processor' ? html`<div class="span2" data-conversation-to-processor>${toField.fileInbox ? html`<p><span class="muted">To</span> <strong data-to-inbox>CLA Title</strong> <span class="muted">(file inbox)</span></p><p class="notice info" data-no-processor data-file-inbox-note>No Processor is assigned to this file yet. Your message goes to the CLA Title inbox for this file, and the Processor will see it as soon as one is assigned.</p>` : html`<p><span class="muted">To</span> <strong data-to-processor-name>${toField.name}</strong> <span class="muted">(Processor)</span></p>`}</div>` : '';
+      const inboxPick = toField.mode === 'picker' && toField.fileInbox ? html`<fieldset class="span2 checks" data-file-inbox-option><legend>CLA Title</legend><label><input type="checkbox" name="fileInbox" value="1"> CLA Title inbox for this file <span class="muted small">(no Processor is assigned yet; the Processor will see it once assigned)</span></label></fieldset>` : '';
       const picker = toField.mode === 'picker' ? html`<fieldset class="span2 checks"><legend>To</legend>${people.length ? people.map((p) => html`<label><input type="checkbox" name="to" value="${p.id}" ${noLogin(p) ? raw('disabled data-no-login') : ''}> ${p.firstName} ${p.lastName} <span class="muted">(${p.role})</span>${noLogin(p) ? html` <span class="muted small">No portal login yet. Use Share Files to invite them.</span>` : ''}</label>`) : html`<p class="muted">No one else on this file can be messaged yet.</p>`}</fieldset>` : '';
       const m = modal('Start a conversation', html`<form id="ntf" class="form-grid"><label class="span2">Subject<input name="subject" maxlength="150" required></label>
-        <p class="span2 muted small">${toField.mode === 'processor' ? 'This conversation is sent to the Processor on this file.' : (runsOrders(user) || user.isAdmin || user.role === 'Transaction Coordinator' || user.role === 'Sales Person' || user.role === 'Sales Team' ? 'A conversation can include CLA Title staff and one side of the order (buyer side or seller side), not both.' : 'You can message CLA Title staff and people on your own side of this order.')}</p>
-        ${processorTo}${picker}
+        <p class="span2 muted small">${toField.mode === 'processor' ? (toField.fileInbox ? 'This conversation is sent to the CLA Title inbox for this file.' : 'This conversation is sent to the Processor on this file.') : (runsOrders(user) || user.isAdmin || user.role === 'Transaction Coordinator' || user.role === 'Sales Person' || user.role === 'Sales Team' ? 'A conversation can include CLA Title staff and one side of the order (buyer side or seller side), not both.' : 'You can message CLA Title staff and people on your own side of this order.')}</p>
+        ${processorTo}${inboxPick}${picker}
         ${canType ? html`<fieldset class="span2" data-typed-recipient><legend>Or type a recipient</legend>
           <p class="muted small">Use this for someone who is not in the list. If they are not already on this file, choose buyer, seller, buyer's agent, or listing agent. The portal adds them to this file, emails an invite, and holds this message until they sign in.</p>
           <label>First name<input name="typedFirst" maxlength="80" autocomplete="off"></label>
@@ -90,13 +95,20 @@ export async function render(ctx) {
           <label class="span2">How they are on this file<select name="typedRole"><option value="">Only if they are not already on this file</option>${TYPED_ROLES.map(([id, label]) => html`<option value="${id}">${label}</option>`)}</select></label>
         </fieldset>` : ''}
         <label class="span2">Message<textarea name="body" rows="4" maxlength="4000" required></textarea></label>
-        <div class="span2"><button class="m-btn" type="submit" ${toField.missing ? raw('disabled') : ''}>Send</button> <button type="button" class="ghost" data-close>Cancel</button></div></form>`);
+        <div class="span2"><button class="m-btn" type="submit">Send</button> <button type="button" class="ghost" data-close>Cancel</button></div></form>`);
       $('#ntf', m).addEventListener('submit', guard(async (e) => { e.preventDefault(); const f = new FormData(e.target);
+        if (toField.mode === 'processor' && toField.fileInbox) {
+          const t = await api.createFileInboxThread(deal.id, { subject: f.get('subject'), body: f.get('body') }); closeModal(); toast('Message sent to the CLA Title inbox for this file'); ctx.go(`/deals/${deal.id}/inbox/${t.id}`); return;
+        }
         if (toField.mode === 'processor') {
-          if (toField.missing || !toField.id) throw new Error('This file has no Processor yet, so a conversation cannot be started.');
+          if (!toField.id) throw new Error('This file has no Processor yet. Please try again in a moment.');
           const t = await api.createThread(deal.id, { subject: f.get('subject'), participantIds: [toField.id], body: f.get('body') }); closeModal(); toast('Conversation started'); ctx.go(`/deals/${deal.id}/inbox/${t.id}`); return;
         }
         const checked = f.getAll('to').map((id) => String(id || '')).filter(Boolean);
+        if (toField.mode === 'picker' && toField.fileInbox && f.get('fileInbox')) {
+          if (checked.length) throw new Error('Pick the CLA Title inbox on its own, or uncheck it to message the people you ticked. They need separate conversations.');
+          const t = await api.createFileInboxThread(deal.id, { subject: f.get('subject'), body: f.get('body') }); closeModal(); toast('Message sent to the CLA Title inbox for this file'); ctx.go(`/deals/${deal.id}/inbox/${t.id}`); return;
+        }
         const typed = cleanTypedRecipient({ firstName: f.get('typedFirst'), lastName: f.get('typedLast'), email: f.get('typedEmail') });
         if (typed.error) throw new Error(typed.error);
         let inviteContactId = '';
@@ -129,7 +141,7 @@ export async function render(ctx) {
 }
 
 async function thread({ api, user, deal, refresh, params }) {
-  const t = await api.getThreadDetail(params.sub); await api.markThreadRead(t.id); const canPost = !viewOnly(user) && t.participantIds.includes(user.id);
+  const t = await api.getThreadDetail(params.sub); await api.markThreadRead(t.id); const canPost = !viewOnly(user) && (t.participantIds.includes(user.id) || (!!t.fileInbox && isStaffUser(user)));   // MF-111: CLA staff answer a file inbox conversation; the adapter adds them to it on the first reply
   const wire = t.messages.some((m) => (m.attachments || []).some((x) => x.wire));
   const msgs = t.messages.map((m) => html`<div class="bubble ${m.mine ? 'mine' : ''}" data-msg="${m.id}"><div class="who"><strong>${m.authorName}</strong> <span class="muted small">${fmtDateTime(m.createdAt)}</span></div><div class="text">${m.bodyHtml ? raw(sanitizeMessageHtml(m.bodyHtml)) : m.body}</div>${(m.attachments || []).length ? html`<ul class="plain" data-attachments>${m.attachments.map((x) => html`<li>\u{1F4CE} <a href="#" data-open="${x.id}" class="doc-link">${x.name}</a>${x.wire ? html` ${pill('wire instructions', 'warn')}` : ''}</li>`)}</ul>` : ''}</div>`);
   const body = html`<div class="box-title"><h2><span class="h-ico"></span>${t.subject}</h2><a class="ghost right" href="#/deals/${deal.id}/inbox">All conversations</a></div>

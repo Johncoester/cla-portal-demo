@@ -1,7 +1,12 @@
 /* mock adapter: messages (with notifications) and the activity log (with filters). User admin lives in mock-part-admin.js (Admin flag only). */
+import { withFileInbox } from './portal-threads.js?v=202612021650';
 export function messagesActivity(x) {
   const { load, save, nid, needUser, notViewOnly, dealOr404, onDeal, fileRole, dealsFor, log, nameOf, roleOf, threadVisible, unreadIn, participantsOf, notify, clone, now, fail, str, docVisible, taskVisible, localDayOf, C } = x;
-  const withPeople = (t) => ({ ...t, participants: t.participantIds.map((id) => ({ id, name: nameOf(id), role: x.fileRoleText(id, t.dealId), wireOk: x.wireAllowed(id, t.dealId) })) });
+  const withPeople = (t) => ({ ...t, participants: withFileInbox(t, t.participantIds.map((id) => ({ id, name: nameOf(id), role: x.fileRoleText(id, t.dealId), wireOk: x.wireAllowed(id, t.dealId) }))) });
+  // MF-111: CLA staff who can read a file inbox conversation join it when they reply (hosted: join_file_inbox_thread).
+  x.joinFileInbox = (u, t) => { if (t && t.fileInbox && x.isStaffView(u) && !t.participantIds.includes(u.id)) t.participantIds.push(u.id); };
+  // MF-111: a Processor who is assigned to the file joins its inbox conversations (hosted: trigger deals_file_inbox_processor).
+  x.joinProcessorToFileInbox = (dealId, profileId) => { if (!profileId) return; for (const t of load().threads) if (t.dealId === dealId && t.fileInbox && !t.participantIds.includes(profileId)) t.participantIds.push(profileId); };
   // WIRE INSTRUCTIONS (John, Nov 3): text that carries wire details never goes into a conversation that includes anyone who may not get them (an agent,
   // the seller side ...). Staff start a conversation with the buyer alone instead. Mirrored by the messages_wire_guard trigger (migration 29).
   x.wireTextGuard = (ids, dealId, text) => { if (!x.looksLikeWireDetails(text)) return; const no = [...new Set(ids)].filter((id) => !x.wireAllowed(id, dealId));
@@ -72,8 +77,21 @@ export function messagesActivity(x) {
       log(dealId, u.id, 'message.thread', 'thread', t.id, `Started conversation: ${t.subject}`);
       notify(t.participantIds, { kind: 'message', dealId, title: `New conversation from ${nameOf(u.id)}: ${t.subject}`, link: `#/deals/${dealId}/inbox/${t.id}` }, u.id); save(); return clone(t);
     },
+    // MF-111 (Matt, Dec 2): a buyer, seller or agent writes to the CLA Title inbox of a file that has no Processor yet.
+    // The conversation has only the sender on it; Processor, Preprocessor, Admin and Transaction Coordinator already read every conversation on a file.
+    async createFileInboxThread(dealId, { subject, body }) {
+      let u = needUser(); u = onDeal(u, dealId); notViewOnly(u); const d = load(); const deal = d.deals.find((z) => z.id === dealId) || fail('Order not found.');
+      if (x.isStaffView(u)) fail('CLA Title staff pick who to message from the To list.');
+      if (!x.fileRoles(u.id, dealId).some((r) => ['Client-Buyer', 'Client-Seller', 'Buyer Agent', 'Listing Agent'].includes(r))) fail('You are not on this order.');
+      if (deal.processorId) fail('This file now has a Processor. Close this window and start the conversation again.');
+      if (!str(body, 4000)) fail('Write a message first.');
+      const t = { id: nid('th'), dealId, subject: str(subject, 150) || 'New conversation', createdBy: u.id, createdAt: now(), participantIds: [u.id], fileInbox: true };
+      d.threads.push(t); d.messages.push({ id: nid('m'), threadId: t.id, authorId: u.id, body: str(body, 4000), createdAt: now() }); d.reads.push({ threadId: t.id, profileId: u.id, at: now() });
+      log(dealId, u.id, 'message.thread', 'thread', t.id, `Started conversation: ${t.subject}`); save(); return clone(t);
+    },
     async postMessage(threadId, body) {
       let u = needUser(); const d = load(); const t = d.threads.find((z) => z.id === threadId) || fail('Conversation not found.'); u = onDeal(u, t.dealId); notViewOnly(u);
+      if (threadVisible(u, t)) x.joinFileInbox(u, t);
       if (!threadVisible(u, t) || !t.participantIds.includes(u.id)) fail('You are not part of this conversation.');
       // Matches private.thread_postable: a sideless member of an existing thread can still reply.
       if (!x.isStaffView(u) && !t.staffCoordinated && x.personSide(u.id, t.dealId) != null && t.participantIds.some((pid) => pid !== u.id && !x.canMessage(u, pid, t.dealId))) fail('This conversation includes the other side of the order. Ask CLA Title to start a separate conversation for your side.');
