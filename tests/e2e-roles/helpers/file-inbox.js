@@ -125,8 +125,10 @@ export async function ensureInboxFile() {
   return { id: deal.id, fileNumber: deal.file_number };
 }
 
+// Signed in as the E2E Processor, the way the Processor list on the file changes it: the service-role key cannot run the order triggers.
 export async function setProcessor(dealId, profileId) {
-  await rest('PATCH', `deals?id=eq.${dealId}`, { processor_id: profileId || null });
+  const rows = await asProcessor(await processorSession(), 'PATCH', `deals?id=eq.${dealId}&select=id`, { processor_id: profileId || null });
+  if (rows.length !== 1) throw new Error('The Processor change did not reach the file.');
 }
 
 export async function fileProcessor(dealId) {
