@@ -6,7 +6,7 @@ import { assertUploadSize, mapUploadError } from './upload-limit.js?v=2026113129
 import { MAX_UPLOAD_BYTES } from './constants.js?v=202611302300';
 import { cleanDueRule } from './due-date.js?v=202611110300';
 import { uploadBytes } from './upload-bytes.js?v=202611141400';
-import { readThreadPeople, shapePortalThreads, withThreadPeople } from './portal-threads.js?v=202612021650';
+import { readThreadPeople, shapePortalThreads, withThreadPeople } from './portal-threads.js?v=202612021900';
 
 export const SAVED_UNCONFIRMED = 'This file was saved but the list could not be refreshed. It is already stored, so sending it again will not add a second copy.';
 
