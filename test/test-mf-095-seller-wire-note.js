@@ -63,7 +63,7 @@ await api.signInDev('u-seller');
 const sellerTasks = await api.listTasks(deal.id);
 const proceeds = await api.getTask(sellerTasks.find((t) => t.templateCode === 'seller_proceeds' && t.mine).id);
 const sellerHtml = toText(intakeFormHtml({ ...proceeds, canFill: true }, { page: true, state: 'MD' }));
-ok(proceeds.templateVersion === 4 && !sellerHtml.includes(NOTE), 'the seller form does not show the wire sentence');
+ok(proceeds.templateVersion === 5 && !sellerHtml.includes(NOTE), 'the seller form does not show the wire sentence');
 ok(sellerHtml.includes('SELLER OF RECORD') && sellerHtml.includes('I acknowledge and understand the above statement.'), 'the seller still sees the acknowledgment');
 const partial = await api.saveTaskForm(proceeds.id, { method: 'Check at settlement', settlement_ack: true, notes: 'Call me first' }, { complete: false });
 ok(partial.formData.notes === 'Call me first' && partial.status !== 'done', 'save progress keeps the notes and does not finish the task');

@@ -22,7 +22,7 @@ const keys = proceeds.fields.map((f) => f.k);
 ok(!keys.includes('proceeds_wire_note') && keys.includes('proceeds_statement') && keys.includes('proceeds_ack'), 'a new proceeds task has the statement and checkbox, and not the $5,000 wire note (MF-095)');
 ok(keys.indexOf('proceeds_ack') > keys.indexOf('method') && keys[keys.length - 1] === 'notes', 'they sit after the payout questions, before notes');
 ok(proceeds.fields.find((f) => f.k === 'proceeds_ack').req === true, 'the checkbox is required');
-ok(proceeds.templateVersion === 4, 'a new proceeds task is seller_proceeds v4');
+ok(proceeds.templateVersion === 5, 'a new proceeds task is seller_proceeds v5');
 const kept = TEMPLATE_DEFS.filter((t) => t.code === 'seller_proceeds' && t.version < 4 && (t.fields || []).some((f) => f.k === 'proceeds_wire_note' && f.text === PROCEEDS_WIRE_NOTE)).map((t) => t.version);
 ok(kept.join(',') === '2,3' && /\$5,000\.00 or more/.test(PROCEEDS_WIRE_NOTE), 'seller_proceeds v2 and v3 still carry the $5,000 wire note');
 ok(!personal.fields.some((f) => f.k === 'proceeds_ack' || f.k === 'proceeds_statement'), 'Personal information no longer has it');

@@ -103,7 +103,7 @@ ok(sellerOpen.fields.some((f) => f.k === 'forwarding_address') && !sellerOpen.fi
 
 const sp = sellerTasks.find((t) => t.templateCode === 'seller_proceeds' && t.assignedRole === 'Client-Seller');
 const spOpen = await api.getTask(sp.id);
-ok(spOpen.templateVersion === 4, 'a new Seller Proceeds task is v4 (MF-095 removes the wire sentence from the current form)');
+ok(spOpen.templateVersion === 5, 'a new Seller Proceeds task is v5 (MF-092 bank address, stacked after MF-095)');
 const spHtml = toText(intakeFormHtml({ ...spOpen, fields: spOpen.fields }, { page: true }));
 ok(spHtml.includes('Proceeds Instructions: Overnight Check or Wire?') && spHtml.includes('SELLER OF RECORD') && spHtml.includes('Entity/Trust'), 'the proceeds form shows the new instructions and acknowledgment');
 ok(spHtml.includes('Check at settlement') && spHtml.includes('Wire transfer'), 'the existing proceeds options are still offered');
