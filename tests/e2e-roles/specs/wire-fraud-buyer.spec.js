@@ -131,8 +131,11 @@ test('E2E Buyer: on a computer the DO / NEVER DO THIS table is two columns; at 3
     expect(n.y, `row ${r + 1}: NEVER DO THIS sits under DO`).toBeGreaterThan(d.y + d.height - 2);
     expect(d.x + d.width, `row ${r + 1} fits the 390px screen`).toBeLessThanOrEqual(391);
     expect(n.x + n.width, `row ${r + 1} fits the 390px screen`).toBeLessThanOrEqual(391);
-    await expect(cell(r, 0)).toContainText('DO');
-    await expect(cell(r, 1)).toContainText('NEVER DO THIS');
+    // When stacked, each cell is labelled by a heading drawn from its data-label.
+    await expect(cell(r, 0)).toHaveAttribute('data-label', /^DO\b/);
+    await expect(cell(r, 1)).toHaveAttribute('data-label', /NEVER DO THIS/);
+    expect(await cell(r, 0).evaluate((el) => getComputedStyle(el, '::before').content), `row ${r + 1}: DO label shown`).toContain('DO');
+    expect(await cell(r, 1).evaluate((el) => getComputedStyle(el, '::before').content), `row ${r + 1}: NEVER DO THIS label shown`).toContain('NEVER DO THIS');
   }
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow, 'no sideways scrolling at 390px').toBeLessThanOrEqual(1);
