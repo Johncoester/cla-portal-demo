@@ -4230,6 +4230,35 @@ Rollback: `supabase/rollbacks/20261131420000_mf079_email_message_reads.sql`.
 - v6–v8 are left historically correct. The change is a new version, not a rewrite of `SHARED_WITH_SELLER`.
 - The standalone seller Forwarding address task is not changed by MF-074. MF-096 later adds an optional notes box on that task only.
 
+## Additional instructions on Confirm HOA Information (MF-097)
+
+**How it should work.** On the seller task Confirm HOA Information, there is an optional box labeled "Additional instructions or notes". The seller can leave it blank. Saving and opening the task again keeps what they typed. Forwarding address stays version 2 from MF-096 and does not get this HOA field.
+
+**Status: Building.** Tracker row MF-097 (Requests row 530). Matt Landsberg, Portal Feedback Dec 1 2026, 11:26 AM ET (Gmail 1a2326dd12b46efb), Seller User item 6. Confirmed Dec 1 2026, 3:16 PM ET (Gmail 1a23340d083262bb). Database file `supabase/migrations/20261201210000_mf097_hoa_notes.sql`, not applied on TEST. Apply it after MF-096. Not Live until this is merged, that file is applied, and Matt checks it on TEST. This database file needs a rule 27 review before merge.
+
+**What's built**
+
+- hoa_info v3 is v2 plus one optional textarea, "Additional instructions or notes".
+- New seller copies, and untouched to-do copies with no answers, use v3.
+- A copy that already has saved answers stays on its version and keeps those answers.
+- A failed save (for example a bad management email) does not wipe the notes or the other answers.
+
+**What's still missing**
+
+- Rule 27 review, then merge and apply the database file on TEST.
+- Not checked on TEST yet. Do not mark Live before that.
+
+**Links**
+
+- Spec: [docs/specs/mf-097-hoa-notes.md](docs/specs/mf-097-hoa-notes.md)
+
+**Decisions**
+
+- Only untouched to-do copies with no answers move to v3. That is the same rule as the other task-template versions.
+- Ticking "No HOA or condo association" hides this box with the other HOA questions, the same way Notes hides on Home warranty.
+- Forwarding address stays version 2 from MF-096. This change does not edit that version. MF-042 is related and is not a duplicate.
+- Apply this database file after MF-096 and MF-092. The stamp is 20261201210000, which is after MF-096 (20261201130000) and MF-092 (20261201193000). Seller proceeds stays version 5. Forwarding address stays version 2.
+
 ## Require ID front and back (MF-070)
 
 Matt Landsberg, Portal Feedback Nov 25 2026. Tracker item MF-070.

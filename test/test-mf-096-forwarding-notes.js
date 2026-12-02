@@ -18,7 +18,7 @@ ok(v2.fields.length === v1.fields.length + 1 && notes.k === 'notes' && notes.lab
 ok(v2.fields.slice(0, -1).every((f, i) => f.label === v1.fields[i].label && f.k === v1.fields[i].k), 'the address questions keep their labels');
 ok(!fieldsForRole(v2.fields, 'Client-Buyer').some((f) => f.k === 'notes') || v2.roles.includes('Client-Seller'), 'the task is still assigned to the seller');
 const hoa = TEMPLATE_DEFS.filter((t) => t.code === 'hoa_info');
-ok(hoa.length && hoa.every((t) => !(t.fields || []).some((f) => f.label === FORWARDING_NOTES_LABEL)), 'Confirm HOA does not get this question');
+ok(hoa.length && hoa.every((t) => !(t.fields || []).some((f) => f.k === 'notes')) && hoa.filter((t) => t.version < 3).every((t) => !(t.fields || []).some((f) => f.label === FORWARDING_NOTES_LABEL)), 'the Forwarding address notes question is not added to Confirm HOA');
 
 const sellerFields = fieldsForRole(v2.fields, 'Client-Seller');
 const html = text(intakeFormHtml({ id: 't-fwd', status: 'todo', canFill: true, templateCode: 'forwarding_address', templateVersion: 2, assignedRole: 'Client-Seller', fields: sellerFields, formData: {} }, { page: true }));
@@ -87,7 +87,7 @@ const asProc = await api.getTask(sellerFwd.id);
 ok(asProc.fields.some((f) => f.k === 'notes') && asProc.formData.street === '9 Next Street', 'a processor can still open the seller task');
 const sellerHoa = (await api.listTasks(deal.id)).find((t) => t.templateCode === 'hoa_info' && t.assignedRole === 'Client-Seller');
 const hoaOpen = await api.getTask(sellerHoa.id);
-ok(!hoaOpen.fields.some((f) => f.label === FORWARDING_NOTES_LABEL), 'the seller Confirm HOA task does not show this notes box');
+ok(hoaOpen.templateVersion === 3 && hoaOpen.fields.some((f) => f.k === 'hoa_notes') && !hoaOpen.fields.some((f) => f.k === 'notes'), 'Confirm HOA keeps its own notes question and does not show the Forwarding address notes box');
 
 console.log(fail ? fail + ' failed' : 'mf-096 forwarding notes passed');
 if (fail) process.exit(1);
