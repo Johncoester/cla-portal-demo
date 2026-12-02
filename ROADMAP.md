@@ -17,7 +17,7 @@ This file lists the portal's major features: how each one should work, how far a
 
 **How it should work.** A CRM deal shows the order's state, lender, loan officer, the buyer's agent's transaction coordinator, the listing agent's transaction coordinator, and CLA's processor. The same six are columns on Deals. They start hidden, like County. Search, sort, and deal filters can use them. The agent transaction coordinators are not CLA's transaction coordinator on the file.
 
-**Status: In progress.** Janine Santos, Nov 27 2026 (Gmail 1a21e44825d25e5b) and Dec 1 2026 (Gmail 1a2338e0c896d16d). Not Live. The database file is not applied on TEST. Pull request: this change.
+**Status: In progress.** Janine Santos, Nov 27 2026 (Gmail 1a21e44825d25e5b) and Dec 1 2026 (Gmail 1a2338e0c896d16d). Not Live. The database file is not applied on TEST. Pull request: [PR 498](https://github.com/Johncoester/cla-portal-demo/pull/498).
 
 **What's built**
 
