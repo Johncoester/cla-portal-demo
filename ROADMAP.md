@@ -4467,6 +4467,32 @@ Matt Landsberg, Portal Feedback Nov 25 2026. Tracker item MF-068.
 - Francis, Nov 27 2026 11:40 AM ET: fix capitals and periods on the agreement acknowledgement popups.
 - Version is left at 1 so a person who already acknowledged does not have to do it again.
 
+## Buyer wire-fraud acknowledgment wording (FF-037 / FF-057)
+
+**How it should work.** A buyer's To-do list opens the Wire Fraud Prevention Buyer Acknowledgment with Francis's own wording: a warning callout, Our Security Policy, a DO / NEVER DO THIS table, four numbered steps for different wire instructions, and five acknowledgement bullets. The existing checkbox and Acknowledge button still record the acknowledgement. Sellers, agents and staff keep the existing Wire Fraud Warning until Francis sends their wording.
+
+**Status: In progress.** Tracker row 543. Francis Santos, Dec 2 2026 12:47 PM ET (Gmail 1a237ded3261c780, thread 1a23289008af43d7). No database file. TEST only. Not Live until this is merged, the deploy is checked, and a signed-in buyer check passes.
+
+**What's built**
+
+- Buyer and co-buyer see the new title and wording on the agreement page and on the To-do row. The DO / NEVER DO THIS table stacks on a phone.
+- The Acknowledge button is the signature; the Word merge field is not shown. Same agreement code and version 1, so earlier acknowledgements still count.
+- Spec: [docs/specs/ff-037-buyer-wire-fraud-acknowledgment.md](docs/specs/ff-037-buyer-wire-fraud-acknowledgment.md).
+
+**What's still missing**
+
+- The seller wire-fraud wording, and the buyer and seller wording for Consent to Electronic Records and Signatures and the Privacy Notice, are still waiting on Francis.
+- Not checked on TEST as a signed-in buyer yet.
+
+**Links**
+
+- Spec: [docs/specs/ff-037-buyer-wire-fraud-acknowledgment.md](docs/specs/ff-037-buyer-wire-fraud-acknowledgment.md)
+
+**Decisions**
+
+- Buyer only. Real estate agents never get this popup.
+- Version stays 1 so a buyer who already acknowledged does not have to do it again.
+
 ## Start a conversation defaults To the Processor (MF-087)
 
 **How it should work.** When a buyer or seller clicks Start a conversation, To is the file's Processor by name. There is no recipient picker. Agents and CLA staff still pick recipients as they do today.
