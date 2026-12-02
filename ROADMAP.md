@@ -4751,7 +4751,7 @@ Matt Landsberg, Portal Feedback Nov 25 2026. Tracker item MF-068.
 
 **How it should work.** On Personal information (seller and buyer), clicking "Save Social Security number" saves the number and every answer typed on the form, together, the same as "Save progress". Nothing on the screen is erased, and the answers are still there when the task is reopened. A finished task stays finished.
 
-**Status: Building.** Tracker row MF-110 (Requests row 541). Matt Landsberg, confirmed Dec 2 2026, 11:20 AM ET (Gmail 1a2378f2929feda0), file FL-26-97545. TEST only. No database file. Not Live until John checks it signed in on TEST.
+**Status: Merged, browser check pending.** PR 503, squash-merged Dec 2 2026, 1:44 PM ET (main 4dc4b056). Tracker row MF-110 (Requests row 541). Matt Landsberg, confirmed Dec 2 2026, 11:20 AM ET (Gmail 1a2378f2929feda0), file FL-26-97545. TEST only. No database file. Not Live until John checks it signed in on TEST.
 
 **Cause.** The "Save Social Security number" button saved the number alone and then reloaded the form from the server. Answers typed since the last save had never been sent, so the reload showed them empty. The activity log on FL-26-97545 shows the same pattern (Social Security number saved at 9:07 AM ET with no progress save before it). The number's database function does not touch the answers.
 
@@ -4791,6 +4791,27 @@ Matt Landsberg, Portal Feedback Nov 25 2026. Tracker item MF-068.
 
 - Matt, Dec 2 2026: “yes” to an “Unread” tag on each unread email and an Unread filter next to Sent / Received.
 - The Unread choice is a fourth radio button in the same group, so only one of All / Unread / Received / Sent applies at a time.
+
+## Seller Personal information: no forwarding address question (MF-108)
+
+**How it should work.** The seller's Personal information task no longer asks for a forwarding address. The seller still gives it in the separate Forwarding address task. Buyers are unchanged: they stopped seeing the question in MF-074.
+
+**Status: Building.** Tracker row MF-108 (Requests row 544). Matt Landsberg, confirmed Dec 2 2026, 11:20 AM ET (Gmail 1a2378f2929feda0; ticket from Matts Feed Back). TEST only. Database file `supabase/migrations/20261202185000_mf108_seller_personal_no_forwarding.sql` (rollback in `supabase/rollbacks/`), not applied until the CRM Bot review (rule 27) and the merge. Not Live until it is applied on TEST and John checks it signed in.
+
+**What's built**
+
+- personal_info v11 is v10 without the forwarding_address question (50 questions). Nothing else on the form changes.
+- Same publish rule as MF-074: only untouched to-do copies with no answers move to v11. A copy with saved answers keeps its version and its saved forwarding address.
+- The seller Forwarding address task, the seller "In-state resident?" question (MF-042) and the "Leaving town before closing?" question (MF-109) are not touched.
+
+**What's still missing**
+
+- Not applied on TEST yet. Not checked signed in yet.
+- Seller copies that already have answers still show the question until they are opened on a new copy. Nothing is deleted.
+
+**Decisions**
+
+- Matt, Dec 2 2026, 11:20 AM ET: "yes" (seller side only; the buyer one was already done).
 
 ## Seller: Agreements first, under one link (MF-102)
 

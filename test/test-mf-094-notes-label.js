@@ -94,7 +94,7 @@ function doesNotSeeQuestion(view) {
 const buyerView = await opened('u-buyer', buyerPi.id);
 const buyerSeller = await opened('u-buyer', sellerPi.id);
 const buyerProceeds = await opened('u-buyer', proceeds.id);
-ok(seesQuestion(buyerView) && buyerView.version === 10, 'a buyer sees the new question on Personal information v10');
+ok(seesQuestion(buyerView) && buyerView.version === 11, 'a buyer sees the new question on Personal information v11 (the current version after MF-108)');
 ok(doesNotSeeQuestion(buyerSeller) && doesNotSeeQuestion(buyerProceeds), 'a buyer does not see the seller forms');
 
 const sellerPiView = await opened('u-seller', sellerPi.id);
