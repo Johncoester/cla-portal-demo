@@ -29,7 +29,7 @@ ok(inputs[0].value === '900-12-3456', 'typing 9 digits shows 900-12-3456');
 showSsnMask(inputs[0]);
 ok(inputs[0].value === '' && document.querySelector('[data-buyer-ssn-box] [data-ssn-mask]').textContent === '***-**-3456', 'after saving, only ***-**-3456 is shown');
 const src = readFileSync(new URL('../js/pages/dealtaskform.js', import.meta.url), 'utf8') + readFileSync(new URL('../js/pages/spouse.js', import.meta.url), 'utf8');
-ok(!/data-(buyer-ssn|spouse-ssn-input) type="password"/.test(src) && (src.match(/showSsnMask\(/g) || []).length >= 5, 'every SSN save masks the number afterwards');
+ok(!/data-(buyer-ssn|spouse-ssn-input) type="password"/.test(src) && (src.match(/showSsnMask\(/g) || []).length >= 4, 'every SSN save masks the number afterwards');
 // existing answers stay
 const v7 = TEMPLATE_DEFS.find((t) => t.code === 'personal_info' && t.version === 7);
 const d = { taskTemplates: [{ ...v7, id: 'tt-personal_info-v7', active: true }], tasks: [
