@@ -4794,7 +4794,7 @@ Matt Landsberg, Portal Feedback Nov 25 2026. Tracker item MF-068.
 
 **How it should work.** The seller's Personal information task no longer asks for a forwarding address. The seller still gives it in the separate Forwarding address task. Buyers are unchanged: they stopped seeing the question in MF-074.
 
-**Status: Building.** Tracker row MF-108 (Requests row pending). Matt Landsberg, confirmed Dec 2 2026, 11:20 AM ET (Gmail 1a2378f2929feda0; ticket from Matts Feed Back). TEST only. Database file `supabase/migrations/20261202143000_mf108_seller_personal_no_forwarding.sql` (rollback in `supabase/rollbacks/`), not applied until the CRM Bot review (rule 27) and the merge. Not Live until it is applied on TEST and John checks it signed in.
+**Status: Building.** Tracker row MF-108 (Requests row 544). Matt Landsberg, confirmed Dec 2 2026, 11:20 AM ET (Gmail 1a2378f2929feda0; ticket from Matts Feed Back). TEST only. Database file `supabase/migrations/20261202143000_mf108_seller_personal_no_forwarding.sql` (rollback in `supabase/rollbacks/`), not applied until the CRM Bot review (rule 27) and the merge. Not Live until it is applied on TEST and John checks it signed in.
 
 **What's built**
 
