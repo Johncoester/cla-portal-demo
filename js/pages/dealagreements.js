@@ -1,11 +1,25 @@
 // Agreements tab (Matt, Oct 31): agents and clients acknowledge the Wire Fraud Warning, privacy notice and e-consent, each for themselves.
 // CLA staff see who acknowledged what, and when. The wording is SAMPLE text until CLA supplies the final versions.
 import { html, $$, guard, fmtDateTime, pill, toast } from '../ui.js?v=202611161500';
+import { BUYER_WIRE_FRAUD as W, agreementsForViewer } from '../data/wire-fraud-buyer.js?v=202612022300';
+
+// FF-037 / FF-057: Francis's buyer wording for the Wire Fraud Prevention Buyer Acknowledgment, laid out in the portal's look.
+const buyerWireFraud = () => html`<div class="wf-buyer" data-wire-fraud-buyer>
+  <div class="notice warn wf-warning" data-wf-warning role="note"><p><span aria-hidden="true">&#9888;</span> <strong>${W.warning.lead}</strong> ${W.warning.text}</p><p>${W.warning.closing}</p></div>
+  <h4 class="wf-h"><span aria-hidden="true">&#128274;</span> ${W.policyTitle}</h4>
+  <p data-wf-policy><strong>${W.policy}</strong></p>
+  <table class="tbl wf-table" data-wf-table><thead><tr><th scope="col"><span aria-hidden="true">&#9989;</span> ${W.doHeading}</th><th scope="col"><span aria-hidden="true">&#10060;</span> ${W.neverHeading}</th></tr></thead>
+    <tbody>${W.rows.map(([d, n]) => html`<tr><td data-label="${W.doHeading}">${d}</td><td data-label="${W.neverHeading}">${n}</td></tr>`)}</tbody></table>
+  <h4 class="wf-h"><span aria-hidden="true">&#128222;</span> ${W.stopTitle}</h4>
+  <ol class="wf-steps" data-wf-steps>${W.stopSteps.map((t) => html`<li>${t}</li>`)}</ol>
+  <h4 class="wf-h">${W.ackTitle}</h4>
+  <ul class="wf-ack" data-wf-ack>${W.ackBullets.map((t) => html`<li>${t}</li>`)}</ul></div>`;
+
 
 export async function render({ api, deal, refresh, go, user }) {
-  const r = await api.listAgreements(deal.id);
+  const r = agreementsForViewer(user, await api.listAgreements(deal.id));
   const card = (a) => html`<div class="card" data-agreement="${a.code}"><div class="deal-card-head"><h3>${a.title}</h3>${a.myAck ? pill('Acknowledged.', 'ok') : r.needed ? pill('Please read and acknowledge.', 'warn') : ''}</div>
-    <p>${a.body}</p>
+    ${a.buyerWording ? buyerWireFraud() : html`<p>${a.body}</p>`}
     ${a.myAck ? html`<p class="muted small done-by">You acknowledged this on ${fmtDateTime(a.myAck.at)} (as ${a.myAck.roleLabel}).</p>`
       : r.needed ? html`<form class="ackf" data-code="${a.code}"><label class="check"><input type="checkbox" name="read" required> I have read and understand the ${a.title}.</label>
         <button class="m-btn" type="submit">Acknowledge</button></form>` : ''}</div>`;
@@ -20,7 +34,7 @@ export async function render({ api, deal, refresh, go, user }) {
     // MF-103 (Matt, Dec 2): the SELLER who just acknowledged the last agreement goes straight to My Tasks (no button). Buyers, agents and staff stay here as before.
     $$('form.ackf', root).forEach((f) => f.addEventListener('submit', guard(async (e) => { e.preventDefault(); const lastOne = $$('form.ackf', root).length === 1;
       await api.acknowledgeAgreement(deal.id, f.dataset.code);
-      if (lastOne && user && typeof go === 'function' && (await import('./client-overview.js?v=202612021630')).isPureSeller(user)) { toast('Thank you. Your agreements are done. Here are your tasks.'); go(`/deals/${deal.id}/tasks?mine=1`); return; }
+      if (lastOne && user && typeof go === 'function' && (await import('./client-overview.js?v=202612022300')).isPureSeller(user)) { toast('Thank you. Your agreements are done. Here are your tasks.'); go(`/deals/${deal.id}/tasks?mine=1`); return; }
       toast('Thank you. Your acknowledgement is recorded.'); refresh(); })));
   } };
 }
