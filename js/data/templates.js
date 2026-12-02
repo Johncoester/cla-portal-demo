@@ -128,6 +128,11 @@ export const CONNECT5_PI_LABELS = {
   tenants_after: 'Property has tenants at/after closing?',
 };
 const PERSONAL_V10 = PERSONAL_V9.map((f) => (CONNECT5_PI_LABELS[f.k] ? { ...f, label: CONNECT5_PI_LABELS[f.k] } : f));
+/* MF-108 (Matt, Dec 2 2026, Gmail 1a2378f2929feda0): the seller no longer sees "Forwarding address" on Personal information.
+ * The seller Forwarding address task collects it. personal_info v11 is v10 without that question. The buyer never had it (MF-074).
+ * Older versions keep the question, because a saved copy reads its labels from the version it points at. */
+const PERSONAL_V11 = PERSONAL_V10.filter((f) => f.k !== 'forwarding_address');
+export const PERSONAL_V11_DESCRIPTION = 'Buyer and seller personal details. Sellers also answer property and utility questions. Spouse information is a section on this form.';
 export const PROCEEDS_METHOD_V3 = 'Proceeds Instructions: Overnight Check or Wire?';
 export const PROCEEDS_STATEMENT_V3 = 'Any seller proceeds are required to be disbursed to the SELLER OF RECORD. If the seller is an Entity/Trust, the proceeds will be disbursed to the Entity/Trust only.';
 export const PROCEEDS_WIRE_NOTE = 'Proceeds of $5,000.00 or more must be sent by wire transfer.';
@@ -362,6 +367,10 @@ export const TEMPLATE_DEFS = [
   { code: 'personal_info', version: 10, title: 'Personal information', roles: ['Client-Buyer', 'Client-Seller'], dueDays: 7, clientOnly: true, agentRoles: [], migration: 128,
     description: 'Buyer and seller personal details. Sellers also answer property and utility questions, including a forwarding address. Spouse information is a section on this form.',
     fields: PERSONAL_V10 },
+  // ---- MF-108 (migration 132 = SQL 20261202185000): seller Personal information no longer asks for a forwarding address (the Forwarding address task still does).
+  { code: 'personal_info', version: 11, title: 'Personal information', roles: ['Client-Buyer', 'Client-Seller'], dueDays: 7, clientOnly: true, agentRoles: [], migration: 132,
+    description: PERSONAL_V11_DESCRIPTION,
+    fields: PERSONAL_V11 },
 ];
 
 // Personal items stay client-only whatever the setting says: ID / identity, signatures, banking / wire / payment-account details, SSN.
@@ -680,6 +689,29 @@ export function applyForwardingNotes(d, { at = new Date().toISOString(), by = nu
     const version = top ? Math.max(top.version + 1, def.version) : def.version;
     nt = { ...JSON.parse(JSON.stringify(def)), id: `tt-${def.code}-v${version}`, version, agentRoles: top ? [...(top.agentRoles || [])] : [...def.agentRoles], active: true, publishedBy: by, publishedAt: at };
     if (d.taskTemplates.some((t) => t.id === nt.id)) nt.id = `tt-${def.code}-v${version}-mf096`;
+    vs.forEach((t) => { t.active = false; }); d.taskTemplates.push(nt); added.push(nt.id);
+  }
+  if (nt.active) d.tasks.filter((t) => t.templateCode === def.code && t.templateId !== nt.id && t.kind === 'form' && t.status === 'todo' && !t.savedAt && !Object.keys(t.formData || {}).length
+      && (d.taskTemplates.find((z) => z.id === t.templateId) || { version: 0 }).version < nt.version)
+    .forEach((t) => { t.templateId = nt.id; t.templateVersion = nt.version; t.title = nt.title; t.description = nt.description; moved++; });
+  return { added, moved };
+}
+/* MF-108 (migration 132, mirrored in SQL 20261202185000): personal_info v11 drops the forwarding address question.
+ * Same move rule as v9: only untouched to-do copies with no answers move. A copy with saved answers keeps its version and answers.
+ * Idempotent. Recognised by a form that has no forwarding_address but still has the Leaving town question
+ * (a later version that also drops Leaving town is not this one). The seller Forwarding address task is a different task. */
+const hasKey = (t, k) => (t.fields || []).some((f) => f.k === k);
+const isPersonalV11 = (t) => t.code === 'personal_info' && hasKey(t, 'entity_tax_id') && !hasKey(t, 'forwarding_address') && hasKey(t, 'leaving_town');
+export function applyPersonalNoForwarding(d, { at = new Date().toISOString(), by = null } = {}) {
+  const def = TEMPLATE_DEFS.find((t) => t.code === 'personal_info' && t.version === 11); const added = []; let moved = 0;
+  if (!def || !d || !Array.isArray(d.taskTemplates) || !Array.isArray(d.tasks)) return { added, moved };
+  const vs = d.taskTemplates.filter((t) => t.code === def.code); let nt = vs.find(isPersonalV11);
+  if (!nt) {
+    const top = vs.slice().sort((a, b) => b.version - a.version)[0];
+    if (!top && !vs.length) return { added, moved };
+    const version = top ? Math.max(top.version + 1, def.version) : def.version;
+    nt = { ...JSON.parse(JSON.stringify(def)), id: `tt-${def.code}-v${version}`, version, agentRoles: top ? [...(top.agentRoles || [])] : [...def.agentRoles], active: true, publishedBy: by, publishedAt: at };
+    if (d.taskTemplates.some((t) => t.id === nt.id)) nt.id = `tt-${def.code}-v${version}-mf108`;
     vs.forEach((t) => { t.active = false; }); d.taskTemplates.push(nt); added.push(nt.id);
   }
   if (nt.active) d.tasks.filter((t) => t.templateCode === def.code && t.templateId !== nt.id && t.kind === 'form' && t.status === 'todo' && !t.savedAt && !Object.keys(t.formData || {}).length

@@ -77,7 +77,7 @@ ok(!buyerTasks.some((t) => t.assignedRole === 'Client-Seller' || (t.templateCode
 
 const buyerPi = buyerTasks.find((t) => t.templateCode === 'personal_info' && t.mine);
 const buyerOpen = await api.getTask(buyerPi.id);
-ok(buyerOpen.templateVersion === 10 && !buyerOpen.fields.some((f) => f.k === 'forwarding_address'), 'a new buyer Personal information task is v10 and has no forwarding address');
+ok(buyerOpen.templateVersion === 11 && !buyerOpen.fields.some((f) => f.k === 'forwarding_address'), 'a new buyer Personal information task is the current version (v11, after MF-108) and has no forwarding address');
 const html = toText(intakeFormHtml({ ...buyerOpen, fields: buyerOpen.fields }, { page: true, state: 'MD' }));
 ok(html.includes('Attending the closing?') && html.includes('Leaving town before closing?') && html.includes('Currently getting divorced?') && html.includes('Property will be primary residence?') && html.includes('Wants survey?') && html.includes('First-time home buyer in MD?'), 'the buyer form shows the new Yes/No wording, including the Maryland question');
 
@@ -94,12 +94,12 @@ await api.signInDev('u-seller');
 const sellerTasks = await api.listTasks(deal.id);
 const sellerPi = sellerTasks.find((t) => t.templateCode === 'personal_info' && t.assignedRole === 'Client-Seller');
 const sellerOpen = await api.getTask(sellerPi.id);
-ok(sellerOpen.templateVersion === 10, 'a new seller Personal information task is v10');
+ok(sellerOpen.templateVersion === 11, 'a new seller Personal information task is the current version (v11, after MF-108)');
 ok(sellerOpen.fields.some((f) => f.k === 'ground_rent' && f.label === 'Subject to ground rent?')
   && sellerOpen.fields.some((f) => f.k === 'front_foot' && f.label === 'Subject to front foot benefit?')
   && sellerOpen.fields.some((f) => f.k === 'homestead' && f.label === 'Property is homestead?')
   && sellerOpen.fields.some((f) => f.k === 'tenants_after' && f.label === 'Property has tenants at/after closing?'), 'the seller form uses the new Yes/No wording');
-ok(sellerOpen.fields.some((f) => f.k === 'forwarding_address') && !sellerOpen.fields.some((f) => f.k === 'survey' || f.k === 'md_first_time'), 'the seller copy still has forwarding address and not the buyer-only questions');
+ok(!sellerOpen.fields.some((f) => f.k === 'forwarding_address') && !sellerOpen.fields.some((f) => f.k === 'survey' || f.k === 'md_first_time'), 'the seller copy has no forwarding address (MF-108) and not the buyer-only questions');
 
 const sp = sellerTasks.find((t) => t.templateCode === 'seller_proceeds' && t.assignedRole === 'Client-Seller');
 const spOpen = await api.getTask(sp.id);
