@@ -195,6 +195,11 @@ const PROCEEDS_V3 = PROCEEDS_V2.map((f) => {
   if (f.k === 'proceeds_statement') return { ...f, text: PROCEEDS_STATEMENT_V3 };
   return f;
 });
+/* MF-095 (Matt Landsberg, Portal Feedback Dec 1 2026, Gmail 1a2326dd12b46efb, confirmed Dec 1 3:16 PM ET,
+ * Gmail 1a23340d083262bb): seller_proceeds v4 is v3 without the $5,000 wire note. That sentence is not
+ * CLA's policy for seller proceeds. v2 and v3 keep it so a copy that already has answers still shows
+ * the words that seller saw. Buyer cash-to-close is not part of this form. */
+const PROCEEDS_V4 = PROCEEDS_V3.filter((f) => f.k !== 'proceeds_wire_note').map((f) => ({ ...f }));
 export const AGENT_FEES_NOTE = 'Your commission, admin fee and any other fees are entered in the Agent fees box under your agent task section on Tasks. That is the one place CLA Title keeps them, so they match Accounting, the Closing Disclosure and the ALTA statement.';
 /* FF-101b (Francis Nov 18 11 AM notes; John confirmed 2:13 PM ET): broker fee + total on Commission information, and how the commission is paid.
  * Commission $ still comes from Agent fees (amount already includes any additional amount on that side). Total = that commission + broker fee.
@@ -267,8 +272,9 @@ export const TEMPLATE_DEFS = [
   { code: 'hoa_info', version: 2, title: 'Confirm HOA Information', roles: ['Client-Seller'], dueDays: 7, agentRoles: ['Listing Agent'], migration: 121,
     description: 'Review the HOA or condo details and confirm they are right.',
     fields: HOA_V2 },
-  // MF-097 (migration 129 = SQL 20261201210000): optional Additional instructions or notes. v2 questions stay.
-  { code: 'hoa_info', version: 3, title: 'Confirm HOA Information', roles: ['Client-Seller'], dueDays: 7, agentRoles: ['Listing Agent'], migration: 129,
+  // MF-097 (mock marker 130, SQL 20261201210000): optional Additional instructions or notes. v2 questions stay.
+  // Marker 130, not 129: 129 is seller_proceeds v4 (MF-095). This does not change that version.
+  { code: 'hoa_info', version: 3, title: 'Confirm HOA Information', roles: ['Client-Seller'], dueDays: 7, agentRoles: ['Listing Agent'], migration: 130,
     description: 'Review the HOA or condo details and confirm they are right. Add any extra instructions if you have them.',
     fields: HOA_V3 },
   { code: 'mortgage_info', version: 1, title: 'Outstanding mortgage', roles: ['Client-Seller'], dueDays: 7, agentRoles: ['Listing Agent'], description: 'Loans to be paid off at closing.',
@@ -313,6 +319,9 @@ export const TEMPLATE_DEFS = [
   { code: 'seller_proceeds', version: 3, title: 'How you want your proceeds', roles: ['Client-Seller'], dueDays: 10, clientOnly: true, agentRoles: [], migration: 128,
     description: 'How you want to receive the money from your sale, and the seller proceeds acknowledgment. Bank details are seen only by you and the CLA processor (others see the last 4 digits).',
     fields: PROCEEDS_V3 },
+  { code: 'seller_proceeds', version: 4, title: 'How you want your proceeds', roles: ['Client-Seller'], dueDays: 10, clientOnly: true, agentRoles: [], migration: 129,
+    description: 'How you want to receive the money from your sale, and the seller proceeds acknowledgment. Bank details are seen only by you and the CLA processor (others see the last 4 digits).',
+    fields: PROCEEDS_V4 },
   { code: 'personal_info', version: 7, title: 'Personal information', roles: ['Client-Buyer', 'Client-Seller'], dueDays: 7, clientOnly: true, agentRoles: [], migration: 122,
     description: 'Buyer and seller personal details. Sellers also answer property and utility questions. Spouse information is a section on this form.',
     fields: PERSONAL_V7 },
@@ -576,7 +585,8 @@ export function applyIdUploadV3(d, { at = new Date().toISOString(), by = null } 
 const isPersonalV10 = (t) => t.code === 'personal_info'
   && (t.fields || []).some((f) => f.k === 'attending_closing' && f.label === CONNECT5_PI_LABELS.attending_closing);
 const isProceedsV3 = (t) => t.code === 'seller_proceeds'
-  && (t.fields || []).some((f) => f.k === 'method' && f.label === PROCEEDS_METHOD_V3);
+  && (t.fields || []).some((f) => f.k === 'method' && f.label === PROCEEDS_METHOD_V3)
+  && (t.fields || []).some((f) => f.k === 'proceeds_wire_note');
 function publishConnect5(d, def, isThis, { at, by }) {
   const added = []; let moved = 0;
   if (!def || !Array.isArray(d.taskTemplates) || !Array.isArray(d.tasks)) return { added, moved };
@@ -599,12 +609,40 @@ export function applyConnect5Questions(d, { at = new Date().toISOString(), by = 
   const sp = publishConnect5(d, TEMPLATE_DEFS.find((t) => t.code === 'seller_proceeds' && t.version === 3), isProceedsV3, { at, by });
   return { added: [...pi.added, ...sp.added], moved: pi.moved + sp.moved };
 }
-/* MF-097 (migration 129, mirrored in SQL 20261201210000): hoa_info v3 adds an optional notes box.
+/* MF-095 (migration 129, mirrored in SQL 20261201120000): seller_proceeds v4 drops the $5,000 wire note.
+ * Same move rule as v3: only untouched to-do copies with no answers move. A copy with saved answers,
+ * or one already in progress, keeps its version and its answers. Idempotent.
+ * Recognised by the v3 method label and acknowledgment, and by the absence of proceeds_wire_note.
+ * Stays version 4. The HOA notes publish does not replace this version. */
+const isProceedsV4 = (t) => t.code === 'seller_proceeds'
+  && (t.fields || []).some((f) => f.k === 'method' && f.label === PROCEEDS_METHOD_V3)
+  && (t.fields || []).some((f) => f.k === 'proceeds_ack')
+  && !(t.fields || []).some((f) => f.k === 'proceeds_wire_note');
+export function applySellerProceedsV4(d, { at = new Date().toISOString(), by = null } = {}) {
+  const def = TEMPLATE_DEFS.find((t) => t.code === 'seller_proceeds' && t.version === 4);
+  const added = []; let moved = 0;
+  if (!def || !Array.isArray(d.taskTemplates) || !Array.isArray(d.tasks)) return { added, moved };
+  const vs = d.taskTemplates.filter((t) => t.code === def.code); let nt = vs.find(isProceedsV4);
+  if (!nt) {
+    const top = vs.slice().sort((a, b) => b.version - a.version)[0];
+    if (!top && !vs.length) return { added, moved };
+    const version = top ? Math.max(top.version + 1, def.version) : def.version;
+    nt = { ...JSON.parse(JSON.stringify(def)), id: `tt-${def.code}-v${version}`, version, agentRoles: top ? [...(top.agentRoles || [])] : [...def.agentRoles], active: true, publishedBy: by, publishedAt: at };
+    if (d.taskTemplates.some((t) => t.id === nt.id)) nt.id = `tt-${def.code}-v${version}-mf095`;
+    vs.forEach((t) => { t.active = false; }); d.taskTemplates.push(nt); added.push(nt.id);
+  }
+  if (nt.active) d.tasks.filter((t) => t.templateCode === def.code && t.templateId !== nt.id && t.kind === 'form' && t.status === 'todo' && !t.savedAt && !Object.keys(t.formData || {}).length
+      && (d.taskTemplates.find((z) => z.id === t.templateId) || { version: 0 }).version < nt.version)
+    .forEach((t) => { t.templateId = nt.id; t.templateVersion = nt.version; t.title = nt.title; t.description = nt.description; moved++; });
+  return { added, moved };
+}
+/* MF-097 (mock marker 130, SQL 20261201210000): hoa_info v3 adds an optional notes box.
  * Same move rule as personal_info: only untouched to-do copies with no answers move. Idempotent.
- * Recognised by hoa_notes. v2 stays as it was, including copies that already have answers. */
+ * Recognised by hoa_notes. v2 stays as it was, including copies that already have answers.
+ * Looks up hoa_info version 3, not migration 129, so seller_proceeds v4 stays version 4. */
 const isHoaInfoV3 = (t) => t.code === 'hoa_info' && (t.fields || []).some((f) => f.k === 'hoa_notes');
 export function applyHoaInfoV3(d, { at = new Date().toISOString(), by = null } = {}) {
-  const def = TEMPLATE_DEFS.find((t) => t.migration === 129); const added = []; let moved = 0;
+  const def = TEMPLATE_DEFS.find((t) => t.code === 'hoa_info' && t.version === 3); const added = []; let moved = 0;
   if (!def || !Array.isArray(d.taskTemplates) || !Array.isArray(d.tasks)) return { added, moved };
   const vs = d.taskTemplates.filter((t) => t.code === def.code); let nt = vs.find(isHoaInfoV3);
   if (!nt) {
