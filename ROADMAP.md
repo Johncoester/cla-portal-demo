@@ -4482,7 +4482,7 @@ Matt Landsberg, Portal Feedback Nov 25 2026. Tracker item MF-068.
 **What's still missing**
 
 - The seller wire-fraud wording, and the buyer and seller wording for Consent to Electronic Records and Signatures and the Privacy Notice, are still waiting on Francis.
-- Not checked on TEST as a signed-in buyer yet.
+- A real signed-in human buyer check on TEST is still open. In the meantime an automated check runs in the e2e-roles-test suite (`tests/e2e-roles/specs/wire-fraud-buyer.spec.js`): E2E Buyer wording, 390px stacking, Acknowledge refused while unticked, and the old Wire Fraud Warning for the seller and both agents, on the fake E2E file MD-26-99011.
 
 **Links**
 
