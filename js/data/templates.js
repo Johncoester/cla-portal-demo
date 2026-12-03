@@ -176,6 +176,10 @@ const MORTGAGE_V2 = [
   none('No mortgage on this property'),
   F('mortgages', 'Mortgages', 'mortgages', false),
 ];
+/* MF-106 (Matt, Dec 2 2026): a required Yes/No after the mortgage list. No follow-up questions when Yes ("that is enough").
+ * The "No mortgage on this property" tick hides it with the other questions (the existing none rule). */
+export const OTHER_MORTGAGES_LABEL = 'Are there any other mortgages or HELOCs on the property?';
+const MORTGAGE_V3 = [...MORTGAGE_V2, F('other_mortgages', OTHER_MORTGAGES_LABEL, 'select', true, { opts: ['Yes', 'No'] })];
 // Plain-English vesting explanations ("What do these mean?" button on Title vesting). General information only, not legal advice.
 export const VESTING_TYPES = [
   ['Sole owner', 'One person owns the property alone. Only that person signs to sell or borrow against it, and when they die it passes under their will (or state law if there is no will).'],
@@ -311,6 +315,9 @@ export const TEMPLATE_DEFS = [
   { code: 'mortgage_info', version: 2, title: 'Outstanding Mortgage Information', roles: ['Client-Seller'], dueDays: 7, agentRoles: ['Listing Agent'], migration: 121,
     description: 'Each mortgage to be paid off at closing. Add another mortgage if there is more than one.',
     fields: MORTGAGE_V2 },
+  { code: 'mortgage_info', version: 3, title: 'Outstanding Mortgage Information', roles: ['Client-Seller'], dueDays: 7, agentRoles: ['Listing Agent'], migration: 134,
+    description: 'Each mortgage to be paid off at closing. Add another mortgage if there is more than one.',
+    fields: MORTGAGE_V3 },
   { code: 'home_warranty', version: 1, title: 'Home warranty', roles: ['Client-Buyer'], dueDays: 14, agentRoles: ['Buyer Agent', 'Listing Agent'], description: 'Home warranty purchased with the property, if any.',
     fields: [none('No home warranty'), F('company', 'Warranty company', 'text', true), F('price', 'Price ($)', 'money', true),
       F('paid_by', 'Paid by', 'select', true, { opts: ['Buyer', 'Seller', 'Buyer Agent', 'Listing Agent'] })] },
@@ -747,6 +754,27 @@ export function applyPersonalNoLeavingTown(d, { at = new Date().toISOString(), b
     const version = top ? Math.max(top.version + 1, def.version) : def.version;
     nt = { ...JSON.parse(JSON.stringify(def)), id: `tt-${def.code}-v${version}`, version, agentRoles: top ? [...(top.agentRoles || [])] : [...def.agentRoles], active: true, publishedBy: by, publishedAt: at };
     if (d.taskTemplates.some((t) => t.id === nt.id)) nt.id = `tt-${def.code}-v${version}-mf109`;
+    vs.forEach((t) => { t.active = false; }); d.taskTemplates.push(nt); added.push(nt.id);
+  }
+  if (nt.active) d.tasks.filter((t) => t.templateCode === def.code && t.templateId !== nt.id && t.kind === 'form' && t.status === 'todo' && !t.savedAt && !Object.keys(t.formData || {}).length
+      && (d.taskTemplates.find((z) => z.id === t.templateId) || { version: 0 }).version < nt.version)
+    .forEach((t) => { t.templateId = nt.id; t.templateVersion = nt.version; t.title = nt.title; t.description = nt.description; moved++; });
+  return { added, moved };
+}
+/* MF-106 (migration 134, mirrored in SQL 20261202233000): mortgage_info v3 adds the required "other mortgages or HELOCs" Yes/No.
+ * Same move rule as MF-097/MF-109: only untouched to-do copies with no answers move. A copy with saved answers keeps its version and answers,
+ * so nobody who already answered is blocked by the new question. Idempotent. Recognised by the other_mortgages field. */
+const isMortgageV3 = (t) => t.code === 'mortgage_info' && (t.fields || []).some((f) => f.k === 'other_mortgages');
+export function applyMortgageInfoV3(d, { at = new Date().toISOString(), by = null } = {}) {
+  const def = TEMPLATE_DEFS.find((t) => t.code === 'mortgage_info' && t.version === 3); const added = []; let moved = 0;
+  if (!def || !d || !Array.isArray(d.taskTemplates) || !Array.isArray(d.tasks)) return { added, moved };
+  const vs = d.taskTemplates.filter((t) => t.code === def.code); let nt = vs.find(isMortgageV3);
+  if (!nt) {
+    const top = vs.slice().sort((a, b) => b.version - a.version)[0];
+    if (!top && !vs.length) return { added, moved };
+    const version = top ? Math.max(top.version + 1, def.version) : def.version;
+    nt = { ...JSON.parse(JSON.stringify(def)), id: `tt-${def.code}-v${version}`, version, agentRoles: top ? [...(top.agentRoles || [])] : [...def.agentRoles], active: true, publishedBy: by, publishedAt: at };
+    if (d.taskTemplates.some((t) => t.id === nt.id)) nt.id = `tt-${def.code}-v${version}-mf106`;
     vs.forEach((t) => { t.active = false; }); d.taskTemplates.push(nt); added.push(nt.id);
   }
   if (nt.active) d.tasks.filter((t) => t.templateCode === def.code && t.templateId !== nt.id && t.kind === 'form' && t.status === 'todo' && !t.savedAt && !Object.keys(t.formData || {}).length

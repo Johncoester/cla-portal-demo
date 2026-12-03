@@ -101,7 +101,7 @@ ok(loansAgain.length === 2 && loansAgain[0].lender === 'First Bank' && loansAgai
 let loanErr = '';
 try { await api.saveTaskForm(mortgage.id, { mortgages: '[]' }, { complete: true }); } catch (e) { loanErr = e.message; }
 ok(loanErr.includes('Add at least one mortgage'), 'an empty mortgage list cannot be submitted');
-const loansDone = await api.saveTaskForm(mortgage.id, { mortgages: JSON.stringify(loans) }, { complete: true });
+const loansDone = await api.saveTaskForm(mortgage.id, { mortgages: JSON.stringify(loans), other_mortgages: 'No' }, { complete: true });   // MF-106: Mark complete now also needs the required other-mortgages Yes/No
 ok(loansDone.status === 'done' && JSON.parse(loansDone.formData.mortgages).length === 2, 'submitting keeps both mortgages');
 
 await api.signInDev('u-buyer');
