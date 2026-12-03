@@ -4,6 +4,7 @@
 create schema if not exists auth;
 create schema if not exists private;
 create schema if not exists public;
+create schema if not exists extensions;
 
 do $roles$
 begin
@@ -24,7 +25,8 @@ create table if not exists public.profiles (
   last_name text not null default '',
   role text not null,
   status text not null default 'active',
-  is_admin boolean not null default false
+  is_admin boolean not null default false,
+  is_demo boolean not null default false
 );
 
 create table if not exists public.role_module_access (
@@ -65,13 +67,20 @@ create table if not exists public.crm_opportunities (
 
 create table if not exists public.deals (
   id uuid primary key,
-  file_number text not null default ''
+  file_number text not null default '',
+  is_demo boolean not null default false
 );
 
 create table if not exists public.deal_sales_people (
   deal_id uuid not null,
   sales_id uuid not null,
   primary key (deal_id, sales_id)
+);
+
+create table if not exists public.deal_participants (
+  deal_id uuid not null,
+  contact_id uuid,
+  role text
 );
 
 create table if not exists public.crm_activities (
@@ -191,12 +200,31 @@ language sql stable security definer set search_path = pg_catalog, public as $fn
   select private.crm_user() and exists (select 1 from public.crm_opportunities o where o.id = p_opp and private.crm_owner_ok(o.owner_id))
 $fn$;
 
+create or replace function private.viewer_is_demo() returns boolean
+language sql stable security definer set search_path = pg_catalog, public, extensions as $fn$
+  select coalesce((select p.is_demo from public.profiles p where p.id = private.effective_uid() and p.status = 'active'), false)
+$fn$;
+
+create or replace function private.my_contact_id() returns uuid
+language sql stable security definer set search_path = pg_catalog, public, extensions as $fn$
+  select null::uuid
+$fn$;
+
+create or replace function private.linked_agent_roles(pid uuid, d uuid) returns text[]
+language sql stable security definer set search_path = pg_catalog, public, extensions as $fn$
+  select '{}'::text[]
+$fn$;
+
+-- TEST body of private.can_access_deal, read Dec 2 2026. The contact and
+-- linked-agent lookups stay empty in this scratch database.
 create or replace function private.can_access_deal(d uuid) returns boolean
-language sql stable security definer set search_path = pg_catalog, public as $fn$
+language sql stable security definer set search_path = pg_catalog, public, extensions as $fn$
   select private.me_role() is not null and (
     private.is_admin() or private.me_role() in ('Processor', 'Sales Team', 'Transaction Coordinator')
-    or (private.me_role() in ('Sales Person', 'Sales Team') and exists (
-      select 1 from public.deal_sales_people s where s.deal_id = d and s.sales_id = private.effective_uid())))
+    or (private.me_role() = 'Preprocessor' and exists (select 1 from public.deals x where x.id = d and x.is_demo is not distinct from private.viewer_is_demo()))
+    or (private.me_role() in ('Sales Person', 'Sales Team') and exists (select 1 from public.deal_sales_people s where s.deal_id = d and s.sales_id = private.effective_uid()))
+    or exists (select 1 from public.deal_participants p where p.deal_id = d and p.contact_id = private.my_contact_id())
+    or cardinality(private.linked_agent_roles(private.effective_uid(), d)) > 0)
 $fn$;
 
 create or replace function private.crm_deal_scope_all() returns boolean
@@ -213,16 +241,27 @@ language sql stable security definer set search_path = pg_catalog, public as $fn
       select 1 from public.deal_sales_people s where s.deal_id = d and s.sales_id = private.effective_uid())))
 $fn$;
 
--- Set-based deal list, the same shape TEST uses for a task board. One pass, not one call per activity.
+-- TEST body of private.crm_visible_deal_ids, read Dec 2 2026.
 create or replace function private.crm_visible_deal_ids()
 returns setof uuid
-language sql stable security definer set search_path = pg_catalog, public as $fn$
-  select d.id from public.deals d
-  where private.crm_user()
+language sql stable security definer set search_path = pg_catalog, public, extensions as $fn$
+  -- Caller's flags once; demo/real files separated here so a later DEFINER caller cannot skip it.
+  with who as (
+    select
+      private.crm_user() as crm_user,
+      private.crm_deal_scope_all() as scope_all,
+      private.me_role() as role,
+      private.effective_uid() as uid,
+      private.viewer_is_demo() as is_demo
+  )
+  select d.id
+  from public.deals d
+  cross join who w
+  where w.crm_user
+    and d.is_demo = w.is_demo
     and private.can_access_deal(d.id)
-    and (private.crm_deal_scope_all()
-      or (coalesce(private.me_role() = 'Sales Person', false)
-          and exists (select 1 from public.deal_sales_people s where s.deal_id = d.id and s.sales_id = private.effective_uid())))
+    and (w.scope_all or (coalesce(w.role = 'Sales Person', false)
+      and exists (select 1 from public.deal_sales_people s where s.deal_id = d.id and s.sales_id = w.uid)))
 $fn$;
 revoke all on function private.crm_visible_deal_ids() from public, anon;
 grant execute on function private.crm_visible_deal_ids() to authenticated;

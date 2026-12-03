@@ -1,4 +1,4 @@
--- Rollback for 20261202210000_crm_deal_related.sql.
+-- Rollback for 20261202223000_crm_deal_related.sql.
 -- Puts the activity and attachment checks, private.crm_entity_visible and
 -- private.crm_note_file_guard back to the TEST definitions read on Dec 2 2026.
 -- A deal note or file saved after the change is removed first, because the old
@@ -22,7 +22,7 @@ begin
   end if;
   if (select md5(coalesce(pg_get_expr(pol.polqual, pol.polrelid), '') || '|' || coalesce(pg_get_expr(pol.polwithcheck, pol.polrelid), ''))
         from pg_policy pol where pol.polrelid = 'public.crm_activities'::regclass and pol.polname = 'crm_acts_select')
-      is distinct from '9f1f6750814c61307cbd7e03a4800003' then
+      is distinct from 'e2853799074ecea0d0334e2d5f1cca2c' then
     raise exception 'drift: crm_acts_select is not the JN-CRM-DEAL-SHORTCUTS-1 policy';
   end if;
 end

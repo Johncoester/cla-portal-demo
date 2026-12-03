@@ -5,8 +5,8 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DB="cla_jn_deal_$$"
 SCALE="cla_jn_deal_scale_$$"
 PSQL=(sudo -u postgres psql -v ON_ERROR_STOP=1 -X -q)
-MIG="$ROOT/supabase/migrations/20261202210000_crm_deal_related.sql"
-RB="$ROOT/supabase/rollbacks/20261202210000_crm_deal_related.sql"
+MIG="$ROOT/supabase/migrations/20261202223000_crm_deal_related.sql"
+RB="$ROOT/supabase/rollbacks/20261202223000_crm_deal_related.sql"
 HARNESS="$ROOT/test/sql/jn-crm-deal-shortcuts-harness.sql"
 # postgres must be able to read the SQL files
 chmod a+rX "$ROOT" "$ROOT/supabase" "$ROOT/supabase/migrations" "$ROOT/supabase/rollbacks" "$ROOT/test" "$ROOT/test/sql" "$MIG" "$RB" "$HARNESS" || true
@@ -215,9 +215,9 @@ time_select "after non-staff lead file" "$OLIVE" "select count(*) from public.cr
 echo "explain admin task list"
 "${PSQL[@]}" -d "$SCALE" -c "set request.jwt.claim.sub to '${ADA}'; set role authenticated; explain (analyze, buffers) select count(*) from public.crm_activities where kind = 'task';"
 TASK_PLAN=$("${PSQL[@]}" -d "$SCALE" -tAc "set request.jwt.claim.sub to '${ADA}'; set role authenticated; explain (analyze) select count(*) from public.crm_activities where kind = 'task';")
-if grep -q 'crm_deal_visible' <<<"$TASK_PLAN"; then echo "FAIL the task list calls crm_deal_visible per row"; echo "$TASK_PLAN"; exit 1; fi
-if ! grep -q 'hashed SubPlan' <<<"$TASK_PLAN"; then echo "FAIL the task list does not hash the visible-deal list once"; echo "$TASK_PLAN"; exit 1; fi
-if ! grep -q 'loops=1' <<<"$TASK_PLAN"; then echo "FAIL the visible-deal list ran more than once"; echo "$TASK_PLAN"; exit 1; fi
+if ! grep -q 'crm_deal_visible' <<<"$TASK_PLAN"; then echo "FAIL the task list does not check each deal row"; echo "$TASK_PLAN"; exit 1; fi
+if grep -q 'crm_visible_deal_ids' <<<"$TASK_PLAN"; then echo "FAIL the task list still scans every visible deal"; echo "$TASK_PLAN"; exit 1; fi
+if grep -q 'hashed SubPlan' <<<"$TASK_PLAN"; then echo "FAIL the task list still hashes a deal list"; echo "$TASK_PLAN"; exit 1; fi
 
 # Put the checks back, then time the same ALTER the migration uses, with a read running during VALIDATE.
 "${PSQL[@]}" -d "$SCALE" -c "

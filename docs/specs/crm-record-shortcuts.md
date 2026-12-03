@@ -29,4 +29,4 @@ Clients, Leads, Companies, Deals, Tasks, Meetings, and Calls are top tabs, not s
 
 ## What this does not change
 
-A click on a shortcut still only moves down the page. The deal page loads notes, activities, and files once, the same way a client page does. No email is sent. The database file is `supabase/migrations/20261202210000_crm_deal_related.sql`. No counts are added except the Attachments count.
+A click on a shortcut still only moves down the page. The deal page loads notes, activities, and files once, the same way a client page does. No email is sent. The database file is `supabase/migrations/20261202223000_crm_deal_related.sql`. No counts are added except the Attachments count.

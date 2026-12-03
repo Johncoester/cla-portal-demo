@@ -7,14 +7,13 @@
 --    branches are unchanged.
 -- 3. A file on a note may belong to a deal.
 -- The three activity policies on TEST let any CRM user read every activity.
--- This file keeps those predicates and adds a deal-only gate. A deal list uses
--- private.crm_visible_deal_ids() once. A deal insert or update uses
--- private.crm_deal_visible for that one row. Lead, client, company, and
--- opportunity rows stay on the live predicate. No new per-row helper is added
--- to a select. Deals, tasks, and profiles policies are not touched.
+-- This file keeps those predicates and adds a deal-only gate. A deal read,
+-- insert, or update uses private.crm_deal_visible for that one row. Lead,
+-- client, company, and opportunity rows stay on the live predicate. No new
+-- helper is added. Deals, tasks, and profiles policies are not touched.
 -- lock_timeout is 3 seconds.
 -- Not applied by this pull request. TEST only, after merge. Never production.
--- Rollback: supabase/rollbacks/20261202210000_crm_deal_related.sql
+-- Rollback: supabase/rollbacks/20261202223000_crm_deal_related.sql
 begin;
 set local lock_timeout = '3s';
 
@@ -61,9 +60,6 @@ begin
     where c.conname = 'crm_attachments_entity_check' and c.conrelid = 'public.crm_attachments'::regclass;
   if att_def is distinct from '6c93426a0bb4c84715834631b6b0c46c' then
     raise exception 'drift: crm_attachments_entity_check is not the TEST check (md5 %)', att_def;
-  end if;
-  if to_regprocedure('private.crm_visible_deal_ids()') is null then
-    raise exception 'drift: private.crm_visible_deal_ids() is missing';
   end if;
   if (select md5(coalesce(pg_get_expr(pol.polqual, pol.polrelid), '') || '|' || coalesce(pg_get_expr(pol.polwithcheck, pol.polrelid), ''))
         from pg_policy pol where pol.polrelid = 'public.crm_activities'::regclass and pol.polname = 'crm_acts_select')
@@ -173,11 +169,10 @@ alter table public.crm_attachments add constraint crm_attachments_entity_check
   check (entity in ('lead', 'contact', 'account', 'template', 'email', 'deal')) not valid;
 alter table public.crm_attachments validate constraint crm_attachments_entity_check;
 
--- Live text, plus a deal-only gate. Select uses the set of visible deals once.
--- Insert and update ask crm_deal_visible only when the row is a deal.
+-- Live text, plus a deal-only gate. A deal row asks crm_deal_visible once.
 drop policy crm_acts_select on public.crm_activities;
 create policy crm_acts_select on public.crm_activities for select to authenticated
-  using ((( SELECT private.crm_user() AS crm_user) AND ((entity IS DISTINCT FROM 'deal'::text) OR (entity_id IN ( SELECT private.crm_visible_deal_ids() AS crm_visible_deal_ids)))));
+  using (((SELECT private.crm_user() AS crm_user) AND ((entity IS DISTINCT FROM 'deal'::text) OR private.crm_deal_visible(entity_id))));
 drop policy crm_acts_insert on public.crm_activities;
 create policy crm_acts_insert on public.crm_activities for insert to authenticated
   with check (((( SELECT private.crm_user() AS crm_user) AND (NOT system) AND (( SELECT private.crm_editor() AS crm_editor) OR (owner_id = ( SELECT auth.uid() AS uid)) OR (owner_id IS NULL))) AND ((entity IS DISTINCT FROM 'deal'::text) OR private.crm_deal_visible(entity_id))));
@@ -225,10 +220,8 @@ begin
   end if;
   if (select md5(coalesce(pg_get_expr(pol.polqual, pol.polrelid), '') || '|' || coalesce(pg_get_expr(pol.polwithcheck, pol.polrelid), ''))
         from pg_policy pol where pol.polrelid = 'public.crm_activities'::regclass and pol.polname = 'crm_acts_select')
-      is distinct from '9f1f6750814c61307cbd7e03a4800003'
-     or position('crm_deal_visible' in coalesce((select pg_get_expr(pol.polqual, pol.polrelid) from pg_policy pol where pol.polrelid = 'public.crm_activities'::regclass and pol.polname = 'crm_acts_select'), '')) > 0
-     or position('crm_visible_deal_ids' in coalesce((select pg_get_expr(pol.polqual, pol.polrelid) from pg_policy pol where pol.polrelid = 'public.crm_activities'::regclass and pol.polname = 'crm_acts_select'), '')) = 0 then
-    raise exception 'readback: crm_acts_select is not the deal-list gate';
+      is distinct from 'e2853799074ecea0d0334e2d5f1cca2c' then
+    raise exception 'readback: crm_acts_select is not the deal gate';
   end if;
   if (select md5(coalesce(pg_get_expr(pol.polqual, pol.polrelid), '') || '|' || coalesce(pg_get_expr(pol.polwithcheck, pol.polrelid), ''))
         from pg_policy pol where pol.polrelid = 'public.crm_activities'::regclass and pol.polname = 'crm_acts_insert')

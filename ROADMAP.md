@@ -3416,7 +3416,7 @@ Rollback: `supabase/rollbacks/20261131420000_mf079_email_message_reads.sql`.
 - Notes, Open Activities, Closed Activities, Emails, and Attachments, only when that section is on the page.
 - Deals, only when the record already lists orders (a client or a company). It jumps to that list. The orders card still says Orders in the portal.
 - A lead has no orders list, so Deals is not on a lead.
-- A deal (JN-CRM-DEAL-SHORTCUTS-1, tracker row 546) lists Notes, Open Activities, Closed Activities, Emails, and Attachments. There is no Deals shortcut on a deal. Notes, tasks, meetings, calls, and files save on that deal, the same way they do on a client. Database file `supabase/migrations/20261202210000_crm_deal_related.sql`. Not applied on TEST yet. Do not mark Live before it is applied and Janine checks a deal.
+- A deal (JN-CRM-DEAL-SHORTCUTS-1, tracker row 546) lists Notes, Open Activities, Closed Activities, Emails, and Attachments. There is no Deals shortcut on a deal. Notes, tasks, meetings, calls, and files save on that deal, the same way they do on a client. Database file `supabase/migrations/20261202223000_crm_deal_related.sql`. Not applied on TEST yet. Do not mark Live before it is applied and Janine checks a deal.
 - Attachments shows the number of files already on the page. Empty shows no number. More than 10 shows 10+. No other shortcut shows a count.
 - The lists of leads, clients, companies, and deals do not get the panel.
 - The panel does not load anything extra.
@@ -3436,11 +3436,11 @@ Rollback: `supabase/rollbacks/20261131420000_mf079_email_message_reads.sql`.
 - Order change: [PR 360](https://github.com/Johncoester/cla-portal-demo/pull/360)
 - Call opens the Calls list: [PR 368](https://github.com/Johncoester/cla-portal-demo/pull/368)
 - Modules moved to the top tabs: [PR 404](https://github.com/Johncoester/cla-portal-demo/pull/404)
-- Deal shortcuts (JN-CRM-DEAL-SHORTCUTS-1, row 546): [PR 511](https://github.com/Johncoester/cla-portal-demo/pull/511). Database file `supabase/migrations/20261202210000_crm_deal_related.sql`. Not applied on TEST.
+- Deal shortcuts (JN-CRM-DEAL-SHORTCUTS-1, row 546): [PR 511](https://github.com/Johncoester/cla-portal-demo/pull/511). Database file `supabase/migrations/20261202223000_crm_deal_related.sql`. Not applied on TEST.
 
 **Decisions**
 
-- The first panel did not add rows. JN-CRM-DEAL-SHORTCUTS-1 lets a deal use the same activity and attachment rows a client uses. A deal note or task is visible only to someone who can see that deal. A list uses `private.crm_visible_deal_ids()` once. Saving one row uses `private.crm_deal_visible`. Lead, client, company, and opportunity notes stay on the live rule. No new per-row helper is added to a list.
+- The first panel did not add rows. JN-CRM-DEAL-SHORTCUTS-1 lets a deal use the same activity and attachment rows a client uses. A deal note or task is visible only to someone who can see that deal. Reading, saving, and changing one row uses `private.crm_deal_visible`. Lead, client, company, and opportunity notes stay on the live rule. No new helper is added.
 - Feedback 33 counts are not built here except Attachments. Empty shows no number. More than 10 shows 10+.
 - Module links live on the top tabs, not on this panel.
 
