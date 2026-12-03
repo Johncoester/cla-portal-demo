@@ -42,11 +42,13 @@ export function hrSupabase({ sb, ok, me }) {
     return (ok(await q) || []).map((h) => ({ id: h.id, seq: h.id, tableName: h.table_name, rowId: h.row_id, employeeId: h.employee_id, field: FIELD_OF[h.field] || h.field, column: h.field,
       fieldLabel: FIELD_LABEL[FIELD_OF[h.field]] || h.field, oldValue: h.old_value, newValue: h.new_value, action: h.action, changedBy: h.changed_by, changedByName: h.changed_by_name,
       changedAt: h.changed_at, employeeCode: '', recordLabel: h.row_id })); };
-  async function mine() { const u = await me(); if (!u) return null; const r = ok(await sb.from('hr_employees').select(EMP_COLS).eq('profile_id', u.id).is('archived_at', null).maybeSingle()); return r ? camelEmp(r) : null; }
+  async function mine(forId = '') { const u = forId ? { id: forId } : await me(); if (!u) return null; const r = ok(await sb.from('hr_employees').select(EMP_COLS).eq('profile_id', u.id).is('archived_at', null).maybeSingle()); return r ? camelEmp(r) : null; }
   const isAdmin = (r) => r === 'super' || r === 'hr_manager';
   return {
     ...hrFeedbackSupabase({ sb, ok }),   // John, Nov 4 HR review (migration 59)
-    async hrSessionExtras() { const r = await role().catch(() => null); const e = r ? await mine().catch(() => null) : null;
+    // Boot speed (Dec 3 2026): roleRead is the same hr_role read, started early by the adapter, and forId the id its stored session
+    // names. The adapter keeps the answer only if getUser then confirms that id; without forId the profile decides, as before.
+    async hrSessionExtras(roleRead = null, forId = '') { const r = await (roleRead || role()).catch(() => null); const e = r ? await mine(forId).catch(() => null) : null;
       const reps = e ? (ok(await sb.rpc('hr_my_reports')) || []) : []; return { hrRole: r || null, hrEmployeeId: e ? e.id : null, hrHasReports: reps.length > 0 }; },
     async hrMe() { const r = await role(); if (!r) throw new Error('HR is being set up (Beta): only Super admins can use it for now.'); const e = await mine();
       const reps = (ok(await sb.rpc('hr_my_reports')) || []).map((x) => ({ id: x.id, employeeCode: x.employee_code, firstName: x.first_name, lastName: x.last_name, email: x.email, departmentName: x.department,

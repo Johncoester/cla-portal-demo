@@ -16,7 +16,7 @@ import { optSel, lbl, fopts, hiddenField, cfInputs, cfRows, cfCols, cfFilters, c
 import { settingsPage } from './crm-settings.js?v=202612022100';
 import { personModal, personView, relatedHtml, wireRelated, taskModal, meetingModal } from './crm-forms.js?v=202612030900';
 import { pipelinePage, reportsPage } from './crm-more.js?v=202612022100';
-import { homePage, taskPage, meetingPage } from './crm-home.js?v=202612030900';
+import { homePage, taskPage, meetingPage, startHomeCharts } from './crm-home.js?v=202612031300';
 import { templatesPage, signaturePage, composeBtn, wireCompose } from './crm-templates.js?v=202612022100';
 import { sendEmailBtn, wireSendEmail, emailsCard, wireEmails } from './crm-compose.js?v=202612022100';
 import { searchPage } from './crm-search.js?v=202612022100';
@@ -70,6 +70,7 @@ async function renderCrm(ctx) {
     api.listCrmHomeStages ? api.listCrmHomeStages() : api.listCrmOpportunities(),
     api.listCrmCallReminders ? api.listCrmCallReminders().catch(() => []) : Promise.resolve([]),
   ]).catch((e) => { homeFailed = e; return null; }) : null;
+  const homeCharts = (section === 'home' || section === 'followups') ? startHomeCharts(api, me) : null;
   const [owners, assignees, cfg] = await Promise.all([api.listCrmOwners(), api.listCrmAssignees(), api.getCrmSettings()]); const c = { ...ctx, me, owners, assignees, cfg, homeData };
   // Nov 3 (b): choices for User and Lookup custom fields (only loaded when such a field exists)
   const cfl = (cfg.customFields || []).filter((f) => !f.archivedAt); cfg.userOptions = owners.map((o) => [o.id, o.name]);
@@ -79,7 +80,7 @@ async function renderCrm(ctx) {
   if (s === 'home' || s === 'followups') {
     const pack = homeData ? await homeData : null;
     if (homeFailed) throw homeFailed;
-    return homePage({ ...c, homePack: pack });
+    return homePage({ ...c, homePack: pack, homeCharts });
   }
   await lookups;
   if (s === 'settings') return settingsPage(c);

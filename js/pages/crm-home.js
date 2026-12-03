@@ -22,7 +22,13 @@ const TASK_COLS = [['dueDate', 'Due Date'], ['subject', 'Subject'], ['contactNam
 const LEADS_PER_PAGE = 5;
 
 // ---------------- HOME ----------------
-export async function homePage({ api, me, params, cfg, refresh, assignees, homePack = null }) {
+// Boot speed (Dec 3 2026): Home's charts are read together with the task and lead reads, not after the page is drawn.
+// Same read and the same skip rule as loadHomeCharts below; null when Home would not read them.
+export function startHomeCharts(api, me) {
+  if (!api || typeof api.listCrmHomeCharts !== 'function' || !me || !me.id || homeChartsSkip(pageSession(), me.id)) return null;
+  const p = api.listCrmHomeCharts(); p.catch(() => {}); return p;
+}
+export async function homePage({ api, me, params, cfg, refresh, assignees, homePack = null, homeCharts = null }) {
   if (!me || !me.id) throw new Error('Sign in to see your tasks.');
   // Every Home view is this person's tasks. The owner filter is on the query (indexed owner_id), including for an admin.
   const [tasks, leads, opps, callRem] = homePack || await Promise.all([api.listCrmTasks({ ownerId: me.id, limit: 50, offset: 0 }), api.listCrmHomeLeads ? api.listCrmHomeLeads() : api.listCrmLeads(), api.listCrmHomeStages ? api.listCrmHomeStages() : api.listCrmOpportunities(), api.listCrmCallReminders ? api.listCrmCallReminders().catch(() => []) : []]);   // video 11: call reminders (recorded only)
@@ -250,7 +256,8 @@ export async function homePage({ api, me, params, cfg, refresh, assignees, homeP
   function loadHomeCharts(root) {
     if (homeChartsSkip(pageSession(), me.id)) { setReorderOffer('empty'); return Promise.resolve(); }
     if (!api || typeof api.listCrmHomeCharts !== 'function') { setReorderOffer('empty'); return Promise.resolve(); }
-    return api.listCrmHomeCharts().then((pack) => {
+    const read = homeCharts || api.listCrmHomeCharts(); homeCharts = null;   // a redraw (refresh) reads again
+    return read.then((pack) => {
       if (!pack || pack.available === false) { writeProbe(pageSession(), 'off', me.id); setReorderOffer('empty'); return; }
       const charts = Array.isArray(pack.charts) ? pack.charts : [];
       if (!charts.length) { writeProbe(pageSession(), 'empty', me.id); setReorderOffer('empty'); return; }
