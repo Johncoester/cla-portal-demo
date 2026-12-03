@@ -20,7 +20,7 @@ import { settlementSectionHtml, mountSettlement } from './settlement-section.js?
 import { sampleFacts, SAMPLE } from './theme-cards.js?v=202611247700';
 import { themeOn } from '../theme.js?v=202611070139';
 import { renderClientOverview, clientSide, isPureClient, clientTabChrome } from './client-overview.js?v=202612022300';
-import { renderTcOverview, tcTabChrome } from './tc-overview.js?v=202612022000';
+import { renderTcOverview, tcTabChrome } from './tc-overview.js?v=202612022100';
 import { gatherReads } from '../data/read-batch.js?v=202611111200';
 import { prefetchDealTab } from './deal-tab.js?v=202612022700';
 import { placeText } from '../data/cla-offices.js?v=202611247700';

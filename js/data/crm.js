@@ -49,8 +49,8 @@ export const activityKindLabel = (c) => ({ call: 'Call', email: 'Email', meeting
 export const ACCOUNT_KINDS = [['brokerage', 'Brokerage'], ['lender', 'Lender'], ['payoff_lender', 'Payoff lender'], ['hoa', 'HOA'], ['utility', 'Utility'], ['other', 'Other']];
 export const ACCOUNT_KIND_CODES = ACCOUNT_KINDS.map(([c]) => c);
 export const accountKindLabel = (c) => (ACCOUNT_KINDS.find(([k]) => k === c) || [null, ''])[1];
-export const CRM_ENTITIES = ['lead', 'contact', 'account', 'opportunity'];
-export const entityLabel = (e) => ({ lead: 'Lead', contact: 'Client', account: 'Company', opportunity: 'Opportunity' })[e] || e;
+export const CRM_ENTITIES = ['lead', 'contact', 'account', 'opportunity', 'deal'];
+export const entityLabel = (e) => ({ lead: 'Lead', contact: 'Client', account: 'Company', opportunity: 'Opportunity', deal: 'Deal' })[e] || e;
 export const accountKindForType = (t) => ({ realtor: 'brokerage', lender: 'lender' })[t] || 'other';
 
 // ---- URLs: only http(s). "www.x.com" gets https:// in front. Anything else (javascript:, data:, mailto:...) is refused. ----

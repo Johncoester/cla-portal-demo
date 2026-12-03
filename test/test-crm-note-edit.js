@@ -150,7 +150,7 @@ ok(sysHost.querySelector(`[data-note="${sys.id}"]`) && !sysHost.querySelector(`[
 
 const page = read('js/pages/crm.js');
 ok(page.includes("relatedHtml(l, { entity: 'lead'") && page.includes("relatedHtml(c, { entity: 'contact'") && page.includes("relatedHtml(a, { entity: 'account'"), 'lead, client, and company records use the same notes list');
-ok(!read('js/pages/crm-deals.js').includes('relatedHtml'), 'a CRM deal does not use this notes list');
+ok(read('js/pages/crm-deals.js').includes("relatedHtml(d, { entity: 'deal'"), 'a CRM deal uses the same notes list, saved on the deal');
 ok(!read('js/pages/crm-forms.js').includes('deleteCrmNote') && !read('js/data/mock-part-crm.js').includes('deleteCrmNote') && !read('js/data/supabase-crm.js').includes('deleteCrmNote'), 'there is no delete for a note');
 
 console.log(fail ? fail + ' failed' : 'crm note edit passed');

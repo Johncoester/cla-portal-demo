@@ -8,19 +8,19 @@
 import { roleAllowed } from './role-access.js?v=202611100100';
 import { uploadTooLargeMessage, isOverUploadLimit } from './upload-limit.js?v=202611312900';
 import { CRM_OFF } from './features.js?v=202611070139';
-import { dealDisplayName } from './nov5-rules.js?v=202611247700';
+import { dealDisplayName } from './nov5-rules.js?v=202612022100';
 import { RELATIONSHIP_STATUSES, CONVERTED_STATUS, LEAD_SOURCES, ROLES_IN_COMPANY, OPP_STAGES, ACCOUNT_KIND_CODES, CRM_ENTITIES, accountKindForType, entityLabel,
   TASK_STATUSES, TASK_CLOSED, TASK_PRIORITIES, MEETING_TYPES, LINK_KEYS, LINK_FIELDS, cleanUrl, nextDue, addDaysTo, taskOpen, meetingOpen, localStamp,
-  canUseCrm, crmReadOnly, CRM_OWNER_ROLES, normTags, orderTotals, REPEAT_CODES, LEAD_STATUS_DEFAULT, companyKey } from './crm.js?v=202611247700';
+  canUseCrm, crmReadOnly, CRM_OWNER_ROLES, normTags, orderTotals, REPEAT_CODES, LEAD_STATUS_DEFAULT, companyKey } from './crm.js?v=202612022100';
 import { crmOwnerOption } from './crm-owner.js?v=202611289960';
-import { crmJaninePart, janineLazyUpgrade } from './mock-part-crm-janine.js?v=202611312900';
-import { ensureSettings, findOption, defaultOption, optionsOf, optLabel, activeFields, cleanCustomValue, isBlankValue, builtinRequired, gatherCustom } from './crm-config.js?v=202611247700';
-import { crmSettingsPart } from './mock-part-crm-settings.js?v=202612021200';
+import { crmJaninePart, janineLazyUpgrade } from './mock-part-crm-janine.js?v=202612022100';
+import { ensureSettings, findOption, defaultOption, optionsOf, optLabel, activeFields, cleanCustomValue, isBlankValue, builtinRequired, gatherCustom } from './crm-config.js?v=202612022100';
+import { crmSettingsPart } from './mock-part-crm-settings.js?v=202612022100';
 import { fieldCan, COMPUTED_TYPES, FILE_TYPES, IMAGE_EXT, dupKey, autoNumberText, parseFormula, evalFormula, FORMULA_BUILTINS } from './crm-fields.js?v=202611070139';
-import { crmNov3bPart } from './mock-part-crm-nov3b.js?v=202612021300';
-import { feedbackNov4Part } from './mock-part-feedback-nov4.js?v=202612021200';
-import { crmTemplatesPart } from './mock-part-crm-templates.js?v=202611312900';
-import { crmCallsPart } from './mock-part-crm-calls.js?v=202611312900';
+import { crmNov3bPart } from './mock-part-crm-nov3b.js?v=202612022100';
+import { feedbackNov4Part } from './mock-part-feedback-nov4.js?v=202612022100';
+import { crmTemplatesPart } from './mock-part-crm-templates.js?v=202612022100';
+import { crmCallsPart } from './mock-part-crm-calls.js?v=202612022100';
 import { callOpen, callSeconds, durationText, callStatusOf } from './crm-calls.js?v=202611247700';
 
 // FF-030 company_lookup. The CRM user said everyone sees every company, so
@@ -61,7 +61,11 @@ export function crmPart(x, flags) {
   const get = { lead: (u, id) => { const l = db().crmLeads.find((z) => z.id === id); if (!l || !leadSeen(u, l)) fail('Lead not found.'); return l; },
     contact: (u, id) => { const c = db().contacts.find((z) => z.id === id); if (!c || !contactSeen(u, c)) fail('Client not found.'); return c; },
     account: (u, id) => { const a = db().crmAccounts.find((z) => z.id === id); if (!a || !accountSeen(u, a)) fail('Company not found.'); return a; },
-    opportunity: (u, id) => { const o = db().crmOpportunities.find((z) => z.id === id); if (!o || !oppSeen(u, o)) fail('Opportunity not found.'); return o; } };
+    opportunity: (u, id) => { const o = db().crmOpportunities.find((z) => z.id === id); if (!o || !oppSeen(u, o)) fail('Opportunity not found.'); return o; },
+    deal: (u, id) => { const q = (dealsFor(u) || []).find((z) => z.id === id); if (!q) fail('Deal not found.');
+      const all = !!(u.isAdmin || roleAllowed(u.role, 'crm_all_deals') === true);
+      if (!all && !(db().dealSalesPeople || []).some((s) => s.dealId === q.id && s.salesId === u.id)) fail('Deal not found.');
+      return q; } };
   const entityOf = (u, entity, id) => { if (!CRM_ENTITIES.includes(entity)) fail('Unknown CRM record type.'); return get[entity](u, id); };
   const seen = (u, entity, id) => { try { entityOf(u, entity, id); return true; } catch (e) { return false; } };
 
@@ -219,7 +223,9 @@ export function crmPart(x, flags) {
   const parentName = (entity, id) => { const d = db();
     if (entity === 'lead') { const l = d.crmLeads.find((z) => z.id === id); return l ? `${l.firstName || ''} ${l.lastName || ''}`.trim() : ''; }
     if (entity === 'contact') { const c = d.contacts.find((z) => z.id === id); return c ? fullName(c) : ''; }
-    if (entity === 'account') return accName(id); const o = d.crmOpportunities.find((z) => z.id === id); return o ? o.name : ''; };
+    if (entity === 'account') return accName(id);
+    if (entity === 'deal') { const q = d.deals.find((z) => z.id === id); return q ? dealDisplayName(q) : ''; }
+    const o = d.crmOpportunities.find((z) => z.id === id); return o ? o.name : ''; };
   const linkOf = (entity, id) => (entity === 'opportunity' ? '#/crm/pipeline' : `#/crm/${entity}s/${id}`);
   // Zoho columns: "Contact Name" = the person (client or lead); "Related To" = the company / opportunity it is about
   // video 11: a call's own Related To (company / opportunity / deal) wins over the person's company
@@ -553,7 +559,7 @@ export function crmPart(x, flags) {
       const u = crmEditor(); const a = db().crmActivities.find((z) => z.id === noteId && z.kind === 'note');
       if (!a || !seen(u, a.entity, a.entityId)) fail('Note not found.');
       if (a.system) fail('This note was added by the CRM and cannot be changed.');
-      if (!['lead', 'contact', 'account'].includes(a.entity)) fail('Attach a file to a note on a lead, client, or company.');
+      if (!['lead', 'contact', 'account', 'deal'].includes(a.entity)) fail('Attach a file to a note on a lead, client, company, or deal.');
       if (!u.isAdmin && a.createdBy !== u.id) fail('Only the person who wrote this note, or an admin, can change it.');
       const full = str(name, 400).replace(/[\\/]/g, '_') || fail('A file name is required.'); const dot = full.lastIndexOf('.'); const ext = dot > 0 ? full.slice(dot + 1).toLowerCase() : '';
       if (!C.ALLOWED_UPLOAD_EXT.includes(ext)) fail(`${ext ? '.' + ext + ' files are' : 'Files without an extension are'} not allowed. Allowed: ${C.ALLOWED_UPLOAD_EXT.join(', ')}.`);
@@ -677,7 +683,7 @@ export function crmPart(x, flags) {
   // EMAIL TEMPLATES (Nov 3, Zoho video 6): nothing is ever sent. Template files ride in crmAttachments (entity 'template'), so getCrmAttachmentContent is extended.
   Object.assign(api, crmTemplatesPart(x, { db, cfg, crmUser, crmEditor, entityOf, leadOut, contactOut, accountOut, oppOut, actOut, baseApi: { getCrmAttachmentContent: api.getCrmAttachmentContent } }).api);
   // Nov 3 (b): Janine's videos 7, 9, 10 (search, Send Email, dashboards, reports) + file / image custom fields (video 8)
-  const nb = crmNov3bPart(x, { db, cfg, cfgFor, crmUser, crmEditor, entityOf, seen, contactSeen, leadSeen, accountSeen, oppSeen, inCrm, leadOut, contactOut, accountOut, oppOut, actOut, salesOf: x.salesOf });
+  const nb = crmNov3bPart(x, { db, cfg, cfgFor, crmUser, crmEditor, entityOf, seen, contactSeen, leadSeen, accountSeen, oppSeen, inCrm, leadOut, contactOut, accountOut, oppOut, actOut, actsFor, invitedTo, recordFiles, salesOf: x.salesOf });
   Object.assign(api, nb.api);
   // video 11: Schedule a call / Log a call / Mark as Completed; CSV downloads of the lists = Admin / Super admin only
   Object.assign(api, crmCallsPart(x, { db, cfg, crmUser, crmEditor, entityOf, seen, assignee, opt, dt, actOut, leadSeen, contactSeen, accountSeen }).api);

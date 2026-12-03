@@ -1,18 +1,19 @@
-/* crm-deals.js : DEALS in the CRM (Zoho's Deals module) = the portal's orders you can already see. #/crm/deals[/<id>]. Read-only here (orders are run
- * in the portal); a deal has Send Email (saved, NOT sent) and its Emails list. Function only. */
+/* crm-deals.js : DEALS in the CRM (Zoho's Deals module) = the portal's orders you can already see. #/crm/deals[/<id>]. The order itself is run
+ * in the portal. A deal has the same related lists as a client (Notes, Open Activities, Closed Activities, Emails, Attachments), saved on this deal. Function only. */
 import { html, raw, toText, $, $$, fmtDate, formData, modal, closeModal, guard, toast } from '../ui.js?v=202611161500';
-import { crmSort } from '../data/crm.js?v=202611247700';
+import { crmSort } from '../data/crm.js?v=202612022100';
 import { DEAL_COLS } from '../data/crm-deal-cols.js?v=202612021200';
-import { display, moduleFields, DEAL_STAGES, dealStageOf, statusForDealStage } from '../data/crm-analytics.js?v=202612021200';
+import { display, moduleFields, DEAL_STAGES, dealStageOf, statusForDealStage } from '../data/crm-analytics.js?v=202612022100';
 import { runsOrders } from '../data/constants.js?v=202611302300';
 import { crmDealName, beginColumnPrefs, schedulePageSizeSave } from '../data/crm-columns.js?v=202611160300';
-import { allListCatalogKeys, allListDefaultKeys, allListFirstPaint } from '../data/crm-all-columns.js?v=202612021200';
+import { allListCatalogKeys, allListDefaultKeys, allListFirstPaint } from '../data/crm-all-columns.js?v=202612022100';
 import { columnChooserHtml, wireColumnChooser } from './crm-columns.js?v=202611249870';
-import { tabs, head, money, wireRowOpen, pageSizeControl, pageNav, dateOpControl, wireDateOps } from './crm-kit.js?v=202611289980';
+import { tabs, head, money, wireRowOpen, pageSizeControl, pageNav, dateOpControl, wireDateOps } from './crm-kit.js?v=202612022100';
 import { matchesDateWindow } from '../data/crm-date-filter.js?v=202611141300';
-import { sendEmailBtn, wireSendEmail, emailsCard, wireEmails } from './crm-compose.js?v=202611247700';
-import { recordShell, wireShortcuts } from './crm-shortcuts.js?v=202611289980';
-import { viewsBar, wireViewsBar } from './crm-views.js?v=202612021200';
+import { sendEmailBtn, wireSendEmail, emailsCard, wireEmails } from './crm-compose.js?v=202612022100';
+import { relatedHtml, wireRelated } from './crm-forms.js?v=202612022100';
+import { recordShell, wireShortcuts } from './crm-shortcuts.js?v=202612022100';
+import { viewsBar, wireViewsBar } from './crm-views.js?v=202612022100';
 import { savedFiltersHtml, wireSavedFilters } from './crm-saved-filters.js?v=202611161500';
 import { DISBURSEMENT_FIELDS } from '../data/crm-disbursement.js?v=202611070139';
 import { pageOf, selectionState, selectPage, loadPageSize } from '../data/crm-bulk.js?v=202611160300';
@@ -150,7 +151,7 @@ async function loadDisb(api, id) {
   try { return disbView(await api.getCrmDealDisbursement(id)); } catch { return disbView(null); }
 }
 async function dealPage(c) {
-  const { api, me, params, refresh } = c; const d = await api.getCrmDeal(params.id); const disb = await loadDisb(api, d.id);
+  const { api, me, params, refresh, cfg = null, assignees = [] } = c; const d = await api.getCrmDeal(params.id); const disb = await loadDisb(api, d.id);
   if (typeof api.noteCrmRecent === 'function') { try { const p = api.noteCrmRecent('deal', d.id); if (p && typeof p.catch === 'function') p.catch(() => {}); } catch { /* recent items are optional */ } }
   const people = Array.isArray(d.people) ? d.people : []; const emails = Array.isArray(d.emails) ? d.emails : []; const portal = d._portalLink || `#/deals/${d.id}`;
   const row = (l, v) => html`<tr><th>${l}</th><td>${v}</td></tr>`;
@@ -165,9 +166,11 @@ async function dealPage(c) {
       ${fieldRow('lenderName', 'Lender', d.lenderName)}${fieldRow('loanOfficerName', 'Loan Officer', d.loanOfficerName)}${fieldRow('buyerAgentTcName', 'Buyer Agent TC', d.buyerAgentTcName)}${fieldRow('listingAgentTcName', 'Listing Agent TC', d.listingAgentTcName)}${fieldRow('processorName', 'Processor', d.processorName)}</table></div>
     <div class="card" data-deal-people><h3>People on the file</h3><table class="tbl"><thead><tr><th>Role</th><th>Name</th><th>Email</th></tr></thead><tbody>${people.map((p) => html`<tr><td>${p.role}</td><td>${p.link ? html`<a href="${p.link}">${p.name}</a>` : p.name}</td><td>${p.email}</td></tr>`)}</tbody></table></div>
     ${disbCard(disb)}
+    ${relatedHtml(d, { entity: 'deal', entityId: d.id, me, cfg })}
     ${emailsCard(emails)}`)}`;
   return { title: dealName, crumbs: [['CRM', '#/crm'], ['Deals', '#/crm/deals'], [d.fileNumber]], body, mount(root) {
     wireShortcuts(root);
+    wireRelated(root, api, refresh, { entity: 'deal', entityId: d.id, parentName: dealName, me, assignees, cfg, rec: d });
     wireSendEmail(root, api, me, refresh); wireEmails(root, api, emails); wireDisb(root, api, d.id, disb, refresh);
     const stageSel = $('[data-deal-stage]', root);
     if (stageSel && canSetStage) stageSel.addEventListener('change', guard(async () => {

@@ -80,7 +80,9 @@ const mainRef = execFileSync('git', ['rev-parse', '--verify', 'origin/main'], { 
 const diffLines = (file) => execFileSync('git', ['diff', '-U0', mainRef, 'HEAD', '--', file], { cwd: root, encoding: 'utf8' }).split('\n').filter((l) => (l.startsWith('+') || l.startsWith('-')) && !l.startsWith('+++') && !l.startsWith('---'));
 // FF-101a: allow unchanged — same as index.html below. The CRM PR that added this required a
 // non-empty stamp-only diff; after merge, later branches that do not retouch these modules are empty.
-const stampOnlyOrUnchanged = (file) => { const diff = diffLines(file); return diff.length === 0 || diff.every((l) => /\?v=202611\d+/.test(l)); };
+// JN-CRM-DEAL-SHORTCUTS-1 moved nov5-rules.js to a December stamp (202612022100). A stamp-only
+// diff is still only a cache stamp, including 202612 as well as 202611.
+const stampOnlyOrUnchanged = (file) => { const diff = diffLines(file); return diff.length === 0 || diff.every((l) => /\?v=20261\d+/.test(l)); };
 ok(stampOnlyOrUnchanged('js/data/supabase-tc.js') && stampOnlyOrUnchanged('js/data/nov5-rules.js') && stampOnlyOrUnchanged('js/data/county-auto.js'), 'supabase-tc, nov5-rules, and county-auto are unchanged or change only a cache stamp');
 const moneySlice = (src) => src.slice(src.indexOf('export const moneyClean'));
 ok(moneySlice(execFileSync('git', ['show', mainRef + ':js/data/constants.js'], { cwd: root, encoding: 'utf8' })) === moneySlice(read('js/data/constants.js')), 'money helpers in constants.js are unchanged');

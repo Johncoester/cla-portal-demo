@@ -1,6 +1,6 @@
 /* Mock: Scanbacks and E-Recording. Every rule mirrors migrations 84-89. Nothing is sent. */
 import * as R from './recording-scanbacks.js?v=202611070139';
-import { postclosingAlertPlan } from './nov5-rules.js?v=202611247700';
+import { postclosingAlertPlan } from './nov5-rules.js?v=202612022100';
 import { ensureNov5 } from './mock-part-nov5.js?v=202612022700';
 const COLS = ['scanbacks', 'scanbackDocs', 'scanbackEvents', 'recordings', 'recordingDocs', 'recordingChecks', 'recordingEvents'];
 export function ensureRecording(d, { seed = false } = {}) {

@@ -98,7 +98,10 @@ const dealRpcs = calls.filter((c) => c.op === 'rpc' && c.name === 'crm_deals');
 const contactRpcs = calls.filter((c) => c.op === 'rpc' && c.name === 'deal_contacts');
 const orderRpcs = calls.filter((c) => c.op === 'rpc' && c.name === 'crm_deal_order_fields');
 check(dealRpcs.length === 1 && dealRpcs[0].args.p_status === 'All' && contactRpcs.length === 1 && contactRpcs[0].args.p_deal === DEAL && orderRpcs.length === 1, 'opening one deal is one list read, one order-fields read, and one contacts read');
-check(calls.filter((c) => c.op === 'from').every((c) => c.table === 'crm_emails') && calls.filter((c) => c.op === 'rpc').every((c) => c.name === 'crm_deals' || c.name === 'deal_contacts' || c.name === 'crm_deal_order_fields'), 'the open path does not call a per-row access helper');
+const fromTables = calls.filter((c) => c.op === 'from').map((c) => c.table);
+const rpcNames = calls.filter((c) => c.op === 'rpc').map((c) => c.name);
+const allowedRpc = new Set(['crm_deals', 'deal_contacts', 'crm_deal_order_fields', 'crm_invited_meetings', 'crm_assignees']);
+check(fromTables.filter((t) => t === 'crm_emails').length === 1 && fromTables.filter((t) => t === 'crm_activities').length === 1 && fromTables.filter((t) => t === 'crm_attachments').length === 1 && fromTables.length === 3 && rpcNames.every((n) => allowedRpc.has(n)) && rpcNames.filter((n) => n === 'crm_invited_meetings').length === 1 && rpcNames.filter((n) => n === 'crm_assignees').length <= 1, 'opening a deal reads emails, activities, and attachments once each, the same way a client does, and does not call a per-row access helper');
 
 let missing = '';
 try { await api.getCrmDeal('missing-deal'); } catch (e) { missing = e.message; }
@@ -121,7 +124,7 @@ detailApi.api.getCrmDealDisbursement = async () => { throw new Error('relation d
 delete detailApi.api.noteCrmRecent;
 const broken = await dealsPage({ api: detailApi.api, me: staff, params: { id: DEAL, section: 'deals' }, refresh() {} });
 const brokenHtml = toText(broken.body);
-check(brokenHtml.includes('data-deal-summary') && brokenHtml.includes('MD-26-97215') && brokenHtml.includes(`href="#/deals/${DEAL}"`) && brokenHtml.includes('data-new-task') === false, 'the deal page opens when disbursement storage and recent notes are missing');
+check(brokenHtml.includes('data-deal-summary') && brokenHtml.includes('MD-26-97215') && brokenHtml.includes(`href="#/deals/${DEAL}"`) && brokenHtml.includes('data-new-task'), 'the deal page opens when disbursement storage is missing, and the activity list is still there');
 check(brokenHtml.includes('Ada Buyer') && brokenHtml.includes('ada@example.test'), 'the opened deal shows the person on the file');
 
 const shaped = await dealsPage({ api: { getCrmDeal: async () => ({ ...opened, emails: [] }), getCrmDealDisbursement: async () => ({ values: { actualRevenue: 10 }, canEdit: false, history: [] }) }, me: staff, params: { id: DEAL }, refresh() {} });

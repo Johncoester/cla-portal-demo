@@ -8,14 +8,14 @@
  * Nothing here deletes: dashboards, components and reports are RETIRED (hidden, restorable). Mirrored by migration 30. */
 import { withFileColumns, withTaskColumns, taskTitlesInUse, reportKeys, isTaskKey, MODULE_CODES, moduleName, SEARCH_MODULES, REPORT_MODULES, DASH_MODULES, SEARCH_COLUMNS, SEARCH_KEYS, SEARCH_MAX, parseQuery, searchMatch, moduleFields, reportFields,
   RELATED, joinRows, runReport, reportCsv, cleanCriteria, applyCriteria, criteriaText, chartData, measureOf, measureLabel, groupOf, display, dealStageOf, CALL_TYPES,
-  COMPONENT_CODES, CHART_CODES, VISIBILITY, DEPARTMENTS, SHARE_ROLES, dashboardVisible, dashboardEditable, reportVisible, reportEditable as reportEditableRule, NUMERIC, isDateType, calendarBucket, groupingWithCalendar, presetKey, withPresetKeys, DATE_PRESETS, AGG_FNS, CF_ENTITY_OF, DEFAULT_COLUMNS } from './crm-analytics.js?v=202612021200';
+  COMPONENT_CODES, CHART_CODES, VISIBILITY, DEPARTMENTS, SHARE_ROLES, dashboardVisible, dashboardEditable, reportVisible, reportEditable as reportEditableRule, NUMERIC, isDateType, calendarBucket, groupingWithCalendar, presetKey, withPresetKeys, DATE_PRESETS, AGG_FNS, CF_ENTITY_OF, DEFAULT_COLUMNS } from './crm-analytics.js?v=202612022100';
 import { ensureNov3b } from './crm-nov3b.js?v=202611070139';
 import { DISBURSEMENT_KEYS } from './crm-disbursement.js?v=202611070139';
-import { flattenCustom, optLabel, optionsOf } from './crm-config.js?v=202611247700';
-import { sanitizeHtml, htmlToText, GMAIL_NOTE, isPersonalFolder, personalFolderId } from './crm-templates.js?v=202611247700';
-import { crmReadOnly } from './crm.js?v=202611247700';
+import { flattenCustom, optLabel, optionsOf } from './crm-config.js?v=202612022100';
+import { sanitizeHtml, htmlToText, GMAIL_NOTE, isPersonalFolder, personalFolderId } from './crm-templates.js?v=202612022100';
+import { crmReadOnly } from './crm.js?v=202612022100';
 import { crmOwnerOption } from './crm-owner.js?v=202611289960';
-import { dealDisplayName } from './nov5-rules.js?v=202611247700';
+import { dealDisplayName } from './nov5-rules.js?v=202612022100';
 import { roleAllowed } from './role-access.js?v=202611100100';
 import { referralLabel, REFERRALS } from './place-order.js?v=202611247700';
 import { cleanHomeTitle } from './crm-home-charts.js?v=202611247000';
@@ -29,7 +29,7 @@ const ENTITY_MODULE = { contact: 'contacts', lead: 'leads', account: 'accounts',
 
 export function crmNov3bPart(x, h) {
   const { save, now, fail, str, clone, nameOf, nid, prof, localDate, dealsFor, C, fullName } = x;
-  const { db: db0, cfgFor, crmUser, crmEditor, entityOf, seen, contactSeen, leadSeen, accountSeen, oppSeen, inCrm, leadOut, contactOut, accountOut, oppOut, actOut, salesOf } = h;
+  const { db: db0, cfgFor, crmUser, crmEditor, entityOf, seen, contactSeen, leadSeen, accountSeen, oppSeen, inCrm, leadOut, contactOut, accountOut, oppOut, actOut, actsFor, invitedTo, recordFiles, salesOf } = h;
   const db = () => ensureNov3b(db0(), { seed: false });
   const isClientRole = (r) => r === 'Client-Buyer' || r === 'Client-Seller';
   const today = () => localDate();
@@ -313,7 +313,9 @@ export function crmNov3bPart(x, h) {
       return { scope, role: u.role, me: { id: u.id, name: nameOf(u.id) }, owners, clients, sources, statuses: ['Open', ...C.DEAL_STATUSES.filter((z) => z !== 'Open'), 'All'] }; },
     async getCrmDeal(id) { const u = crmUser(); const q = crmDealsFor(u).find((z) => z.id === str(id, 60)) || fail('Deal not found.'); const row = dealRow(u, q, cfgFor(u)); const d = db();
       const people = d.participants.filter((p) => p.dealId === q.id).map((p) => { const c = d.contacts.find((z) => z.id === p.contactId) || {}; return { role: p.role, name: fullName(c), email: c.email || '', link: c.id && contactSeen(u, c) ? `#/crm/contacts/${c.id}` : '' }; });
-      return { ...row, people, notes: q.notes || '', emails: d.crmEmails.filter((m) => m.entity === 'deal' && m.entityId === q.id).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).map(emailOut), canEdit: !crmReadOnly(u) }; },
+      const pairs = [['deal', q.id]];
+      return { ...row, people, notes: q.notes || '', emails: d.crmEmails.filter((m) => m.entity === 'deal' && m.entityId === q.id).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).map(emailOut), canEdit: !crmReadOnly(u),
+        activities: actsFor(pairs, u), invitedMeetings: invitedTo(u, pairs), ...recordFiles(pairs) }; },
     // ---------- email (NOTHING IS SENT) ----------
     async getCrmEmailSettings() { const u = crmUser(); const p = prof(u.id) || {}; return { primary: String(p.email || '').toLowerCase(), aliases: aliasesOf(u), from: fromOptions(u), sendNote: GMAIL_NOTE }; },
     async crmRelatedEmails(entity, id) {
