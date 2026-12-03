@@ -3401,7 +3401,7 @@ Rollback: `supabase/rollbacks/20261131420000_mf079_email_message_reads.sql`.
 - Pull request: [PR 336](https://github.com/Johncoester/cla-portal-demo/pull/336)
 - Home list overlap and editing a task without a reload: [PR 519](https://github.com/Johncoester/cla-portal-demo/pull/519)
 - Home under a second, and the all-tasks page: [PR 520](https://github.com/Johncoester/cla-portal-demo/pull/520). Database file `supabase/migrations/20261203080000_crm_home_task_list.sql` is on TEST as version 20261203092732. Not Live until the requester checks it.
-- All Tasks pages of 50, the low-visibility list, and the cold Home / note-save wait: this pull request. Database file `supabase/migrations/20261203100000_crm_all_tasks_page.sql` is not applied. Not Live.
+- All Tasks pages of 50, the low-visibility list, and the cold Home / note-save wait: [PR 521](https://github.com/Johncoester/cla-portal-demo/pull/521). Database file `supabase/migrations/20261203100000_crm_all_tasks_page.sql` is not applied. Not Live.
 
 **Decisions**
 
