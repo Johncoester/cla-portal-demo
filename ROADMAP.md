@@ -4813,6 +4813,23 @@ Matt Landsberg, Portal Feedback Nov 25 2026. Tracker item MF-068.
 
 - Not checked signed in on TEST yet. MF-106 (other mortgages Yes/No) follows on the same form.
 
+
+## Required "Any other mortgages or HELOCs?" Yes/No on seller Outstanding Mortgage Information (MF-106)
+
+**How it should work.** After the mortgage list, the seller answers a required Yes/No: "Are there any other mortgages or HELOCs on the property?" Nothing more is asked when the answer is Yes. Ticking "No mortgage on this property" hides it.
+
+**Status: Building.** Tracker row MF-106 (Requests row 556). Matt Landsberg confirmed Dec 2 2026, 11:20 AM ET (Gmail 1a2378f2929feda0), Seller User item 5. TEST only. Has a database file (mortgage_info v3) and rollback: needs the CRM Bot rule 27 review before merge, then one apply on TEST. Not Live until merged, applied, deployed and John checks it signed in on TEST.
+
+**What's built**
+
+- `mortgage_info` v3 = v2 plus a required Yes/No select (`other_mortgages`). Only untouched to-do copies move to v3; copies with saved answers keep their version and answers.
+- Migration `20261202233000_mf106_other_mortgages.sql` with drift check, readback and rollback; mock `applyMortgageInfoV3` (marker 134).
+- Spec: [docs/specs/mf-106-other-mortgages.md](docs/specs/mf-106-other-mortgages.md)
+
+**What's still missing**
+
+- Rule 27 review, merge, apply on TEST, signed-in check.
+
 ## Saving the Social Security number keeps the other answers (MF-110)
 
 **How it should work.** On Personal information (seller and buyer), clicking "Save Social Security number" saves the number and every answer typed on the form, together, the same as "Save progress". Nothing on the screen is erased, and the answers are still there when the task is reopened. A finished task stays finished.
