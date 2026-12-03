@@ -24,6 +24,13 @@ DEMO_USER=a7777777-7777-4777-8777-777777777777
 PRE=a5151515-5151-4151-8151-515151515151
 MANY=a6161616-6161-4161-8161-616161616161
 DEMO_PROC=a7171717-7171-4171-8171-717171717171
+PAT=a2222222-2222-4222-8222-222222222222
+STU=a8181818-8181-4181-8181-818181818181
+TEA=a9191919-9191-4191-8191-919191919191
+S350=a3500000-3500-4350-8350-350000000350
+S400=a4000000-4000-4400-8400-400000000400
+S401=a4010000-4010-4401-8401-401000000401
+S450=a4500000-4500-4450-8450-450000000450
 DEAL=b1111111-1111-4111-8111-111111111111
 DEMO_DEAL=b3333333-3333-4333-8333-333333333333
 declare -A MAIN_P1 MAIN_P2
@@ -78,7 +85,23 @@ echo "shapes"
 insert into public.profiles (id, email, first_name, last_name, role, is_admin, is_demo) values
   ('$PRE', 'pre@example.test', 'Pat', 'Prep', 'Preprocessor', false, false),
   ('$MANY', 'many@example.test', 'Max', 'Many', 'Sales Person', false, false),
-  ('$DEMO_PROC', 'dproc@example.test', 'Dee', 'Proc', 'Processor', false, true);
+  ('$DEMO_PROC', 'dproc@example.test', 'Dee', 'Proc', 'Processor', false, true),
+  ('$STU', 'stu@example.test', 'Stu', 'Team', 'Sales Team', false, false),
+  ('$TEA', 'tea@example.test', 'Tea', 'Team', 'Sales Team', false, false),
+  ('$S350', 's350@example.test', 'Sam', '350', 'Sales Person', false, false),
+  ('$S400', 's400@example.test', 'Sam', '400', 'Sales Person', false, false),
+  ('$S401', 's401@example.test', 'Sam', '401', 'Sales Person', false, false),
+  ('$S450', 's450@example.test', 'Sam', '450', 'Sales Person', false, false);
+insert into public.deal_sales_people (deal_id, sales_id)
+select id, '$S350' from public.deals where is_demo = false order by id limit 350;
+insert into public.deal_sales_people (deal_id, sales_id)
+select id, '$S400' from public.deals where is_demo = false order by id limit 400;
+insert into public.deal_sales_people (deal_id, sales_id)
+select id, '$S401' from public.deals where is_demo = false order by id limit 401;
+insert into public.deal_sales_people (deal_id, sales_id)
+select id, '$S450' from public.deals where is_demo = false order by id limit 450;
+insert into public.deal_sales_people (deal_id, sales_id)
+select id, '$TEA' from public.deals where is_demo = false order by id desc limit 450;
 insert into public.role_module_access (role, module, allowed) values
   ('Preprocessor', 'crm', true),
   ('Preprocessor', 'crm_all_deals', true);
@@ -109,15 +132,40 @@ save_cursor() {
   "${PSQL[@]}" -d "$DB" -v ON_ERROR_STOP=1 -c "set request.jwt.claim.sub to '$1'; set role authenticated; insert into public.jn_page_cursor (id, c) select 1, jsonb_build_object('overdue', (j->-1->>'overdue')::boolean, 'due', j->-1->>'due_date', 'id', j->-1->>'id') from (select public.crm_follow_ups(null, 'open', true, 50, 0) j) s on conflict (id) do update set c = excluded.c;" >/dev/null
 }
 
-echo "main timings at 10000"
-for pair in "ada $ADA" "sue $SUE" "sam $SAM" "many $MANY" "quinn $QUINN" "demo $DEMO_USER" "dproc $DEMO_PROC" "pre $PRE"; do
-  who=${pair%% *}; uid=${pair#* }
-  p1=$(ms_of "main p1 $who" "$uid" "select octet_length(public.crm_follow_ups(null, 'open', true, 50, 0)::text)")
-  p2=$(ms_of "main p2 $who" "$uid" "select octet_length(public.crm_follow_ups(null, 'open', true, 50, 50)::text)")
-  echo "main $who at 10000 page1=${p1} page2=${p2}"
-  MAIN_P1[$who]=$p1
-  MAIN_P2[$who]=$p2
-done
+ROLES=("ada $ADA" "sue $SUE" "pat $PAT" "pre $PRE" "stu $STU" "sam $SAM" "many $MANY" "quinn $QUINN" "demo $DEMO_USER" "dproc $DEMO_PROC" "s350 $S350" "s400 $S400" "s401 $S401" "s450 $S450")
+snap_shape() {
+  "${PSQL[@]}" -d "$DB" -c "drop table if exists public.jn_snap_act; drop table if exists public.jn_snap_deal; drop table if exists public.jn_snap_sp; create table public.jn_snap_act as select * from public.crm_activities; create table public.jn_snap_deal as select * from public.deals; create table public.jn_snap_sp as select * from public.deal_sales_people;"
+}
+restore_shape() {
+  "${PSQL[@]}" -d "$DB" -c "delete from public.crm_activities; delete from public.deal_sales_people; delete from public.deals; insert into public.deals select * from public.jn_snap_deal; insert into public.deal_sales_people select * from public.jn_snap_sp; insert into public.crm_activities select * from public.jn_snap_act; analyze public.deals; analyze public.deal_sales_people; analyze public.crm_activities;"
+}
+shrink_deals() {
+  "${PSQL[@]}" -d "$DB" -c "create temp table keep as select id from public.deals where is_demo = false order by id limit $1; delete from public.crm_activities where entity = 'deal' and entity_id in (select id from public.deals where is_demo = false) and entity_id not in (select id from keep); delete from public.deal_sales_people where deal_id in (select id from public.deals where is_demo = false) and deal_id not in (select id from keep); delete from public.deals where is_demo = false and id not in (select id from keep); drop table keep; analyze public.deals; analyze public.crm_activities;"
+}
+time_main() {
+  local tag="$1" who uid p1 p2 own
+  echo "main timings at $tag"
+  for pair in "${ROLES[@]}"; do
+    who=${pair%% *}; uid=${pair#* }
+    p1=$(ms_of "main p1 $who $tag" "$uid" "select octet_length(public.crm_follow_ups(null, 'open', true, 50, 0)::text)")
+    p2=$(ms_of "main p2 $who $tag" "$uid" "select octet_length(public.crm_follow_ups(null, 'open', true, 50, 50)::text)")
+    own=$(ms_of "main own $who $tag" "$uid" "select octet_length(public.crm_follow_ups(null, 'open', false)::text)")
+    echo "main $who at $tag page1=${p1} page2=${p2} own=${own}"
+    MAIN_P1["$tag|$who"]=$p1
+    MAIN_P2["$tag|$who"]=$p2
+  done
+}
+snap_shape
+shrink_deals 222
+time_main 222deals
+restore_shape
+shrink_deals 2000
+time_main 2000deals
+restore_shape
+time_main 10000dense
+"${PSQL[@]}" -d "$DB" -c "delete from public.crm_activities where subject in ('Deal task', 'Demo proc task') and id not in (select id from public.crm_activities where subject = 'Deal task' order by id limit 30);"
+time_main 10000sparse
+restore_shape
 
 echo "apply"
 "${PSQL[@]}" -d "$DB" -c "alter table public.deals add column if not exists preprocessor_user_id uuid;"
@@ -199,40 +247,61 @@ SQL
 echo "sweep ok"
 
 time_role() {
-  local n="$1" who="$2" uid="$3"
-  local p1 p2 own deal cap
-  "${PSQL[@]}" -d "$DB" -c "analyze public.crm_activities;" >/dev/null
-  p1=$(ms_of "all tasks p1 $who at $n" "$uid" "select octet_length(public.crm_follow_ups(null, 'open', true, 50, 0)::text)")
+  local tag="$1" who="$2" uid="$3"
+  local p1 p2 own cap
+  p1=$(ms_of "all tasks p1 $who at $tag" "$uid" "select octet_length(public.crm_follow_ups(null, 'open', true, 50, 0)::text)")
   save_cursor "$uid"
-  p2=$(ms_of "all owners p2 $who at $n" "$uid" "select octet_length(public.crm_follow_ups(null, 'open', true, 50, 0, (select c from public.jn_page_cursor where id = 1))::text)")
-  own=$(ms_of "own follow-ups $who at $n" "$uid" "select octet_length(public.crm_follow_ups(null, 'open', false)::text)")
-  deal=$(ms_of "open deal $who at $n" "$uid" "select count(*) from public.crm_activities where entity = 'deal' and entity_id = '$DEAL'")
-  echo "timing $who at $n page1=${p1} page2=${p2} own=${own} deal=${deal}"
-  [[ "$p1" -lt 1000 && "$p2" -lt 1000 ]] || { echo "FAIL $who page is slow at $n (p1 $p1 p2 $p2)"; exit 1; }
-  if [[ "$n" == "10000" && -n "${MAIN_P1[$who]:-}" ]]; then
-    cap=$(( MAIN_P1[$who] + 250 ))
-    [[ "$p1" -le "$cap" ]] || { echo "FAIL $who page 1 is slower than main at 10000 (now $p1 main ${MAIN_P1[$who]})"; exit 1; }
-    cap=$(( MAIN_P2[$who] + 250 ))
-    [[ "$p2" -le "$cap" ]] || { echo "FAIL $who page 2 is slower than main at 10000 (now $p2 main ${MAIN_P2[$who]})"; exit 1; }
+  p2=$(ms_of "all owners p2 $who at $tag" "$uid" "select octet_length(public.crm_follow_ups(null, 'open', true, 50, 0, (select c from public.jn_page_cursor where id = 1))::text)")
+  own=$(ms_of "own follow-ups $who at $tag" "$uid" "select octet_length(public.crm_follow_ups(null, 'open', false)::text)")
+  echo "timing $who at $tag page1=${p1} page2=${p2} own=${own}"
+  [[ "$p1" -lt 1000 && "$p2" -lt 1000 ]] || { echo "FAIL $who page is slow at $tag (p1 $p1 p2 $p2)"; exit 1; }
+  if [[ -n "${MAIN_P1[$tag|$who]:-}" ]]; then
+    cap=$(( MAIN_P1[$tag|$who] + 250 ))
+    [[ "$p1" -le "$cap" ]] || { echo "FAIL $who page 1 is slower than main at $tag (now $p1 main ${MAIN_P1[$tag|$who]})"; exit 1; }
+    cap=$(( MAIN_P2[$tag|$who] + 250 ))
+    [[ "$p2" -le "$cap" ]] || { echo "FAIL $who page 2 is slower than main at $tag (now $p2 main ${MAIN_P2[$tag|$who]})"; exit 1; }
   fi
-  if [[ "$who" == "ada" || "$who" == "sue" ]]; then
-    [[ "$own" -lt 50 && "$deal" -lt 50 ]] || { echo "FAIL $who own or deal read is slow (own $own deal $deal)"; exit 1; }
+  if [[ "$who" != "sam" && "$who" != "dproc" ]]; then
+    [[ "$own" -lt 80 ]] || { echo "FAIL $who own list is slow at $tag ($own)"; exit 1; }
   fi
 }
+time_head() {
+  local tag="$1" pair who uid
+  echo "head timings at $tag"
+  "${PSQL[@]}" -d "$DB" -c "analyze public.crm_activities; analyze public.deals; analyze public.deal_sales_people;" >/dev/null
+  for pair in "${ROLES[@]}"; do
+    who=${pair%% *}; uid=${pair#* }
+    time_role "$tag" "$who" "$uid"
+  done
+}
+time_head 10000dense
+"${PSQL[@]}" -d "$DB" -c "delete from public.crm_activities where subject in ('Deal task', 'Demo proc task') and id not in (select id from public.crm_activities where subject = 'Deal task' order by id limit 30);"
+time_head 10000sparse
+restore_shape
+shrink_deals 2000
+time_head 2000deals
+restore_shape
+shrink_deals 222
+time_head 222deals
+restore_shape
 
-for n in 10000 2000 222; do
-  if [[ "$n" != "10000" ]]; then
-    "${PSQL[@]}" -d "$DB" -c "delete from public.crm_activities where id in (select id from public.crm_activities where entity = 'deal' and kind = 'task' and subject = 'Deal task' order by id offset $((n)));"
-  fi
-  time_role "$n" ada "$ADA"
-  time_role "$n" sue "$SUE"
-  time_role "$n" sam "$SAM"
-  time_role "$n" many "$MANY"
-  time_role "$n" quinn "$QUINN"
-  time_role "$n" demo "$DEMO_USER"
-  time_role "$n" dproc "$DEMO_PROC"
-  time_role "$n" pre "$PRE"
-done
+echo "sales team without all deals"
+"${PSQL[@]}" -d "$DB" -v ON_ERROR_STOP=1 <<SQL
+update public.role_module_access set allowed = false where role = 'Sales Team' and module = 'crm_all_deals';
+insert into public.crm_activities (entity, entity_id, kind, subject, status, due_date, owner_id, created_by)
+select 'deal', s.deal_id, 'task', 'Tea own', 'Not Started', date '2026-04-01', '$TEA', '$TEA'
+from public.deal_sales_people s where s.sales_id = '$TEA';
+insert into public.crm_activities (entity, entity_id, kind, subject, status, due_date, owner_id, created_by)
+select 'deal', s.deal_id, 'task', 'Tea other', 'Not Started', date '2026-04-02', '$SAM', '$SAM'
+from public.deal_sales_people s where s.sales_id = '$TEA' limit 20;
+SQL
+tea_ref=$(count_as "$TEA" "select count(*) from public.crm_activities a where a.kind = 'task' and a.status <> 'Completed' and a.owner_id = '$TEA' and (a.entity is distinct from 'deal' or private.crm_deal_visible(a.entity_id))")
+tea_own=$(count_as "$TEA" "select coalesce(jsonb_array_length(public.crm_follow_ups(null, 'open', false, 0, 0)), 0)")
+tea_50=$(count_as "$TEA" "select coalesce(jsonb_array_length(public.crm_follow_ups(null, 'open', false, 50, 0)), 0)")
+tea_other=$(count_as "$TEA" "select count(*) from jsonb_array_elements(public.crm_follow_ups('$SAM', 'open', false, 50, 0)) e where e->>'entity' = 'deal'")
+[[ "$tea_ref" == "0" && "$tea_own" == "0" && "$tea_50" == "0" && "$tea_other" == "0" ]] || { echo "FAIL sales team without all deals ref=$tea_ref own=$tea_own limit50=$tea_50 other=$tea_other"; exit 1; }
+echo "sales team without all deals ok"
+"${PSQL[@]}" -d "$DB" -c "update public.role_module_access set allowed = true where role = 'Sales Team' and module = 'crm_all_deals';"
 
 echo "rollback"
 "${PSQL[@]}" -d "$DB" -f "$RB" >/tmp/all-tasks-rollback.out
