@@ -412,16 +412,17 @@ function cleanMortgages(raw) {
   else if (raw) { try { const parsed = JSON.parse(String(raw)); if (Array.isArray(parsed)) list = parsed; } catch (e) { list = []; } }
   return list.map((m) => ({
     lender: String((m && m.lender) || '').trim().slice(0, 200),
+    servicer: String((m && m.servicer) || '').trim().slice(0, 120),   // MF-105: optional current servicer name, next to the lender
     phone: (() => { const ph = String((m && m.phone) || '').trim().slice(0, 40); return phoneOk(ph) ? fmtPhone(ph) : ph; })(),
     loan_number: String((m && (m.loan_number || m.last4)) || '').replace(/[^0-9A-Za-z-]/g, '').slice(0, 30),   // FF-067: the full loan number (older answers kept their last 4 here)
     loan_type: String((m && m.loan_type) || '').trim().slice(0, 40),
-  })).filter((m) => m.lender || m.loan_number || m.phone);
+  })).filter((m) => m.lender || m.loan_number || m.phone || m.servicer);
 }
 /* MF-104 (Matt, Dec 2 2026): the seller is no longer asked for a lender phone, so an older answer's phone is kept as it was
  * and never checked. This reads one saved mortgages answer for display (staff Tasks and Intake pages, and the read-only view):
  * one line per mortgage, and a phone only where an older answer has one. */
 export function mortgageSummaryLines(value) {
-  return cleanMortgages(value).map((m) => [m.lender || 'Lender not given', m.loan_number ? `Loan number ${m.loan_number}` : '', m.loan_type ? `Type ${m.loan_type}` : '', m.phone ? `Phone ${m.phone}` : ''].filter(Boolean).join(' \u00b7 '));
+  return cleanMortgages(value).map((m) => [m.lender || 'Lender not given', m.servicer ? `Servicer ${m.servicer}` : '', m.loan_number ? `Loan number ${m.loan_number}` : '', m.loan_type ? `Type ${m.loan_type}` : '', m.phone ? `Phone ${m.phone}` : ''].filter(Boolean).join(' \u00b7 '));
 }
 export function validateForm(fields, input, complete) {
   const data = {}; const errors = [];
