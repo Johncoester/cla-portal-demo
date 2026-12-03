@@ -77,9 +77,11 @@ export function downloadHref(content) {
   return '';
 }
 const readFile = (f) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(new Error('Could not read the file.')); r.readAsDataURL(f); });
+// Tab speed (Dec 3 2026): readDeal is the same read as getDeal, shared with the other tabs of this file for a short while (dropped by any save).
 async function fileParties(api, dealId) {
-  if (!api.getDeal) return [];
-  try { const full = await api.getDeal(dealId); return (full && full.participants) || []; } catch (e) { return []; }
+  const read = api.readDeal || api.getDeal;
+  if (!read) return [];
+  try { const full = await read.call(api, dealId); return (full && full.participants) || []; } catch (e) { return []; }
 }
 
 export async function render({ api, user, deal, refresh }) {
@@ -93,6 +95,8 @@ export async function render({ api, user, deal, refresh }) {
   const folderOpen = tab === 'folders' && folder !== null;
   const openId = folderOpen ? ((folder === 'unfiled' || folder === '') ? '' : folder) : null;
   const listFolder = tab === 'folders' ? null : folder;   // the three file tabs still honor ?f=; Folders needs every file so one can be moved
+  // Tab speed: the file's people (for "Who can see it") are read together with the lists, not after them.
+  const partiesP = (deal.participants && deal.participants.length) ? Promise.resolve(deal.participants) : fileParties(api, deal.id);
   const [rawDocs, folders, sigs, ents] = await Promise.all([
     api.listDocuments(deal.id, listFolder === null ? { senders: true } : { folderId: folder, senders: true }),   // MF-045: with who shared each one
     api.listDealFolders(deal.id),
@@ -120,7 +124,7 @@ export async function render({ api, user, deal, refresh }) {
   // SHARE WITH BUYER (John, Nov 4): CLA staff open another party's upload (e.g. the listing agent's) to the buyer; the buyer never sees who uploaded it
   const clientView = !!user.accountRole && isClient(user.role); const canShareClient = manage && staffView && !viewOnly(user);
   const canUpload = !viewOnly(user); const visOpts = visibilityChoices(user.role, user.isAdmin); const VL = (v) => visibilityLabel(v, user.role);   // user.role = the role on THIS file (deal.js scopes it)
-  const partyRows = (deal.participants && deal.participants.length) ? deal.participants : await fileParties(api, deal.id);
+  const partyRows = await partiesP;
   const parties = audienceParties(partyRows, { refinance: isRefi(deal) });
   const choices = audienceChoices({ parties, allowed: visOpts, role: user.role, control: AUDIENCE_CONTROL });
   let typeFieldSeq = 0;

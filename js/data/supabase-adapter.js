@@ -12,6 +12,7 @@ import { assertRecipients, messageText } from './portal-message.js?v=20261124770
 import { planDocumentBatch } from './document-batch.js?v=202611314550';
 import { featureFlags } from './features.js?v=202611070139';
 import { accountingSupabase } from './supabase-accounting.js?v=202611313600';
+import { ACCOUNTING_OFF, ACCOUNTING_STAFF_ONLY, ACCOUNTING_READ_ONLY } from './accounting.js?v=202611247900';
 import { taxRatesSupabase } from './supabase-tax-rates.js?v=202611247700';
 import { payoffsSupabase } from './supabase-payoffs.js?v=202611247900';
 import { agentFeesSupabase } from './supabase-agent-fees.js?v=202611247900';
@@ -35,11 +36,11 @@ import { taskBuilderSupabase } from './supabase-task-builder.js?v=202611310000';
 import { closingLocationSupabase } from './supabase-closing-location.js?v=202612031300';
 import { tcSupabase } from './supabase-tc.js?v=202611247700';
 import { emailSendersSupabase } from './supabase-email-senders.js?v=202611247700';
-import { gmailSupabase } from './supabase-gmail.js?v=202612031300';
+import { gmailSupabase } from './supabase-gmail.js?v=202612031800';
 import { nov5Supabase } from './supabase-nov5.js?v=202612031300';
-import { orderOverviewSupabase, profileReadAllowed } from './supabase-order-overview.js?v=202611314800';
+import { orderOverviewSupabase, profileReadAllowed } from './supabase-order-overview.js?v=202612031800';
 import { agentInviteSupabase } from './supabase-agent-invite.js?v=202611312900';
-import { staffSupabase } from './supabase-staff.js?v=202611314510';
+import { staffSupabase } from './supabase-staff.js?v=202612031800';
 import { staffFeedbackSupabase } from './supabase-staff-feedback.js?v=202611312900';
 import { subscribeNotificationsChannel } from './notif-live.js?v=202611310700';
 import { withoutHiddenProfiles, PROCESSOR_PICK_ROLES, tidyPersonName } from './place-order.js?v=202611247700';
@@ -156,7 +157,7 @@ export async function createSupabaseAdapter(cfg) {
   // Same person only. Any write (wrapper at the end), a real sign-out, or another person drops them. Keys carry storedKey's
   // generation, so dropFileReads() also retires carried order reads.
   const carry = carriedReads({ ttlMs: 30000 });
-  const CARRY_KEY = /^(deal|shell|taskrows|docs|overview|listDealFolders|listSignatureRequests|listEntityDocRequests):/;
+  const CARRY_KEY = /^(deal|shell|taskrows|docs|overview|agreements|listDealFolders|listSignatureRequests|listEntityDocRequests):/;
   let openingNav = false;
   let navSerial = 0;
   let openNavId = 0;
@@ -1096,13 +1097,19 @@ export async function createSupabaseAdapter(cfg) {
     async listAgreements(dealId) {
       // Francis, Nov 9: staff = account role (Processor/TC/Admin…), not "no file roles". A Processor with a
       // deal_contacts row must still see the ack status table and must not be asked to acknowledge.
-      const [u, ags] = [await me(), camel(ok(await sb.from('agreements').select('*').order('code')))];
+      // Tab speed (Dec 3 2026): who I am and the agreement list are read together, then my acknowledgements and (staff) the status table together.
+      const agsP = Promise.resolve().then(() => sb.from('agreements').select('*').order('code')).then((r) => camel(ok(r))); agsP.catch(() => {});
+      const u = await me();
       if (!u || !u.id) throw new Error('Please sign in.');
-      const mine = camel(ok(await sb.from('agreement_acks').select('*').eq('deal_id', dealId).eq('profile_id', u.id)));
+      const ags = await agsP;
       const staff = u.role !== 'Outside user' && !u.accountRole;
+      const [mine, statusRows] = await Promise.all([
+        Promise.resolve().then(() => sb.from('agreement_acks').select('*').eq('deal_id', dealId).eq('profile_id', u.id)).then((r) => camel(ok(r))),
+        staff ? Promise.resolve().then(() => sb.rpc('agreement_status', { p_deal: dealId })).then((r) => camel(ok(r)) || []) : null,
+      ]);
       const out = { agreements: withMyAcknowledgements(ags, mine), needed: !staff };
       out.pending = out.needed ? out.agreements.filter((g) => !g.myAck).length : 0;
-      if (staff) { const rows = camel(ok(await sb.rpc('agreement_status', { p_deal: dealId }))) || []; const m = new Map();
+      if (staff) { const rows = statusRows || []; const m = new Map();
         rows.forEach((r) => { const code = r.agreementCode || r.code; if (!code || !r.profileId) return; if (!m.has(r.profileId)) m.set(r.profileId, { profileId: r.profileId, name: r.name, roleLabel: '', acks: {} }); m.get(r.profileId).acks[code] = (r.acknowledgedAt || r.at) ? { at: r.acknowledgedAt || r.at } : null; });
         out.people = [...m.values()]; }
       return out;
@@ -1304,6 +1311,13 @@ export async function createSupabaseAdapter(cfg) {
   };
   Object.assign(a, nov5Supabase({ sb, ok, camel, me, confirmedId }));
   Object.assign(a, orderOverviewSupabase({ sb, ok, camel, me: async () => ident.current() || me(), api: a }));
+  // Tab speed (Dec 3 2026): a client tab read the agreements twice (the To-do list, then the tab chrome), each as two reads one after another.
+  // One read per person and file now, shared like the other file reads (dropped by any save, acknowledging included).
+  const listAgreementsOnce = a.listAgreements;
+  a.listAgreements = (dealId) => fileRead('agreements:' + dealId, () => listAgreementsOnce.call(a, dealId));
+  // The layout and the client Overview both ask for "your agent"; one read per navigation.
+  if (typeof a.listMyAgents === 'function') { const listMyAgentsOnce = a.listMyAgents; a.listMyAgents = (opts = {}) => fileRead('myagents:' + ((opts && opts.dealId) || ''), () => listMyAgentsOnce.call(a, opts)); }
+  a.readDealDocRows = (dealId) => fileRead('docs:' + dealId, () => rawDocs(dealId));   // the raw documents rows of one file (folder counts), shared with listDocuments
   a.readOverview = (dealId) => fileRead('overview:' + dealId, () => a.getOrderOverview(dealId));
   // Staff create and resend invite links here. The page then calls sendInviteEmail (gmail-send) from the inviter's Gmail. Accepting a link goes through the accept-invite function, not a browser sign-up.
   Object.assign(a, staffFeedbackSupabase({ sb, ok, camel }));
@@ -1414,14 +1428,21 @@ export async function createSupabaseAdapter(cfg) {
   a.dropFileReads = dropFileReads;
   // CARRY: every method that is not a read is treated as a write. It drops the carried order reads before it runs and again when it
   // settles, so the refresh after a save reads fresh. A read named like a write only costs a re-read; never the other way round.
-  const READ_ONLY = /^(list|get|read|preview|search|find)[A-Z]|^(demoViewStatus|notificationCount|unreadCount|authGeneration|beginNavigation|sessionUser|crmMe|crmMergeFields|crmRelatedEmails|crmReport|hrMe|closingLocationFlags|closingLocationPrompt|writeSerial|watchIdentity|loadRoleAccess)$/;
+  const READ_ONLY = /^(list|get|read|preview|search|find)[A-Z]|^(demoViewStatus|notificationCount|unreadCount|authGeneration|beginNavigation|sessionUser|crmMe|crmMergeFields|crmRelatedEmails|crmReport|hrMe|closingLocationFlags|closingLocationPrompt|writeSerial|watchIdentity|loadRoleAccess|fileEmailUnreadCount|gmailSendProblem|subscribeNotifications|requestVoicePass)$/;
   let writes = 0; const wrote = () => { writes += 1; carry.clear(); };
+  // Tab speed (Dec 3 2026): a check that usually changes nothing counts as a write only when it did change something (or failed).
+  // autoFillFees runs on every file tab; before this, each run dropped the carried file reads and the sidebar file list, so every tab switch read them all again.
+  // A refusal from the accounting access check (off, staff only, read-only) also changed nothing: it comes before any fee is written.
+  const ACCOUNTING_REFUSED = new Set([ACCOUNTING_OFF, ACCOUNTING_STAFF_ONLY, ACCOUNTING_READ_ONLY]);
+  const SOFT_WRITE = { autoFillFees: (r, err) => (err ? !ACCOUNTING_REFUSED.has(err && err.message) : !(r && r.applied === false)) };
   // These change who is signed in, their profile, demo view, role or module switches: the next navigation does the full check.
   const IDENTITY_WRITE = /^(signIn|signInDev|signOut|updatePassword|provisionPortalUser|updateMyProfile|updateMyAgentProfile|startDemoView|stopDemoView|resetDemoData|admin(Create|Update|Delete)User|setModuleLive|setRoleAccess|accept\w*Invite|(create|update|archive)HrEmployee|setHrManager)$/;
   a.watchIdentity = (fn) => { if (typeof fn !== 'function') return () => {}; identityWatchers.add(fn); return () => identityWatchers.delete(fn); };
   Object.keys(a).forEach((name) => {
     const fn = a[name]; if (typeof fn !== 'function' || READ_ONLY.test(name)) return;
     const who = IDENTITY_WRITE.test(name);
+    const soft = SOFT_WRITE[name];
+    if (soft) { a[name] = function (...args) { const out = Promise.resolve().then(() => fn.apply(this, args)); out.then((r) => { if (soft(r, null)) wrote(); }, (e) => { if (soft(null, e || new Error('failed'))) wrote(); }); return out; }; return; }
     a[name] = function (...args) { if (who) dropHeld(); wrote(); let out; try { out = fn.apply(this, args); } finally { if (out && typeof out.then === 'function') Promise.resolve(out).then(() => { if (who) dropHeld(); wrote(); }, () => { if (who) dropHeld(); wrote(); }); else { if (who) dropHeld(); wrote(); } } return out; };
   });
   a.writeSerial = () => writes;

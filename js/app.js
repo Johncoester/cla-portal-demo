@@ -1,9 +1,9 @@
 // app.js : hash router + role-aware layout (topbar, sidebar, welcome title, footer).
 import { openNotification } from './data/bell-open.js?v=202611162100';
-import { getAdapter } from './data/adapter.js?v=202612031300';
+import { getAdapter } from './data/adapter.js?v=202612031800';
 import { createNotificationLive, paintNotificationBadge } from './data/notif-live.js?v=202611310700';
 import { importWithRetry } from './data/import-retry.js?v=202611242200';
-import { prefetchDealTab } from './pages/deal-tab.js?v=202612031300';
+import { prefetchDealTab } from './pages/deal-tab.js?v=202612031800';
 import { html, raw, toText, esc, $, $$, toast, closeModal, fmtDate, fmtMoney } from './ui.js?v=202611161500';
 import { fileDatesHtml, fileDateCanEdit, mountFileDates } from './pages/file-dates.js?v=202611300430';
 import { runsOrders, isProcessor, isStaff, isClient, isAgent, isOutside, roleLabel, fileRolesLabel, accountTypeLabel, isClientOnlyUser, phoneTyping, formatMoneyInput, localDate } from './data/constants.js?v=202611302300';
@@ -48,10 +48,10 @@ export function useRouteLoader(next) {
 const loadRoute = (load) => importWithRetry(() => fetchRoute(load));
 const pages = {
   login: () => loadRoute(() => import('./pages/entry.js?v=202612031300')),
-  dashboard: () => loadRoute(() => import('./pages/dashboard.js?v=202612031300')),
+  dashboard: () => loadRoute(() => import('./pages/dashboard.js?v=202612031800')),
   orders: () => loadRoute(() => import('./pages/orders.js?v=202611314800')),
   'orders/new': () => loadRoute(() => import('./pages/ordernew.js?v=202612031300')),
-  deal: () => loadRoute(() => import('./pages/deal.js?v=202612031300')),
+  deal: () => loadRoute(() => import('./pages/deal.js?v=202612031800')),
   users: () => loadRoute(() => import('./pages/users.js?v=202611312900')),
   profile: () => loadRoute(() => import('./pages/profile.js?v=202611314000')),
   'contact-us': () => loadRoute(() => import('./pages/contact.js?v=202611161500')),
@@ -61,7 +61,7 @@ const pages = {
   library: () => loadRoute(() => import('./pages/library.js?v=202611312900')),
   activity: () => loadRoute(() => import('./pages/activity.js?v=202611161500')),
   outbox: () => loadRoute(() => import('./pages/outbox.js?v=202611310100')),
-  tasks: () => loadRoute(() => import('./pages/tasks.js?v=202612031300')),            // Matt, Nov 2: all tasks across files (filters, sort, Buyer / Seller / Agent groups)
+  tasks: () => loadRoute(() => import('./pages/tasks.js?v=202612031800')),            // Matt, Nov 2: all tasks across files (filters, sort, Buyer / Seller / Agent groups)
   'task-grid': () => loadRoute(() => import('./pages/taskgrid.js?v=202611314500')),   // Matt, Nov 2: files down the side. MF-053: File No, Property, Closing Date, then the four party columns.
   schedule: () => loadRoute(() => import('./pages/schedule.js?v=202612031300')),   // public closing-time link (no sign-in needed)
   'schedule-party': () => loadRoute(() => import('./pages/schedule-party.js?v=202611247700')),   // MF-056 buyer / seller scheduling link (no sign-in)
@@ -176,13 +176,28 @@ async function layout(u, view, route, ws = 'everything', prep = {}) {
   const dealId = route.page === 'deal' ? route.params.id : null;
   const dealRead = (view && view.deal) ? view.deal : (prep.deal !== undefined ? prep.deal : (dealId ? (api.readDeal ? api.readDeal(dealId) : api.getDeal(dealId)).catch(() => null) : null));
   const token = ++layoutToken;
-  const [unread, deal, agentsLoaded, gmailProblem] = await Promise.all([
-    prep.unread !== undefined ? prep.unread : api.notificationCount(),
+  // Tab speed (Dec 3 2026): the bell count (an RLS-heavy count on TEST, often the slowest read of a tab switch) no longer holds the page.
+  // After this person's first page, the shell draws with their last count and the new count is painted when it arrives.
+  // The first page after sign-in, or another person, still waits for the count.
+  const unreadSrc = Promise.resolve(prep.unread !== undefined ? prep.unread : api.notificationCount());
+  const known = u && u.id && bellKnown.who === u.id ? bellKnown.n : null;
+  let freshUnread = null;
+  unreadSrc.then((n) => {
+    const v = Number(n) || 0; freshUnread = v;
+    if (!u || !u.id) return;
+    bellKnown = { who: u.id, n: v };
+    if (known === null) return;
+    const paint = () => { if (token === layoutToken && $('#app') && $('#app').getAttribute('data-route-user') === u.id) paintNotificationBadge(document, v); };
+    paint(); setTimeout(paint, 0);
+  }, () => {});
+  const [unreadAtDraw, deal, agentsLoaded, gmailProblem] = await Promise.all([
+    known === null ? unreadSrc : known,
     dealRead,
-    isOutside(u.role) && api.listMyAgents ? api.listMyAgents(dealId ? { dealId } : {}).catch(() => []) : [],
+    prep.agents !== undefined && isOutside(u.role) ? prep.agents : (isOutside(u.role) && api.listMyAgents ? api.listMyAgents(dealId ? { dealId } : {}).catch(() => []) : []),
     // GMAIL-ONLY-A: one cached call (2 min) for staff, in parallel with the bell count
     PORTAL_MODE === 'supabase' && gmailAlertApplies(u, { outside: isOutside(u.role), demo: !!(DEMO_VIEW && DEMO_VIEW.active) }) ? loadGmailProblem(api, u, { force: route.page === 'profile' }) : null,
   ]);
+  const unread = freshUnread !== null ? freshUnread : unreadAtDraw;
   if (token === layoutToken) shellDeal = deal;   // voice panel: the order header already on screen
   const cnt = (tab) => html`<span class="tab-count" data-tab-count="${tab}" hidden></span>`;
   const HR_CUR = { home: 'hr-home', employees: 'hr-employees', employee: 'hr-employees', add: 'hr-add', departments: 'hr-departments', designations: 'hr-designations', me: 'hr-me', team: 'hr-team', settings: 'hr-settings', documents: 'hr-documents' };
@@ -479,6 +494,7 @@ if (typeof window !== 'undefined' && window.addEventListener) window.addEventLis
   if (!dealId || !root || root.getAttribute('data-route-deal') !== dealId) return;
   getAdapter().then((api) => { if (typeof api.dropFileReads === 'function') api.dropFileReads(); rememberCounts(api, dealId, root.getAttribute('data-route-user'), rendering); }).catch(() => {});
 });
+let bellKnown = { who: '', n: 0 };   // the last bell count drawn for this person (tab speed: later pages draw with it, then repaint)
 let pageUnmount = null;
 // Boot speed (Dec 3 2026): a tab switch reuses the person confirmed for this tab and checks again in the background. When that
 // check finds a sign-out or another person, or a changed role or profile, the page is drawn again with the full check.
@@ -585,6 +601,8 @@ export async function render() {
   const earlyMod = u ? routeModule(route) : null;
   const earlyFile = !!(u && route.page === 'deal' && !earlyMod && routeAllowed(u, route, { locked: !!lockedId, demo: DEMO_VIEW }));
   const unreadP = u && api.notificationCount ? api.notificationCount().catch(() => 0) : Promise.resolve(0);
+  // Tab speed (Dec 3 2026): an outside user's "your agent" card is read with the bell count, not after the page has drawn.
+  const agentsP = u && isOutside(u.role) && api.listMyAgents ? api.listMyAgents(route.page === 'deal' && route.params.id ? { dealId: route.params.id } : {}).catch(() => []) : undefined;
   // Boot speed: the Gmail banner check (cached 2 min) starts with the bell count; the shell below reuses the same answer.
   if (u && api.mode === 'supabase' && !PUBLIC.has(route.page) && route.page !== 'profile' && gmailAlertApplies(u, { outside: isOutside(u.role), demo: !!(DEMO_VIEW && DEMO_VIEW.active) })) loadGmailProblem(api, u).catch(() => null);
   if (earlyFile) {
@@ -672,7 +690,7 @@ export async function render() {
     return;
   }
   if (PUBLIC.has(route.page)) { stopVoiceNow(); if (!u) stopNotificationLive(); root.innerHTML = toText(view.body); syncFeedback(u); }
-  else { let shell; try { shell = await layout(u, view, route, ws, { unread: unreadP }); } catch (e) { if (replaced()) return; if (personMoved()) return render(); if (/sign in/i.test(e.message || '')) { stopVoiceNow(); location.hash = '#/login'; return; } throw e; }   // session ended mid-render
+  else { let shell; try { shell = await layout(u, view, route, ws, { unread: unreadP, agents: agentsP }); } catch (e) { if (replaced()) return; if (personMoved()) return render(); if (/sign in/i.test(e.message || '')) { stopVoiceNow(); location.hash = '#/login'; return; } throw e; }   // session ended mid-render
     if (!keepCurrent()) return;
     root.innerHTML = toText(shell); wireChrome(u); mountFileDates(root, { api, deal: shellDeal, refresh: render }); }
   settle();
@@ -784,6 +802,7 @@ function startNotificationLive(u) {
     listOpen: () => { const dd = $('.notif-dd'); return !!(dd && !dd.hidden); },
     apply: ({ count, list }) => {
       paintNotificationBadge(document, count);
+      if (notifLiveUser) bellKnown = { who: notifLiveUser, n: Math.max(0, Number(count) || 0) };
       if (list) fillNotifList($('.notif-dd'), list);
     },
   });
