@@ -1,7 +1,7 @@
 // crm-forms.js : Zoho-style CRM pieces (John, Nov 2): the client / lead form (Client Information, Social Media Links & Web Addresses, Address,
 // Description; Cancel / Save and New / Save), the record view, the related lists (Notes, Attachments, Open Activities, Closed Activities,
 // Invited Meetings) and the Task and Meeting forms. Meetings: NO calendar sync, NO invitations, nothing is ever emailed. Function first.
-import { html, raw, $, $$, guard, formData, toast, fmtDate, fmtDateTime, fmtMoney, fmtSize, modal, closeModal, pill } from '../ui.js?v=202611161500';
+import { html, raw, toText, $, $$, guard, formData, toast, fmtDate, fmtDateTime, fmtMoney, fmtSize, modal, closeModal, pill } from '../ui.js?v=202611161500';
 import { CONTACT_TYPES, contactTypeLabel, US_STATE_NAMES, localDate, AGENT_TC_TYPE_NOTE } from '../data/constants.js?v=202611302300';
 import { ROLES_IN_COMPANY, LEAD_SOURCES, RELATIONSHIP_STATUSES, LINK_FIELDS, safeHref, TASK_SUBJECTS, TASK_STATUSES, TASK_PRIORITIES, REPEAT_EVERY, MEETING_TYPES, relatedLists,
   activityKindLabel, ACTIVITY_KINDS, entityLabel, localStamp } from '../data/crm.js?v=202612022100';
@@ -151,7 +151,7 @@ export function relatedHtml(rec, { entity, entityId, me, cfg = null }) {
         ${ready ? html`<div class="span2">${noteClip()}</div>` : ''}
         <p class="err-text span2" data-note-err></p>
         <div class="span2"><button class="m-btn" type="submit">Save</button> <button class="ghost" type="button" data-note-cancel>Cancel</button></div></form>` : ''}</li>`; };
-  return html`
+  return html`<div data-related-root>
   <div class="card" data-notes data-note-files-ready="${ready ? 'yes' : 'no'}"><h3>Notes (${rl.notes.length})</h3>
     ${me.canEdit ? html`<form id="note-form" class="inline-form"><textarea name="text" rows="2" maxlength="4000" placeholder="Add a note"></textarea>${ready ? noteClip() : ''}<button class="m-btn" type="submit">Add Note</button><p class="err-text" data-note-err></p></form>` : ''}
     ${ready ? '' : html`<p class="muted small" data-note-files-off>Attaching a file to a note is not available yet.</p>`}
@@ -167,57 +167,110 @@ export function relatedHtml(rec, { entity, entityId, me, cfg = null }) {
   <div class="card" data-closed-acts><h3>Closed Activities (${rl.closed.length})</h3>${actTable(rl.closed, me, { empty: 'No closed activities.', cfg })}</div>
   <div class="card" data-invited><h3>Invited Meetings (${rl.invited.length})</h3>
     ${rl.invited.length ? html`<table class="tbl"><thead><tr><th>Title</th><th>From</th><th>To</th><th>Host</th><th>On</th></tr></thead><tbody>${rl.invited.map((m) => html`<tr data-invited-row="${m.id}"><td><a href="#/crm/meetings/${m.id}">${m.subject}</a></td><td>${fmtWhen(m.startsAt)}</td><td>${fmtWhen(m.endsAt)}</td><td>${m.hostName}</td><td><a href="${m.parentLink}">${m.parentName}</a></td></tr>`)}</tbody></table>` : html`<p class="muted">Not invited to any meetings.</p>`}
-    <p class="muted small">Meetings are recorded in the portal only: no invitations are sent and nothing is added to any calendar.</p></div>`;
+    <p class="muted small">Meetings are recorded in the portal only: no invitations are sent and nothing is added to any calendar.</p></div>
+  </div>`;
 }
 export function wireRelated(root, api, refresh, ctx) {
-  $$('[data-note-file-input]', root).forEach((input) => input.addEventListener('change', () => {
+  const findBox = () => {
+    if (root && root.matches && root.matches('[data-related-root]')) return root;
+    return $('[data-related-root]', root);
+  };
+  const paint = () => {
+    const current = findBox();
+    if (!current || !ctx || !ctx.rec) { refresh(); return; }
+    current.outerHTML = toText(relatedHtml(ctx.rec, { entity: ctx.entity, entityId: ctx.entityId, me: ctx.me, cfg: ctx.cfg }));
+    bind(findBox());
+  };
+  const placeTask = (r) => {
+    if (!r || !ctx || !ctx.rec) { refresh(); return; }
+    const acts = Array.isArray(ctx.rec.activities) ? ctx.rec.activities : [];
+    const at = acts.findIndex((a) => a && a.id === r.id);
+    ctx.rec.activities = at >= 0 ? acts.map((a) => (a && a.id === r.id ? { ...a, ...r } : a)) : [r, ...acts];
+    paint();
+  };
+  bind(findBox() || root);
+  function bind(scope) {
+  $$('[data-note-file-input]', scope).forEach((input) => input.addEventListener('change', () => {
     const form = input.closest('form'); const name = form && $('[data-note-picked]', form); const file = input.files && input.files[0]; if (name) name.textContent = file ? file.name : ''; }));
-  const nf = $('#note-form', root); if (nf) nf.addEventListener('submit', guard(async (e) => {
+  const nf = $('#note-form', scope); if (nf) nf.addEventListener('submit', guard(async (e) => {
     e.preventDefault(); const err = $('[data-note-err]', nf); if (err) err.textContent = '';
     const area = $('textarea', nf); const text = area ? area.value : ''; const file = pickedNoteFile(nf);
     if (!String(text).trim()) { const msg = 'Write a note first.'; if (err) err.textContent = msg; throw new Error(msg); }
     const payload = file ? await readNoteFile(file) : null;
+    const acts = ctx && ctx.rec && Array.isArray(ctx.rec.activities) ? ctx.rec.activities : null;
+    const pendingId = acts && !payload ? 'pending-note' : '';
+    if (pendingId) {
+      const who = ctx.me || {};
+      const name = who.name || `${who.firstName || ''} ${who.lastName || ''}`.trim();
+      const typed = String(text).trim();
+      ctx.rec.activities = [{ id: pendingId, kind: 'note', subject: typed.slice(0, 200), body: typed.length > 200 ? typed : '', status: 'done', createdAt: new Date().toISOString(), createdByName: name, system: false, entity: ctx.entity, entityId: ctx.entityId }, ...acts];
+      paint();
+    }
     let note; try { note = await api.addCrmNote(ctx.entity, ctx.entityId, text); }
-    catch (ex) { if (err) err.textContent = ex.message || 'That note was not saved. Try again.'; throw ex; }
+    catch (ex) {
+      if (pendingId && ctx.rec) {
+        ctx.rec.activities = (ctx.rec.activities || []).filter((a) => !a || a.id !== pendingId);
+        paint();
+        const form = $('#note-form', findBox() || scope);
+        const again = form && $('textarea', form);
+        if (again) again.value = text;
+        const err2 = form && $('[data-note-err]', form);
+        if (err2) err2.textContent = ex.message || 'That note was not saved. Try again.';
+      } else if (err) err.textContent = ex.message || 'That note was not saved. Try again.';
+      throw ex;
+    }
     if (payload) {
+      if (pendingId && ctx.rec && note) ctx.rec.activities = (ctx.rec.activities || []).map((a) => a && a.id === pendingId ? note : a);
       if (typeof api.addCrmNoteFile !== 'function') { toast(FILE_LATER, 'err'); refresh(); return; }
       try { await api.addCrmNoteFile(note.id, payload); }
       catch (ex) { toast(ex && ex.message ? `${FILE_LATER} ${ex.message}` : FILE_LATER, 'err'); refresh(); return; }
+      toast('Note added'); refresh(); return;
     }
-    toast('Note added'); refresh(); }));
+    if (note && ctx && ctx.rec && Array.isArray(ctx.rec.activities)) {
+      const rest = ctx.rec.activities.filter((a) => a && a.id !== pendingId && a.id !== note.id);
+      ctx.rec.activities = [note, ...rest];
+      paint();
+    } else refresh();
+    toast('Note added'); }));
   const originalNote = new WeakMap();
-  $$('[data-note-form] textarea', root).forEach((area) => originalNote.set(area, area.value));
-  $$('[data-note-edit]', root).forEach((b) => b.addEventListener('click', () => {
+  $$('[data-note-form] textarea', scope).forEach((area) => originalNote.set(area, area.value));
+  $$('[data-note-edit]', scope).forEach((b) => b.addEventListener('click', () => {
     const li = b.closest('[data-note]'); if (!li) return; const view = $('[data-note-view]', li); const form = $('[data-note-form]', li);
     if (view) view.hidden = true; if (form) { form.hidden = false; const area = $('textarea', form); if (area) area.focus(); } }));
-  $$('[data-note-cancel]', root).forEach((b) => b.addEventListener('click', () => {
+  $$('[data-note-cancel]', scope).forEach((b) => b.addEventListener('click', () => {
     const li = b.closest('[data-note]'); if (!li) return; const view = $('[data-note-view]', li); const form = $('[data-note-form]', li);
     if (form) { form.hidden = true; const area = $('textarea', form); if (area && originalNote.has(area)) area.value = originalNote.get(area); clearPicked(form); const err = $('[data-note-err]', form); if (err) err.textContent = ''; }
     if (view) view.hidden = false; }));
-  $$('[data-note-form]', root).forEach((form) => form.addEventListener('submit', guard(async (e) => {
+  $$('[data-note-form]', scope).forEach((form) => form.addEventListener('submit', guard(async (e) => {
     e.preventDefault(); const err = $('[data-note-err]', form); if (err) err.textContent = '';
     const area = $('textarea', form); const text = area ? area.value : ''; const file = pickedNoteFile(form);
     if (typeof api.updateCrmNote !== 'function') throw new Error('Saving an edited note is not available yet. Reload the page and try again.');
     const payload = file ? await readNoteFile(file) : null;
-    try { await api.updateCrmNote(form.dataset.noteForm, text); }
+    let saved;
+    try { saved = await api.updateCrmNote(form.dataset.noteForm, text); }
     catch (ex) { if (err) err.textContent = ex.message || 'That note was not saved. Try again.'; throw ex; }
     if (payload) {
       if (typeof api.addCrmNoteFile !== 'function') { toast(FILE_LATER, 'err'); refresh(); return; }
       try { await api.addCrmNoteFile(form.dataset.noteForm, payload); }
       catch (ex) { toast(ex && ex.message ? `${FILE_LATER} ${ex.message}` : FILE_LATER, 'err'); refresh(); return; }
+      toast('Note saved'); refresh(); return;
     }
-    toast('Note saved'); refresh(); })));
-  $$('[data-note-file]', root).forEach((a) => a.addEventListener('click', guard(async (e) => { e.preventDefault();
+    if (saved && ctx && ctx.rec && Array.isArray(ctx.rec.activities)) {
+      ctx.rec.activities = ctx.rec.activities.map((a) => a && a.id === saved.id ? { ...a, ...saved } : a);
+      paint();
+    } else refresh();
+    toast('Note saved'); })));
+  $$('[data-note-file]', scope).forEach((a) => a.addEventListener('click', guard(async (e) => { e.preventDefault();
     if (typeof api.getCrmNoteFile !== 'function') throw new Error('That file cannot be opened yet. Reload the page and try again.');
     const c = await api.getCrmNoteFile(a.dataset.noteFile);
     const l = document.createElement('a'); l.href = c.dataUrl; l.download = c.name; document.body.appendChild(l); l.click(); l.remove(); })));
-  const af = $('#att-form', root); if (af) af.addEventListener('submit', guard(async (e) => { e.preventDefault(); const file = $('[data-att-file]', af).files[0]; if (!file) throw new Error('Choose a file first.');
+  const af = $('#att-form', scope); if (af) af.addEventListener('submit', guard(async (e) => { e.preventDefault(); const file = $('[data-att-file]', af).files[0]; if (!file) throw new Error('Choose a file first.');
     const dataUrl = await readFile(file); await api.addCrmAttachment(ctx.entity, ctx.entityId, { name: file.name, mimeType: file.type, size: file.size, dataUrl }); toast('File attached'); refresh(); }));
-  $$('[data-open-att]', root).forEach((a) => a.addEventListener('click', guard(async (e) => { e.preventDefault(); const c = await api.getCrmAttachmentContent(a.dataset.openAtt);
+  $$('[data-open-att]', scope).forEach((a) => a.addEventListener('click', guard(async (e) => { e.preventDefault(); const c = await api.getCrmAttachmentContent(a.dataset.openAtt);
     const l = document.createElement('a'); l.href = c.dataUrl; l.download = c.name; document.body.appendChild(l); l.click(); l.remove(); })));
-  $$('[data-close-task]', root).forEach((b) => b.addEventListener('click', guard(async () => { const r = await api.closeCrmTask(b.dataset.closeTask); toast(r.nextTaskId ? 'Task closed; next occurrence created' : 'Task closed'); refresh(); })));
-  const nt = $('[data-open-acts] [data-new-task]', root); if (nt) nt.addEventListener('click', () => taskModal(api, ctx, null, () => refresh()));
-  const nm = $('[data-open-acts] [data-new-meeting]', root); if (nm) nm.addEventListener('click', guard(() => meetingModal(api, ctx, null, () => refresh())));
+  $$('[data-close-task]', scope).forEach((b) => b.addEventListener('click', guard(async () => { const r = await api.closeCrmTask(b.dataset.closeTask); toast(r.nextTaskId ? 'Task closed; next occurrence created' : 'Task closed'); refresh(); })));
+  const nt = $('[data-open-acts] [data-new-task]', scope); if (nt) nt.addEventListener('click', () => taskModal(api, ctx, null, placeTask));
+  const nm = $('[data-open-acts] [data-new-meeting]', scope); if (nm) nm.addEventListener('click', guard(() => meetingModal(api, ctx, null, () => refresh())));
   // video 11: calls use Schedule a call / Log a call (crm-calls.js); this older quick log stays for EMAILS only (logged, never sent)
   const logEmail = () => {
     const m = modal('Log an email', html`<form id="log-form" class="form-grid"><input type="hidden" name="kind" value="email"><label>Subject *<input name="subject" maxlength="200"></label>
@@ -228,10 +281,11 @@ export function wireRelated(root, api, refresh, ctx) {
     lf.addEventListener('submit', guard(async (e) => { e.preventDefault(); const v = formData(e.target);
       await api.logCrmActivity({ ...v, kind: 'email', entity: ctx.entity, entityId: ctx.entityId }); closeModal(); toast('Email logged'); refresh(); })); };
   // the board's "+" menu: Task / Meeting / Call > Schedule a call | Log a call (calls: crm-calls.js)
-  const pt = $('[data-plus-task]', root); if (pt) pt.addEventListener('click', () => taskModal(api, ctx, null, () => refresh()));
-  const pm = $('[data-plus-meeting]', root); if (pm) pm.addEventListener('click', guard(() => meetingModal(api, ctx, null, () => refresh())));
-  const pc = $('[data-schedule-call-btn]', root); if (pc) pc.addEventListener('click', () => { const d = $('[data-act-plus]', root); if (d) { d.open = true; const c = $('[data-plus-call]', d); if (c) c.open = true; d.scrollIntoView({ block: 'center' }); } });
-  wireCalls(root, api, refresh, ctx, { logEmail });
+  const pt = $('[data-plus-task]', scope); if (pt) pt.addEventListener('click', () => taskModal(api, ctx, null, placeTask));
+  const pm = $('[data-plus-meeting]', scope); if (pm) pm.addEventListener('click', guard(() => meetingModal(api, ctx, null, () => refresh())));
+  const pc = $('[data-schedule-call-btn]', scope); if (pc) pc.addEventListener('click', () => { const d = $('[data-act-plus]', scope); if (d) { d.open = true; const c = $('[data-plus-call]', d); if (c) c.open = true; d.scrollIntoView({ block: 'center' }); } });
+  wireCalls(scope, api, refresh, ctx, { logEmail });
+  }
 }
 
 // ---------- TASK form (Zoho: Subject* combobox, Due Date*, Client, Status, Priority, Reminder, Repeat, Description) ----------
