@@ -46,8 +46,11 @@ export function documentInsertRow({ dealId, file, userId, id }) {
   };
 }
 
-export function nov5Supabase({ sb, ok, camel, me }) {
+export function nov5Supabase({ sb, ok, camel, me, confirmedId = null }) {
   const uid = async () => (await sb.auth.getUser()).data.user;
+  // Boot speed (Dec 3 2026): the thread list only needs whose unread marks to show. The id this navigation already confirmed is
+  // used, so the list does not hold the client's auth lock for a second getUser. RLS decides which threads come back either way.
+  const reader = async () => { const id = typeof confirmedId === 'function' ? confirmedId() : ''; return id ? { id } : uid(); };
   return {
     async listTaskAdmin() { return camel(ok(await sb.rpc('list_task_admin'))); },
     async saveTaskTemplate(input) {
@@ -69,7 +72,7 @@ export function nov5Supabase({ sb, ok, camel, me }) {
       return row;
     },
     async listThreads(dealId) {
-      const user = await uid();
+      const user = await reader();
       const threads = camel(ok(await sb.from('threads').select('*').eq('deal_id', dealId).order('created_at'))) || [];
       const ids = threads.map((t) => t.id).filter(Boolean);
       const messages = ids.length ? camel(ok(await sb.from('messages').select('*').in('thread_id', ids).order('created_at'))) || [] : [];

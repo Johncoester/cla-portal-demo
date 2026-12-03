@@ -19,7 +19,7 @@ import { canManageRoleAccess } from './role-access.js?v=202611100100';
 import { canInviteAgents } from './agent-profile.js?v=202611312900';
 import { canManageModules } from './modules.js?v=202611247700';
 import { hrSectionAllowed } from './hr.js?v=202611314800';
-import { canManageOffices } from './offices.js?v=202611247700';
+import { canManageOffices } from './offices.js?v=202612031300';
 
 export const LOCK_KEY = 'cla-portal-new:locked:v1';
 export function devPickerOn(w = (typeof window !== 'undefined' ? window : {})) {

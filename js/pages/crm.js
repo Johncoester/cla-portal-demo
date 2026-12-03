@@ -9,23 +9,23 @@ import { LEAD_SOURCES, RELATIONSHIP_STATUSES, ROLES_IN_COMPANY, ACCOUNT_KINDS, a
 import { canChangeCrmRecord } from '../data/crm-visibility.js?v=202611247100';
 import { display, moduleFields } from '../data/crm-analytics.js?v=202612022100';
 import { allListBuiltInKeys, allListCatalogKeys } from '../data/crm-all-columns.js?v=202612022100';
-import { tabs, head, sel, pairs, ownerSel, ctype, money, listView, ordersCard, wireArchive, setCrmAdmin, setCrmMe, editControl, archiveControl, lockNote, archiveBtn } from './crm-kit.js?v=202612031200';
+import { tabs, head, sel, pairs, ownerSel, ctype, money, listView, ordersCard, wireArchive, setCrmAdmin, setCrmMe, editControl, archiveControl, lockNote, archiveBtn } from './crm-kit.js?v=202612031400';
 import { newActivityPage, importPage, wireCompanyDup, dupHtml } from './crm-janine.js?v=202612022100';
 import { flattenCustom, defaultOption, fieldsInSection } from '../data/crm-config.js?v=202612022100';
 import { optSel, lbl, fopts, hiddenField, cfInputs, cfRows, cfCols, cfFilters, cfSorts, cfSearch, cfExtraSections, wireCfFiles } from './crm-custom.js?v=202612022100';
-import { settingsPage } from './crm-settings.js?v=202612031200';
-import { personModal, personView, relatedHtml, wireRelated, taskModal, meetingModal } from './crm-forms.js?v=202612031200';
-import { pipelinePage, reportsPage } from './crm-more.js?v=202612031200';
-import { homePage, taskPage, meetingPage, tasksPage } from './crm-home.js?v=202612031200';
-import { templatesPage, signaturePage, composeBtn, wireCompose } from './crm-templates.js?v=202612031200';
+import { settingsPage } from './crm-settings.js?v=202612031400';
+import { personModal, personView, relatedHtml, wireRelated, taskModal, meetingModal } from './crm-forms.js?v=202612031400';
+import { pipelinePage, reportsPage } from './crm-more.js?v=202612031400';
+import { homePage, taskPage, meetingPage, tasksPage, startHomeCharts } from './crm-home.js?v=202612031400';
+import { templatesPage, signaturePage, composeBtn, wireCompose } from './crm-templates.js?v=202612031400';
 import { sendEmailBtn, wireSendEmail, emailsCard, wireEmails } from './crm-compose.js?v=202612022100';
-import { searchPage } from './crm-search.js?v=202612031200';
-import { dashboardsPage } from './crm-dashboards.js?v=202612031200';
-import { reportsHome } from './crm-reports.js?v=202612031200';
-import { dealsPage } from './crm-deals.js?v=202612031200';
+import { searchPage } from './crm-search.js?v=202612031400';
+import { dashboardsPage } from './crm-dashboards.js?v=202612031400';
+import { reportsHome } from './crm-reports.js?v=202612031400';
+import { dealsPage } from './crm-deals.js?v=202612031400';
 import { recordShell, wireShortcuts } from './crm-shortcuts.js?v=202612022100';
-import { callPage, callModal, callsList } from './crm-calls.js?v=202612031200';
-import { viewPage, viewsBar, wireViewsBar } from './crm-views.js?v=202612031200';
+import { callPage, callModal, callsList } from './crm-calls.js?v=202612031400';
+import { viewPage, viewsBar, wireViewsBar } from './crm-views.js?v=202612031400';
 
 const crumbs = (label, extra) => [['CRM', '#/crm'], ...(extra ? [[label, extra[0]], [extra[1]]] : [[label]])];
 const archivedOpts = [['only', 'Archived only'], ['all', 'Active + archived']];
@@ -70,6 +70,7 @@ async function renderCrm(ctx) {
     api.listCrmHomeStages ? api.listCrmHomeStages() : api.listCrmOpportunities(),
     api.listCrmCallReminders ? api.listCrmCallReminders().catch(() => []) : Promise.resolve([]),
   ]).catch((e) => { homeFailed = e; return null; }) : null;
+  const homeCharts = (section === 'home' || section === 'followups') ? startHomeCharts(api, me) : null;
   const [owners, assignees, cfg] = await Promise.all([api.listCrmOwners(), api.listCrmAssignees(), api.getCrmSettings()]); const c = { ...ctx, me, owners, assignees, cfg, homeData };
   // Nov 3 (b): choices for User and Lookup custom fields (only loaded when such a field exists)
   const cfl = (cfg.customFields || []).filter((f) => !f.archivedAt); cfg.userOptions = owners.map((o) => [o.id, o.name]);
@@ -79,7 +80,7 @@ async function renderCrm(ctx) {
   if (s === 'home' || s === 'followups') {
     const pack = homeData ? await homeData : null;
     if (homeFailed) throw homeFailed;
-    return homePage({ ...c, homePack: pack });
+    return homePage({ ...c, homePack: pack, homeCharts });
   }
   await lookups;
   if (s === 'settings') return settingsPage(c);

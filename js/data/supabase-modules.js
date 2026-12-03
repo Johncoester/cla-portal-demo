@@ -10,8 +10,10 @@ export function modulesSupabase({ sb, ok, me, flags }) {
   const settings = async () => (ok(await sb.from('module_settings').select('module,live,updated_at,updated_by')) || []).map(fromRow);
   const admin = async () => { const u = await me(); if (!canManageModules(u)) throw new Error('Only an Admin or Super admin can see or change modules.'); return u; };
   return {
-    async getModuleAccess() {
-      const setP = settings();
+    readModuleSettings: settings,
+    // early (boot speed, Dec 3 2026): the same module_settings read, started by the adapter while the sign-in check runs.
+    async getModuleAccess(early = null) {
+      const setP = early && early.settings ? early.settings : settings();
       setP.catch(() => {});
       const u = await me();
       if (!u) throw new Error('Please sign in.');

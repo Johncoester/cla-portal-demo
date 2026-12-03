@@ -249,20 +249,23 @@ async function profileOverlapsConfirmation() {
   let releaseProfile = null;
   let profileCalls = 0;
   let settingsWhileProfileOpen = false;
+  let profileReturned = false;
   const hooks = {
     getUser() { if (resolveUser) return Promise.resolve({ data: { user: { id: 'A' } } }); return new Promise((r) => { resolveUser = () => r({ data: { user: { id: 'A' } } }); }); },
     single() { return { data: { id: 'file-1', street: 'PRIVATE-FOR-A' }, error: null }; },
     rpc(name) {
       if (name === 'my_profile') {
         profileCalls += 1;
-        return new Promise((r) => { releaseProfile = () => r({ data: { id: 'A', role: 'Processor', is_demo: false }, error: null }); });
+        return new Promise((r) => { releaseProfile = () => { profileReturned = true; r({ data: { id: 'A', role: 'Processor', is_demo: false }, error: null }); }; });
       }
       if (name === 'demo_view_status') return { data: { active: false }, error: null };
       return { data: [], error: null };
     },
     from(name) {
       if (name === 'module_settings') {
-        return { select() { settingsWhileProfileOpen = typeof releaseProfile === 'function'; return Promise.resolve({ data: [], error: null }); } };
+        // Boot speed (Dec 3 2026): the settings read may now start before the profile read is even sent; what matters is that it
+        // does not wait for the profile to come back. (Before: it had to start after the profile read was sent.)
+        return { select() { settingsWhileProfileOpen = !profileReturned; return Promise.resolve({ data: [], error: null }); } };
       }
       return { select() { return this; }, eq() { return this; }, order() { return this; }, async single() { return { data: null, error: null }; }, async maybeSingle() { return { data: null, error: null }; } };
     },

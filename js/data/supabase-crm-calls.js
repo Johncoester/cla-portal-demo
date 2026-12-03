@@ -26,7 +26,7 @@ export function crmCallsSupabase({ sb, ok, camel, on, one, actOut, staff }) {
     async completeCrmCall(id, v = {}) { on(); const s = durationSeconds(v.durationMin, v.durationSec);
       ok(await sb.rpc('crm_complete_call', { p_id: id, p_seconds: s, p_description: v.description || null })); return this.getCrmCall(id); },
     async getCrmCall(id) { on(); const a = ok(await sb.from('crm_activities').select('*').eq('id', id).eq('kind', 'call').maybeSingle()); if (!a) throw new Error('Call not found.'); return actOut(a, await staff()); },
-    async listCrmCallReminders() { on(); const ppl = await staff(); return (ok(await sb.rpc('crm_call_reminders')) || []).map((a) => actOut(a, ppl)); },
+    async listCrmCallReminders() { on(); const [ppl, rows] = await Promise.all([staff(), sb.rpc('crm_call_reminders')]); return (ok(rows) || []).map((a) => actOut(a, ppl)); },   // boot speed: the staff names and the reminders are read together
     async getCrmCallRecording(id) { const c = await this.getCrmCall(id); if (!c.voiceRecordingUrl) throw new Error('This call has no recording.'); return { kind: 'link', url: c.voiceRecordingUrl }; },
     async exportCrmList(module, cols = [], rows = []) { on(); const m = { clients: 'contacts', companies: 'accounts' }[module] || module;
       ok(await sb.rpc('crm_list_export', { p_module: m, p_rows: rows.length }));   // refuses anyone but an Admin / Super admin (42501) and logs it

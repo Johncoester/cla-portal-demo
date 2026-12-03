@@ -5007,3 +5007,31 @@ Matt Landsberg, Portal Feedback Nov 25 2026. Tracker item MF-068.
 
 - Matt, Dec 2 2026, 11:20 AM ET: “Should we remove that message only on Upload Identification, or on any task the seller filled in?” “on any task filled in”.
 - Matt did not say what should happen for an agent-filled task or for buyer and agent tasks. Nothing was invented for those: the note stays exactly as it was.
+
+## Portal startup and sign-in speed (PORTAL-BOOT-SPEED-1)
+
+**How it should work.** A full reload shows signed-in content in 1–2 s (CRM Home 1.5 s) and a tab switch in under 0.87 s, for every role. The portal starts its data layer while the rest of the code downloads, and once the server has confirmed who is signed in it keeps that person and profile in memory for the tab, re-checking with the server in the background on every navigation. RLS on every read stays the real gate.
+
+**Status: In progress.** Leader, for John Coester (target 1–2 s reloads, under 1 s tab switches). TEST only. No database file. Merges first; PR 521 takes the stamp conflicts afterwards.
+
+**What's built**
+
+- Early import of the data layer and the pinned Supabase client from index.html; the page for the address starts loading during the sign-in check.
+- Kept identity per tab: dropped on sign-out, a session-less auth event, a different person, profile save, password change, demo view changes, user/role/module admin changes; a background `getUser` re-check redraws on any change. Demo views are never kept.
+- `getUser(token)` so the sign-in check no longer queues every other read behind it; unread counts use the confirmed person.
+- The ZIP centroid table (766 KB) loads only when an office distance is needed.
+- CRM Home reads call reminders, the Gmail banner and the charts at the same time.
+- Measured (fake Supabase, throttled headless Chrome): Admin cold CRM Home 2620 → 1600 ms, Home→Leads 1616 → 706 ms, Leads→Home 1102 → 349 ms, cold file page 3997 → 2281 ms, file Overview→Tasks 1152 → 366 ms. Every role: [docs/perf/boot-speed-2026-12-03.md](docs/perf/boot-speed-2026-12-03.md).
+- Spec: [docs/specs/portal-boot-speed.md](docs/specs/portal-boot-speed.md).
+
+**What's still missing**
+
+- CRM Leads reads its settings, leads, accounts and views one after another (about 0.35 s left on Home→Leads).
+- The client Tasks tab reads agreements, acknowledgements and documents one after another (Client-Buyer/Seller tab switch 1.5 s).
+- A Super admin's active demo view (View-as) is never kept, so its tab switches stay about 1.3–1.8 s (demo accounts without View-as are fast).
+- Cold file page is about 2.1–2.6 s; about 0.6 s of module waterfall remains before the first sign-in request.
+- A signed-in TEST browser check after merge.
+
+**Decisions**
+
+- Leader, Dec 3 2026: the kept identity lasts at most 10 minutes and its profile is re-read at most every 30 s; a revoked session or role change shows up on the next navigation's background check.

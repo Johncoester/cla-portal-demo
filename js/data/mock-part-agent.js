@@ -7,7 +7,7 @@ import { phaseOf, UPDATE_TOPICS, ORG_PERMISSIONS, AGENT_TASKS, agentTaskDef, CLI
 import { senderFor } from './email-senders.js?v=202611247700';
 import { CLA_PHONE, isRefi } from './constants.js?v=202611302300';
 import { SCHEDULE_CODE, sideOfRole, schedulePatch, partyRecipients, schedulingLinkEmail, schedulingToldEmail, INVITE_FROM, INVITE_FROM_NAME } from './scheduling-details.js?v=202611247700';
-import { settlementOffices, officeNameOf } from './mock-part-offices.js?v=202611247700';
+import { settlementOffices, officeNameOf } from './mock-part-offices.js?v=202612031300';
 export function agentPortal(x) {
   const { api: root, load, save, nid, needUser, isManager, notViewOnly, dealOr404, onDeal, log, prof, nameOf, ownerOf, taskVisible, threadVisible, unreadIn, docVisible, participantsOf, isStaffView,
     notify, dealProfileIds, dealView, contactOf, clone, now, fail, str, emailOk, C } = x;

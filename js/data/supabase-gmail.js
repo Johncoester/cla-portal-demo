@@ -96,7 +96,7 @@ async function e2eCall(sb, body) {
   return res.data || {};
 }
 
-export function gmailSupabase({ sb, ok, camel }) {
+export function gmailSupabase({ sb, ok, camel, confirmedId = null }) {
   const call = async (name, body) => {
     const res = await sb.functions.invoke(name, { body });
     if (res.error) {
@@ -111,6 +111,10 @@ export function gmailSupabase({ sb, ok, camel }) {
     try { const { data } = await sb.auth.getUser(); return (data && data.user && data.user.id) || ''; }
     catch (e) { return ''; }
   };
+  // Boot speed (Dec 3 2026): the unread counts and read cursors only need the id this page was opened for, which the adapter
+  // already confirmed for this navigation. getUser() held the client's auth lock for a server round trip, twice per file page,
+  // and every other read waited. With no confirmed id it is asked as before. Marking mail read still asks the server who this is.
+  const readerId = async () => { const id = typeof confirmedId === 'function' ? confirmedId() : ''; return id || thisUser(); };
   const cursorFor = async (dealId, userId) => {
     let server = '';
     let persisted = false;
@@ -239,7 +243,7 @@ export function gmailSupabase({ sb, ok, camel }) {
     // Open Orders icon: portal threads this person is on, plus Gmail on files they can already open.
     // A missing deal_email_reads table (migration not applied) leaves Gmail unread on the browser cursor. Never throws.
     async orderMailUnread() {
-      const id = await thisUser();
+      const id = await readerId();
       if (!id) return {};
       const local = localCursorMap(browserStorage(), id);
       if (typeof sb.rpc === 'function') {
@@ -256,23 +260,23 @@ export function gmailSupabase({ sb, ok, camel }) {
       return mergeMailUnread(portal, gmail);
     },
     async filePortalUnread(dealId) {
-      const id = await thisUser();
+      const id = await readerId();
       if (!id || !dealId) return 0;
       try { return await portalUnreadForDeal(sb, camel, id, dealId); }
       catch (e) { return 0; }
     },
     async emailReadCursor(dealId) {
-      const id = await thisUser();
+      const id = await readerId();
       if (!id || !dealId) return { readAt: '', persisted: false };
       return cursorFor(dealId, id);
     },
     async emailReadIds(dealId) {
-      const id = await thisUser();
+      const id = await readerId();
       if (!id) return [];
       return [...await messageReadIds(sb, camel, id, dealId)];
     },
     async fileEmailUnreadCount(dealId) {
-      const id = await thisUser();
+      const id = await readerId();
       if (!id || !dealId) return 0;
       try {
         let emails = [];

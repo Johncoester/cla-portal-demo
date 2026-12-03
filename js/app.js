@@ -1,9 +1,9 @@
 // app.js : hash router + role-aware layout (topbar, sidebar, welcome title, footer).
 import { openNotification } from './data/bell-open.js?v=202611162100';
-import { getAdapter } from './data/adapter.js?v=202612031200';
+import { getAdapter } from './data/adapter.js?v=202612031400';
 import { createNotificationLive, paintNotificationBadge } from './data/notif-live.js?v=202611310700';
 import { importWithRetry } from './data/import-retry.js?v=202611242200';
-import { prefetchDealTab } from './pages/deal-tab.js?v=202612022700';
+import { prefetchDealTab } from './pages/deal-tab.js?v=202612031300';
 import { html, raw, toText, esc, $, $$, toast, closeModal, fmtDate, fmtMoney } from './ui.js?v=202611161500';
 import { fileDatesHtml, fileDateCanEdit, mountFileDates } from './pages/file-dates.js?v=202611300430';
 import { runsOrders, isProcessor, isStaff, isClient, isAgent, isOutside, roleLabel, fileRolesLabel, accountTypeLabel, isClientOnlyUser, phoneTyping, formatMoneyInput, localDate } from './data/constants.js?v=202611302300';
@@ -17,12 +17,12 @@ import { setModuleMap, modOn, modBeta, moduleById, canManageModules, BETA_LABEL 
 import { phaseOf } from './data/agent-portal.js?v=202611247700';
 import { scheduleNavLines } from './data/scheduling-details.js?v=202611247700';
 import { applyTheme, themeOn } from './theme.js?v=202611070139';   // CARD THEME MOCKUP (opt-in, ?theme=cards); off = unchanged
-import { icon } from './pages/theme-cards.js?v=202611247700';
+import { icon } from './pages/theme-cards.js?v=202612031300';
 import { canInviteAgents } from './data/agent-profile.js?v=202611312900';
 import { yourAgentHtml, withContactPhone } from './pages/your-agent.js?v=202611312900';
 import { fwpCanRead } from './data/funding-wire-policy.js?v=202611070139';
 import { titleCanRead } from './data/title.js?v=202611247700';
-import { LOCK_KEY, lockForToken, readLock, safeLanding, sectionHash, routeAllowed, canViewAs, effectiveLockUser, canReachPayoffs, canOpenTaskSetup, legacyTemplatesHash } from './data/locked-links.js?v=202612022100';   // John, Nov 4: one locked login link per fake user
+import { LOCK_KEY, lockForToken, readLock, safeLanding, sectionHash, routeAllowed, canViewAs, effectiveLockUser, canReachPayoffs, canOpenTaskSetup, legacyTemplatesHash } from './data/locked-links.js?v=202612031300';   // John, Nov 4: one locked login link per fake user
 import { isFeedbackPilot } from './data/staff-feedback.js?v=202611312900';
 import { syncStaffFeedbackWidget, openStaffFeedbackPanel, hideStaffFeedbackPanel } from './pages/staff-feedback-widget.js?v=202611312900';
 import { botRegistry } from './data/bot-registry.js?v=202611080400';
@@ -47,11 +47,11 @@ export function useRouteLoader(next) {
 }
 const loadRoute = (load) => importWithRetry(() => fetchRoute(load));
 const pages = {
-  login: () => loadRoute(() => import('./pages/entry.js?v=202612022100')),
-  dashboard: () => loadRoute(() => import('./pages/dashboard.js?v=202612022700')),
+  login: () => loadRoute(() => import('./pages/entry.js?v=202612031300')),
+  dashboard: () => loadRoute(() => import('./pages/dashboard.js?v=202612031300')),
   orders: () => loadRoute(() => import('./pages/orders.js?v=202611314800')),
-  'orders/new': () => loadRoute(() => import('./pages/ordernew.js?v=202612022700')),
-  deal: () => loadRoute(() => import('./pages/deal.js?v=202612022700')),
+  'orders/new': () => loadRoute(() => import('./pages/ordernew.js?v=202612031300')),
+  deal: () => loadRoute(() => import('./pages/deal.js?v=202612031300')),
   users: () => loadRoute(() => import('./pages/users.js?v=202611312900')),
   profile: () => loadRoute(() => import('./pages/profile.js?v=202611314000')),
   'contact-us': () => loadRoute(() => import('./pages/contact.js?v=202611161500')),
@@ -61,11 +61,11 @@ const pages = {
   library: () => loadRoute(() => import('./pages/library.js?v=202611312900')),
   activity: () => loadRoute(() => import('./pages/activity.js?v=202611161500')),
   outbox: () => loadRoute(() => import('./pages/outbox.js?v=202611310100')),
-  tasks: () => loadRoute(() => import('./pages/tasks.js?v=202612022700')),            // Matt, Nov 2: all tasks across files (filters, sort, Buyer / Seller / Agent groups)
+  tasks: () => loadRoute(() => import('./pages/tasks.js?v=202612031300')),            // Matt, Nov 2: all tasks across files (filters, sort, Buyer / Seller / Agent groups)
   'task-grid': () => loadRoute(() => import('./pages/taskgrid.js?v=202611314500')),   // Matt, Nov 2: files down the side. MF-053: File No, Property, Closing Date, then the four party columns.
-  schedule: () => loadRoute(() => import('./pages/schedule.js?v=202612021400')),   // public closing-time link (no sign-in needed)
+  schedule: () => loadRoute(() => import('./pages/schedule.js?v=202612031300')),   // public closing-time link (no sign-in needed)
   'schedule-party': () => loadRoute(() => import('./pages/schedule-party.js?v=202611247700')),   // MF-056 buyer / seller scheduling link (no sign-in)
-  crm: () => loadRoute(() => import('./pages/crm.js?v=202612031200')),   // John, Nov 2: the CRM. Only reachable when the `crm` feature flag is on (features.js)
+  crm: () => loadRoute(() => import('./pages/crm.js?v=202612031400')),   // John, Nov 2: the CRM. Only reachable when the `crm` feature flag is on (features.js)
   modules: () => loadRoute(() => import('./pages/modules.js?v=202611247700')),
   'role-access': () => loadRoute(() => import('./pages/role-access.js?v=202611161500')),   // John, Nov 9: Admin / Settings > Role access (Super admin only)
   'agent-invites': () => loadRoute(() => import('./pages/agent-invites.js?v=202611312900')),   // John, Nov 4: invite agents; Create and Resend email from the inviter's Gmail
@@ -74,7 +74,7 @@ const pages = {
   'tax-rates': () => loadRoute(() => import('./pages/tax-rates.js?v=202611247700')),
   hr: () => loadRoute(() => import('./pages/hr.js?v=202611314800')),                   // HR workspace (John + Francis, Nov 4; Zoho People style)
   'hr-invite': () => loadRoute(() => import('./pages/hr-invite.js?v=202611310300')),   // the employee's one-time login setup link (no sign-in; nothing sent)   // John, Nov 3 call: per-state underwriter split (Admin / Super admin)
-  offices: () => loadRoute(() => import('./pages/offices.js?v=202611247700')),   // John, Nov 4: Admin > Offices (the closing office picker reads them)
+  offices: () => loadRoute(() => import('./pages/offices.js?v=202612031300')),   // John, Nov 4: Admin > Offices (the closing office picker reads them)
   'admin/email-templates': () => loadRoute(() => import('./pages/email-templates.js?v=202611312900')),   // John, Nov 9: Admin > Email Templates (file Email tab)
   'admin/gmail': () => loadRoute(() => import('./pages/gmail-status.js?v=202611314630')),   // GMAIL-ONLY-C: Admin > Gmail Status
   'task-builder': () => loadRoute(() => import('./pages/task-builder.js?v=202611310000')),   // John, Nov 13: Admin > Task Builder (Admin / Super admin; TB-1 list of flows)
@@ -480,6 +480,17 @@ if (typeof window !== 'undefined' && window.addEventListener) window.addEventLis
   getAdapter().then((api) => { if (typeof api.dropFileReads === 'function') api.dropFileReads(); rememberCounts(api, dealId, root.getAttribute('data-route-user'), rendering); }).catch(() => {});
 });
 let pageUnmount = null;
+// Boot speed (Dec 3 2026): a tab switch reuses the person confirmed for this tab and checks again in the background. When that
+// check finds a sign-out or another person, or a changed role or profile, the page is drawn again with the full check.
+let identityWatched = null;
+function watchIdentity(api) {
+  if (identityWatched === api || !api || typeof api.watchIdentity !== 'function') return;
+  identityWatched = api;
+  api.watchIdentity((reason) => {
+    if (reason === 'profile' && typeof window.claDirty === 'function' && window.claDirty()) return;   // keep what is being typed; the next page has the new profile
+    render();
+  });
+}
 export async function render() {
   const my = ++rendering;
   if (pageUnmount) { const stop = pageUnmount; pageUnmount = null; try { stop(); } catch (e) { /* the previous page already left */ } }
@@ -498,6 +509,12 @@ export async function render() {
   const fileHint = route.page === 'deal' ? { dealId: route.params.id, tab: route.params.tab || 'overview', gated: !!routeModule(route) } : null;
   const tabFlight = fileHint && !fileHint.gated ? prefetchDealTab(fileHint.tab, route.params.sub) : null;
   if (tabFlight) tabFlight.catch(() => {});
+  watchIdentity(api);
+  // Boot speed (Dec 3 2026): fetch this route's page script while the sign-in check runs, instead of after it. Only the script is
+  // fetched; it renders nothing, and the same checks below still decide whether it is shown. A flagged-off page is never fetched.
+  const pageFlag = FLAGGED[route.page];
+  const earlyPage = pages[route.page] && route.page !== 'login' && !(pageFlag && !(api.features || {})[pageFlag]) ? pages[route.page]() : null;
+  if (earlyPage) earlyPage.catch(() => {});   // the same load is awaited below (one try, one error), never started twice
   let navStart = null;
   let u = null;
   if (api.beginNavigation) {
@@ -568,6 +585,8 @@ export async function render() {
   const earlyMod = u ? routeModule(route) : null;
   const earlyFile = !!(u && route.page === 'deal' && !earlyMod && routeAllowed(u, route, { locked: !!lockedId, demo: DEMO_VIEW }));
   const unreadP = u && api.notificationCount ? api.notificationCount().catch(() => 0) : Promise.resolve(0);
+  // Boot speed: the Gmail banner check (cached 2 min) starts with the bell count; the shell below reuses the same answer.
+  if (u && api.mode === 'supabase' && !PUBLIC.has(route.page) && route.page !== 'profile' && gmailAlertApplies(u, { outside: isOutside(u.role), demo: !!(DEMO_VIEW && DEMO_VIEW.active) })) loadGmailProblem(api, u).catch(() => null);
   if (earlyFile) {
     const id = route.params.id; const tab = route.params.tab || 'overview';
     // Francis, Nov 9: Contacts needs participants; shell would paint an empty Contacts tab.
@@ -639,7 +658,7 @@ export async function render() {
   const modId = u ? routeModule(route) : null;
   const loader = (FLAGGED[route.page] && !(api.features || {})[FLAGGED[route.page]]) || (route.page === 'deal' && route.params.tab === 'accounting' && !(api.features || {}).accounting) || (modId && !modOn(modId)) ? null : pages[route.page];   // a module that is not Live (beta): Page not found for everyone but Admins   // Accounting tab: Page not found when the flag is off
   if (!loader) { const missingShell = await layout(u, { body: html`<div class="box-title"><h2>Page not found</h2></div><p>That page does not exist.</p>` }, route, ws); if (my !== rendering) return; root.innerHTML = toText(missingShell); wireChrome(u); settle(); return; }
-  const mod = await loader(); let view;
+  const mod = await (earlyPage && loader === pages[route.page] ? earlyPage : loader()); let view;
   try { view = await mod.render({ api, user: u, params: route.params, refresh: render, go }); }
   catch (e) {
     if (!keepCurrent()) return;
@@ -721,7 +740,7 @@ function wireChrome(u) {
   if (demoTimer) clearTimeout(demoTimer);
   if (DEMO_VIEW && DEMO_VIEW.active && DEMO_VIEW.expiresAt) { const ms = new Date(DEMO_VIEW.expiresAt).getTime() - Date.now(); demoTimer = setTimeout(() => render(), Math.min(Math.max(ms + 250, 1000), 30 * 60 * 1000)); }
   getAdapter().then((api) => { if (crmSearchOn(u, api) && $('[data-global-search]')) {
-    import('./pages/crm-search.js?v=202612031200').then((m) => m.wireHeaderSearch(api));
+    import('./pages/crm-search.js?v=202612031400').then((m) => m.wireHeaderSearch(api));
     import('./pages/crm-janine.js?v=202612022100').then((m) => m.mountHeaderCreate(u));
   } });
   const btn = $('[data-usermenu]'); const dd = $('.user-dd');

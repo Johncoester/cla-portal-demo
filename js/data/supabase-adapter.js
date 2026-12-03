@@ -21,22 +21,22 @@ import { policySupabase } from './supabase-policy.js?v=202611112100';
 import { fundingSupabase } from './supabase-funding.js?v=202611247900';
 import { postClosingSupabase } from './supabase-postclosing.js?v=202611111900';
 import { wiresSupabase } from './supabase-wires.js?v=202611111800';
-import { modulesSupabase } from './supabase-modules.js?v=202611247700';
+import { modulesSupabase } from './supabase-modules.js?v=202612031300';
 import { roleAccessSupabase } from './supabase-role-access.js?v=202611100100';   // John, Nov 9: Admin > Role access
 import { taskSwitchesSupabase } from './supabase-task-switches.js?v=202612022700';
 import { callItemsSupabase } from './supabase-callitems.js?v=202611247900';
 import { automationPart } from './automation.js?v=202611247700';
 import { runsOrders as runsOrdersCI } from './constants.js?v=202611302300';
-import { crmSupabase } from './supabase-crm.js?v=202612031200';
-import { hrSupabase } from './supabase-hr.js?v=202611314800';
-import { feedbackNov4Supabase } from './supabase-feedback-nov4.js?v=202612022100';
-import { officesSupabase } from './supabase-offices.js?v=202611247700';
+import { crmSupabase } from './supabase-crm.js?v=202612031400';
+import { hrSupabase } from './supabase-hr.js?v=202612031300';
+import { feedbackNov4Supabase } from './supabase-feedback-nov4.js?v=202612031300';
+import { officesSupabase } from './supabase-offices.js?v=202612031300';
 import { taskBuilderSupabase } from './supabase-task-builder.js?v=202611310000';   // John, Nov 13: Admin > Task Builder (TB-1)
-import { closingLocationSupabase } from './supabase-closing-location.js?v=202612021400';
+import { closingLocationSupabase } from './supabase-closing-location.js?v=202612031300';
 import { tcSupabase } from './supabase-tc.js?v=202611247700';
 import { emailSendersSupabase } from './supabase-email-senders.js?v=202611247700';
-import { gmailSupabase } from './supabase-gmail.js?v=202611314640';
-import { nov5Supabase } from './supabase-nov5.js?v=202612022100';
+import { gmailSupabase } from './supabase-gmail.js?v=202612031300';
+import { nov5Supabase } from './supabase-nov5.js?v=202612031300';
 import { orderOverviewSupabase, profileReadAllowed } from './supabase-order-overview.js?v=202611314800';
 import { agentInviteSupabase } from './supabase-agent-invite.js?v=202611312900';
 import { staffSupabase } from './supabase-staff.js?v=202611314510';
@@ -171,39 +171,67 @@ export async function createSupabaseAdapter(cfg) {
   const authMessage = (error) => String(error && error.message || error || '');
   // A dropped connection is not a sign-out. 401/403 is. SIGNED_OUT is handled in onAuthStateChange.
   const authRejected = (error) => { const status = authStatus(error); return status === 401 || status === 403; };
+  // "No session" (another tab signed out, the stored session was cleared) is a sign-out, not a dropped connection: never answer it
+  // with the last known person. AuthSessionMissingError arrives as a 400 with no SIGNED_OUT event in this tab.
+  const sessionMissing = (error) => !!error && (error.name === 'AuthSessionMissingError' || /auth session missing|session missing/i.test(authMessage(error)));
+  // True when this browser still has a stored session (or when the client cannot say, as in older fakes).
+  async function storedSessionExists() {
+    if (typeof sb.auth.getSession !== 'function') return true;
+    try { const got = await sb.auth.getSession(); return !!(got && got.data && got.data.session); } catch (e) { return true; }
+  }
   const transientAuthFailure = (error) => {
     if (!error || authRejected(error)) return false;
     const status = authStatus(error);
     if (status >= 500) return true;
     return /failed to fetch|network|timeout|load failed|econnreset|authretryablefetcherror/i.test(authMessage(error));
   };
+  // Boot speed (Dec 3 2026): getUser() with no argument holds the client's auth lock for the whole server round trip, so every
+  // data call (my_profile first) waited behind it. getUser(token) asks the server about this tab's own current token, which is the
+  // same check, without the lock. getSession() only reads (and, if due, refreshes) the stored session. No token: the old call.
+  // A rejected token goes through the old call once more, so the client still clears its own stored session.
+  async function checkUser() {
+    let token = '';
+    if (typeof sb.auth.getSession === 'function') {
+      try { const got = await sb.auth.getSession(); token = got && got.data && got.data.session && got.data.session.access_token || ''; } catch (e) { token = ''; }
+    }
+    if (!token) return sb.auth.getUser();
+    const res = await sb.auth.getUser(token);
+    if (res && res.error && authRejected(res.error)) return sb.auth.getUser();
+    return res;
+  }
+  async function localSessionId() {
+    if (typeof sb.auth.getSession !== 'function') return '';
+    try { const got = await sb.auth.getSession(); return got && got.data && got.data.session && got.data.session.user && got.data.session.user.id || ''; } catch (e) { return ''; }
+  }
   async function readAuthUser() {
     let lastError = null;
+    // A dropped connection or a 5xx keeps the last known person, but only while a stored session still exists.
+    const keepCached = async () => ((await storedSessionExists()) ? { data: { user: lastGoodUser }, signedOut: false, cached: true } : { data: { user: null }, signedOut: true });
     for (let attempt = 0; attempt < AUTH_TRIES; attempt += 1) {
       if (attempt) await new Promise((r) => setTimeout(r, AUTH_BACKOFF_MS));
       let res;
-      try { res = await sb.auth.getUser(); }
+      try { res = await checkUser(); }
       catch (error) {
         lastError = error;
-        if (authRejected(error)) return { data: { user: null }, signedOut: true };
+        if (authRejected(error) || sessionMissing(error)) return { data: { user: null }, signedOut: true };
         if (transientAuthFailure(error) && attempt + 1 < AUTH_TRIES) continue;
-        if (transientAuthFailure(error) && lastGoodUser) return { data: { user: lastGoodUser }, signedOut: false, cached: true };
+        if (transientAuthFailure(error) && lastGoodUser) return await keepCached();
         throw error;
       }
       const user = res && res.data && res.data.user || null;
       const error = res && res.error || null;
       if (user && user.id) return { data: { user }, signedOut: false };
-      if (authRejected(error)) return { data: { user: null }, signedOut: true };
+      if (authRejected(error) || sessionMissing(error)) return { data: { user: null }, signedOut: true };
       if (error && transientAuthFailure(error)) {
         lastError = error;
         if (attempt + 1 < AUTH_TRIES) continue;
-        if (lastGoodUser) return { data: { user: lastGoodUser }, signedOut: false, cached: true };
+        if (lastGoodUser) return await keepCached();
         throw error;
       }
-      if (lastGoodUser) return { data: { user: lastGoodUser }, signedOut: false, cached: true };
+      if (lastGoodUser) return await keepCached();
       return { data: { user: null }, signedOut: true };
     }
-    if (lastError && transientAuthFailure(lastError) && lastGoodUser) return { data: { user: lastGoodUser }, signedOut: false, cached: true };
+    if (lastError && transientAuthFailure(lastError) && lastGoodUser) return await keepCached();
     if (lastError) throw lastError;
     return { data: { user: null }, signedOut: true };
   }
@@ -234,7 +262,57 @@ export async function createSupabaseAdapter(cfg) {
     }
     return hit;
   }
+  // SESSION IDENTITY (boot speed, Dec 3 2026): the person, HR extras, demo status and module switches from the last full sign-in
+  // check, kept in memory for this tab only (never stored). A tab switch for the same signed-in id shows the page at once and checks
+  // getUser in the background; a different person or a sign-out there drops it and redraws. Sign-out, another id, USER_UPDATED,
+  // a repeat SIGNED_IN, a session with no token, updateMyProfile and the identity writes below drop it. RLS stays the real gate.
+  let heldNav = null;
+  const HELD_MS = 10 * 60 * 1000;   // after this, the next navigation does the full check again
+  const HELD_REFRESH_MS = 30000;    // the profile, HR, demo and module reads are redone in the background at most this often
+  const identityWatchers = new Set();
+  const identityMoved = (reason) => { identityWatchers.forEach((fn) => { try { fn(reason); } catch (e) { /* a watcher's own problem */ } }); };
+  function dropHeld() { heldNav = null; }
+  // The id this navigation's sign-in check confirmed (set only after getUser answered, or from the held person above), or ''.
+  // For reads that only need to know whose unread counts to show; they no longer ask getUser again and wait on its lock.
+  const confirmedId = () => (!signedOut && nav.userId()) || '';
+  function heldFor(id) {
+    const h = heldNav;
+    if (!h || !id || signedOut || h.person.id !== id || h.gen !== ident.generation() || Date.now() - h.at > HELD_MS) return null;
+    if (h.demo && h.demo.active) return null;   // a Super admin's demo view always takes the full check
+    return h;
+  }
+  function keepHeld(person, ticket, reads) {
+    heldNav = null;
+    const settled = (p) => Promise.resolve(p).then((v) => ({ v }), () => null);
+    Promise.all([settled(reads.hr), settled(reads.demo), settled(reads.mods)]).then(([hr, demo, mods]) => {
+      if (!hr || !demo || !mods || ident.generation() !== ticket || lastHeld !== person || signedOut) return;
+      heldNav = { person, gen: ticket, at: Date.now(), freshAt: Date.now(), hr: hr.v, demo: demo.v, mods: mods.v || {} };
+    });
+  }
+  const heldShape = (h) => JSON.stringify([h.person, h.hr, h.demo && { active: !!h.demo.active }, h.mods]);
+  async function recheckHeld(h, hrExtras) {
+    const gen = ident.generation();
+    let auth = null;
+    try { auth = await readAuthUser(); } catch (e) { return; }   // a dropped connection is not a sign-out; the next navigation asks again
+    if (gen !== ident.generation() || heldNav !== h) return;
+    const user = auth && auth.data && auth.data.user;
+    if (auth && auth.signedOut) { dropAuth(); identityMoved('signed-out'); return; }
+    if (!user || auth.cached) return;
+    if (user.id !== h.person.id) { dropAuth(); identityMoved('person'); return; }
+    h.at = Date.now();
+    if (Date.now() - h.freshAt < HELD_REFRESH_MS) return;
+    h.freshAt = Date.now();
+    try {
+      const [raw, hr, demo, mods] = await Promise.all([Promise.resolve().then(() => sb.rpc('my_profile')), hrExtras(), Promise.resolve().then(() => sb.rpc('demo_view_status')).then((r) => camel(ok(r)) || { active: false }), a.getModuleAccess ? a.getModuleAccess() : {}]);
+      if (gen !== ident.generation() || heldNav !== h) return;
+      const p = raw && raw.data ? camel(raw.data) : null;
+      const same = p && p.id === h.person.id && ['role', 'isAdmin', 'status', 'isDemo', 'firstName', 'lastName', 'email', 'phone'].every((k) => (p[k] ?? null) === (h.person[k] ?? null))
+        && heldShape({ person: null, hr, demo, mods: mods || {} }) === heldShape({ person: null, hr: h.hr, demo: h.demo, mods: h.mods });
+      if (!same) { dropHeld(); identityMoved('profile'); }
+    } catch (e) { /* keep; the next navigation tries again */ }
+  }
   function dropAuth() {
+    dropHeld();
     ident.invalidate();
     clearSessionCache();
     procNames = null;
@@ -254,6 +332,7 @@ export async function createSupabaseAdapter(cfg) {
     return person;
   }
   function confirmedSignOut() {
+    dropHeld();
     clearSessionCache();
     lastGoodUser = null;
     lastHeld = null;
@@ -268,6 +347,7 @@ export async function createSupabaseAdapter(cfg) {
     const token = session && session.access_token || '';
     if (token) signedOut = false;
     else if (event === 'SIGNED_OUT') signedOut = true;
+    if (!token && event !== 'INITIAL_SESSION') dropHeld();   // a refresh that failed, or any event without a session
     const nextId = session && session.user && session.user.id || '';
     const held = ident.current();
     const action = authEventAction(event, nextId, held && held.id || '', nav.userId(), pendingAuthId);
@@ -417,7 +497,7 @@ export async function createSupabaseAdapter(cfg) {
       if (patch.firstName != null) row.first_name = String(patch.firstName); if (patch.lastName != null) row.last_name = String(patch.lastName); if (patch.phone != null) row.phone = String(patch.phone);
       const auth = await readAuthUser(); const user = auth && auth.data && auth.data.user; if (auth && auth.signedOut || !user) throw new Error('Please sign in.');
       if (Object.keys(row).length) ok(await sb.from('profiles').update(row).eq('id', user.id));
-      profile.begin(); ident.forget(); return me();
+      dropHeld(); profile.begin(); ident.forget(); return me();
     },
     async getSession() {
       const ticket = ident.generation();
@@ -439,7 +519,7 @@ export async function createSupabaseAdapter(cfg) {
       return lastHeld && lastHeld.id === user.id ? lastHeld : null;
     },
     authGeneration() { return ident.generation(); },
-    async signOut() { signedOut = true; if (notifUnsub) { try { notifUnsub(); } catch (e) { /* ignore */ } notifUnsub = null; } dropAuth(); await sb.auth.signOut(); },
+    async signOut() { signedOut = true; dropHeld(); if (notifUnsub) { try { notifUnsub(); } catch (e) { /* ignore */ } notifUnsub = null; } dropAuth(); await sb.auth.signOut(); },
     async resetDemoData() {},
     async getMyProfile() { return me(); },
     // John, Nov 2 (migration 23): file titles from deal_file_titles(p_deal) = the buyers' / sellers' last names the caller may see, in the order added
@@ -1095,6 +1175,29 @@ export async function createSupabaseAdapter(cfg) {
       openingNav = true;
       const empty = { user: null, hr: Promise.resolve({}), demo: Promise.resolve(null), mods: Promise.resolve({}) };
       try {
+        let h = heldFor(pendingAuthId);
+        // A held person needs a stored session of the same id. If another tab signed out or the session was cleared with no event
+        // here, drop everything now; the full check below then finds nobody and the page redraws signed out.
+        if (h) {
+          const stored = typeof sb.auth.getSession === 'function' ? await localSessionId() : h.person.id;
+          if (stored !== h.person.id) { dropAuth(); h = null; }
+        }
+        if (h) {
+          const ticket = ident.generation();
+          profile.begin(); ident.forget(); early.clear(); nav.clear();
+          if (early.adopt(nav, h.person.id, ticket, ident.generation())) {
+            const kept = ident.hold(h.person, ticket);
+            if (kept) {
+              remember(kept);
+              nav.seed(kept.id, 'hr-extras', Promise.resolve(h.hr));
+              nav.seed(kept.id, 'demo', Promise.resolve(h.demo));
+              warmFile(hint);
+              recheckHeld(h, () => hrSessionExtras()).catch(() => {});
+              return { user: kept, hr: Promise.resolve(h.hr), demo: Promise.resolve(h.demo), mods: Promise.resolve(h.mods), held: true };
+            }
+          }
+          dropHeld();
+        }
         for (let attempt = 0; attempt < 4; attempt += 1) {
           if (openNavId !== myNav) return empty;
           const ticket = ident.generation();
@@ -1102,12 +1205,28 @@ export async function createSupabaseAdapter(cfg) {
           ident.forget();
           early.clear();
           nav.clear();
-          const hinted = pendingAuthId;
-          const earlyProfile = hinted ? meFrom({ id: hinted }) : null;
+          let hinted = pendingAuthId;
+          let earlyProfile = hinted ? meFrom({ id: hinted }) : null;
           if (earlyProfile) earlyProfile.catch(() => {});
           const known = !!(lastGoodUser && pendingAuthId && pendingAuthId === lastGoodUser.id);
           if (known) warmFile(hint);
           const userFlight = fetchAuthUser();
+          // Boot speed (Dec 3 2026): on a cold load the client has not reported its session yet. The stored session names the person
+          // getUser is now checking, so the profile read starts alongside it. It is used only if getUser confirms that same id (below).
+          if (!hinted) {
+            const id = await localSessionId();
+            if (openNavId !== myNav) return empty;
+            if (id && ticket === ident.generation()) { hinted = id; earlyProfile = meFrom({ id }); earlyProfile.catch(() => {}); }
+          }
+          // The HR role and demo status for that same session start now too (they do not need the profile). Each is used only when
+          // getUser confirms the same id in this same sign-in generation; otherwise it is dropped and read again for the confirmed person.
+          const spec = hinted ? {
+            id: hinted,
+            hr: hrSessionExtras(null, hinted),
+            demo: Promise.resolve().then(() => sb.rpc('demo_view_status')).then((r) => camel(ok(r)) || { active: false }),
+            settings: a.readModuleSettings ? a.readModuleSettings() : null,
+          } : null;
+          if (spec) { spec.hr.catch(() => {}); spec.demo.catch(() => {}); if (spec.settings) spec.settings.catch(() => {}); }
           const raced = await Promise.race([
             userFlight.then((result) => ({ result })),
             stopped.then(() => ({ stopped: true })),
@@ -1123,7 +1242,9 @@ export async function createSupabaseAdapter(cfg) {
             early.clear();
             continue;
           }
-          const mods = a.getModuleAccess ? a.getModuleAccess().then((m) => m || {}).catch(() => ({})) : Promise.resolve({});
+          const mine = !!(spec && spec.id === user.id);
+          if (mine) { nav.seed(user.id, 'demo', spec.demo); nav.seed(user.id, 'hr-extras', spec.hr); }
+          const mods = a.getModuleAccess ? a.getModuleAccess(mine ? { settings: spec.settings } : null).then((m) => m || {}).catch(() => ({})) : Promise.resolve({});
           const hr = nav.share(user.id, 'hr-extras', () => hrSessionExtras());
           hr.catch(() => {});
           const demo = a.demoViewStatus().catch(() => null);
@@ -1142,6 +1263,7 @@ export async function createSupabaseAdapter(cfg) {
           const kept = ident.hold(loaded, ticket);
           if (!kept) { if (openNavId !== myNav) return empty; continue; }
           remember(kept);
+          keepHeld(kept, ticket, { hr, demo, mods });
           return { user: kept, hr, demo, mods };
         }
         if (openNavId === myNav) early.clear();
@@ -1159,7 +1281,7 @@ export async function createSupabaseAdapter(cfg) {
   Object.assign(a, automationPart(a, { runsOrders: runsOrdersCI, me }));   // Email sellers and agents: preview only, nothing sent
   Object.assign(a, tcSupabase({ sb, ok, camel, api: a }));   // John, Nov 5 (migration 71): TC contract / EMD / ALTA / all-parties thread
   Object.assign(a, emailSendersSupabase({ sb, ok, me }));
-  Object.assign(a, gmailSupabase({ sb, ok, camel }));   // John, Nov 9: Gmail phase 1 (own @clatitle.com mailbox, TEST only)
+  Object.assign(a, gmailSupabase({ sb, ok, camel, confirmedId }));   // John, Nov 9: Gmail phase 1 (own @clatitle.com mailbox, TEST only)
   // MF-058: the reminder list comes from the file's parties. Gmail sends it. The outbox row stays queued because TEST does not store a sent time.
   a.previewSchedulingReminder = async (dealId, side) => camel(ok(await sb.rpc('preview_scheduling_reminder', { p_deal: dealId, p_side: side === 'seller' ? 'seller' : 'buyer' }))) || { side, recipients: [], missing: [] };
   a.sendSchedulingReminder = async (dealId, side) => {
@@ -1180,7 +1302,7 @@ export async function createSupabaseAdapter(cfg) {
     if (failed.length) return { emailed: false, sent, failed, message: `Emailed ${sent} of ${messages.length}. ${failed[0].name} was not emailed. ${failed[0].error}` };
     return { emailed: true, sent, failed, recipients: messages.map((m) => ({ name: m.name, email: m.email, role: m.role })) };
   };
-  Object.assign(a, nov5Supabase({ sb, ok, camel, me }));
+  Object.assign(a, nov5Supabase({ sb, ok, camel, me, confirmedId }));
   Object.assign(a, orderOverviewSupabase({ sb, ok, camel, me: async () => ident.current() || me(), api: a }));
   a.readOverview = (dealId) => fileRead('overview:' + dealId, () => a.getOrderOverview(dealId));
   // Staff create and resend invite links here. The page then calls sendInviteEmail (gmail-send) from the inviter's Gmail. Accepting a link goes through the accept-invite function, not a browser sign-up.
@@ -1292,11 +1414,15 @@ export async function createSupabaseAdapter(cfg) {
   a.dropFileReads = dropFileReads;
   // CARRY: every method that is not a read is treated as a write. It drops the carried order reads before it runs and again when it
   // settles, so the refresh after a save reads fresh. A read named like a write only costs a re-read; never the other way round.
-  const READ_ONLY = /^(list|get|read|preview|search|find)[A-Z]|^(demoViewStatus|notificationCount|unreadCount|authGeneration|beginNavigation|sessionUser|crmMe|crmMergeFields|crmRelatedEmails|crmReport|hrMe|closingLocationFlags|closingLocationPrompt|writeSerial)$/;
+  const READ_ONLY = /^(list|get|read|preview|search|find)[A-Z]|^(demoViewStatus|notificationCount|unreadCount|authGeneration|beginNavigation|sessionUser|crmMe|crmMergeFields|crmRelatedEmails|crmReport|hrMe|closingLocationFlags|closingLocationPrompt|writeSerial|watchIdentity|loadRoleAccess)$/;
   let writes = 0; const wrote = () => { writes += 1; carry.clear(); };
+  // These change who is signed in, their profile, demo view, role or module switches: the next navigation does the full check.
+  const IDENTITY_WRITE = /^(signIn|signInDev|signOut|updatePassword|provisionPortalUser|updateMyProfile|updateMyAgentProfile|startDemoView|stopDemoView|resetDemoData|admin(Create|Update|Delete)User|setModuleLive|setRoleAccess|accept\w*Invite|(create|update|archive)HrEmployee|setHrManager)$/;
+  a.watchIdentity = (fn) => { if (typeof fn !== 'function') return () => {}; identityWatchers.add(fn); return () => identityWatchers.delete(fn); };
   Object.keys(a).forEach((name) => {
     const fn = a[name]; if (typeof fn !== 'function' || READ_ONLY.test(name)) return;
-    a[name] = function (...args) { wrote(); let out; try { out = fn.apply(this, args); } finally { if (out && typeof out.then === 'function') Promise.resolve(out).then(wrote, wrote); else wrote(); } return out; };
+    const who = IDENTITY_WRITE.test(name);
+    a[name] = function (...args) { if (who) dropHeld(); wrote(); let out; try { out = fn.apply(this, args); } finally { if (out && typeof out.then === 'function') Promise.resolve(out).then(() => { if (who) dropHeld(); wrote(); }, () => { if (who) dropHeld(); wrote(); }); else { if (who) dropHeld(); wrote(); } } return out; };
   });
   a.writeSerial = () => writes;
   return a;
