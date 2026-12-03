@@ -5011,7 +5011,7 @@ Matt Landsberg, Portal Feedback Nov 25 2026. Tracker item MF-068.
 
 **How it should work.** A full reload shows signed-in content in 1–2 s (CRM Home 1.5 s) and a tab switch in under 0.87 s, for every role. The portal starts its data layer while the rest of the code downloads, and once the server has confirmed who is signed in it keeps that person and profile in memory for the tab, re-checking with the server in the background on every navigation. RLS on every read stays the real gate.
 
-**Status: In progress.** Leader, for John Coester (target 1–2 s reloads, under 1 s tab switches). TEST only. No database file. Merges after PR 521.
+**Status: In progress.** Leader, for John Coester (target 1–2 s reloads, under 1 s tab switches). TEST only. No database file. Merges first; PR 521 takes the stamp conflicts afterwards.
 
 **What's built**
 

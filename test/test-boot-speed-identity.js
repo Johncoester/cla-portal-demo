@@ -221,7 +221,8 @@ const missing = () => Promise.resolve({ data: { user: null }, error: { status: 4
   const n1 = await t.nav();
   const n2 = await t.nav();
   check(!n1.user && !n1.held && !n2.user && !n2.held, 'a silent sign-out in another tab: two navigations in a row end signed out with no held profile');
-  const p = await t.api.getMyProfile ? await t.api.getMyProfile().catch(() => null) : null;
+  let p = null;
+  try { p = await t.api.getMyProfile(); } catch (e) { p = null; }
   check(!p || !p.role, 'a silent sign-out: the profile read does not serve the old role');
 }
 // 15b. The same when the held person's check runs in the background (session still stored at the start of the navigation, gone at getUser).
@@ -251,7 +252,15 @@ const missing = () => Promise.resolve({ data: { user: null }, error: { status: 4
   check(a.user && a.user.id === 'A' && a.held === true, 'offline with a stored session: the held person is still shown');
   t.state.who = '';   // the session is cleared while the connection is down
   // No stored session and no connection: the navigation reports the network error (as it does on main) or signed out; never the old person.
-  const b = await t.nav().catch(() => ({ user: null })); await settle(); const c = await t.nav().catch(() => ({ user: null }));
+  // Only a dropped connection is swallowed; any other throw fails the test.
+  const offlineNav = async () => {
+    try { return await t.nav(); }
+    catch (e) {
+      if (!/failed to fetch|network|timeout|load failed/i.test(String(e && e.message || e))) throw e;
+      return { user: null };
+    }
+  };
+  const b = await offlineNav(); await settle(); const c = await offlineNav();
   check(!b.user && !c.user, 'offline with the stored session cleared: the old person is not shown');
 }
 

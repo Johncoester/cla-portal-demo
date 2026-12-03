@@ -26,7 +26,7 @@ Owner: Leader. Requested by John Coester (full reloads in 1–2 s, CRM Home 1.5 
 
 ## Tests
 
-- `test/test-boot-speed-identity.js` (new): kept identity reuse; token getUser; sign-out, SIGNED_OUT, null TOKEN_REFRESHED; person A→B; background different person and 401; updateMyProfile returns fresh data; role change redraws; identity writes drop it; demo views never kept; static checks for the ZIP split, the index.html early import and the page flag.
+- `test/test-boot-speed-identity.js` (new): kept identity reuse; token getUser; sign-out, SIGNED_OUT, null TOKEN_REFRESHED; person A→B; background different person and 401; updateMyProfile returns fresh data; role change redraws; identity writes drop it; demo views never kept; a silent sign-out (AuthSessionMissing / no stored session) leaves two navigations signed out with no held profile, and a session-missing background check redraws signed out; a different stored session id is never served the held person; offline or a 5xx keeps the held person only while a stored session still exists; static checks for the ZIP split, the index.html early import and the page flag.
 - `test/test-supabase-auth-startup.js`: module settings may now start before the profile read is sent; it still must not wait for the profile (rule 5 note in the PR).
 
 ## Not done (follow-ups)
