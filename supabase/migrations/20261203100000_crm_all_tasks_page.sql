@@ -61,7 +61,7 @@ begin
   end if;
   select md5(p.prosrc) into body_md5 from pg_proc p
     where p.oid = 'private.crm_deal_scope_all()'::regprocedure;
-  if body_md5 is distinct from '8bac04c8efd73671cf4f4e9f0170f6fc' then
+  if body_md5 is distinct from '2f96e12547b34723d12cee10a1ebfdc1' then
     raise exception 'drift: crm_deal_scope_all is not the live body (md5 %)', body_md5;
   end if;
 end
