@@ -5,8 +5,8 @@
 -- The one-deal read, the one-deal order fields, invited meetings, the deals
 -- list, follow-ups, and the activity policies all call crm_deal_visible, so
 -- they pick up the split without a second check.
--- Stamp 20261203060000 is a placeholder. Set the final stamp after TEST
--- records the version for 20261203050000. lock_timeout is 3 seconds.
+-- Stamp 20261203060000 sorts after the version TEST recorded for
+-- 20261203050000, which is 20261203044721. lock_timeout is 3 seconds.
 -- Not applied by this pull request. TEST only, after merge. Never production.
 -- Rollback: supabase/rollbacks/20261203060000_crm_deal_demo_split.sql
 begin;
@@ -39,8 +39,8 @@ begin
     raise exception 'drift: crm_deal_visible is not the TEST body (md5 %)', body_md5;
   end if;
 
-  -- These are the bodies from 20261203050000. Re-read them on TEST after that
-  -- file is applied, and stop if a stored body does not match.
+  -- These are the bodies from 20261203050000. Read-only on TEST after that
+  -- apply (schema version 20261203044721, Dec 3 2026) they match.
   select md5(p.prosrc) into body_md5 from pg_proc p
     where p.oid = 'private.rpc_crm_invited_meetings(text,uuid)'::regprocedure;
   if body_md5 is distinct from 'f61b1335966978c39a6efcb02a277685' then
