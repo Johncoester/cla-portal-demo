@@ -485,10 +485,7 @@ export async function render() {
   if (pageUnmount) { const stop = pageUnmount; pageUnmount = null; try { stop(); } catch (e) { /* the previous page already left */ } }
   applyTheme(); const root = $('#app'); showRouteLoading(root); await nextPaint(); if (my !== rendering) return;
   try {
-  const route = parse();
-  const preloadPage = pages[route.page] ? pages[route.page]() : null;
-  if (preloadPage && typeof preloadPage.catch === 'function') preloadPage.catch(() => {});
-  const api = await getAdapter(); closeModal();
+  const api = await getAdapter(); const route = parse(); closeModal();
   PORTAL_MODE = api.mode || 'mock';
   const authAt = api.authGeneration ? api.authGeneration() : null;
   const replaced = () => my !== rendering;
@@ -642,8 +639,7 @@ export async function render() {
   const modId = u ? routeModule(route) : null;
   const loader = (FLAGGED[route.page] && !(api.features || {})[FLAGGED[route.page]]) || (route.page === 'deal' && route.params.tab === 'accounting' && !(api.features || {}).accounting) || (modId && !modOn(modId)) ? null : pages[route.page];   // a module that is not Live (beta): Page not found for everyone but Admins   // Accounting tab: Page not found when the flag is off
   if (!loader) { const missingShell = await layout(u, { body: html`<div class="box-title"><h2>Page not found</h2></div><p>That page does not exist.</p>` }, route, ws); if (my !== rendering) return; root.innerHTML = toText(missingShell); wireChrome(u); settle(); return; }
-  const mod = preloadPage ? await preloadPage : await loader();
-  let view;
+  const mod = await loader(); let view;
   try { view = await mod.render({ api, user: u, params: route.params, refresh: render, go }); }
   catch (e) {
     if (!keepCurrent()) return;

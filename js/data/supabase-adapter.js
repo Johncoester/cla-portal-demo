@@ -288,43 +288,12 @@ export async function createSupabaseAdapter(cfg) {
   };
   const meFrom = (who) => profile.load(who, async () => {
       const raw = ok(await sb.rpc('my_profile'));   // profiles row only; user_metadata is never a role
-      return profileFrom(who, raw);
+      if (!raw) return { id: who.id, email: who.email || '', firstName: '', lastName: '', role: '', status: 'unprovisioned', unprovisioned: true, isAdmin: false };
+      const p = camel(raw);
+      const rs = p.role === 'Outside user' ? [...(await fileRoles()).values()] : [];
+      p.fileRoles = sorted(rs.flatMap((r) => r.roles || [])); p.fileLabels = sorted(rs.map((r) => r.label));
+      return p;
     });
-  const profileFrom = async (who, raw) => {
-    if (!raw) return { id: who.id, email: who.email || '', firstName: '', lastName: '', role: '', status: 'unprovisioned', unprovisioned: true, isAdmin: false };
-    const p = camel(raw);
-    const rs = p.role === 'Outside user' ? [...(await fileRoles()).values()] : [];
-    p.fileRoles = sorted(rs.flatMap((r) => r.roles || [])); p.fileLabels = sorted(rs.map((r) => r.label));
-    return p;
-  };
-  // The signed-in session in this browser. A near-expiry token is left for getUser, which refreshes it.
-  // Reading it here does not take the auth lock, so the profile read can run while getUser does.
-  const storedAuth = () => {
-    if (typeof localStorage === 'undefined' || !cfg.url) return null;
-    try {
-      const ref = new URL(cfg.url).hostname.split('.')[0];
-      const saved = localStorage.getItem('sb-' + ref + '-auth-token');
-      if (!saved) return null;
-      const session = JSON.parse(saved);
-      const token = session && session.access_token || '';
-      const id = session && session.user && session.user.id || '';
-      const exp = Number(session && session.expires_at) || 0;
-      if (!token || !id) return null;
-      if (exp && exp * 1000 < Date.now() + 15000) return null;
-      return { id, token };
-    } catch (e) { return null; }
-  };
-  const rawProfile = (token) => fetch(String(cfg.url).replace(/\/$/, '') + '/rest/v1/rpc/my_profile', {
-    method: 'POST',
-    headers: { apikey: cfg.anonKey, Authorization: 'Bearer ' + token, 'content-type': 'application/json', accept: 'application/json' },
-    body: '{}',
-  }).then(async (res) => {
-    if (!res.ok) return null;
-    const raw = await res.json();
-    if (!raw || !raw.id || raw.role === 'Outside user') return null;
-    return profileFrom({ id: raw.id, email: raw.email || '' }, raw);
-  }).catch(() => null);
-  let navProfile = null;
   const me = async () => {
     for (let attempt = 0; attempt < 4; attempt += 1) {
       const ticket = ident.generation();
@@ -338,14 +307,6 @@ export async function createSupabaseAdapter(cfg) {
       if (!user) {
         if (lastHeld && lastHeld.id) return lastHeld;
         return null;
-      }
-      if (nav.userId() === user.id && navProfile && navProfile.id === user.id) {
-        const loaded = await navProfile.promise;
-        if (ticket !== ident.generation() || openNavId !== navAt) continue;
-        if (loaded && loaded.id === user.id) {
-          const kept = ident.hold(loaded, ticket);
-          if (kept) return remember(kept);
-        }
       }
       if (nav.userId() !== user.id) {
         if (ticket !== ident.generation() || openNavId !== navAt) continue;
@@ -1141,15 +1102,9 @@ export async function createSupabaseAdapter(cfg) {
           ident.forget();
           early.clear();
           nav.clear();
-          const stored = storedAuth();
-          // A client profile read waits on the same lock as getUser, so it cannot overlap that check.
-          // The stored token is still valid here, and this read does not take the lock. A failed sign-in still wins.
-          const rawEarly = stored ? rawProfile(stored.token) : null;
-          if (rawEarly) rawEarly.catch(() => {});
-          const hinted = pendingAuthId || (stored && stored.id) || '';
-          const earlyProfile = hinted && !rawEarly ? meFrom({ id: hinted }) : null;
+          const hinted = pendingAuthId;
+          const earlyProfile = hinted ? meFrom({ id: hinted }) : null;
           if (earlyProfile) earlyProfile.catch(() => {});
-          navProfile = rawEarly && stored ? { id: stored.id, promise: rawEarly } : earlyProfile && hinted ? { id: hinted, promise: earlyProfile } : null;
           const known = !!(lastGoodUser && pendingAuthId && pendingAuthId === lastGoodUser.id);
           if (known) warmFile(hint);
           const userFlight = fetchAuthUser();
@@ -1174,7 +1129,6 @@ export async function createSupabaseAdapter(cfg) {
           const demo = a.demoViewStatus().catch(() => null);
           if (!known) warmFile(hint);
           let loaded = earlyProfile && user.id === hinted ? await earlyProfile : null;
-          if (!loaded && rawEarly && stored && user.id === stored.id) loaded = await rawEarly;
           if (openNavId !== myNav) return empty;
           if (ticket !== ident.generation()) { nav.clear(); early.clear(); ident.forget(); continue; }
           if (!loaded || loaded.id !== user.id) {
