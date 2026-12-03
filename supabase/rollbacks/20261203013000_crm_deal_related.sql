@@ -25,6 +25,10 @@ begin
       is distinct from 'e2853799074ecea0d0334e2d5f1cca2c' then
     raise exception 'drift: crm_acts_select is not the JN-CRM-DEAL-SHORTCUTS-1 policy';
   end if;
+  if (select md5(p.prosrc) from pg_proc p where p.oid = 'private.rpc_crm_follow_ups(uuid,text,boolean)'::regprocedure)
+      is distinct from '8dbda21be50a10141ec1cb98596ba887' then
+    raise exception 'drift: rpc_crm_follow_ups is not the JN-CRM-DEAL-SHORTCUTS-1 body';
+  end if;
 end
 $guard$;
 
@@ -123,6 +127,23 @@ create policy crm_acts_update on public.crm_activities for update to authenticat
   using ((( SELECT private.crm_user() AS crm_user) AND (( SELECT private.is_admin() AS is_admin) OR (owner_id = ( SELECT auth.uid() AS uid)))))
   with check (( SELECT private.crm_user() AS crm_user));
 
+-- The follow-up function, byte for byte as read from TEST on Dec 3 2026.
+create or replace function private.rpc_crm_follow_ups(p_owner uuid default null, p_status text default 'open', p_all boolean default false)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = pg_catalog, public, extensions
+as $rpc_crm_follow_ups$
+begin perform private.crm_need();
+  return coalesce((select jsonb_agg(to_jsonb(a) || jsonb_build_object('ownerName', coalesce(private.crm_name(a.owner_id), ''), 'open', a.status <> 'Completed', 'overdue', a.status <> 'Completed' and a.due_date < private.crm_today(),
+      'reminderDue', a.status <> 'Completed' and a.reminder and a.reminder_at <= (now() at time zone 'America/New_York'),
+      'parentName', case a.entity when 'lead' then (select btrim(first_name || ' ' || last_name) from public.crm_leads where id = a.entity_id) when 'contact' then (select btrim(first_name || ' ' || last_name) from public.contacts where id = a.entity_id)
+        when 'account' then (select name from public.crm_accounts where id = a.entity_id) else (select name from public.crm_opportunities where id = a.entity_id) end)
+    order by (a.status <> 'Completed' and a.due_date < private.crm_today()) desc, a.due_date)
+    from public.crm_activities a where a.kind = 'task'
+      and (p_status = 'all' or (p_status = 'open' and a.status <> 'Completed') or (p_status = 'done' and a.status = 'Completed' and not a.cancelled) or (p_status = 'cancelled' and a.cancelled))
+      and (p_all or a.owner_id = coalesce(p_owner, private.effective_uid()))), '[]'::jsonb); end $rpc_crm_follow_ups$;
 do $readback$
 declare
   vis text;
@@ -166,6 +187,10 @@ begin
         from pg_policy pol where pol.polrelid = 'public.crm_activities'::regclass and pol.polname = 'crm_acts_update')
       is distinct from 'a1afb37d3a77c0df897a5e5b1c33746f' then
     raise exception 'rollback readback: crm_acts_update is not the live policy';
+  end if;
+  if (select md5(p.prosrc) from pg_proc p where p.oid = 'private.rpc_crm_follow_ups(uuid,text,boolean)'::regprocedure)
+      is distinct from '9c96f5fbe68526b60475b53eec6a7d14' then
+    raise exception 'rollback readback: rpc_crm_follow_ups is not the live body';
   end if;
 end
 $readback$;

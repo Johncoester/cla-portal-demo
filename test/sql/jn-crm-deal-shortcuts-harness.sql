@@ -91,6 +91,10 @@ create table if not exists public.crm_activities (
   subject text not null default 'Note',
   body text not null default '',
   status text not null default 'done',
+  due_date date,
+  reminder boolean not null default false,
+  reminder_at timestamptz,
+  cancelled boolean not null default false,
   system boolean not null default false,
   owner_id uuid,
   created_by uuid,
@@ -265,6 +269,59 @@ language sql stable security definer set search_path = pg_catalog, public, exten
 $fn$;
 revoke all on function private.crm_visible_deal_ids() from public, anon;
 grant execute on function private.crm_visible_deal_ids() to authenticated;
+
+create or replace function private.crm_need() returns void
+language plpgsql stable security definer set search_path = pg_catalog, public, extensions as $fn$
+begin
+  if not private.crm_user() then
+    raise exception 'The CRM is for CLA staff only.' using errcode = '42501';
+  end if;
+end
+$fn$;
+
+create or replace function private.crm_name(p_id uuid) returns text
+language sql stable security definer set search_path = pg_catalog, public, extensions as $fn$
+  select ''
+$fn$;
+
+create or replace function private.crm_today() returns date
+language sql stable security definer set search_path = pg_catalog, public, extensions as $fn$
+  select current_date
+$fn$;
+
+-- TEST body of private.rpc_crm_follow_ups, read Dec 3 2026. No deal gate yet.
+create or replace function private.rpc_crm_follow_ups(p_owner uuid default null, p_status text default 'open', p_all boolean default false)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = pg_catalog, public, extensions
+as $rpc_crm_follow_ups$
+begin perform private.crm_need();
+  return coalesce((select jsonb_agg(to_jsonb(a) || jsonb_build_object('ownerName', coalesce(private.crm_name(a.owner_id), ''), 'open', a.status <> 'Completed', 'overdue', a.status <> 'Completed' and a.due_date < private.crm_today(),
+      'reminderDue', a.status <> 'Completed' and a.reminder and a.reminder_at <= (now() at time zone 'America/New_York'),
+      'parentName', case a.entity when 'lead' then (select btrim(first_name || ' ' || last_name) from public.crm_leads where id = a.entity_id) when 'contact' then (select btrim(first_name || ' ' || last_name) from public.contacts where id = a.entity_id)
+        when 'account' then (select name from public.crm_accounts where id = a.entity_id) else (select name from public.crm_opportunities where id = a.entity_id) end)
+    order by (a.status <> 'Completed' and a.due_date < private.crm_today()) desc, a.due_date)
+    from public.crm_activities a where a.kind = 'task'
+      and (p_status = 'all' or (p_status = 'open' and a.status <> 'Completed') or (p_status = 'done' and a.status = 'Completed' and not a.cancelled) or (p_status = 'cancelled' and a.cancelled))
+      and (p_all or a.owner_id = coalesce(p_owner, private.effective_uid()))), '[]'::jsonb); end $rpc_crm_follow_ups$;
+
+create or replace function public.crm_follow_ups(p_owner uuid default null, p_status text default 'open', p_all boolean default false)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = pg_catalog, public, extensions
+as $fn$
+begin
+  return private.rpc_crm_follow_ups(p_owner, p_status, p_all);
+end
+$fn$;
+revoke all on function private.rpc_crm_follow_ups(uuid, text, boolean) from public, anon;
+revoke all on function public.crm_follow_ups(uuid, text, boolean) from public, anon;
+grant execute on function private.rpc_crm_follow_ups(uuid, text, boolean) to authenticated;
+grant execute on function public.crm_follow_ups(uuid, text, boolean) to authenticated;
 
 create or replace function private.is_viewing_as() returns boolean
 language sql stable security definer set search_path = pg_catalog, public as $fn$

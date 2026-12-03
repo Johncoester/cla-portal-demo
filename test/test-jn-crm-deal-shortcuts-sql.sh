@@ -61,6 +61,12 @@ if [[ $before_code -eq 0 ]]; then echo "FAIL a deal activity was accepted before
 grep -q 'crm_activities_entity_check' <<<"$before_ins"
 
 BEFORE="$(snap "$DB")"
+follow_n() {
+  local db="$1" uid="$2" owner="$3" all="$4" entity="$5"
+  count_as "$db" "$uid" "select count(*) from jsonb_array_elements(public.crm_follow_ups(${owner}, 'open', ${all})) e where e->>'entity' = '${entity}'"
+}
+FOLLOW_BEFORE="qL=$(follow_n "$DB" "$QUINN" null true lead) qC=$(follow_n "$DB" "$QUINN" null true contact) sL=$(follow_n "$DB" "$SAM" null true lead) sC=$(follow_n "$DB" "$SAM" null true contact)"
+echo "follow-ups before $FOLLOW_BEFORE"
 echo "before $BEFORE"
 
 "${PSQL[@]}" -d "$DB" -f "$MIG" >/tmp/jn-deal-migrate.out
@@ -70,8 +76,8 @@ seed_deal() {
   "${PSQL[@]}" -d "$db" -c "set request.jwt.claim.sub to '${SAM}'; set role authenticated;
     insert into public.crm_activities (id, entity, entity_id, kind, subject, body, created_by)
       values ('$NOTE', 'deal', '$DEAL', 'note', 'Deal note', 'Called the lender', '$SAM');
-    insert into public.crm_activities (entity, entity_id, kind, subject, body, created_by)
-      values ('deal', '$DEAL', 'task', 'Call the lender', 'Open task', '$SAM');
+    insert into public.crm_activities (entity, entity_id, kind, subject, body, owner_id, created_by)
+      values ('deal', '$DEAL', 'task', 'Call the lender', 'Open task', '$SAM', '$SAM');
     insert into public.crm_attachments (id, entity, entity_id, note_id, name, storage_path, uploaded_by)
       values ('$FILE', 'deal', '$DEAL', '$NOTE', 'lender.txt', 'notes/deal/$DEAL/$NOTE/$FILE/lender.txt', '$SAM');
     insert into public.crm_attachments (id, entity, entity_id, name, storage_path, uploaded_by)
@@ -117,7 +123,16 @@ check_roles() {
   [[ "$view_note" == "2" ]] || { echo "FAIL view-as could not see the deal ($view_note)"; exit 1; }
   expect_fail "$db" "$SUE" "insert into public.crm_activities (entity, entity_id, kind, subject, created_by) values ('deal', '$DEAL', 'note', 'while viewing', '$SUE');" "View as is read-only"
   "${PSQL[@]}" -d "$db" -c "delete from private.view_as_sessions;"
-  local after
+  local after q_all q_own s_all p_all a_all follow_after
+  q_all=$(follow_n "$db" "$QUINN" null true deal)
+  q_own=$(follow_n "$db" "$QUINN" "'$SAM'" false deal)
+  s_all=$(follow_n "$db" "$SAM" null true deal)
+  p_all=$(follow_n "$db" "$PAT" null true deal)
+  a_all=$(follow_n "$db" "$ADA" null true deal)
+  [[ "$q_all" == "0" && "$q_own" == "0" ]] || { echo "FAIL Quinn's follow-ups include a deal task (all $q_all owner $q_own)"; exit 1; }
+  [[ "$s_all" == "1" && "$p_all" == "1" && "$a_all" == "1" ]] || { echo "FAIL a person on the deal cannot see it in follow-ups ($s_all $p_all $a_all)"; exit 1; }
+  follow_after="qL=$(follow_n "$db" "$QUINN" null true lead) qC=$(follow_n "$db" "$QUINN" null true contact) sL=$(follow_n "$db" "$SAM" null true lead) sC=$(follow_n "$db" "$SAM" null true contact)"
+  [[ "$follow_after" == "$FOLLOW_BEFORE" ]] || { echo "FAIL lead or client follow-ups changed"; echo "before $FOLLOW_BEFORE"; echo "after  $follow_after"; exit 1; }
   after="$(snap "$db")"
   [[ "$after" == "$BEFORE" ]] || { echo "FAIL lead, client or company visibility changed"; echo "before $BEFORE"; echo "after  $after"; exit 1; }
 }
@@ -188,11 +203,31 @@ mig_t0=$(date +%s%3N)
 mig_t1=$(date +%s%3N)
 echo "migration_elapsed_ms $((mig_t1 - mig_t0))"
 
+time_follow() {
+  local label="$1" uid="$2"
+  time_select "$label" "$uid" "select octet_length(public.crm_follow_ups(null, 'open', true)::text)"
+}
+echo "follow-ups by deal-task count"
+for n in 222 2000 10000; do
+  have=$("${PSQL[@]}" -d "$SCALE" -tAc "select count(*) from public.crm_activities where entity = 'deal' and kind = 'task'")
+  need=$((n - have))
+  if (( need > 0 )); then
+    "${PSQL[@]}" -d "$SCALE" -c "
+    insert into public.crm_activities (entity, entity_id, kind, subject, created_by)
+    select 'deal', id, 'task', 'Deal task', '$SAM' from public.deals d
+    where d.id <> '$DEAL'
+      and not exists (select 1 from public.crm_activities a where a.entity = 'deal' and a.entity_id = d.id and a.kind = 'task')
+    order by d.id limit ${need};
+    "
+  fi
+  have=$("${PSQL[@]}" -d "$SCALE" -tAc "select count(*) from public.crm_activities where entity = 'deal' and kind = 'task'")
+  echo "deal tasks now $have (asked $n)"
+  time_follow "follow-ups admin at $n" "$ADA"
+  time_follow "follow-ups quinn at $n" "$QUINN"
+done
+
 echo "after staff/non-staff"
 "${PSQL[@]}" -d "$SCALE" -c "
-insert into public.crm_activities (entity, entity_id, kind, subject, created_by)
-select 'deal', id, 'task', 'Deal task', '$SAM' from public.deals
-where id <> '$DEAL' order by id limit 10000;
 insert into public.deal_sales_people (deal_id, sales_id)
 select a.entity_id, '$SAM' from public.crm_activities a
 where a.entity = 'deal' and a.kind = 'task'
