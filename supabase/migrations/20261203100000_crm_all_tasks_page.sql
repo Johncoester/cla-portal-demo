@@ -54,6 +54,16 @@ begin
   if pol_md5 is distinct from 'e2853799074ecea0d0334e2d5f1cca2c' then
     raise exception 'drift: crm_acts_select is not the per-row deal gate (md5 %)', pol_md5;
   end if;
+  select md5(p.prosrc) into body_md5 from pg_proc p
+    where p.oid = 'private.can_access_deal(uuid)'::regprocedure;
+  if body_md5 is distinct from '0394ce9baead7596343b6d98147fd46e' then
+    raise exception 'drift: can_access_deal is not the live body (md5 %)', body_md5;
+  end if;
+  select md5(p.prosrc) into body_md5 from pg_proc p
+    where p.oid = 'private.crm_deal_scope_all()'::regprocedure;
+  if body_md5 is distinct from '8bac04c8efd73671cf4f4e9f0170f6fc' then
+    raise exception 'drift: crm_deal_scope_all is not the live body (md5 %)', body_md5;
+  end if;
 end
 $guard$;
 
@@ -83,7 +93,8 @@ as $rpc_crm_follow_ups$
 declare
   lim integer;
   skip_n integer := greatest(coalesce(p_offset, 0), 0);
-  batch integer := 80;
+  batch integer := 200;
+  step integer := 0;
   got integer;
   passed integer := 0;
   taken integer := 0;
@@ -163,56 +174,42 @@ begin
       where a.entity is distinct from 'deal' or private.crm_deal_visible(a.entity_id)), '[]'::jsonb);
   end if;
   if not scope_all then
-    <<mine>>
-    loop
-      got := 0;
-      for rec in
+    return coalesce((select jsonb_agg(to_jsonb(a) || jsonb_build_object('ownerName', coalesce(private.crm_name(a.owner_id), ''), 'open', a.status <> 'Completed', 'overdue', a.status <> 'Completed' and a.due_date < today,
+        'reminderDue', a.status <> 'Completed' and a.reminder and a.reminder_at <= (now() at time zone 'America/New_York'),
+        'parentName', case a.entity when 'lead' then (select btrim(first_name || ' ' || last_name) from public.crm_leads where id = a.entity_id) when 'contact' then (select btrim(first_name || ' ' || last_name) from public.contacts where id = a.entity_id)
+          when 'account' then (select name from public.crm_accounts where id = a.entity_id) else (select name from public.crm_opportunities where id = a.entity_id) end)
+      order by (a.status <> 'Completed' and a.due_date < today) desc, a.due_date, a.id)
+      from (
         select * from (
           select * from public.crm_activities
           where kind = 'task' and entity is distinct from 'deal'
             and (p_status = 'all' or (p_status = 'open' and status <> 'Completed') or (p_status = 'done' and status = 'Completed' and not cancelled) or (p_status = 'cancelled' and cancelled))
-            and (
-              not seeking
-              or (status <> 'Completed' and due_date < today) <> cur_overdue and not (status <> 'Completed' and due_date < today)
-              or (status <> 'Completed' and due_date < today) = cur_overdue and (
-                due_date > cur_due or due_date is not distinct from cur_due and id > cur_id or cur_due is not null and due_date is null
-              )
-            )
           union all
           select * from public.crm_activities
           where kind = 'task' and entity = 'deal' and entity_id = any(vis)
             and (p_status = 'all' or (p_status = 'open' and status <> 'Completed') or (p_status = 'done' and status = 'Completed' and not cancelled) or (p_status = 'cancelled' and cancelled))
-            and (
-              not seeking
-              or (status <> 'Completed' and due_date < today) <> cur_overdue and not (status <> 'Completed' and due_date < today)
-              or (status <> 'Completed' and due_date < today) = cur_overdue and (
-                due_date > cur_due or due_date is not distinct from cur_due and id > cur_id or cur_due is not null and due_date is null
-              )
-            )
         ) u
+        where not seeking or (
+            ((not (u.status <> 'Completed' and u.due_date < today))::int, coalesce(u.due_date, date '9999-12-31'), u.id)
+            > ((not cur_overdue)::int, coalesce(cur_due, date '9999-12-31'), cur_id)
+          )
         order by (u.status <> 'Completed' and u.due_date < today) desc, u.due_date, u.id
-        limit batch
-      loop
-        got := got + 1;
-        seeking := true;
-        cur_overdue := rec.status <> 'Completed' and rec.due_date < today;
-        cur_due := rec.due_date;
-        cur_id := rec.id;
-        if rec.entity is distinct from 'deal' or private.crm_deal_visible(rec.entity_id) then
-          if lim is null or taken < lim then
-            piece := to_jsonb(rec) || jsonb_build_object('ownerName', coalesce(private.crm_name(rec.owner_id), ''), 'open', rec.status <> 'Completed', 'overdue', rec.status <> 'Completed' and rec.due_date < today,
-              'reminderDue', rec.status <> 'Completed' and rec.reminder and rec.reminder_at <= (now() at time zone 'America/New_York'),
-              'parentName', case rec.entity when 'lead' then (select btrim(first_name || ' ' || last_name) from public.crm_leads where id = rec.entity_id) when 'contact' then (select btrim(first_name || ' ' || last_name) from public.contacts where id = rec.entity_id)
-                when 'account' then (select name from public.crm_accounts where id = rec.entity_id) else (select name from public.crm_opportunities where id = rec.entity_id) end);
-            out := out || jsonb_build_array(piece);
-            taken := taken + 1;
-          end if;
-          exit mine when lim is not null and taken >= lim;
-        end if;
-      end loop;
-      exit when got < batch or (lim is not null and taken >= lim);
-    end loop mine;
-    return out;
+        offset skip_n
+        limit lim
+      ) a
+      where a.entity is distinct from 'deal' or private.crm_deal_visible(a.entity_id)), '[]'::jsonb);
+  end if;
+  if lim is null then
+    return coalesce((select jsonb_agg(to_jsonb(a) || jsonb_build_object('ownerName', coalesce(private.crm_name(a.owner_id), ''), 'open', a.status <> 'Completed', 'overdue', a.status <> 'Completed' and a.due_date < today,
+        'reminderDue', a.status <> 'Completed' and a.reminder and a.reminder_at <= (now() at time zone 'America/New_York'),
+        'parentName', case a.entity when 'lead' then (select btrim(first_name || ' ' || last_name) from public.crm_leads where id = a.entity_id) when 'contact' then (select btrim(first_name || ' ' || last_name) from public.contacts where id = a.entity_id)
+          when 'account' then (select name from public.crm_accounts where id = a.entity_id) else (select name from public.crm_opportunities where id = a.entity_id) end)
+      order by (a.status <> 'Completed' and a.due_date < today) desc, a.due_date, a.id)
+      from public.crm_activities a
+      where a.kind = 'task'
+        and (p_status = 'all' or (p_status = 'open' and a.status <> 'Completed') or (p_status = 'done' and a.status = 'Completed' and not a.cancelled) or (p_status = 'cancelled' and a.cancelled))
+        and (not demo or a.entity is distinct from 'deal' or exists (select 1 from public.deals dx where dx.id = a.entity_id and dx.is_demo))
+        and (a.entity is distinct from 'deal' or private.crm_deal_visible(a.entity_id))), '[]'::jsonb);
   end if;
   <<pages>>
   loop
@@ -221,6 +218,7 @@ begin
       select * from public.crm_activities a
       where a.kind = 'task'
         and (p_status = 'all' or (p_status = 'open' and a.status <> 'Completed') or (p_status = 'done' and a.status = 'Completed' and not a.cancelled) or (p_status = 'cancelled' and a.cancelled))
+        and (not demo or a.entity is distinct from 'deal' or exists (select 1 from public.deals dx where dx.id = a.entity_id and dx.is_demo))
         and (
           not seeking
           or (a.status <> 'Completed' and a.due_date < today) <> cur_overdue and not (a.status <> 'Completed' and a.due_date < today)
@@ -230,33 +228,25 @@ begin
             or cur_due is not null and a.due_date is null
           )
         )
-        and (
-          not demo
-          or a.entity is distinct from 'deal'
-          or exists (select 1 from public.deals dx where dx.id = a.entity_id and dx.is_demo)
-        )
       order by (a.status <> 'Completed' and a.due_date < today) desc, a.due_date, a.id
+      offset step
       limit batch
     loop
       got := got + 1;
-      seeking := true;
-      cur_overdue := rec.status <> 'Completed' and rec.due_date < private.crm_today();
-      cur_due := rec.due_date;
-      cur_id := rec.id;
       if rec.entity is distinct from 'deal' or private.crm_deal_visible(rec.entity_id) then
-        if passed >= skip_n and (lim is null or taken < lim) then
-          piece := to_jsonb(rec) || jsonb_build_object('ownerName', coalesce(private.crm_name(rec.owner_id), ''), 'open', rec.status <> 'Completed', 'overdue', rec.status <> 'Completed' and rec.due_date < private.crm_today(),
+        if passed >= skip_n and taken < lim then
+          out := out || jsonb_build_array(to_jsonb(rec) || jsonb_build_object('ownerName', coalesce(private.crm_name(rec.owner_id), ''), 'open', rec.status <> 'Completed', 'overdue', rec.status <> 'Completed' and rec.due_date < today,
             'reminderDue', rec.status <> 'Completed' and rec.reminder and rec.reminder_at <= (now() at time zone 'America/New_York'),
             'parentName', case rec.entity when 'lead' then (select btrim(first_name || ' ' || last_name) from public.crm_leads where id = rec.entity_id) when 'contact' then (select btrim(first_name || ' ' || last_name) from public.contacts where id = rec.entity_id)
-              when 'account' then (select name from public.crm_accounts where id = rec.entity_id) else (select name from public.crm_opportunities where id = rec.entity_id) end);
-          out := out || jsonb_build_array(piece);
+              when 'account' then (select name from public.crm_accounts where id = rec.entity_id) else (select name from public.crm_opportunities where id = rec.entity_id) end));
           taken := taken + 1;
         end if;
         passed := passed + 1;
-        exit pages when lim is not null and taken >= lim;
+        exit pages when taken >= lim;
       end if;
     end loop;
     exit when got < batch;
+    step := step + batch;
   end loop pages;
   return out;
 end
@@ -319,8 +309,8 @@ begin
   if position('private.crm_deal_visible(a.entity_id)' in src) = 0 or position('private.crm_deal_visible(rec.entity_id)' in src) = 0 then
     raise exception 'readback: follow-ups lost the per-row deal check';
   end if;
-  if position('exit pages when lim is not null and taken >= lim' in src) = 0 then
-    raise exception 'readback: the wide page does not stop early';
+  if position('offset skip_n' in src) = 0 then
+    raise exception 'readback: the page does not apply the offset';
   end if;
   if to_regclass('public.crm_activities_task_due_idx') is null then
     raise exception 'readback: the task due-date index is missing';

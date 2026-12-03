@@ -33,7 +33,7 @@ S401=a4010000-4010-4401-8401-401000000401
 S450=a4500000-4500-4450-8450-450000000450
 DEAL=b1111111-1111-4111-8111-111111111111
 DEMO_DEAL=b3333333-3333-4333-8333-333333333333
-declare -A MAIN_P1 MAIN_P2
+declare -A MAIN_P1 MAIN_P2 MAIN_P0
 
 count_as() { "${PSQL[@]}" -d "$DB" -tAc "set request.jwt.claim.sub to '$1'; set role authenticated; $2"; }
 time_as() {
@@ -153,6 +153,11 @@ time_main() {
     echo "main $who at $tag page1=${p1} page2=${p2} own=${own}"
     MAIN_P1["$tag|$who"]=$p1
     MAIN_P2["$tag|$who"]=$p2
+    if [[ "$tag" == "2000deals" && "$who" == "sue" || "$tag" == "2000deals" && "$who" == "stu" || "$tag" == "2000deals" && "$who" == "s450" ]]; then
+      p0=$(ms_of "main unlimited $who" "$uid" "select octet_length(public.crm_follow_ups(null, 'open', true, 0, 0)::text)")
+      echo "main $who at $tag unlimited=${p0}"
+      MAIN_P0["$tag|$who"]=$p0
+    fi
   done
 }
 snap_shape
@@ -198,6 +203,47 @@ got_owner=$(count_as "$PRE" "select coalesce(jsonb_array_length(public.crm_follo
 [[ "$got_all" == "$ref_all" ]] || { echo "FAIL preprocessor all got=$got_all ref=$ref_all"; exit 1; }
 [[ "$got_own" == "$ref_own" && "$got_owner" == "$ref_own" && "$ref_own" -gt 0 ]] || { echo "FAIL preprocessor own got=$got_own owner=$got_owner ref=$ref_own"; exit 1; }
 echo "preprocessor ok open=$got_open done=$got_done own=$got_own"
+
+echo "offset walk"
+for pair in "sam $SAM" "quinn $QUINN"; do
+  who=${pair%% *}; uid=${pair#* }
+  "${PSQL[@]}" -d "$DB" -v ON_ERROR_STOP=1 <<SQL
+set request.jwt.claim.sub to '$uid';
+set role authenticated;
+do \$off\$
+declare
+  ref jsonb;
+  page jsonb;
+  got jsonb := '[]'::jsonb;
+  off int := 0;
+  n int;
+  i int;
+  seen int;
+begin
+  ref := public.crm_follow_ups(null, 'open', true, 0, 0);
+  n := coalesce(jsonb_array_length(ref), 0);
+  while off < n loop
+    page := public.crm_follow_ups(null, 'open', true, 7, off);
+    if coalesce(jsonb_array_length(page), 0) > 7 then raise exception '$who page longer than 7'; end if;
+    if off + 7 < n and coalesce(jsonb_array_length(page), 0) <> 7 then raise exception '$who short page at %', off; end if;
+    got := got || coalesce(page, '[]'::jsonb);
+    off := off + 7;
+  end loop;
+  if coalesce(jsonb_array_length(got), 0) is distinct from n then
+    raise exception '$who offset length got % full %', jsonb_array_length(got), n;
+  end if;
+  for i in 0..greatest(n, 1)-1 loop
+    if n > 0 and got->i is distinct from ref->i then raise exception '$who offset row % differs', i; end if;
+  end loop;
+  select count(*) into seen from (
+    select e->>'id' id from jsonb_array_elements(got) e group by 1 having count(*) > 1
+  ) d;
+  if seen <> 0 then raise exception '$who offset repeats %', seen; end if;
+end
+\$off\$;
+SQL
+  echo "offset walk ok $who"
+done
 
 echo "paging sweep"
 "${PSQL[@]}" -d "$DB" -v ON_ERROR_STOP=1 <<SQL
@@ -263,6 +309,12 @@ time_role() {
   fi
   if [[ "$who" != "sam" && "$who" != "dproc" ]]; then
     [[ "$own" -lt 80 ]] || { echo "FAIL $who own list is slow at $tag ($own)"; exit 1; }
+  fi
+  if [[ "$tag" == "2000deals" && -n "${MAIN_P0[$tag|$who]:-}" ]]; then
+    p0=$(ms_of "unlimited $who at $tag" "$uid" "select octet_length(public.crm_follow_ups(null, 'open', true, 0, 0)::text)")
+    echo "timing $who at $tag unlimited=${p0} main=${MAIN_P0[$tag|$who]}"
+    cap=$(( MAIN_P0[$tag|$who] + 3000 ))
+    [[ "$p0" -le "$cap" ]] || { echo "FAIL $who unlimited list is slower than main at $tag (now $p0 main ${MAIN_P0[$tag|$who]})"; exit 1; }
   fi
 }
 time_head() {

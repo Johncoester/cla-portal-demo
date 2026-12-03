@@ -6,8 +6,6 @@ Measured on main `a5089deb` (the code after PR 520). This pull request does not 
 
 Headless Chrome (Playwright), local portal, fake sign-in, no credentials. Cache disabled. Network latency 40 ms, download 20 Mbps, upload 5 Mbps. Injected server delays: sign-in check 450 ms, profile 280 ms, each data call 160 ms. The Supabase client is the real `https://esm.sh/@supabase/supabase-js@2.45.4`. Cold Home is the time from navigation until the My Tasks table (`#home-tasks`) is on screen. The tab switch is Home to Leads, until the Leads heading is on screen.
 
-Five-run range from the reviewer's repeat of this rig: cold Home 4,373–4,440 ms on main, tab switch 1,859–1,876 ms. The single run below is the same shape.
-
 The reviewer's three runs on the same rig, on main `a5089deb`:
 
 | | main |
@@ -26,8 +24,8 @@ A single earlier run on the same rig saw cold Home at 4,290 ms. The order of the
 4. `beginNavigation` in `js/data/supabase-adapter.js` calls `fetchAuthUser` → `readAuthUser` → `sb.auth.getUser`. The sign-in check starts about 2,503 ms after load and takes 450 ms. The profile read does not start until this returns, because a client profile call waits on the same lock as `getUser`.
 5. `meFrom` in `js/data/supabase-adapter.js` calls `my_profile`. In the rig that is 280 ms. It overlaps `getModuleAccess` in `js/data/supabase-modules.js` (`module_settings` and `role_module_access`), `hrSessionExtras` in `js/data/supabase-hr.js` (`hr_role`), and `demoViewStatus` (`demo_view_status`). Each of those data calls is 160 ms in the rig.
 6. After the profile returns, the browser still has to fetch `js/pages/crm.js` and `js/pages/crm-home.js`. On the reviewer's rerun those files arrive about 3,671–3,898 ms, so about 550 ms passes between the end of the profile and the first CRM read. `render` in `js/app.js` waits on that import before `renderCrm` runs.
-7. `renderCrm` in `js/pages/crm.js` calls `crmMe` (the profile is already held, so this does not call `getUser` again) and starts the seven Home reads together in `js/data/supabase-crm.js`: `listCrmTasks`, `listCrmHomeLeads`, `listCrmHomeStages`, `listCrmOwners`, `listCrmAssignees`, `getCrmSettings`, and the call-reminder list. On the reviewer's rerun they leave in one wave, about 3,802 ms.
-8. Three single reads then run one after another: `crm_call_reminders`, `gmail_send_problem`, and `crm_home_charts`. At 160 ms each that tail is about 640 ms. My Tasks is on screen at the end of that, 4,435–4,494 ms.
+7. `renderCrm` in `js/pages/crm.js` calls `crmMe` (the profile is already held, so this does not call `getUser` again) and starts the Home reads together in `js/data/supabase-crm.js`: two `crm_activities` reads, leads, opportunities, owners, assignees, and settings. On the reviewer's rerun they leave in one wave, about 3,802 ms.
+8. Three single reads then run one after another. `crm_call_reminders` is the first of those, then `gmail_send_problem`, then `crm_home_charts`. At 160 ms each that tail is about 640 ms. My Tasks is on screen at the end of that, 4,435–4,494 ms.
 
 The script and client download is about 2.5 s before the sign-in check. After that the critical path is the sign-in check (450 ms), the profile (280 ms), the CRM page scripts (about 550 ms), the Home wave, and the three single reads (about 640 ms).
 
