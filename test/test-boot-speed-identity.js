@@ -37,7 +37,7 @@ function rig({ who = 'A', role = 'Processor', withSession = true } = {}) {
       return { data: [], error: null };
     },
   };
-  if (withSession) sb.auth.getSession = async () => ({ data: { session: state.who ? { access_token: 'TOKEN-' + state.who, user: { id: state.who } } : null } });
+  if (withSession) sb.auth.getSession = async () => { const sid = state.sessionWho !== undefined ? state.sessionWho : state.who; return { data: { session: sid ? { access_token: 'TOKEN-' + sid, user: { id: sid } } : null } }; };
   return { sb, state, hooks };
 }
 async function boot(opts) {
@@ -117,7 +117,7 @@ async function boot(opts) {
 {
   const t = await boot();
   await t.nav();
-  t.state.who = 'B';   // the stored session now belongs to B; this tab heard nothing
+  t.state.sessionWho = 'A'; t.state.who = 'B';   // the stored copy still says A, the server check now says B; this tab heard nothing
   const fast = await t.api.beginNavigation(null);
   await wait(10); await settle();
   check(fast.held === true && t.moved.includes('person'), 'a different person in the background check redraws the page');
@@ -208,6 +208,51 @@ async function boot(opts) {
   const adapterStamp = (app.match(/data\/adapter\.js\?v=(\d+)/) || [])[1];
   check(!!adapterStamp && index.includes(`./js/data/adapter.js?v=${adapterStamp}`), 'index.html starts the same adapter copy (same stamp) app.js imports');
   check(/pageFlag && !\(api\.features \|\| \{\}\)\[pageFlag\]/.test(app), 'the early page script fetch skips a page whose config flag is off');
+}
+
+// 15. Another tab signs out (or the stored session is cleared) and no SIGNED_OUT reaches this tab: getUser answers "Auth session
+//     missing" (400). That is a sign-out. The last known person is not served, held or not, and two navigations stay signed out.
+const missing = () => Promise.resolve({ data: { user: null }, error: { status: 400, name: 'AuthSessionMissingError', message: 'Auth session missing!' } });
+{
+  const t = await boot();
+  await t.nav(); await t.nav();
+  t.state.who = '';   // the stored session is gone (getSession answers no session)
+  t.state.userAnswer = missing;
+  const n1 = await t.nav();
+  const n2 = await t.nav();
+  check(!n1.user && !n1.held && !n2.user && !n2.held, 'a silent sign-out in another tab: two navigations in a row end signed out with no held profile');
+  const p = await t.api.getMyProfile ? await t.api.getMyProfile().catch(() => null) : null;
+  check(!p || !p.role, 'a silent sign-out: the profile read does not serve the old role');
+}
+// 15b. The same when the held person's check runs in the background (session still stored at the start of the navigation, gone at getUser).
+{
+  const t = await boot();
+  await t.nav(); await t.nav();
+  t.state.userAnswer = missing;   // storage still says A, the server check says no session
+  const n = await t.nav();
+  await wait(20); await settle();
+  const n2 = await t.nav();
+  check(n.held === true && !n2.user && t.moved.includes('signed-out'), 'a session-missing answer in the background check drops the held person and redraws signed out');
+}
+// 15c. A different stored session id means the held person is not used.
+{
+  const t = await boot();
+  await t.nav(); await t.nav();
+  t.state.who = 'B';
+  const n = await t.nav();
+  check(n.user && n.user.id === 'B' && !n.held, 'a different stored session id is never served the held person');
+}
+// 16. Offline or a 5xx: the held person stays for the 10 minute limit, but only while a stored session still exists.
+{
+  const t = await boot();
+  await t.nav(); await t.nav();
+  t.state.userAnswer = async () => { throw new TypeError('Failed to fetch'); };
+  const a = await t.nav(); await settle();
+  check(a.user && a.user.id === 'A' && a.held === true, 'offline with a stored session: the held person is still shown');
+  t.state.who = '';   // the session is cleared while the connection is down
+  // No stored session and no connection: the navigation reports the network error (as it does on main) or signed out; never the old person.
+  const b = await t.nav().catch(() => ({ user: null })); await settle(); const c = await t.nav().catch(() => ({ user: null }));
+  check(!b.user && !c.user, 'offline with the stored session cleared: the old person is not shown');
 }
 
 console.log(fail ? `${fail} failed` : 'boot speed identity passed');

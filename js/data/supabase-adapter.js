@@ -171,6 +171,14 @@ export async function createSupabaseAdapter(cfg) {
   const authMessage = (error) => String(error && error.message || error || '');
   // A dropped connection is not a sign-out. 401/403 is. SIGNED_OUT is handled in onAuthStateChange.
   const authRejected = (error) => { const status = authStatus(error); return status === 401 || status === 403; };
+  // "No session" (another tab signed out, the stored session was cleared) is a sign-out, not a dropped connection: never answer it
+  // with the last known person. AuthSessionMissingError arrives as a 400 with no SIGNED_OUT event in this tab.
+  const sessionMissing = (error) => !!error && (error.name === 'AuthSessionMissingError' || /auth session missing|session missing/i.test(authMessage(error)));
+  // True when this browser still has a stored session (or when the client cannot say, as in older fakes).
+  async function storedSessionExists() {
+    if (typeof sb.auth.getSession !== 'function') return true;
+    try { const got = await sb.auth.getSession(); return !!(got && got.data && got.data.session); } catch (e) { return true; }
+  }
   const transientAuthFailure = (error) => {
     if (!error || authRejected(error)) return false;
     const status = authStatus(error);
@@ -197,31 +205,33 @@ export async function createSupabaseAdapter(cfg) {
   }
   async function readAuthUser() {
     let lastError = null;
+    // A dropped connection or a 5xx keeps the last known person, but only while a stored session still exists.
+    const keepCached = async () => ((await storedSessionExists()) ? { data: { user: lastGoodUser }, signedOut: false, cached: true } : { data: { user: null }, signedOut: true });
     for (let attempt = 0; attempt < AUTH_TRIES; attempt += 1) {
       if (attempt) await new Promise((r) => setTimeout(r, AUTH_BACKOFF_MS));
       let res;
       try { res = await checkUser(); }
       catch (error) {
         lastError = error;
-        if (authRejected(error)) return { data: { user: null }, signedOut: true };
+        if (authRejected(error) || sessionMissing(error)) return { data: { user: null }, signedOut: true };
         if (transientAuthFailure(error) && attempt + 1 < AUTH_TRIES) continue;
-        if (transientAuthFailure(error) && lastGoodUser) return { data: { user: lastGoodUser }, signedOut: false, cached: true };
+        if (transientAuthFailure(error) && lastGoodUser) return await keepCached();
         throw error;
       }
       const user = res && res.data && res.data.user || null;
       const error = res && res.error || null;
       if (user && user.id) return { data: { user }, signedOut: false };
-      if (authRejected(error)) return { data: { user: null }, signedOut: true };
+      if (authRejected(error) || sessionMissing(error)) return { data: { user: null }, signedOut: true };
       if (error && transientAuthFailure(error)) {
         lastError = error;
         if (attempt + 1 < AUTH_TRIES) continue;
-        if (lastGoodUser) return { data: { user: lastGoodUser }, signedOut: false, cached: true };
+        if (lastGoodUser) return await keepCached();
         throw error;
       }
-      if (lastGoodUser) return { data: { user: lastGoodUser }, signedOut: false, cached: true };
+      if (lastGoodUser) return await keepCached();
       return { data: { user: null }, signedOut: true };
     }
-    if (lastError && transientAuthFailure(lastError) && lastGoodUser) return { data: { user: lastGoodUser }, signedOut: false, cached: true };
+    if (lastError && transientAuthFailure(lastError) && lastGoodUser) return await keepCached();
     if (lastError) throw lastError;
     return { data: { user: null }, signedOut: true };
   }
@@ -1165,7 +1175,13 @@ export async function createSupabaseAdapter(cfg) {
       openingNav = true;
       const empty = { user: null, hr: Promise.resolve({}), demo: Promise.resolve(null), mods: Promise.resolve({}) };
       try {
-        const h = heldFor(pendingAuthId);
+        let h = heldFor(pendingAuthId);
+        // A held person needs a stored session of the same id. If another tab signed out or the session was cleared with no event
+        // here, drop everything now; the full check below then finds nobody and the page redraws signed out.
+        if (h) {
+          const stored = typeof sb.auth.getSession === 'function' ? await localSessionId() : h.person.id;
+          if (stored !== h.person.id) { dropAuth(); h = null; }
+        }
         if (h) {
           const ticket = ident.generation();
           profile.begin(); ident.forget(); early.clear(); nav.clear();

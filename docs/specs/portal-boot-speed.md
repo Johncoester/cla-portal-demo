@@ -18,6 +18,7 @@ Owner: Leader. Requested by John Coester (full reloads in 1–2 s, CRM Home 1.5 
 
 ## Other changes
 
+- No stored session (another tab signed out, session cleared) is a sign-out: the last known person is never served for it, held or not. Offline or a 5xx still keeps the held person up to 10 minutes, but only while a stored session exists.
 - `getUser(token)` with the stored access token: the same server check, without holding the auth lock that queued every other read behind it. A rejected token falls back to the plain `getUser()` once.
 - Unread-count and thread reads use the confirmed person instead of a second `getUser` call each.
 - The 766 KB ZIP centroid table loads only when an office distance is needed (closing office default), not at boot.

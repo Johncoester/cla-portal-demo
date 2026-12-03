@@ -1,6 +1,6 @@
 # Boot speed measurements, Dec 3 2026 (PORTAL-BOOT-SPEED-1)
 
-Headless Chrome, fake Supabase (getUser 450 ms, my_profile 280 ms, other reads 160 ms), HTTP/2 static server, 40 ms latency, 20 Mbps down / 5 up, cache disabled. Median of 3 runs, timed until the signed-in content is on screen. main = a5089deb. "(file party)" rows are outside agents and coordinators on a file; the plain Transaction Coordinator row is the TC account role. "demo" rows are a demo account of that role.
+Headless Chrome, fake Supabase (getUser 450 ms, my_profile 280 ms, other reads 160 ms), HTTP/2 static server, 40 ms latency, 20 Mbps down / 5 up, cache disabled. Median of 3 runs, timed until the signed-in content is on screen. main = a5089deb. "(file party)" rows are outside agents and coordinators on a file; the plain Transaction Coordinator row is the TC account role. "demo" rows are demo accounts (a profile flagged is_demo, no View-as active); they are kept like any other account. A Super admin's active View-as (demo view) is never kept and is measured separately below.
 
 | Role | Page | main (ms) | this PR (ms) |
 |---|---|---:|---:|
@@ -51,3 +51,13 @@ Headless Chrome, fake Supabase (getUser 450 ms, my_profile 280 ms, other reads 1
 | demo Sales Person | tab switch Leads->Home | 1113 | 359 |
 | demo Client-Buyer | cold file page | 3722 | 2422 |
 | demo Client-Buyer | file tab Overview->Tasks | 2608 | 1527 |
+
+## Super admin with an active demo view (View-as), never kept
+
+| Page | main (ms) | this PR (ms) |
+|---|---:|---:|
+| cold CRM Home | 3233 | 2049 |
+| Home -> Leads | 2369 | 1800 |
+| Leads -> Home | 1845 | 1267 |
+
+A demo view always takes the full sign-in check on every navigation (by design), so its tab switches stay above 1 s. Follow-up if John wants View-as fast too.

@@ -5027,6 +5027,7 @@ Matt Landsberg, Portal Feedback Nov 25 2026. Tracker item MF-068.
 
 - CRM Leads reads its settings, leads, accounts and views one after another (about 0.35 s left on Home→Leads).
 - The client Tasks tab reads agreements, acknowledgements and documents one after another (Client-Buyer/Seller tab switch 1.5 s).
+- A Super admin's active demo view (View-as) is never kept, so its tab switches stay about 1.3–1.8 s (demo accounts without View-as are fast).
 - Cold file page is about 2.1–2.6 s; about 0.6 s of module waterfall remains before the first sign-in request.
 - A signed-in TEST browser check after merge.
 
