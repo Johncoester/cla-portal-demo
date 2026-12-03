@@ -26,7 +26,7 @@ begin
     raise exception 'drift: crm_acts_select is not the JN-CRM-DEAL-SHORTCUTS-1 policy';
   end if;
   if (select md5(p.prosrc) from pg_proc p where p.oid = 'private.rpc_crm_follow_ups(uuid,text,boolean)'::regprocedure)
-      is distinct from '8dbda21be50a10141ec1cb98596ba887' then
+      is distinct from '3e08ef070a41f336879b8dbaa7ef4035' then
     raise exception 'drift: rpc_crm_follow_ups is not the JN-CRM-DEAL-SHORTCUTS-1 body';
   end if;
 end

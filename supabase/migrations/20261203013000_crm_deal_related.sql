@@ -200,7 +200,7 @@ create policy crm_acts_update on public.crm_activities for update to authenticat
 
 
 -- Follow-ups run as the database owner, so the activity policy does not apply.
--- Keep the live body and hide a deal task unless that deal is visible.
+-- Filter by owner and status first. The deal check runs only on those rows.
 create or replace function private.rpc_crm_follow_ups(p_owner uuid default null, p_status text default 'open', p_all boolean default false)
 returns jsonb
 language plpgsql
@@ -214,10 +214,14 @@ begin perform private.crm_need();
       'parentName', case a.entity when 'lead' then (select btrim(first_name || ' ' || last_name) from public.crm_leads where id = a.entity_id) when 'contact' then (select btrim(first_name || ' ' || last_name) from public.contacts where id = a.entity_id)
         when 'account' then (select name from public.crm_accounts where id = a.entity_id) else (select name from public.crm_opportunities where id = a.entity_id) end)
     order by (a.status <> 'Completed' and a.due_date < private.crm_today()) desc, a.due_date)
-    from public.crm_activities a where a.kind = 'task'
-      and (p_status = 'all' or (p_status = 'open' and a.status <> 'Completed') or (p_status = 'done' and a.status = 'Completed' and not a.cancelled) or (p_status = 'cancelled' and a.cancelled))
-      and (p_all or a.owner_id = coalesce(p_owner, private.effective_uid()))
-      and (a.entity is distinct from 'deal' or private.crm_deal_visible(a.entity_id))), '[]'::jsonb); end $rpc_crm_follow_ups$;
+    from (
+      select * from public.crm_activities
+      where kind = 'task'
+        and (p_status = 'all' or (p_status = 'open' and status <> 'Completed') or (p_status = 'done' and status = 'Completed' and not cancelled) or (p_status = 'cancelled' and cancelled))
+        and (p_all or owner_id = coalesce(p_owner, private.effective_uid()))
+      offset 0
+    ) a
+    where a.entity is distinct from 'deal' or private.crm_deal_visible(a.entity_id)), '[]'::jsonb); end $rpc_crm_follow_ups$;
 do $readback$
 declare
   src text;
@@ -271,7 +275,7 @@ begin
     raise exception 'readback: crm_acts_update is not the deal gate';
   end if;
   if (select md5(p.prosrc) from pg_proc p where p.oid = 'private.rpc_crm_follow_ups(uuid,text,boolean)'::regprocedure)
-      is distinct from '8dbda21be50a10141ec1cb98596ba887' then
+      is distinct from '3e08ef070a41f336879b8dbaa7ef4035' then
     raise exception 'readback: rpc_crm_follow_ups is not the deal gate';
   end if;
   select string_agg(c.relname || '.' || pol.polname, ', ' order by c.relname, pol.polname) into drifted

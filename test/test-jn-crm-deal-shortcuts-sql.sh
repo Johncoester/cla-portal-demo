@@ -204,8 +204,8 @@ mig_t1=$(date +%s%3N)
 echo "migration_elapsed_ms $((mig_t1 - mig_t0))"
 
 time_follow() {
-  local label="$1" uid="$2"
-  time_select "$label" "$uid" "select octet_length(public.crm_follow_ups(null, 'open', true)::text)"
+  local label="$1" uid="$2" q="$3"
+  time_select "$label" "$uid" "$q"
 }
 echo "follow-ups by deal-task count"
 for n in 222 2000 10000; do
@@ -222,9 +222,12 @@ for n in 222 2000 10000; do
   fi
   have=$("${PSQL[@]}" -d "$SCALE" -tAc "select count(*) from public.crm_activities where entity = 'deal' and kind = 'task'")
   echo "deal tasks now $have (asked $n)"
-  time_follow "follow-ups admin at $n" "$ADA"
-  time_follow "follow-ups quinn at $n" "$QUINN"
+  time_follow "follow-ups quinn own at $n" "$QUINN" "select octet_length(public.crm_follow_ups(null, 'open', false)::text)"
+  time_follow "follow-ups admin all at $n" "$ADA" "select octet_length(public.crm_follow_ups(null, 'open', true)::text)"
+  time_follow "follow-ups quinn all at $n" "$QUINN" "select octet_length(public.crm_follow_ups(null, 'open', true)::text)"
 done
+echo "explain quinn own follow-ups"
+"${PSQL[@]}" -d "$SCALE" -c "set request.jwt.claim.sub to '${QUINN}'; set role authenticated; explain select public.crm_follow_ups(null, 'open', false);"
 
 echo "after staff/non-staff"
 "${PSQL[@]}" -d "$SCALE" -c "
