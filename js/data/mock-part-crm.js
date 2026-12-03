@@ -587,7 +587,8 @@ export function crmPart(x, flags) {
       const limit = opts && Number(opts.limit) > 0 ? Math.trunc(Number(opts.limit)) : 0;
       const offset = opts && Number(opts.offset) > 0 ? Math.trunc(Number(opts.offset)) : 0;
       let rows = db().crmActivities.filter((a) => a.kind === 'task' && (!ownerId || a.ownerId === ownerId) && seen(u, a.entity, a.entityId)).map(actOut);
-      rows.sort((a, b) => String(a.dueDate || '').localeCompare(String(b.dueDate || '')));
+      const rank = (a) => (a.status === 'Completed' ? 1 : 0);
+      rows.sort((a, b) => rank(a) - rank(b) || String(a.dueDate || '').localeCompare(String(b.dueDate || '')) || String(a.id).localeCompare(String(b.id)));
       if (limit) { const page = rows.slice(offset, offset + limit); if (rows.length > offset + limit) page.more = true; return page; }
       return rows; },
     async getCrmTask(id) { const u = crmUser(); return actOut(taskOf(u, id)); },

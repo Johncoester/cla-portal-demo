@@ -1,33 +1,30 @@
--- Puts the task-list policy and the follow-up function back to the bodies
--- this migration replaced. The per-row deal check returns. The page limit goes away.
+-- Puts the follow-up functions back to the live 3-argument bodies and grants.
+-- crm_acts_select is not touched. It was not changed by the migration.
 begin;
 set local lock_timeout = '3s';
 
 do $guard$
 declare
   src text;
-  pol text;
+  pol_md5 text;
 begin
-  select coalesce(pg_get_expr(pol.polqual, pol.polrelid), '') into pol
-    from pg_policy pol
-    where pol.polrelid = 'public.crm_activities'::regclass and pol.polname = 'crm_acts_select';
-  if position('crm_visible_deal_ids' in pol) = 0 then
-    raise exception 'drift: crm_acts_select is not the set-based list';
-  end if;
   if to_regprocedure('private.rpc_crm_follow_ups(uuid,text,boolean,integer,integer)') is null then
     raise exception 'drift: the paged follow-up function is missing';
   end if;
   select p.prosrc into src from pg_proc p
     where p.oid = 'private.rpc_crm_follow_ups(uuid,text,boolean,integer,integer)'::regprocedure;
-  if position('crm_visible_deal_ids' in src) = 0 then
-    raise exception 'drift: follow-ups are not the set-based body';
+  if position('exit pages when taken >= lim' in src) = 0 then
+    raise exception 'drift: follow-ups are not the early-stop body';
+  end if;
+  select md5(coalesce(pg_get_expr(pol.polqual, pol.polrelid), '') || '|' || coalesce(pg_get_expr(pol.polwithcheck, pol.polrelid), ''))
+    into pol_md5
+    from pg_policy pol
+    where pol.polrelid = 'public.crm_activities'::regclass and pol.polname = 'crm_acts_select';
+  if pol_md5 is distinct from 'e2853799074ecea0d0334e2d5f1cca2c' then
+    raise exception 'drift: crm_acts_select is not the live per-row policy (md5 %)', pol_md5;
   end if;
 end
 $guard$;
-
-drop policy crm_acts_select on public.crm_activities;
-create policy crm_acts_select on public.crm_activities for select to authenticated
-  using (((SELECT private.crm_user() AS crm_user) AND ((entity IS DISTINCT FROM 'deal'::text) OR private.crm_deal_visible(entity_id))));
 
 drop function public.crm_follow_ups(uuid, text, boolean, integer, integer);
 drop function private.rpc_crm_follow_ups(uuid, text, boolean, integer, integer);
@@ -58,32 +55,54 @@ create function public.crm_follow_ups(p_owner uuid default null, p_status text d
 returns jsonb
 language plpgsql
 stable
-security definer
 set search_path = pg_catalog, public, extensions
-as $crm_follow_ups$
-begin
-  return private.rpc_crm_follow_ups(p_owner, p_status, p_all);
-end $crm_follow_ups$;
+as $crm_follow_ups$ BEGIN RETURN private.rpc_crm_follow_ups(p_owner, p_status, p_all); END; $crm_follow_ups$;
 
+revoke all on function private.rpc_crm_follow_ups(uuid, text, boolean) from public, anon;
 revoke all on function public.crm_follow_ups(uuid, text, boolean) from public, anon;
-grant execute on function public.crm_follow_ups(uuid, text, boolean) to authenticated;
+grant execute on function private.rpc_crm_follow_ups(uuid, text, boolean) to postgres, authenticated;
+grant execute on function public.crm_follow_ups(uuid, text, boolean) to postgres, authenticated;
+do $grant_service$
+begin
+  if exists (select 1 from pg_roles where rolname = 'service_role') then
+    grant execute on function public.crm_follow_ups(uuid, text, boolean) to service_role;
+  end if;
+end
+$grant_service$;
 
 do $readback$
 declare
   body_md5 text;
-  pol_md5 text;
+  definer boolean;
+  vol "char";
+  conf text;
 begin
-  select md5(p.prosrc) into body_md5 from pg_proc p
-    where p.oid = 'private.rpc_crm_follow_ups(uuid,text,boolean)'::regprocedure;
-  if body_md5 is distinct from '3e08ef070a41f336879b8dbaa7ef4035' then
-    raise exception 'rollback readback: rpc_crm_follow_ups md5 %', body_md5;
+  select md5(p.prosrc), p.prosecdef, p.provolatile, coalesce(array_to_string(p.proconfig, ','), '')
+    into body_md5, definer, vol, conf
+    from pg_proc p where p.oid = 'private.rpc_crm_follow_ups(uuid,text,boolean)'::regprocedure;
+  if body_md5 is distinct from '3e08ef070a41f336879b8dbaa7ef4035' or not coalesce(definer, false) or vol is distinct from 's' then
+    raise exception 'rollback readback: private follow-ups md5 % definer %', body_md5, definer;
   end if;
-  select md5(coalesce(pg_get_expr(pol.polqual, pol.polrelid), '') || '|' || coalesce(pg_get_expr(pol.polwithcheck, pol.polrelid), ''))
-    into pol_md5
-    from pg_policy pol
-    where pol.polrelid = 'public.crm_activities'::regclass and pol.polname = 'crm_acts_select';
-  if pol_md5 is distinct from 'e2853799074ecea0d0334e2d5f1cca2c' then
-    raise exception 'rollback readback: crm_acts_select md5 %', pol_md5;
+  select md5(p.prosrc), p.prosecdef, p.provolatile into body_md5, definer, vol
+    from pg_proc p where p.oid = 'public.crm_follow_ups(uuid,text,boolean)'::regprocedure;
+  if body_md5 is distinct from 'aea7c63dbb1578ef87c19d568d5ca7cb' or coalesce(definer, false) or vol is distinct from 's' then
+    raise exception 'rollback readback: public follow-ups md5 % definer %', body_md5, definer;
+  end if;
+  if has_function_privilege('public', 'public.crm_follow_ups(uuid,text,boolean)', 'execute')
+     or has_function_privilege('public', 'private.rpc_crm_follow_ups(uuid,text,boolean)', 'execute') then
+    raise exception 'rollback readback: PUBLIC can execute a follow-up function';
+  end if;
+  if not has_function_privilege('authenticated', 'public.crm_follow_ups(uuid,text,boolean)', 'execute')
+     or not has_function_privilege('authenticated', 'private.rpc_crm_follow_ups(uuid,text,boolean)', 'execute') then
+    raise exception 'rollback readback: authenticated cannot execute follow-ups';
+  end if;
+  if exists (select 1 from pg_roles where rolname = 'service_role')
+     and not has_function_privilege('service_role', 'public.crm_follow_ups(uuid,text,boolean)', 'execute') then
+    raise exception 'rollback readback: service_role cannot execute public.crm_follow_ups';
+  end if;
+  if exists (select 1 from pg_roles where rolname = 'service_role')
+     and has_function_privilege('service_role', 'private.rpc_crm_follow_ups(uuid,text,boolean)', 'execute') then
+    raise exception 'rollback readback: service_role can execute the private follow-up function';
   end if;
 end
 $readback$;

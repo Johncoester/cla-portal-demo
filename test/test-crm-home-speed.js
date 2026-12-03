@@ -57,5 +57,72 @@ check(note.subject === 'Hi' && note.createdByName === 'Ada Admin', 'a note save 
 check(noteMs < 350, 'a note save is one hop when staff names are cold (' + noteMs + ' ms)');
 
 console.log('home-ms', homeMs, 'note-ms', noteMs, 'hop-ms', HOP);
+
+const { parseHTML } = await import('/tmp/domtest/node_modules/linkedom/worker.js');
+const { window, document } = parseHTML('<!doctype html><html><body><div id="app"></div></body></html>');
+globalThis.window = window; globalThis.document = document;
+globalThis.HTMLElement = window.HTMLElement; globalThis.Node = window.Node;
+const selectValue = Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, 'value');
+Object.defineProperty(window.HTMLSelectElement.prototype, 'value', { configurable: true, get() { return selectValue.get.call(this); },
+  set(v) { const want = String(v); [...this.options].forEach((o) => { if (o.getAttribute('value') === want || o.value === want) o.setAttribute('selected', ''); else o.removeAttribute('selected'); }); } });
+globalThis.localStorage = { getItem() { return null; }, setItem() {}, removeItem() {} };
+globalThis.sessionStorage = globalThis.localStorage;
+const stored = [];
+for (let i = 0; i < 55; i += 1) stored.push({ id: 'c' + String(i).padStart(3, '0'), kind: 'task', owner_id: 'u1', status: 'Completed', due_date: '2020-01-02', subject: 'Old ' + i, entity: 'lead', entity_id: 'l1', reminder: false, participants: [] });
+for (let i = 0; i < 5; i += 1) stored.push({ id: 'o' + i, kind: 'task', owner_id: 'u1', status: 'Not Started', due_date: '2026-12-0' + (i + 1), subject: 'Open ' + i, entity: 'lead', entity_id: 'l1', reminder: i === 0, reminder_at: '2020-01-01T00:00:00Z', participants: [] });
+function pageClient() {
+  const from = () => {
+    const pred = [];
+    const orders = [];
+    let win = null;
+    const api = {
+      select() { return api; },
+      eq(k, v) { pred.push((r) => r[k] === v); return api; },
+      neq(k, v) { pred.push((r) => r[k] !== v); return api; },
+      in() { return api; },
+      order(k, opts) { orders.push([k, !(opts && opts.ascending === false)]); return api; },
+      range(a, b) { win = [a, b]; return api; },
+      gte() { return api; }, is() { return api; }, limit() { return api; },
+      then(res, rej) {
+        let rows = stored.filter((r) => pred.every((f) => f(r)));
+        rows.sort((a, b) => {
+          for (const [k, asc] of orders) {
+            const c = String(a[k] == null ? '' : a[k]).localeCompare(String(b[k] == null ? '' : b[k]));
+            if (c) return asc ? c : -c;
+          }
+          return 0;
+        });
+        if (win) rows = rows.slice(win[0], win[1] + 1);
+        return Promise.resolve({ data: rows, error: null }).then(res, rej);
+      },
+    };
+    return api;
+  };
+  const sb = { from, rpc: async () => ({ data: [{ id: 'u1', name: 'Ada Admin', role: 'Super admin' }], error: null }) };
+  const okFn = (r) => r.data;
+  const camel = (o) => (Array.isArray(o) ? o.map(camel) : o && typeof o === 'object' ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k.replace(/_([a-z])/g, (_, c) => c.toUpperCase()), camel(v)])) : o);
+  return crmSupabase({ sb, ok: okFn, camel, me: async () => ({ id: 'u1', name: 'Ada Admin', isAdmin: true }), flags: { crm: true } });
+}
+const paged = pageClient();
+const first = await paged.listCrmTasks({ ownerId: 'u1', limit: 50, offset: 0 });
+check(first.filter((t) => t.status !== 'Completed').length === 5 && first.slice(0, 5).every((t) => t.status !== 'Completed'), 'the first page leads with the open tasks');
+check(first.some((t) => t.reminderDue), 'an open reminder is on the first page');
+check(first.length === 50 && first.more === true, 'the first page is 50 rows and offers another page');
+const ids = new Set(first.map((t) => t.id));
+const second = await paged.listCrmTasks({ ownerId: 'u1', limit: 50, offset: 50 });
+check(second.length === 10 && second.every((t) => !ids.has(t.id)) && second.every((t) => t.status === 'Completed'), 'the next page is the remaining completed tasks, with no repeats');
+const { homePage } = await import('../js/pages/crm-home.js');
+const { toText } = await import('../js/ui.js');
+const me = { id: 'u1', name: 'Ada Admin', isAdmin: true, canEdit: true };
+const view = await homePage({
+  api: { listCrmTasks: (opts) => paged.listCrmTasks(opts), listCrmLeads: async () => [], listCrmOpportunities: async () => [], listCrmCallReminders: async () => [] },
+  me, params: {}, cfg: null, refresh() {}, assignees: [],
+});
+const host = document.getElementById('app');
+host.innerHTML = toText(view.body);
+view.mount(host);
+const shown = [...host.querySelectorAll('#home-tasks tbody tr[data-task]')].map((tr) => tr.getAttribute('data-task'));
+check(shown.length === 5 && shown.every((id) => id.startsWith('o')), 'My Open Tasks shows the five open tasks, not the old completed ones');
+check(!!host.querySelector('[data-reminders]'), 'the reminder banner is on the first screen');
 console.log(fail ? fail + ' failed' : 'crm home speed passed');
 if (fail) process.exit(1);

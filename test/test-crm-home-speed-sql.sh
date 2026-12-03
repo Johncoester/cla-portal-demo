@@ -67,8 +67,11 @@ for n in 222 2000 10000; do
   fi
   "${PSQL[@]}" -d "$DB" -c "analyze public.crm_activities;" >/dev/null
   echo "deal tasks now $(${PSQL[@]} -d "$DB" -tAc "select count(*) from public.crm_activities where entity = 'deal' and kind = 'task'") (asked $n)"
-  time_as "before task list at $n" "$ADA" "select count(*) from public.crm_activities where kind = 'task'"
-  time_as "before follow-ups all at $n" "$ADA" "select octet_length(public.crm_follow_ups(null, 'open', true)::text)"
+  time_as "before open deal at $n" "$SAM" "select count(*) from public.crm_activities where entity = 'deal' and entity_id = '$DEAL'"
+  time_as "before note save at $n" "$SAM" "insert into public.crm_activities (entity, entity_id, kind, subject, status, owner_id, created_by) values ('deal', '$DEAL', 'note', 'speed note', 'done', '$SAM', '$SAM') returning 1"
+  "${PSQL[@]}" -d "$DB" -c "delete from public.crm_activities where subject = 'speed note'" >/dev/null
+  time_as "before own follow-ups at $n" "$ADA" "select octet_length(public.crm_follow_ups(null, 'open', false)::text)"
+  time_as "before all follow-ups at $n" "$ADA" "select octet_length(public.crm_follow_ups(null, 'open', true)::text)"
 done
 
 echo "apply"
@@ -88,10 +91,25 @@ page=$(count_as "$ADA" "select jsonb_array_length(public.crm_follow_ups(null, 'o
 [[ "$page" == "50" ]] || { echo "FAIL the all-owner follow-up list is not a page of 50 ($page)"; exit 1; }
 echo "roles ok quinn=$quinn sam=$sam page=$page"
 
-"${PSQL[@]}" -d "$DB" -c "analyze public.crm_activities;" >/dev/null
-time_as "after task list at 10000" "$ADA" "select count(*) from public.crm_activities where kind = 'task'"
-time_as "after follow-ups page at 10000" "$ADA" "select octet_length(public.crm_follow_ups(null, 'open', true)::text)"
-time_as "after follow-ups all rows at 10000" "$ADA" "select octet_length(public.crm_follow_ups(null, 'open', true, 0, 0)::text)"
+time_after() {
+  local n="$1"
+  "${PSQL[@]}" -d "$DB" -c "analyze public.crm_activities;" >/dev/null
+  time_as "after open deal at $n" "$SAM" "select count(*) from public.crm_activities where entity = 'deal' and entity_id = '$DEAL'"
+  time_as "after note save at $n" "$SAM" "insert into public.crm_activities (entity, entity_id, kind, subject, status, owner_id, created_by) values ('deal', '$DEAL', 'note', 'speed note', 'done', '$SAM', '$SAM') returning 1"
+  "${PSQL[@]}" -d "$DB" -c "delete from public.crm_activities where subject = 'speed note'" >/dev/null
+  time_as "after own follow-ups at $n" "$ADA" "select octet_length(public.crm_follow_ups(null, 'open', false)::text)"
+  time_as "after all follow-ups at $n" "$ADA" "select octet_length(public.crm_follow_ups(null, 'open', true)::text)"
+}
+time_after 10000
+page_ms=$(time_as "check all follow-ups at 10000" "$ADA" "select octet_length(public.crm_follow_ups(null, 'open', true)::text)" | awk '{print $(NF-1)}')
+own_ms=$(time_as "check own follow-ups at 10000" "$ADA" "select octet_length(public.crm_follow_ups(null, 'open', false)::text)" | awk '{print $(NF-1)}')
+deal_ms=$(time_as "check open deal at 10000" "$SAM" "select count(*) from public.crm_activities where entity = 'deal' and entity_id = '$DEAL'" | awk '{print $(NF-1)}')
+[[ "$page_ms" -lt 1000 ]] || { echo "FAIL all-owner page is ${page_ms} ms at 10k"; exit 1; }
+[[ "$own_ms" -lt 50 && "$deal_ms" -lt 50 ]] || { echo "FAIL own or deal read is slow (own $own_ms deal $deal_ms)"; exit 1; }
+"${PSQL[@]}" -d "$DB" -c "delete from public.crm_activities where id in (select id from public.crm_activities where entity = 'deal' and kind = 'task' and subject = 'Deal task' order by id offset 1999);"
+time_after 2000
+"${PSQL[@]}" -d "$DB" -c "delete from public.crm_activities where id in (select id from public.crm_activities where entity = 'deal' and kind = 'task' and subject = 'Deal task' order by id offset 221);"
+time_after 222
 
 echo "rollback"
 "${PSQL[@]}" -d "$DB" -f "$RB" >/tmp/home-speed-rollback.out

@@ -356,16 +356,39 @@ export function crmSupabase({ sb, ok, camel, me, flags }) {
     async listCrmTasks(opts) { on(); const ownerId = opts && opts.ownerId ? String(opts.ownerId) : '';
       const limit = opts && Number.isFinite(Number(opts.limit)) ? Math.max(0, Math.trunc(Number(opts.limit))) : 0;
       const offset = opts && Number.isFinite(Number(opts.offset)) ? Math.max(0, Math.trunc(Number(opts.offset))) : 0;
-      let q = sb.from('crm_activities').select('*').eq('kind', 'task'); if (ownerId) q = q.eq('owner_id', ownerId);
-      if (limit > 0 && typeof q.order === 'function' && typeof q.range === 'function') q = q.order('due_date', { ascending: true }).range(offset, offset + limit - 1);
-      const [ppl, raw] = await Promise.all([staff(), q.then((r) => ok(r) || [])]);
+      const staffP = staff();
+      const taskQuery = () => { let q = sb.from('crm_activities').select('*').eq('kind', 'task'); if (ownerId) q = q.eq('owner_id', ownerId); return q; };
+      const canPage = limit > 0 && typeof taskQuery().neq === 'function' && typeof taskQuery().order === 'function' && typeof taskQuery().range === 'function';
+      let raw;
+      let more = false;
+      if (canPage) {
+        const openEnd = offset + limit;
+        const openRows = ok(await taskQuery().neq('status', 'Completed').order('due_date', { ascending: true }).order('id', { ascending: true }).range(0, openEnd)) || [];
+        if (openRows.length > openEnd) {
+          raw = openRows.slice(offset, offset + limit);
+          more = true;
+        } else {
+          const fromOpen = openRows.slice(offset);
+          const closedNeed = limit - fromOpen.length;
+          const closedStart = Math.max(0, offset - openRows.length);
+          const closedRows = closedNeed > 0 ? (ok(await taskQuery().eq('status', 'Completed').order('due_date', { ascending: true }).order('id', { ascending: true }).range(closedStart, closedStart + closedNeed)) || []) : [];
+          raw = fromOpen.concat(closedRows.slice(0, closedNeed));
+          more = closedRows.length > closedNeed;
+        }
+      } else {
+        let q = taskQuery();
+        if (limit > 0 && typeof q.order === 'function' && typeof q.range === 'function') q = q.order('due_date', { ascending: true }).order('id', { ascending: true }).range(offset, offset + limit - 1);
+        raw = ok(await q) || [];
+        more = limit > 0 && raw.length === limit;
+      }
+      const ppl = await staffP;
       const names = await taskPartyNames(raw); const tasks = raw.map((a) => taskWithParty(actOut(a, ppl), names));
-      if (limit > 0 && raw.length === limit) tasks.more = true;
+      if (more) tasks.more = true;
       return tasks; },
     // Today's Leads on Home. One narrow read. Not every lead, and not a last-activity read.
     async listCrmHomeLeads() { on();
       const start = new Date(Date.now() - 36 * 60 * 60 * 1000).toISOString();
-      const rows = ok(await sb.from('crm_leads').select('id, first_name, last_name, company, email, source, created_at, archived_at, owner_id').gte('created_at', start).order('created_at', { ascending: false }).limit(200)) || [];
+      const rows = ok(await sb.from('crm_leads').select('id, first_name, last_name, company, email, source, created_at, archived_at, owner_id').gte('created_at', start).order('created_at', { ascending: false })) || [];
       return rows.map((l) => leadRow(l, [])); },
     // Amount by Stage on Home. One narrow read. Not every opportunity column, and not a last-activity read.
     async listCrmHomeStages() { on();

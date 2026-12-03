@@ -140,11 +140,11 @@ const FILE_LATER = 'The note was saved, but the file was not attached. Open Edit
 export function relatedHtml(rec, { entity, entityId, me, cfg = null }) {
   const rl = relatedLists(rec.activities || [], rec.invitedMeetings || [], localStamp());
   const ready = noteFilesReady(rec);
-  const noteItem = (n) => { const edit = canEditNote(me, n); const files = filesOnNote(rec, n.id);
+  const noteItem = (n) => { const pending = !!(n && (n.pending || n.id === 'pending-note')); const edit = canEditNote(me, n); const files = filesOnNote(rec, n.id);
     return html`<li data-note="${n.id}">
       <div data-note-view><strong>${n.subject}</strong>${n.body && n.body !== n.subject ? html`<br>${n.body}` : ''}
         <br><span class="muted small">${n.system ? 'CRM' : n.createdByName} &middot; ${fmtDateTime(n.createdAt)}${noteWasEdited(n) ? html` &middot; <span data-note-edited>Edited ${fmtDateTime(n.modifiedAt)}</span>` : ''}${n.entity !== entity ? ` · on the ${entityLabel(n.entity).toLowerCase()}` : ''}</span>
-        ${edit ? html` <button type="button" class="ghost" data-note-edit="${n.id}">Edit</button>` : (!n.system ? html` <button type="button" class="ghost" disabled data-locked-edit style="opacity:.45">Edit</button> <span class="muted" data-lock-note>${CRM_LOCK_NOTE}</span>` : '')}</div>
+        ${pending ? '' : edit ? html` <button type="button" class="ghost" data-note-edit="${n.id}">Edit</button>` : (!n.system ? html` <button type="button" class="ghost" disabled data-locked-edit style="opacity:.45">Edit</button> <span class="muted" data-lock-note>${CRM_LOCK_NOTE}</span>` : '')}</div>
       ${noteFileList(files)}
       ${edit ? html`<form data-note-form="${n.id}" class="form-grid" hidden>
         <label class="span2">Note<textarea name="text" rows="3" maxlength="4000">${noteText(n)}</textarea></label>
