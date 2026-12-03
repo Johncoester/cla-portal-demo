@@ -13,7 +13,7 @@
 -- helper is added. Deals, tasks, and profiles policies are not touched.
 -- lock_timeout is 3 seconds.
 -- Not applied by this pull request. TEST only, after merge. Never production.
--- Rollback: supabase/rollbacks/20261202234500_crm_deal_related.sql
+-- Rollback: supabase/rollbacks/20261203013000_crm_deal_related.sql
 begin;
 set local lock_timeout = '3s';
 

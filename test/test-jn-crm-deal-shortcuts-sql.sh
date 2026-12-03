@@ -5,8 +5,8 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DB="cla_jn_deal_$$"
 SCALE="cla_jn_deal_scale_$$"
 PSQL=(sudo -u postgres psql -v ON_ERROR_STOP=1 -X -q)
-MIG="$ROOT/supabase/migrations/20261202234500_crm_deal_related.sql"
-RB="$ROOT/supabase/rollbacks/20261202234500_crm_deal_related.sql"
+MIG="$ROOT/supabase/migrations/20261203013000_crm_deal_related.sql"
+RB="$ROOT/supabase/rollbacks/20261203013000_crm_deal_related.sql"
 HARNESS="$ROOT/test/sql/jn-crm-deal-shortcuts-harness.sql"
 # postgres must be able to read the SQL files
 chmod a+rX "$ROOT" "$ROOT/supabase" "$ROOT/supabase/migrations" "$ROOT/supabase/rollbacks" "$ROOT/test" "$ROOT/test/sql" "$MIG" "$RB" "$HARNESS" || true
