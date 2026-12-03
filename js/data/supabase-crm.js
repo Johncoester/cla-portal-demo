@@ -9,7 +9,7 @@ import { localDate, runsOrders as runsOrdersCI, MAX_UPLOAD_BYTES, ALLOWED_UPLOAD
 import { uploadBytes, uploadFileName } from './upload-bytes.js?v=202611141400';
 import { ensureSettings, activeFields, cleanCustomValue, cleanLabel, gatherCustom } from './crm-config.js?v=202612022100';
 import { crmTemplatesSupabase } from './supabase-crm-templates.js?v=202612022100';
-import { crmCallsSupabase } from './supabase-crm-calls.js?v=202612022100';
+import { crmCallsSupabase } from './supabase-crm-calls.js?v=202612031300';
 import { withDealName, cleanUiModule, cleanUiPrefs } from './crm-columns.js?v=202611160300';
 import { dealStageOf } from './crm-analytics.js?v=202612022100';
 import { applyOrderFields } from './crm-deal-order-fields.js?v=202612021300';

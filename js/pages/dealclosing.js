@@ -4,9 +4,9 @@ import { html, raw, $, $$, guard, formData, modal, closeModal, toast, fmtDate, f
 import { schedulingPanelHtml, wireSchedulingPanel } from './scheduling-panel.js?v=202611247700';
 import { settlementAgentChoices } from '../data/scheduling-details.js?v=202611247700';
 import { runsOrders, viewOnly, isProcessor, isClient, sideOf, isViewOnly, CLOSING_LOCATIONS } from '../data/constants.js?v=202611302300';
-import { placeText, OFFICE_LOCATION } from '../data/cla-offices.js?v=202611247700';
+import { placeText, OFFICE_LOCATION } from '../data/cla-offices.js?v=202612031300';
 import { canManageClosingLocations, canScheduleClosing } from '../data/closing-location.js?v=202612021400';
-import { officeOptionLabel, MANUAL_OFFICE, sideFromDeal, cleanSideSigning, sidePatch, scheduledPlace, cleanManualAddress, composeAddress, PLACE_KINDS, SIGN_STATUSES, TYPED_ADDRESS, MOBILE_NOTARY } from '../data/closing-side.js?v=202611247700';
+import { officeOptionLabel, MANUAL_OFFICE, sideFromDeal, cleanSideSigning, sidePatch, scheduledPlace, cleanManualAddress, composeAddress, PLACE_KINDS, SIGN_STATUSES, TYPED_ADDRESS, MOBILE_NOTARY } from '../data/closing-side.js?v=202612031300';
 
 export const slotText = (s) => new Date(s).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
 const STATUS = { open: ['waiting for answers', 'info'], confirmed: ['confirmed', 'ok'] };

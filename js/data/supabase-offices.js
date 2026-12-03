@@ -2,7 +2,8 @@
  * project (best effort; the mock adapter and the SQL tests are the tested parts).
  *  - public.offices / public.office_counties: CLA staff read; writes go through save_office / set_office_active / reorder_offices (Admin, Super admin).
  *  - public.closing_office_choices(deal) + closing_office_default(deal): the picker for anyone on the order (active offices + a retired one in use). */
-import { OFFICE_LOCATION, officeAddress, canManageOffices, cleanOffice, nearestOffice } from './offices.js?v=202611247700';
+import { OFFICE_LOCATION, officeAddress, canManageOffices, cleanOffice, nearestOffice } from './offices.js?v=202612031300';
+import { loadZipCenters } from './zip-centers.js?v=202612031300';
 const row = (o, counties) => ({ id: o.id, name: o.name, addressLine1: o.address_line1, addressLine2: o.address_line2 || '', city: o.city, state: o.state, zip: o.zip,
   latitude: o.latitude == null || o.latitude === '' ? null : Number(o.latitude), longitude: o.longitude == null || o.longitude === '' ? null : Number(o.longitude),
   phone: o.main_phone || '', email: o.email || '', isMainOfficeForState: !!o.is_main_office_for_state, active: !!o.active,
@@ -34,6 +35,7 @@ export function officesSupabase({ sb, ok, me }, base = {}) {
       const wide = await sb.from('deals').select('state, county, zip, latitude, longitude').eq('id', dealId).maybeSingle();
       const deal = wide.error ? (camelish(ok(await sb.from('deals').select('state, county, zip').eq('id', dealId).maybeSingle())) || {}) : (camelish(wide.data) || {});
       const settlement = stored.filter((o) => o.active !== false && o.usedForSettlements);
+      await loadZipCenters().catch(() => false);   // boot speed: the ZIP table loads here, not at sign-in. If it cannot load, offices with a point still count.
       const near = nearestOffice(deal, settlement);
       const picked = (await choices(dealId)).filter((o) => o.pickable).map((o) => ({ id: o.id, name: o.name, address: o.address, state: o.state, isMainOfficeForState: o.is_main_office_for_state, stateDefault: o.is_main_office_for_state, usedForSettlements: true }));
       const list = picked.length ? picked : settlement.map((o) => ({ id: o.id, name: o.name, address: o.address, state: o.state, isMainOfficeForState: o.isMainOfficeForState, stateDefault: o.isMainOfficeForState, usedForSettlements: true }));
