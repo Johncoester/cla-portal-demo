@@ -57,15 +57,25 @@ export function crmSupabase({ sb, ok, camel, me, flags }) {
     return staffFlight;
   };
   // A save should not wait on the staff-name list. A warm cache is used. A cold cache is started and the signed-in person's name is used for this row.
+  let signedInPerson = null;
+  const rememberPerson = (u) => {
+    if (u && u.id) signedInPerson = { id: u.id, name: u.name || `${u.firstName || ''} ${u.lastName || ''}`.trim(), role: u.role || '' };
+    return u;
+  };
+  // A save must not wait on a cold sign-in check. The person is already known from opening the page.
+  // A warm cache is used. A cold lookup that does not answer immediately is left running, and the row still comes back.
   const namedSave = async (row) => {
-    if (staffCache) return actOut(row, await staff());
+    if (staffCache) return actOut(row, staffCache);
     staff().catch(() => {});
-    let ppl = [];
-    try {
-      const u = await me();
-      if (u && u.id) ppl = [{ id: u.id, name: u.name || `${u.firstName || ''} ${u.lastName || ''}`.trim(), role: u.role || '' }];
-    } catch { /* the saved row still comes back */ }
-    return actOut(row, ppl);
+    let person = signedInPerson;
+    if (!person) {
+      const raced = await Promise.race([
+        me().then((u) => ({ u })).catch(() => ({ u: null })),
+        new Promise((resolve) => setTimeout(() => resolve({ slow: true }), 0)),
+      ]);
+      if (raced && raced.u) person = rememberPerson(raced.u) && signedInPerson;
+    }
+    return actOut(row, person && person.id ? [person] : []);
   };
   const blank = (v) => (v === '' || v === undefined ? null : v);
   const num = (v) => (v == null || String(v).trim() === '' ? null : String(v).replace(/[$,\s%]/g, ''));
@@ -207,7 +217,9 @@ export function crmSupabase({ sb, ok, camel, me, flags }) {
     return (rows || []).map((r) => applyOrderFields(r, by.get(r.id)));
   };
   // ---------- CRM Settings (migration 25) ----------
-  const settingsRaw = async () => ensureSettings(await rpc('crm_settings'));
+  let settingsCache = null;
+  const settingsRaw = async () => { if (!settingsCache) settingsCache = ensureSettings(await rpc('crm_settings')); return settingsCache; };
+  const dropSettings = () => { settingsCache = null; };
   // custom values from a form ({custom: {...}} and / or 'cf.<id>' keys), cleaned like the mock; the database checks them again
   const customIn = async (entity, v) => { const given = gatherCustom(v); if (!Object.keys(given).length) return null;
     const out = {}; activeFields(await settingsRaw(), entity).forEach((f) => { if (Object.prototype.hasOwnProperty.call(given, f.id)) out[f.id] = cleanCustomValue(f, given[f.id]); }); return out; };
@@ -236,29 +248,29 @@ export function crmSupabase({ sb, ok, camel, me, flags }) {
   const fieldRow = (f) => ({ id: f.id, entity: f.entity, label: f.label, type: f.type, required: f.required, section: f.section, position: f.position, showInList: f.show_in_list, archivedAt: f.archived_at });
   const api = {
     async getCrmSettings() { return settingsRaw(); },
-    async addCrmOption(key, label) { on(); const l = cleanLabel(label, 'The option'); const list = await opts(key);
+    async addCrmOption(key, label) { on(); dropSettings(); const l = cleanLabel(label, 'The option'); const list = await opts(key);
       const same = list.find((o) => o.label.toLowerCase() === l.toLowerCase());
       if (same) { if (!same.retired) throw new Error(`"${same.label}" is already in the list.`); return optOut(await one(sb.from('crm_picklist_options').update({ retired: false }).eq('list_key', key).eq('value', same.value))); }
       let value = l; let n = 2; while (list.some((o) => o.value === value)) value = `${l} #${n++}`;
       return optOut(await one(sb.from('crm_picklist_options').insert({ list_key: key, value, label: l }))); },
-    async renameCrmOption(key, value, label) { on(); return optOut(await one(sb.from('crm_picklist_options').update({ label: cleanLabel(label, 'The option') }).eq('list_key', key).eq('value', value))); },
-    async retireCrmOption(key, value, retired = true) { on(); return optOut(await one(sb.from('crm_picklist_options').update({ retired: !!retired }).eq('list_key', key).eq('value', value))); },
-    async moveCrmOption(key, value, to) { on(); const list = await opts(key); const i = list.findIndex((o) => o.value === value);
+    async renameCrmOption(key, value, label) { on(); dropSettings(); return optOut(await one(sb.from('crm_picklist_options').update({ label: cleanLabel(label, 'The option') }).eq('list_key', key).eq('value', value))); },
+    async retireCrmOption(key, value, retired = true) { on(); dropSettings(); return optOut(await one(sb.from('crm_picklist_options').update({ retired: !!retired }).eq('list_key', key).eq('value', value))); },
+    async moveCrmOption(key, value, to) { on(); dropSettings(); const list = await opts(key); const i = list.findIndex((o) => o.value === value);
       await swap('crm_picklist_options', list, i, to === 'up' ? i - 1 : i + 1, (q, r) => q.eq('list_key', key).eq('value', r.value)); return (await opts(key)).map(optOut); },
-    async createCrmField(v = {}) { const options = Array.isArray(v.options) ? v.options : String(v.options || '').split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
+    async createCrmField(v = {}) { dropSettings(); const options = Array.isArray(v.options) ? v.options : String(v.options || '').split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
       const id = await rpc('crm_create_field', { p: { entity: v.entity, label: v.label, type: v.type, required: v.required === true || v.required === 'on' || v.required === '1', section: v.section || '',
         showInList: v.showInList === undefined ? true : v.showInList === true || v.showInList === 'on' || v.showInList === '1', options } });
       return fieldRow(ok(await sb.from('crm_custom_fields').select('*').eq('id', id).single())); },
-    async updateCrmField(id, v = {}) { on(); const o = {}; if (v.label !== undefined) o.label = cleanLabel(v.label, 'The field'); if (v.required !== undefined) o.required = v.required === true || v.required === 'on' || v.required === '1';
+    async updateCrmField(id, v = {}) { on(); dropSettings(); const o = {}; if (v.label !== undefined) o.label = cleanLabel(v.label, 'The field'); if (v.required !== undefined) o.required = v.required === true || v.required === 'on' || v.required === '1';
       if (v.section !== undefined) o.section = v.section; if (v.showInList !== undefined) o.show_in_list = v.showInList === true || v.showInList === 'on' || v.showInList === '1';
       if (v.type !== undefined) o.type = v.type; return fieldRow(await one(sb.from('crm_custom_fields').update(o).eq('id', id))); },
-    async archiveCrmField(id, archived = true) { on(); return fieldRow(await one(sb.from('crm_custom_fields').update({ archived_at: archived ? new Date().toISOString() : null }).eq('id', id))); },
-    async moveCrmField(id, to) { on(); const f = ok(await sb.from('crm_custom_fields').select('*').eq('id', id).single());
+    async archiveCrmField(id, archived = true) { on(); dropSettings(); return fieldRow(await one(sb.from('crm_custom_fields').update({ archived_at: archived ? new Date().toISOString() : null }).eq('id', id))); },
+    async moveCrmField(id, to) { on(); dropSettings(); const f = ok(await sb.from('crm_custom_fields').select('*').eq('id', id).single());
       const list = ok(await sb.from('crm_custom_fields').select('*').eq('entity', f.entity).is('archived_at', null).order('position')) || []; const i = list.findIndex((z) => z.id === id);
       await swap('crm_custom_fields', list, i, to === 'up' ? i - 1 : i + 1, (q, r) => q.eq('id', r.id)); return fieldRow(f); },
-    async setCrmBuiltinField(scope, key, v = {}) { on(); const o = {}; if (v.hidden !== undefined) o.hidden = !!v.hidden && v.hidden !== '0'; if (v.required !== undefined) o.required = !!v.required && v.required !== '0';
+    async setCrmBuiltinField(scope, key, v = {}) { on(); dropSettings(); const o = {}; if (v.hidden !== undefined) o.hidden = !!v.hidden && v.hidden !== '0'; if (v.required !== undefined) o.required = !!v.required && v.required !== '0';
       const r = await one(sb.from('crm_field_settings').update(o).eq('scope', scope).eq('key', key)); return { hidden: r.hidden, required: r.required }; },
-    async crmMe() { on(); const u = await me(); if (!canUseCrm(u)) throw new Error('The CRM is for CLA staff only.');
+    async crmMe() { on(); const u = rememberPerson(await me()); if (!canUseCrm(u)) throw new Error('The CRM is for CLA staff only.');
       return { email: u.email || '', canEdit: !crmReadOnly(u), canConfigure: !!u.isAdmin, role: u.role, isAdmin: !!u.isAdmin, id: u.id, name: u.name || `${u.firstName || ''} ${u.lastName || ''}`.trim(), scope: u.isAdmin || runsOrdersCI(u) ? 'all' : u.role === 'Sales Team' ? 'team' : 'own' }; },
     async listCrmOwners() { on(); return owners(); },
     async listCrmAssignees() { on(); return staff(); },
@@ -419,12 +431,21 @@ export function crmSupabase({ sb, ok, camel, me, flags }) {
       return actOut(await one(sb.from('crm_activities').insert({ entity: v.entity, entity_id: v.entityId, kind: 'meeting', status: 'done', ...o })), await staff()); },
     async getCrmMeeting(id) { on(); const a = ok(await sb.from('crm_activities').select('*').eq('id', id).eq('kind', 'meeting').maybeSingle()); if (!a) throw new Error('Meeting not found.'); return actOut(a, await staff()); },
     async updateCrmMeeting(id, v) { on(); return actOut(await one(sb.from('crm_activities').update(meetingIn(v, false)).eq('id', id)), await staff()); },
-    async listCrmFollowUps({ ownerId = '', status = 'open', limit = null, offset = 0 } = {}) {
+    async listCrmFollowUps({ ownerId = '', status = 'open', limit = null, offset = 0, cursor = null } = {}) {
       const args = { p_owner: ownerId && ownerId !== 'all' ? ownerId : null, p_status: status, p_all: ownerId === 'all' };
-      if (ownerId === 'all') { args.p_limit = limit == null ? 50 : limit; args.p_offset = offset || 0; }
+      let ask = 0;
+      if (ownerId === 'all') {
+        ask = limit == null ? 50 : limit;
+        args.p_limit = ask > 0 ? ask + 1 : ask;
+        args.p_offset = cursor && cursor.id ? 0 : (offset || 0);
+        if (cursor && cursor.id) {
+          const due = cursor.dueDate != null && cursor.dueDate !== '' ? cursor.dueDate : (cursor.due != null && cursor.due !== '' ? cursor.due : null);
+          args.p_cursor = { overdue: cursor.overdue === true, due, id: cursor.id };
+        }
+      }
       const rows = camel(await rpc('crm_follow_ups', args));
       const out = rows.map((a) => ({ ...a, parentLink: linkOf(a.entity, a.entityId) }));
-      if (ownerId === 'all' && args.p_limit > 0 && out.length === args.p_limit) out.more = true;
+      if (ownerId === 'all' && ask > 0 && out.length > ask) { out.length = ask; out.more = true; }
       return out; },
     // Janine, Nov 16 (Feedback 27 item 2): a file on one note. Bytes go to the crm bucket under notes/.
     // The record Attachments list is a different read (note_id empty) and is still not uploaded here.
