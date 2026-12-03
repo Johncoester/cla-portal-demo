@@ -18,7 +18,7 @@ export function mortgagesFromAnswers(answers) {
   let list = [];
   if (a.mortgages != null) {
     try { const raw = Array.isArray(a.mortgages) ? a.mortgages : JSON.parse(String(a.mortgages)); if (Array.isArray(raw)) list = raw; } catch (e) { list = []; }
-    list = list.map((m) => ({ lender: s(m && m.lender), phone: s(m && m.phone), loanNumber: s(m && (m.loan_number || m.last4)), loanType: s(m && m.loan_type) }));
+    list = list.map((m) => ({ lender: s(m && m.lender), servicer: s(m && m.servicer), phone: s(m && m.phone), loanNumber: s(m && (m.loan_number || m.last4)), loanType: s(m && m.loan_type) }));
   } else if (s(a.lender_name)) {
     list = [{ lender: s(a.lender_name), phone: s(a.lender_phone), loanNumber: s(a.loan_last4), loanType: s(a.loan_type) }];
   }
@@ -60,7 +60,7 @@ export function payoffRows(mortgages, payoffs) {
 /* the savePayoff input for one seller mortgage at a position. Amounts are left for the payoff statement. */
 export function payoffInputFor(m, position) {
   if (!(position >= 1 && position <= MAX_PAYOFFS)) throw new Error(`This file already has ${MAX_PAYOFFS} payoffs (First to Fourth Payoff). Retire one before adding another.`);
-  const what = [m.loanType, m.sellerName ? `entered by ${m.sellerName}` : ''].filter(Boolean).join(', ');
+  const what = [m.servicer ? `servicer ${m.servicer}` : '', m.loanType, m.sellerName ? `entered by ${m.sellerName}` : ''].filter(Boolean).join(', ');
   return { position, lender: { name: s(m.lender).slice(0, 120), phone: s(m.phone).slice(0, 40) }, loanNumber: s(m.loanNumber).slice(0, 40), isMortgage: true,
     note: `From the seller's Outstanding Mortgage Information task${what ? ` (${what})` : ''}.`.slice(0, 500) };
 }
