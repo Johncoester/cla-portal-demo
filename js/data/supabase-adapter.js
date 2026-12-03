@@ -42,7 +42,7 @@ import { orderOverviewSupabase, profileReadAllowed } from './supabase-order-over
 import { agentInviteSupabase } from './supabase-agent-invite.js?v=202611312900';
 import { staffSupabase } from './supabase-staff.js?v=202612031800';
 import { staffFeedbackSupabase } from './supabase-staff-feedback.js?v=202611312900';
-import { subscribeNotificationsChannel } from './notif-live.js?v=202611310700';
+import { subscribeNotificationsChannel } from './notif-live.js?v=202612031800';
 import { withoutHiddenProfiles, PROCESSOR_PICK_ROLES, tidyPersonName } from './place-order.js?v=202611247700';
 import { CLOSER_STAFF_ROLES } from './closer.js?v=202611247700';
 import { coordinatorRoster, duplicateOrders } from './order-duplicates.js?v=202611247700';
@@ -152,6 +152,27 @@ export async function createSupabaseAdapter(cfg) {
   };
   nav.share = (id, key, fn) => shareReads(id, storedKey(key), fn);
   const dropFileReads = () => { fileGen += 1; sessionBox.clear(); };
+  // VIEW-AS IN THE CARRY OWNER (rule 27 on PR 523, Dec 3 2026): the reads kept across tabs and the per-session lists belong to the signed-in
+  // person AND the View-as state they were read under (viewed person, role, session). Any change of that state, seen in this tab's demo
+  // status, the server-side expiry time, or a start/stop in another tab (storage event), drops them all. While View-as is on, nothing is
+  // kept across tabs at all: every tab reads again as the viewed person.
+  const VIEW_AS_SIGNAL = 'cla-portal-view-as';
+  let viewAsKey = ''; let viewAsEnds = 0; let viewAsGen = 0; let navViewAsGen = 0;   // a navigation that saw a View-as change keeps nothing
+  const viewAsKeyOf = (d) => (d && d.active ? ['as', d.targetId || d.target_id || '?', d.portalRole || d.portal_role || '', d.expiresAt || d.expires_at || ''].join(':') : '');
+  const setViewAs = (key, ends, reason) => {
+    if (key === viewAsKey) { viewAsEnds = ends; return false; }
+    viewAsKey = key; viewAsEnds = ends; viewAsGen += 1;
+    carry.clear(); dropFileReads();
+    if (reason) identityMoved(reason);
+    return true;
+  };
+  const noteDemo = (d) => { const ends = d && d.active && (d.expiresAt || d.expires_at) ? new Date(d.expiresAt || d.expires_at).getTime() || 0 : 0; setViewAs(viewAsKeyOf(d), ends, ''); return d; };
+  const viewAsNow = () => { if (viewAsKey && viewAsEnds && Date.now() >= viewAsEnds) setViewAs('', 0, ''); return viewAsKey; };   // the session ran out
+  const ownerOf = (id) => (id ? id + (viewAsNow() ? '|' + viewAsKey : '') : '');
+  const signalViewAs = () => { try { if (typeof localStorage !== 'undefined') localStorage.setItem(VIEW_AS_SIGNAL, String(Date.now())); } catch (e) { /* another tab notices on its next demo status read */ } };
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('storage', (e) => { if (e && e.key === VIEW_AS_SIGNAL) { dropHeld(); setViewAs('other-tab:' + (e.newValue || ''), 0, 'demo'); } });   // unknown until the next demo status read
+  }
   const early = speculativeReads();
   // speed (Nov 9): one order's reads carried across navigations for 30s, so a tab switch inside the same order reuses them.
   // Same person only. Any write (wrapper at the end), a real sign-out, or another person drops them. Keys carry storedKey's
@@ -251,8 +272,8 @@ export async function createSupabaseAdapter(cfg) {
   function clearSessionCache() { sessionBox.clear(); sessionUser = ''; }
   // Survives tab changes. A new sign-in, or a write that bumps fileGen, reads again.
   function sessionCache(key, load) {
-    const id = nav.userId() || pendingAuthId || (ident.current() && ident.current().id) || '';
-    if (!id) return Promise.resolve().then(load);
+    const id = ownerOf(nav.userId() || pendingAuthId || (ident.current() && ident.current().id) || '');
+    if (!id || viewAsKey) return Promise.resolve().then(load);   // View-as: read again on every page
     if (id !== sessionUser) { sessionBox.clear(); sessionUser = id; }
     const full = id + '#' + fileGen + ':' + key;
     let hit = sessionBox.get(full);
@@ -306,6 +327,7 @@ export async function createSupabaseAdapter(cfg) {
     try {
       const [raw, hr, demo, mods] = await Promise.all([Promise.resolve().then(() => sb.rpc('my_profile')), hrExtras(), Promise.resolve().then(() => sb.rpc('demo_view_status')).then((r) => camel(ok(r)) || { active: false }), a.getModuleAccess ? a.getModuleAccess() : {}]);
       if (gen !== ident.generation() || heldNav !== h) return;
+      noteDemo(demo);
       const p = raw && raw.data ? camel(raw.data) : null;
       const same = p && p.id === h.person.id && ['role', 'isAdmin', 'status', 'isDemo', 'firstName', 'lastName', 'email', 'phone'].every((k) => (p[k] ?? null) === (h.person[k] ?? null))
         && heldShape({ person: null, hr, demo, mods: mods || {} }) === heldShape({ person: null, hr: h.hr, demo: h.demo, mods: h.mods });
@@ -361,10 +383,12 @@ export async function createSupabaseAdapter(cfg) {
     const who = nav.userId() || pendingAuthId || '';
     const k = storedKey(key);
     if (!CARRY_KEY.test(k)) return early.read(who, k, fn, nav);
-    const held = carry.get(who, k);
+    const owner = ownerOf(who);
+    if (viewAsKey || viewAsGen !== navViewAsGen) return early.read(who, k, fn, nav);   // View-as, or this page started under another View-as state: nothing kept
+    const held = carry.get(owner, k);
     if (held) return early.read(who, k, () => held, nav);
     const read = early.read(who, k, fn, nav);
-    carry.keep(who, k, read);
+    carry.keep(owner, k, read);
     return read;
   };
   const meFrom = (who) => profile.load(who, async () => {
@@ -472,9 +496,9 @@ export async function createSupabaseAdapter(cfg) {
     // ---- auth (real logins; the dev picker and ?as= links are mock-only and ignored in this mode) ----
     async listDevUsers() { return []; },
     async listDemoPersonas() { return camel(ok(await sb.rpc('list_demo_personas')) || []); },
-    async startDemoView(userId) { return camel(ok(await sb.rpc('start_demo_view', { p_target: userId }))); },
-    async stopDemoView() { return camel(ok(await sb.rpc('stop_demo_view'))); },
-    async demoViewStatus() { return fileRead('demo', async () => camel(ok(await sb.rpc('demo_view_status')) || { active: false })); },
+    async startDemoView(userId) { const r = camel(ok(await sb.rpc('start_demo_view', { p_target: userId }))); setViewAs('started', 0, ''); signalViewAs(); return r; },
+    async stopDemoView() { const r = camel(ok(await sb.rpc('stop_demo_view'))); setViewAs('stopped', 0, ''); signalViewAs(); return r; },
+    async demoViewStatus() { return noteDemo(await fileRead('demo', async () => camel(ok(await sb.rpc('demo_view_status')) || { active: false }))); },
     async requestVoicePass(action) {
       const res = await sb.functions.invoke('voice-token', { body: { action: action === 'mint' ? 'mint' : 'check' } });
       if (res.error) {
@@ -1174,6 +1198,7 @@ export async function createSupabaseAdapter(cfg) {
     const gs = a.getSession; a.getSession = async function () { const u = await gs.call(this); if (!u) return u; return { ...u, ...(await nav.share(u.id, 'hr-extras', () => hrSessionExtras())) }; };
     a.beginNavigation = async function (hint) {
       const myNav = ++navSerial;
+      navViewAsGen = viewAsGen;
       const stopOlder = navStops.get(openNavId);
       openNavId = myNav;
       if (stopOlder) stopOlder();

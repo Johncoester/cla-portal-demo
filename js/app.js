@@ -1,7 +1,7 @@
 // app.js : hash router + role-aware layout (topbar, sidebar, welcome title, footer).
 import { openNotification } from './data/bell-open.js?v=202611162100';
 import { getAdapter } from './data/adapter.js?v=202612031800';
-import { createNotificationLive, paintNotificationBadge } from './data/notif-live.js?v=202611310700';
+import { createNotificationLive, paintNotificationBadge, keepBellCount, keptBellCount } from './data/notif-live.js?v=202612031800';
 import { importWithRetry } from './data/import-retry.js?v=202611242200';
 import { prefetchDealTab } from './pages/deal-tab.js?v=202612031800';
 import { html, raw, toText, esc, $, $$, toast, closeModal, fmtDate, fmtMoney } from './ui.js?v=202611161500';
@@ -180,12 +180,14 @@ async function layout(u, view, route, ws = 'everything', prep = {}) {
   // After this person's first page, the shell draws with their last count and the new count is painted when it arrives.
   // The first page after sign-in, or another person, still waits for the count.
   const unreadSrc = Promise.resolve(prep.unread !== undefined ? prep.unread : api.notificationCount());
-  const known = u && u.id && bellKnown.who === u.id ? bellKnown.n : null;
+  const bellW = () => (typeof api.writeSerial === 'function' ? api.writeSerial() : null);
+  const known = u && u.id ? keptBellCount(bellKnown, u.id, bellW()) : null;   // same person, nothing saved since (mark read is a save)
+  const countW = prep.unread !== undefined ? (typeof prep.unreadW === 'number' ? prep.unreadW : null) : bellW();   // the write count when this count was asked for
   let freshUnread = null;
   unreadSrc.then((n) => {
     const v = Number(n) || 0; freshUnread = v;
     if (!u || !u.id) return;
-    bellKnown = { who: u.id, n: v };
+    bellKnown = keepBellCount(u.id, v, countW);
     if (known === null) return;
     const paint = () => { if (token === layoutToken && $('#app') && $('#app').getAttribute('data-route-user') === u.id) paintNotificationBadge(document, v); };
     paint(); setTimeout(paint, 0);
@@ -494,7 +496,7 @@ if (typeof window !== 'undefined' && window.addEventListener) window.addEventLis
   if (!dealId || !root || root.getAttribute('data-route-deal') !== dealId) return;
   getAdapter().then((api) => { if (typeof api.dropFileReads === 'function') api.dropFileReads(); rememberCounts(api, dealId, root.getAttribute('data-route-user'), rendering); }).catch(() => {});
 });
-let bellKnown = { who: '', n: 0 };   // the last bell count drawn for this person (tab speed: later pages draw with it, then repaint)
+let bellKnown = keepBellCount('', 0, null); let liveCountW = null;   // the last bell count drawn for this person (tab speed: later pages draw with it, then repaint)
 let pageUnmount = null;
 // Boot speed (Dec 3 2026): a tab switch reuses the person confirmed for this tab and checks again in the background. When that
 // check finds a sign-out or another person, or a changed role or profile, the page is drawn again with the full check.
@@ -600,6 +602,7 @@ export async function render() {
   } else { VOICE_OK = false; if (!u) voiceCheckedFor = ''; }
   const earlyMod = u ? routeModule(route) : null;
   const earlyFile = !!(u && route.page === 'deal' && !earlyMod && routeAllowed(u, route, { locked: !!lockedId, demo: DEMO_VIEW }));
+  const unreadW = typeof api.writeSerial === 'function' ? api.writeSerial() : null;
   const unreadP = u && api.notificationCount ? api.notificationCount().catch(() => 0) : Promise.resolve(0);
   // Tab speed (Dec 3 2026): an outside user's "your agent" card is read with the bell count, not after the page has drawn.
   const agentsP = u && isOutside(u.role) && api.listMyAgents ? api.listMyAgents(route.page === 'deal' && route.params.id ? { dealId: route.params.id } : {}).catch(() => []) : undefined;
@@ -690,7 +693,7 @@ export async function render() {
     return;
   }
   if (PUBLIC.has(route.page)) { stopVoiceNow(); if (!u) stopNotificationLive(); root.innerHTML = toText(view.body); syncFeedback(u); }
-  else { let shell; try { shell = await layout(u, view, route, ws, { unread: unreadP, agents: agentsP }); } catch (e) { if (replaced()) return; if (personMoved()) return render(); if (/sign in/i.test(e.message || '')) { stopVoiceNow(); location.hash = '#/login'; return; } throw e; }   // session ended mid-render
+  else { let shell; try { shell = await layout(u, view, route, ws, { unread: unreadP, unreadW, agents: agentsP }); } catch (e) { if (replaced()) return; if (personMoved()) return render(); if (/sign in/i.test(e.message || '')) { stopVoiceNow(); location.hash = '#/login'; return; } throw e; }   // session ended mid-render
     if (!keepCurrent()) return;
     root.innerHTML = toText(shell); wireChrome(u); mountFileDates(root, { api, deal: shellDeal, refresh: render }); }
   settle();
@@ -797,12 +800,12 @@ function startNotificationLive(u) {
   notifLiveUser = u.id;
   notifLive = createNotificationLive({
     subscribe: (onEvent) => getAdapter().then((api) => api.subscribeNotifications ? api.subscribeNotifications(onEvent) : null),
-    getCount: () => getAdapter().then((api) => api.notificationCount()),
+    getCount: () => getAdapter().then((api) => { const w = typeof api.writeSerial === 'function' ? api.writeSerial() : null; return api.notificationCount().then((c) => { liveCountW = w; return c; }); }),
     listNotifications: () => getAdapter().then((api) => api.listNotifications({ limit: 12 })),
     listOpen: () => { const dd = $('.notif-dd'); return !!(dd && !dd.hidden); },
     apply: ({ count, list }) => {
       paintNotificationBadge(document, count);
-      if (notifLiveUser) bellKnown = { who: notifLiveUser, n: Math.max(0, Number(count) || 0) };
+      if (notifLiveUser) bellKnown = keepBellCount(notifLiveUser, count, liveCountW);
       if (list) fillNotifList($('.notif-dd'), list);
     },
   });

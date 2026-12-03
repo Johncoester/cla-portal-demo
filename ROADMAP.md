@@ -5047,6 +5047,7 @@ Matt Landsberg, Portal Feedback Nov 25 2026. Tracker item MF-068.
 - Parallel reads: file email badge, folders and their counts (one documents read instead of two), agreements, Edit order staff lists, file overview Gmail list, Documents party list; client/TC tab headers read while the tab draws.
 - Agreements once per person and file; "your agent" with the bell count; the bell count drawn from the last known value and repainted.
 - Tab code (Tasks, Documents, Messages, Contacts) loads while idle.
+- CRM Bot review (rule 27) fixes: the kept bell count is only used when nothing was saved since (Mark all read / opening a notification wait for the new count); View-as (viewed person, role, end time) is part of the carry owner, so any View-as change, its expiry or a start/stop in another tab drops all carried reads, and nothing is carried while View-as is on.
 - Measured (fake Supabase, 110 ms latency, TEST-like 0.9 s bell count): Super admin file tabs 1.04–1.07 s → 0.15–0.28 s, Client-Buyer 0.92–1.17 s → 0.24–0.26 s, CRM tab switches 0.92–0.94 s → 0.25–0.51 s, Open Edit order 0.67 → 0.31 s. [docs/perf/tab-speed-2026-12-03.md](docs/perf/tab-speed-2026-12-03.md)
 - Spec: [docs/specs/portal-tab-speed.md](docs/specs/portal-tab-speed.md).
 
