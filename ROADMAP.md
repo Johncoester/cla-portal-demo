@@ -3400,6 +3400,7 @@ Rollback: `supabase/rollbacks/20261131420000_mf079_email_message_reads.sql`.
 - Spec: [docs/specs/crm-home-my-tasks.md](docs/specs/crm-home-my-tasks.md)
 - Pull request: [PR 336](https://github.com/Johncoester/cla-portal-demo/pull/336)
 - Home list overlap and editing a task without a reload: [PR 519](https://github.com/Johncoester/cla-portal-demo/pull/519)
+- Home under a second, and the all-tasks page: [PR 520](https://github.com/Johncoester/cla-portal-demo/pull/520). Database file `supabase/migrations/20261203080000_crm_home_task_list.sql` is not applied on TEST. Not Live.
 
 **Decisions**
 
