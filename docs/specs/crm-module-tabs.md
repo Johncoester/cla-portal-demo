@@ -10,7 +10,7 @@ The CRM top tabs keep the order they already had, and add Tasks, Meetings, and C
 
 Home, Leads, Clients, Companies, Deals, Tasks, Meetings, Calls, Pipeline, Dashboards, Reports, Templates. An admin still sees Settings at the end.
 
-Tasks opens CRM Home, where My Open Tasks is listed. That is the same place the old Task shortcut opened.
+Tasks opens the paged task list (`#/crm/tasks`). Home still lists My Open Tasks.
 
 Calls opens the Calls list (`#/crm/calls`). Meetings has no list yet, so it is grey text, "Coming soon", and does not open a missing page. If Calls is switched off, that tab is hidden. If it is in testing, it keeps the beta badge.
 

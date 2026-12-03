@@ -1,6 +1,6 @@
 // app.js : hash router + role-aware layout (topbar, sidebar, welcome title, footer).
 import { openNotification } from './data/bell-open.js?v=202611162100';
-import { getAdapter } from './data/adapter.js?v=202612030900';
+import { getAdapter } from './data/adapter.js?v=202612031200';
 import { createNotificationLive, paintNotificationBadge } from './data/notif-live.js?v=202611310700';
 import { importWithRetry } from './data/import-retry.js?v=202611242200';
 import { prefetchDealTab } from './pages/deal-tab.js?v=202612022700';
@@ -65,7 +65,7 @@ const pages = {
   'task-grid': () => loadRoute(() => import('./pages/taskgrid.js?v=202611314500')),   // Matt, Nov 2: files down the side. MF-053: File No, Property, Closing Date, then the four party columns.
   schedule: () => loadRoute(() => import('./pages/schedule.js?v=202612021400')),   // public closing-time link (no sign-in needed)
   'schedule-party': () => loadRoute(() => import('./pages/schedule-party.js?v=202611247700')),   // MF-056 buyer / seller scheduling link (no sign-in)
-  crm: () => loadRoute(() => import('./pages/crm.js?v=202612030900')),   // John, Nov 2: the CRM. Only reachable when the `crm` feature flag is on (features.js)
+  crm: () => loadRoute(() => import('./pages/crm.js?v=202612031200')),   // John, Nov 2: the CRM. Only reachable when the `crm` feature flag is on (features.js)
   modules: () => loadRoute(() => import('./pages/modules.js?v=202611247700')),
   'role-access': () => loadRoute(() => import('./pages/role-access.js?v=202611161500')),   // John, Nov 9: Admin / Settings > Role access (Super admin only)
   'agent-invites': () => loadRoute(() => import('./pages/agent-invites.js?v=202611312900')),   // John, Nov 4: invite agents; Create and Resend email from the inviter's Gmail
@@ -485,7 +485,10 @@ export async function render() {
   if (pageUnmount) { const stop = pageUnmount; pageUnmount = null; try { stop(); } catch (e) { /* the previous page already left */ } }
   applyTheme(); const root = $('#app'); showRouteLoading(root); await nextPaint(); if (my !== rendering) return;
   try {
-  const api = await getAdapter(); const route = parse(); closeModal();
+  const route = parse();
+  const preloadPage = pages[route.page] ? pages[route.page]() : null;
+  if (preloadPage && typeof preloadPage.catch === 'function') preloadPage.catch(() => {});
+  const api = await getAdapter(); closeModal();
   PORTAL_MODE = api.mode || 'mock';
   const authAt = api.authGeneration ? api.authGeneration() : null;
   const replaced = () => my !== rendering;
@@ -639,7 +642,8 @@ export async function render() {
   const modId = u ? routeModule(route) : null;
   const loader = (FLAGGED[route.page] && !(api.features || {})[FLAGGED[route.page]]) || (route.page === 'deal' && route.params.tab === 'accounting' && !(api.features || {}).accounting) || (modId && !modOn(modId)) ? null : pages[route.page];   // a module that is not Live (beta): Page not found for everyone but Admins   // Accounting tab: Page not found when the flag is off
   if (!loader) { const missingShell = await layout(u, { body: html`<div class="box-title"><h2>Page not found</h2></div><p>That page does not exist.</p>` }, route, ws); if (my !== rendering) return; root.innerHTML = toText(missingShell); wireChrome(u); settle(); return; }
-  const mod = await loader(); let view;
+  const mod = preloadPage ? await preloadPage : await loader();
+  let view;
   try { view = await mod.render({ api, user: u, params: route.params, refresh: render, go }); }
   catch (e) {
     if (!keepCurrent()) return;
@@ -721,7 +725,7 @@ function wireChrome(u) {
   if (demoTimer) clearTimeout(demoTimer);
   if (DEMO_VIEW && DEMO_VIEW.active && DEMO_VIEW.expiresAt) { const ms = new Date(DEMO_VIEW.expiresAt).getTime() - Date.now(); demoTimer = setTimeout(() => render(), Math.min(Math.max(ms + 250, 1000), 30 * 60 * 1000)); }
   getAdapter().then((api) => { if (crmSearchOn(u, api) && $('[data-global-search]')) {
-    import('./pages/crm-search.js?v=202612022100').then((m) => m.wireHeaderSearch(api));
+    import('./pages/crm-search.js?v=202612031200').then((m) => m.wireHeaderSearch(api));
     import('./pages/crm-janine.js?v=202612022100').then((m) => m.mountHeaderCreate(u));
   } });
   const btn = $('[data-usermenu]'); const dd = $('.user-dd');

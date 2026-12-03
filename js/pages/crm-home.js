@@ -3,8 +3,8 @@
 import { html, raw, $, $$, guard, toast, toText, fmtDate, fmtDateTime, fmtMoney, pill, modal, closeModal } from '../ui.js?v=202611161500';
 import { localDate } from '../data/constants.js?v=202611302300';
 import { HOME_TASK_FILTERS, HOME_TASK_DEFAULT, homeTaskFilter, sortTasks, amountByStage, entityLabel, REPEAT_EVERY, dueTone, daysOverdue, taskOpen } from '../data/crm.js?v=202612022100';
-import { tabs, head } from './crm-kit.js?v=202612022100';
-import { taskModal, meetingModal, fmtWhen } from './crm-forms.js?v=202612030900';
+import { tabs, head } from './crm-kit.js?v=202612031200';
+import { taskModal, meetingModal, fmtWhen } from './crm-forms.js?v=202612031200';
 import { canChangeCrmRecord, CRM_LOCK_NOTE } from '../data/crm-visibility.js?v=202611247100';
 import { inviteBtn, invitePreview } from './crm-janine.js?v=202612022100';
 import { optionsOf, optLabel } from '../data/crm-config.js?v=202612022100';
@@ -341,6 +341,63 @@ function taskProfile(t) {
   const id = String(t.entityId || '').trim();
   const href = PROFILE_ID.test(id) ? (t.entity === 'lead' ? `#/crm/leads/${id}` : `#/crm/contacts/${id}`) : '';
   return { entity: t.entity, label: entityLabel(t.entity), name, href: name && href ? href : '' };
+}
+
+// ---------------- TASKS (every task this person can see, 50 at a time) ----------------
+const TASK_PAGE = 50;
+export async function tasksPage({ api, me, cfg }) {
+  if (!me || !me.id) throw new Error('Sign in to see tasks.');
+  if (!api || typeof api.listCrmFollowUps !== 'function') throw new Error('Tasks could not be loaded. Open CRM Home and try again.');
+  let status = 'all';
+  const ask = (cursor) => api.listCrmFollowUps({ ownerId: 'all', status, limit: TASK_PAGE, cursor: cursor || null });
+  let serverRows = await ask(null);
+  const body = html`${head('Tasks', me)}${tabs('tasks')}
+    <div class="card" data-all-tasks>
+      <h3><label>Show <select data-task-status aria-label="Which tasks"><option value="all">All tasks</option><option value="open">Open tasks</option><option value="done">Completed tasks</option></select></label> <span class="muted small" data-task-count></span></h3>
+      <p class="muted small" data-task-order>Ordered by due date, then by the task id. Sorting a column rearranges the rows already loaded. Show more keeps the due-date order.</p>
+      <table class="tbl" id="all-crm-tasks"><thead><tr>${TASK_COLS.map(([k, l]) => html`<th><a href="#" data-sort="${k}">${l}</a> <span class="muted small" data-sort-mark="${k}"></span></th>`)}<th>Owner</th></tr></thead><tbody></tbody></table>
+      <p data-all-more ${serverRows.more ? '' : raw('hidden')}><button type="button" class="ghost" data-all-more-btn>Show more</button></p>
+    </div>`;
+  return { title: 'Tasks', crumbs: crumbs('Tasks'), body, mount(root) {
+    const statusSel = $('[data-task-status]', root);
+    let sk = ''; let sd = 'asc';
+    const draw = () => {
+      const list = sk ? sortTasks(serverRows.slice(), sk, sd, orderOf(cfg)) : serverRows.slice();
+      $('#all-crm-tasks tbody', root).innerHTML = toText(list.length ? list.map((t) => html`<tr data-task="${t.id}">
+        <td data-col="dueDate">${t.dueDate ? fmtDate(t.dueDate) : 'No due date'}</td>
+        <td data-col="subject"><a href="#/crm/tasks/${t.id}">${subj(cfg, t.subject)}</a></td>
+        <td data-col="contactName">${t.parentName || t.contactName || ''}</td>
+        <td data-col="status">${lbl(cfg, 'taskStatus', t.status)}</td>
+        <td data-col="priority">${lbl(cfg, 'taskPriority', t.priority)}</td>
+        <td>${t.ownerName || ''}</td>
+      </tr>`) : html`<tr><td colspan="${TASK_COLS.length + 1}" class="muted">No tasks in this view.</td></tr>`);
+      $('[data-task-count]', root).textContent = `${serverRows.length} task(s)${serverRows.more ? ' so far' : ''}`;
+      $$('[data-sort-mark]', root).forEach((s) => { s.innerHTML = s.dataset.sortMark === sk ? (sd === 'asc' ? '&uarr;' : '&darr;') : ''; });
+      const more = $('[data-all-more]', root); if (more) more.hidden = !serverRows.more;
+    };
+    statusSel.addEventListener('change', guard(async () => {
+      status = statusSel.value;
+      serverRows = await ask(null);
+      draw();
+    }));
+    $('#all-crm-tasks', root).addEventListener('click', (e) => {
+      const a = e.target.closest('[data-sort]'); if (!a) return;
+      e.preventDefault(); const k = a.dataset.sort; if (k === sk) sd = sd === 'asc' ? 'desc' : 'asc'; else { sk = k; sd = 'asc'; } draw();
+    });
+    const moreBtn = $('[data-all-more-btn]', root);
+    if (moreBtn) moreBtn.addEventListener('click', guard(async () => {
+      const last = serverRows[serverRows.length - 1]; if (!last) return;
+      moreBtn.disabled = true;
+      try {
+        const next = await ask({ id: last.id, overdue: last.overdue, dueDate: last.dueDate });
+        const have = new Set(serverRows.map((t) => t.id));
+        (next || []).forEach((t) => { if (t && !have.has(t.id)) serverRows.push(t); });
+        serverRows.more = !!(next && next.more);
+        draw();
+      } finally { moreBtn.disabled = false; }
+    }));
+    draw();
+  } };
 }
 
 // ---------------- TASK detail (Zoho: Edit, Close Task, prev / next) ----------------

@@ -99,7 +99,7 @@ ok(leadNav && leadMain && leadNav.nextElementSibling === leadMain, 'the panel si
 ok(lead.host.querySelector('#crm-shortcut-css').textContent.includes('position: sticky') && lead.host.querySelector('#crm-shortcut-css').textContent.includes('@media (max-width: 800px)'), 'the page carries the sticky and narrow-screen rules');
 ok(tabKeys(lead.host).join(',') === TAB_ORDER.join(','), 'a lead keeps the existing tab order and adds Tasks, Meetings, and Calls after Deals');
 ok(tabEl(lead.host, 'leads').classList.contains('active') && tabEl(lead.host, 'home').getAttribute('href') === '#/crm/home', 'Home still opens CRM Home, and the Leads tab is the current one');
-ok(tabEl(lead.host, 'tasks').tagName === 'A' && tabEl(lead.host, 'tasks').getAttribute('href') === '#/crm' && !tabEl(lead.host, 'tasks').classList.contains('active'), 'Tasks opens CRM Home, the same place the old Task shortcut opened');
+ok(tabEl(lead.host, 'tasks').tagName === 'A' && tabEl(lead.host, 'tasks').getAttribute('href') === '#/crm/tasks' && !tabEl(lead.host, 'tasks').classList.contains('active'), 'Tasks opens the paged task list');
 ok(comingSoon(tabEl(lead.host, 'meetings')), 'Meetings is grey Coming soon text and is not a link');
 ok(tabEl(lead.host, 'calls').tagName === 'A' && tabEl(lead.host, 'calls').getAttribute('href') === '#/crm/calls' && !tabEl(lead.host, 'calls').getAttribute('href').includes('?'), 'Calls opens the Calls list');
 ok(tabEl(lead.host, 'reports').getAttribute('href') === '#/crm/reports' && tabEl(lead.host, 'templates').getAttribute('href') === '#/crm/templates', 'Reports and Email Templates stay on the tab row');
@@ -139,7 +139,7 @@ ok(keys(deal.host).join('|') === RECORD, 'a deal lists Notes, Open Activities, C
 ok(!item(deal.host, 'deals'), 'a deal has no Deals shortcut');
 ok(deal.host.querySelector('[data-notes]') && deal.host.querySelector('[data-open-acts]') && deal.host.querySelector('[data-closed-acts]') && deal.host.querySelector('[data-attachments]') && deal.host.querySelector('[data-emails-list]'), 'the deal page draws the same related sections a client draws');
 ok(noModuleJumps(deal.host) && !deal.host.querySelector('[data-crm-shortcuts] a'), 'a deal panel has no module links');
-ok(tabEl(deal.host, 'deals').classList.contains('active') && tabEl(deal.host, 'tasks').getAttribute('href') === '#/crm', 'on a deal, Deals is the current tab and Tasks still opens CRM Home');
+ok(tabEl(deal.host, 'deals').classList.contains('active') && tabEl(deal.host, 'tasks').getAttribute('href') === '#/crm/tasks', 'on a deal, Deals is the current tab and Tasks opens the paged list');
 ok(comingSoon(tabEl(deal.host, 'meetings')) && tabEl(deal.host, 'calls').getAttribute('href') === '#/crm/calls', 'on a deal, Meetings stays Coming soon and Calls opens the Calls list');
 scrolls.length = 0;
 deal.host.querySelector('[data-crm-jump="notes"]').click();
@@ -226,9 +226,9 @@ const dual = [...hits.entries()].filter(([, stamps]) => stamps.size > 1);
 ok(dual.length === 0, 'dual-stamp scan ' + dual.length + (dual.length ? ': ' + dual.map(([t, s]) => t + ' ' + [...s].join(',')).join('; ') : ''));
 const chain = [
   ['js/pages/crm-shortcuts.js', '202612022100'],
-  ['js/pages/crm-deals.js', '202612030900'],
-  ['js/pages/crm.js', '202612030900'],
-  ['js/app.js', '202612030900'],
+  ['js/pages/crm-deals.js', '202612031200'],
+  ['js/pages/crm.js', '202612031200'],
+  ['js/app.js', '202612031200'],
 ];
 const issues = [];
 for (const [target, stamp] of chain) {
@@ -237,8 +237,8 @@ for (const [target, stamp] of chain) {
 }
 ok(issues.length === 0, 'cache stamps agree' + (issues.length ? ': ' + issues.join('; ') : ''));
 const appFrom = [...(hits.get('js/app.js') || [])];
-ok(read('index.html').includes('js/app.js?v=202612030900') && appFrom.length === 1 && appFrom[0] === '202612030900', 'index.html loads the shell at 202612022500');
-ok(read('js/app.js').includes('adapter.js?v=202612030900'), 'the shell loads the adapter at 202611315800 so Home reads company and deal names');
+ok(read('index.html').includes('js/app.js?v=202612031200') && appFrom.length === 1 && appFrom[0] === '202612031200', 'index.html loads the shell at 202612022500');
+ok(read('js/app.js').includes('adapter.js?v=202612031200'), 'the shell loads the adapter at 202611315800 so Home reads company and deal names');
 
 console.log('cache-stamp issues', issues.length);
 console.log('dual-stamp', dual.length);

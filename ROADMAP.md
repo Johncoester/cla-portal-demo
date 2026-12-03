@@ -3388,7 +3388,7 @@ Rollback: `supabase/rollbacks/20261131420000_mf079_email_message_reads.sql`.
 - Previous and Next on a task opened from Home stay on that person's tasks when the browser has not kept the list order.
 - Dashboards that list every visible task are unchanged.
 - CRM Home starts the task, lead, and opportunity lists while the owners and settings load. Editing a task on Home updates that row without reloading the page. Closing a task still reloads the page, because the next occurrence has to be read.
-- Home asks for this person's open tasks first, up to 50, then older completed tasks, and offers Show more. Show more stays when the open tasks fill the page exactly, including 50 on the first page and 100 on the next, so the completed tasks can still be reached. The open and completed reads start together. Today's leads and the stage amounts are each one narrow read. Asking for every owner's tasks walks the next tasks in due order and stops at 50. One deal's activities stay a per-row check. A task moved to someone else leaves the list. The reminder line updates with the edit. A note that is still saving has no Edit button.
+- Home asks for this person's open tasks first, up to 50, then older completed tasks, and offers Show more. The Tasks tab lists every task this person can see, 50 at a time, in due-date order with the task id breaking a tie. Show more continues after the last row. Open, Completed, and All are read from the server. Sorting a column rearranges only the rows already loaded. A person who can see few deals no longer waits while the list walks every hidden deal task. One deal's activities stay a per-row check. A note save does not wait on a fresh sign-in check or a cold staff list. CRM scripts start with the data adapter, and the profile read runs at the same time as the sign-in check. The page still waits for that check.
 
 **What's still missing**
 
@@ -3400,7 +3400,8 @@ Rollback: `supabase/rollbacks/20261131420000_mf079_email_message_reads.sql`.
 - Spec: [docs/specs/crm-home-my-tasks.md](docs/specs/crm-home-my-tasks.md)
 - Pull request: [PR 336](https://github.com/Johncoester/cla-portal-demo/pull/336)
 - Home list overlap and editing a task without a reload: [PR 519](https://github.com/Johncoester/cla-portal-demo/pull/519)
-- Home under a second, and the all-tasks page: [PR 520](https://github.com/Johncoester/cla-portal-demo/pull/520). Database file `supabase/migrations/20261203080000_crm_home_task_list.sql` is not applied on TEST. Not Live.
+- Home under a second, and the all-tasks page: [PR 520](https://github.com/Johncoester/cla-portal-demo/pull/520). Database file `supabase/migrations/20261203080000_crm_home_task_list.sql` is on TEST as version 20261203092732. Not Live until the requester checks it.
+- All Tasks pages of 50, the low-visibility list, and the cold Home / note-save wait: this pull request. Database file `supabase/migrations/20261203100000_crm_all_tasks_page.sql` is not applied. Not Live.
 
 **Decisions**
 

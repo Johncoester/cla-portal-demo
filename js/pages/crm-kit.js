@@ -28,12 +28,12 @@ export function wireRowOpen(tb, hrefFor) {
 // Nov 2 (Zoho): Home is the CRM landing page; Contacts are shown as Clients and Accounts as Companies (routes keep their internal names); My follow-ups -> Home tasks
 // Janine, Feedback 36 (Nov 20 2026): Tasks, Meetings, and Calls sit with the modules already on this row.
 // Existing tabs keep their order. Tasks, Meetings, and Calls are added after Deals: Tasks, then Meetings, then Calls.
-// Tasks opens CRM Home (My Open Tasks), the same place the old Task shortcut opened. Meetings has no list yet.
+// Tasks opens the paged list of every task this person can see. Meetings has no list yet.
 export const SECTIONS = [['home', 'Home'], ['leads', 'Leads'], ['contacts', 'Clients'], ['accounts', 'Companies'], ['deals', 'Deals'], ['tasks', 'Tasks'], ['meetings', 'Meetings'], ['calls', 'Calls'], ['pipeline', 'Pipeline'], ['dashboards', 'Dashboards'], ['reports', 'Reports'], ['templates', 'Templates']];   // Nov 3 (b): Deals (the portal's orders), Dashboards (video 9);   // Nov 3: Templates (email templates, every CRM user; Processor read-only)
 // Settings tab: Admin / Super admin only (crm.js calls setCrmAdmin on every CRM page load; the adapter refuses everyone else anyway)
 let ADMIN = false; export const setCrmAdmin = (v) => { ADMIN = !!v; };
 const TAB_MODULE = { deals: 'crm-deals', calls: 'calls' };
-const TAB_HREF = { tasks: '#/crm' };   // #/crm/tasks without a record has no page; Home lists My Open Tasks
+const TAB_HREF = { tasks: '#/crm/tasks' };   // paged list; Home stays My Open Tasks
 const TAB_SOON = new Set(['meetings']);
 const TAB_SOON_CSS = `.nav-tabs .crm-tab-soon { display: block; padding: 9px 14px; font-weight: 600; font-size: var(--fs-sm); color: var(--ink-4); cursor: default; border-bottom: 2px solid transparent; margin-bottom: -1px; border-radius: var(--r-sm) var(--r-sm) 0 0; }
 .nav-tabs .crm-tab-soon:hover { color: var(--ink-4); background: transparent; }`;

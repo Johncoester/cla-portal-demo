@@ -6,7 +6,7 @@ import { VIEW_MODULE_LABEL, VIEW_VISIBILITY, VIEW_NAME_KEY, placeNameColumn, cri
 import { startingViewColumns } from '../data/crm-all-columns.js?v=202612022100';
 import { columnOrderItem, wireColumnDrag } from './crm-columns.js?v=202611249870';
 import { criteriaEditor } from './crm-criteria.js?v=202612022100';
-import { tabs, head, pageSizeControl, pageNav } from './crm-kit.js?v=202612022100';
+import { tabs, head, pageSizeControl, pageNav } from './crm-kit.js?v=202612031200';
 import { savedFiltersHtml, wireSavedFilters } from './crm-saved-filters.js?v=202611161500';
 import { pageOf, selectionState, selectPage, loadPageSize, savePageSize } from '../data/crm-bulk.js?v=202611160300';
 import { matchBannerState } from '../data/crm-match.js?v=202611160400';

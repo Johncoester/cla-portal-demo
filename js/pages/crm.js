@@ -9,23 +9,23 @@ import { LEAD_SOURCES, RELATIONSHIP_STATUSES, ROLES_IN_COMPANY, ACCOUNT_KINDS, a
 import { canChangeCrmRecord } from '../data/crm-visibility.js?v=202611247100';
 import { display, moduleFields } from '../data/crm-analytics.js?v=202612022100';
 import { allListBuiltInKeys, allListCatalogKeys } from '../data/crm-all-columns.js?v=202612022100';
-import { tabs, head, sel, pairs, ownerSel, ctype, money, listView, ordersCard, wireArchive, setCrmAdmin, setCrmMe, editControl, archiveControl, lockNote, archiveBtn } from './crm-kit.js?v=202612022100';
+import { tabs, head, sel, pairs, ownerSel, ctype, money, listView, ordersCard, wireArchive, setCrmAdmin, setCrmMe, editControl, archiveControl, lockNote, archiveBtn } from './crm-kit.js?v=202612031200';
 import { newActivityPage, importPage, wireCompanyDup, dupHtml } from './crm-janine.js?v=202612022100';
 import { flattenCustom, defaultOption, fieldsInSection } from '../data/crm-config.js?v=202612022100';
 import { optSel, lbl, fopts, hiddenField, cfInputs, cfRows, cfCols, cfFilters, cfSorts, cfSearch, cfExtraSections, wireCfFiles } from './crm-custom.js?v=202612022100';
-import { settingsPage } from './crm-settings.js?v=202612022100';
-import { personModal, personView, relatedHtml, wireRelated, taskModal, meetingModal } from './crm-forms.js?v=202612030900';
-import { pipelinePage, reportsPage } from './crm-more.js?v=202612022100';
-import { homePage, taskPage, meetingPage } from './crm-home.js?v=202612030900';
-import { templatesPage, signaturePage, composeBtn, wireCompose } from './crm-templates.js?v=202612022100';
+import { settingsPage } from './crm-settings.js?v=202612031200';
+import { personModal, personView, relatedHtml, wireRelated, taskModal, meetingModal } from './crm-forms.js?v=202612031200';
+import { pipelinePage, reportsPage } from './crm-more.js?v=202612031200';
+import { homePage, taskPage, meetingPage, tasksPage } from './crm-home.js?v=202612031200';
+import { templatesPage, signaturePage, composeBtn, wireCompose } from './crm-templates.js?v=202612031200';
 import { sendEmailBtn, wireSendEmail, emailsCard, wireEmails } from './crm-compose.js?v=202612022100';
-import { searchPage } from './crm-search.js?v=202612022100';
-import { dashboardsPage } from './crm-dashboards.js?v=202612022100';
-import { reportsHome } from './crm-reports.js?v=202612022100';
-import { dealsPage } from './crm-deals.js?v=202612030900';
+import { searchPage } from './crm-search.js?v=202612031200';
+import { dashboardsPage } from './crm-dashboards.js?v=202612031200';
+import { reportsHome } from './crm-reports.js?v=202612031200';
+import { dealsPage } from './crm-deals.js?v=202612031200';
 import { recordShell, wireShortcuts } from './crm-shortcuts.js?v=202612022100';
-import { callPage, callModal, callsList } from './crm-calls.js?v=202612022100';
-import { viewPage, viewsBar, wireViewsBar } from './crm-views.js?v=202612022100';
+import { callPage, callModal, callsList } from './crm-calls.js?v=202612031200';
+import { viewPage, viewsBar, wireViewsBar } from './crm-views.js?v=202612031200';
 
 const crumbs = (label, extra) => [['CRM', '#/crm'], ...(extra ? [[label, extra[0]], [extra[1]]] : [[label]])];
 const archivedOpts = [['only', 'Archived only'], ['all', 'Active + archived']];
@@ -89,7 +89,7 @@ async function renderCrm(ctx) {
   if (s === 'leads') return params.id ? leadPage(c) : leadsList(c);
   if (s === 'contacts') return params.id ? contactPage(c) : contactsList(c);
   if (s === 'accounts') return params.id ? accountPage(c) : accountsList(c);
-  if (s === 'tasks' && params.id) return taskPage(c);
+  if (s === 'tasks') return params.id ? taskPage(c) : tasksPage(c);
   if (s === 'meetings' && params.id) return meetingPage(c);
   if (s === 'calls') return params.id ? callPage(c) : callsList(c);   // menu #/crm/calls is the list; #/crm/calls/<id> is one call (video 11)
   if (s === 'pipeline') return pipelinePage(c);
