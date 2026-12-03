@@ -1,4 +1,4 @@
--- Rollback for 20261202223000_crm_deal_related.sql.
+-- Rollback for 20261202234500_crm_deal_related.sql.
 -- Puts the activity and attachment checks, private.crm_entity_visible and
 -- private.crm_note_file_guard back to the TEST definitions read on Dec 2 2026.
 -- A deal note or file saved after the change is removed first, because the old
