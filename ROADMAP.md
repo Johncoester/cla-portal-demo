@@ -3398,6 +3398,7 @@ Rollback: `supabase/rollbacks/20261131420000_mf079_email_message_reads.sql`.
 
 - Spec: [docs/specs/crm-home-my-tasks.md](docs/specs/crm-home-my-tasks.md)
 - Pull request: [PR 336](https://github.com/Johncoester/cla-portal-demo/pull/336)
+- Home list overlap and editing a task without a reload: [PR 519](https://github.com/Johncoester/cla-portal-demo/pull/519)
 
 **Decisions**
 
@@ -3437,7 +3438,7 @@ Rollback: `supabase/rollbacks/20261131420000_mf079_email_message_reads.sql`.
 - Order change: [PR 360](https://github.com/Johncoester/cla-portal-demo/pull/360)
 - Call opens the Calls list: [PR 368](https://github.com/Johncoester/cla-portal-demo/pull/368)
 - Modules moved to the top tabs: [PR 404](https://github.com/Johncoester/cla-portal-demo/pull/404)
-- Deal shortcuts (JN-CRM-DEAL-SHORTCUTS-1, row 546): [PR 511](https://github.com/Johncoester/cla-portal-demo/pull/511). Database file `supabase/migrations/20261203013000_crm_deal_related.sql` is on TEST as version 20261203034949. The follow-up for the meetings error and the slow note and task save is [PR 517](https://github.com/Johncoester/cla-portal-demo/pull/517), merged as f926a9d3. Its database file `supabase/migrations/20261203050000_crm_deal_page_open.sql` is on TEST as version 20261203044721. A demo account sees only demo deals, and a real account sees only real deals. That is [PR 518](https://github.com/Johncoester/cla-portal-demo/pull/518), database file `supabase/migrations/20261203060000_crm_deal_demo_split.sql`, on TEST as version 20261203052536.
+- Deal shortcuts (JN-CRM-DEAL-SHORTCUTS-1, row 546): [PR 511](https://github.com/Johncoester/cla-portal-demo/pull/511). Database file `supabase/migrations/20261203013000_crm_deal_related.sql` is on TEST as version 20261203034949. The follow-up for the meetings error and the slow note and task save is [PR 517](https://github.com/Johncoester/cla-portal-demo/pull/517), merged as f926a9d3. Its database file `supabase/migrations/20261203050000_crm_deal_page_open.sql` is on TEST as version 20261203044721. A demo account sees only demo deals, and a real account sees only real deals. That is [PR 518](https://github.com/Johncoester/cla-portal-demo/pull/518), database file `supabase/migrations/20261203060000_crm_deal_demo_split.sql`, on TEST as version 20261203052536. Adding a note or saving a task without reloading the deal is [PR 519](https://github.com/Johncoester/cla-portal-demo/pull/519). No database file. Not Live.
 
 **Decisions**
 
