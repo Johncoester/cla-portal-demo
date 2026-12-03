@@ -124,5 +124,135 @@ view.mount(host);
 const shown = [...host.querySelectorAll('#home-tasks tbody tr[data-task]')].map((tr) => tr.getAttribute('data-task'));
 check(shown.length === 5 && shown.every((id) => id.startsWith('o')), 'My Open Tasks shows the five open tasks, not the old completed ones');
 check(!!host.querySelector('[data-reminders]'), 'the reminder banner is on the first screen');
+
+function taskRows(openN, closedN) {
+  const rows = [];
+  for (let i = 0; i < openN; i += 1) rows.push({ id: 'o' + String(i).padStart(4, '0'), kind: 'task', owner_id: 'u1', status: 'Not Started', due_date: '2026-06-01', subject: 'Open ' + i, entity: '', entity_id: '', participants: [] });
+  for (let i = 0; i < closedN; i += 1) rows.push({ id: 'c' + String(i).padStart(4, '0'), kind: 'task', owner_id: 'u1', status: 'Completed', due_date: '2020-01-01', subject: 'Done ' + i, entity: '', entity_id: '', participants: [] });
+  return rows;
+}
+function pagingApi(rows, hop) {
+  const spans = [];
+  const from = () => {
+    const pred = [];
+    const orders = [];
+    let win = null;
+    let status = '';
+    const api = {
+      select() { return api; },
+      eq(k, v) { if (k === 'status') status = 'eq:' + v; pred.push((r) => r[k] === v); return api; },
+      neq(k, v) { if (k === 'status') status = 'neq:' + v; pred.push((r) => r[k] !== v); return api; },
+      in() { return api; },
+      order(k, opts) { orders.push([k, !(opts && opts.ascending === false)]); return api; },
+      range(a, b) { win = [a, b]; return api; },
+      gte() { return api; }, is() { return api; }, limit() { return api; },
+      then(res, rej) {
+        const start = Date.now();
+        const predNow = pred.slice();
+        const ordersNow = orders.slice();
+        const winNow = win;
+        const statusNow = status;
+        const run = () => {
+          let out = rows.filter((r) => predNow.every((f) => f(r)));
+          out.sort((a, b) => {
+            for (const [k, asc] of ordersNow) {
+              const cmp = String(a[k] == null ? '' : a[k]).localeCompare(String(b[k] == null ? '' : b[k]));
+              if (cmp) return asc ? cmp : -cmp;
+            }
+            return 0;
+          });
+          if (winNow) out = out.slice(winNow[0], winNow[1] + 1);
+          spans.push({ status: statusNow, start, end: Date.now() });
+          return { data: out, error: null };
+        };
+        const pending = hop ? sleep(hop).then(run) : Promise.resolve(run());
+        return pending.then(res, rej);
+      },
+    };
+    return api;
+  };
+  const sb = { from, rpc: async () => ({ data: [{ id: 'u1', name: 'Ada Admin', role: 'Super admin' }], error: null }) };
+  const camel = (o) => (Array.isArray(o) ? o.map(camel) : o && typeof o === 'object' ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k.replace(/_([a-z])/g, (_, c) => c.toUpperCase()), camel(v)])) : o);
+  const api = crmSupabase({ sb, ok: (r) => r.data, camel, me: async () => ({ id: 'u1', name: 'Ada Admin', isAdmin: true }), flags: { crm: true } });
+  return { api, spans };
+}
+async function walkTasks(api, openN, closedN) {
+  const expect = taskRows(openN, closedN).map((r) => r.id);
+  const got = [];
+  const seen = new Set();
+  let offset = 0;
+  let firstMore = null;
+  for (let guard = 0; guard < 20; guard += 1) {
+    const page = await api.listCrmTasks({ ownerId: 'u1', limit: 50, offset });
+    if (firstMore == null) firstMore = page.more === true;
+    if (page.length > 50) return { ok: false, why: 'a page is longer than 50' };
+    for (const t of page) {
+      if (seen.has(t.id)) return { ok: false, why: 'repeat ' + t.id };
+      seen.add(t.id);
+      got.push(t.id);
+    }
+    if (!page.more) {
+      const same = got.length === expect.length && got.every((id, i) => id === expect[i]);
+      return { ok: same, why: same ? '' : 'got ' + got.length + ' want ' + expect.length, firstMore, got };
+    }
+    if (!page.length) return { ok: false, why: 'Show more with an empty page' };
+    offset += page.length;
+  }
+  return { ok: false, why: 'the pages did not finish' };
+}
+const sweepRows = [];
+const sweep = pagingApi(sweepRows, 0);
+let sweepLost = 0;
+let sweepFirst = '';
+for (let openN = 0; openN <= 129; openN += 1) {
+  for (let closedN = 0; closedN <= 129; closedN += 1) {
+    sweepRows.length = 0;
+    taskRows(openN, closedN).forEach((r) => sweepRows.push(r));
+    const walked = await walkTasks(sweep.api, openN, closedN);
+    if (!walked.ok) {
+      sweepLost += 1;
+      if (!sweepFirst) sweepFirst = openN + ' open / ' + closedN + ' completed: ' + walked.why;
+    }
+  }
+}
+check(sweepLost === 0, 'pages from 0 to 129 open tasks and 0 to 129 completed tasks keep every row (' + (sweepFirst || (130 * 130) + ' cases') + ')');
+async function oneCase(openN, closedN) {
+  sweepRows.length = 0;
+  taskRows(openN, closedN).forEach((r) => sweepRows.push(r));
+  return walkTasks(sweep.api, openN, closedN);
+}
+const exact50 = await oneCase(50, 3);
+check(exact50.ok && exact50.firstMore === true && exact50.got.slice(0, 50).every((id) => id.startsWith('o')) && exact50.got.slice(50).join(',') === 'c0000,c0001,c0002', '50 open tasks and 3 completed tasks offer Show more, then the completed tasks');
+const page2 = await oneCase(100, 4);
+check(page2.ok && page2.got.filter((id) => id.startsWith('o')).length === 100 && page2.got.slice(100).join(',') === 'c0000,c0001,c0002,c0003', '100 open tasks still reach the completed tasks on a later page');
+const around = await oneCase(49, 51);
+check(around.ok && around.got.filter((id) => id.startsWith('o')).length === 49 && around.got.filter((id) => id.startsWith('c')).length === 51, '49 open tasks and 51 completed tasks are all shown');
+const justOver = await oneCase(51, 49);
+check(justOver.ok && justOver.got.length === 100, '51 open tasks and 49 completed tasks are all shown');
+sweepRows.length = 0;
+taskRows(50, 1).forEach((r) => sweepRows.push(r));
+const filled = await homePage({
+  api: { listCrmTasks: (opts) => sweep.api.listCrmTasks(opts), listCrmLeads: async () => [], listCrmOpportunities: async () => [], listCrmCallReminders: async () => [] },
+  me, params: {}, cfg: null, refresh() {}, assignees: [],
+});
+host.innerHTML = toText(filled.body);
+filled.mount(host);
+const moreBox = host.querySelector('[data-home-more]');
+check(!!moreBox && !moreBox.hasAttribute('hidden'), 'Show more stays on Home when 50 open tasks fill the page and a completed task remains');
+
+const parallelRows = taskRows(50, 3);
+const parallel = pagingApi(parallelRows, HOP);
+parallel.spans.length = 0;
+const parallelStart = Date.now();
+const parallelPage = await parallel.api.listCrmTasks({ ownerId: 'u1', limit: 50, offset: 0 });
+const parallelMs = Date.now() - parallelStart;
+const openSpan = parallel.spans.find((s) => s.status === 'neq:Completed');
+const closedSpan = parallel.spans.find((s) => s.status === 'eq:Completed');
+check(parallelPage.length === 50 && parallelPage.more === true && parallelPage.every((t) => t.status !== 'Completed'), 'the parallel read still leads with 50 open tasks and offers Show more');
+check(!!openSpan && !!closedSpan && closedSpan.start < openSpan.end && openSpan.start < closedSpan.end, 'the open-task read and the completed-task read run at the same time');
+check(parallel.spans.filter((s) => s.status === 'eq:Completed').length === 1, 'a full page of open tasks asks for the completed list once');
+check(parallelMs < HOP * 1.6, 'the two task reads finish in one hop (' + parallelMs + ' ms)');
+const parallelRest = await walkTasks(parallel.api, 50, 3);
+check(parallelRest.ok, 'the parallel read still returns the completed tasks on the next page');
 console.log(fail ? fail + ' failed' : 'crm home speed passed');
 if (fail) process.exit(1);

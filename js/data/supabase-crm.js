@@ -362,8 +362,14 @@ export function crmSupabase({ sb, ok, camel, me, flags }) {
       let raw;
       let more = false;
       if (canPage) {
+        // Both reads start together. The completed read still runs when this page is already full of open
+        // tasks, so Show more stays on when completed tasks are waiting. It asks for one row past a full
+        // page. A later page that has already moved into the completed tasks asks for that slice on its own.
         const openEnd = offset + limit;
-        const openRows = ok(await taskQuery().neq('status', 'Completed').order('due_date', { ascending: true }).order('id', { ascending: true }).range(0, openEnd)) || [];
+        const byDue = (q) => q.order('due_date', { ascending: true }).order('id', { ascending: true });
+        const openP = byDue(taskQuery().neq('status', 'Completed')).range(0, openEnd);
+        const closedP = byDue(taskQuery().eq('status', 'Completed')).range(0, limit);
+        const [openRows, closedHead] = (await Promise.all([openP, closedP])).map((r) => ok(r) || []);
         if (openRows.length > openEnd) {
           raw = openRows.slice(offset, offset + limit);
           more = true;
@@ -371,9 +377,11 @@ export function crmSupabase({ sb, ok, camel, me, flags }) {
           const fromOpen = openRows.slice(offset);
           const closedNeed = limit - fromOpen.length;
           const closedStart = Math.max(0, offset - openRows.length);
-          const closedRows = closedNeed > 0 ? (ok(await taskQuery().eq('status', 'Completed').order('due_date', { ascending: true }).order('id', { ascending: true }).range(closedStart, closedStart + closedNeed)) || []) : [];
-          raw = fromOpen.concat(closedRows.slice(0, closedNeed));
-          more = closedRows.length > closedNeed;
+          const probeAt = closedStart + closedNeed;
+          const headCovers = probeAt < closedHead.length || closedHead.length <= limit;
+          const closedRows = headCovers ? closedHead : (ok(await byDue(taskQuery().eq('status', 'Completed')).range(closedStart, probeAt)) || []);
+          raw = fromOpen.concat(headCovers ? closedRows.slice(closedStart, probeAt) : closedRows.slice(0, closedNeed));
+          more = closedRows.length > (headCovers ? probeAt : closedNeed);
         }
       } else {
         let q = taskQuery();
