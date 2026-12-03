@@ -222,12 +222,15 @@ for n in 222 2000 10000; do
   fi
   have=$("${PSQL[@]}" -d "$SCALE" -tAc "select count(*) from public.crm_activities where entity = 'deal' and kind = 'task'")
   echo "deal tasks now $have (asked $n)"
+  "${PSQL[@]}" -d "$SCALE" -c "analyze public.crm_activities;" >/dev/null
   time_follow "follow-ups quinn own at $n" "$QUINN" "select octet_length(public.crm_follow_ups(null, 'open', false)::text)"
   time_follow "follow-ups admin all at $n" "$ADA" "select octet_length(public.crm_follow_ups(null, 'open', true)::text)"
   time_follow "follow-ups quinn all at $n" "$QUINN" "select octet_length(public.crm_follow_ups(null, 'open', true)::text)"
 done
 echo "explain quinn own follow-ups"
 "${PSQL[@]}" -d "$SCALE" -c "set request.jwt.claim.sub to '${QUINN}'; set role authenticated; explain select public.crm_follow_ups(null, 'open', false);"
+echo "explain quinn own inner filter"
+"${PSQL[@]}" -d "$SCALE" -c "explain (analyze, buffers) select * from public.crm_activities where kind = 'task' and status <> 'Completed' and owner_id = '${QUINN}' offset 0;"
 
 echo "after staff/non-staff"
 "${PSQL[@]}" -d "$SCALE" -c "

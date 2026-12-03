@@ -101,6 +101,8 @@ create table if not exists public.crm_activities (
   created_at timestamptz not null default now()
 );
 create index if not exists crm_activities_entity_idx on public.crm_activities (entity, entity_id);
+-- Same owner index TEST already has. A Sales Person's own-tasks call uses it.
+create index if not exists crm_activities_owner_idx on public.crm_activities (owner_id, status);
 
 create table if not exists public.crm_attachments (
   id uuid primary key default gen_random_uuid(),
