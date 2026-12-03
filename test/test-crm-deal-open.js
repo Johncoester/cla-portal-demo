@@ -69,6 +69,14 @@ const contacts = [
 function hosted(extra = {}) {
   const { sb, calls } = client((q) => {
     if (q.op === 'rpc' && q.name === 'crm_deals') return [dealRow, { id: OTHER, name: 'Other', fileNumber: 'MD-1', clientName: '', contactName: '' }];
+    if (q.op === 'rpc' && q.name === 'crm_deal_one') {
+      if (extra.missingOne) return { __error: 'Could not find the function public.crm_deal_one(p_id) in the schema cache' };
+      return q.args && q.args.p_id === DEAL ? dealRow : null;
+    }
+    if (q.op === 'rpc' && q.name === 'crm_deal_order_field') {
+      if (extra.missingOne) return { __error: 'Could not find the function public.crm_deal_order_field(p_id) in the schema cache' };
+      return { id: q.args.p_id, state: 'MD', lenderName: 'First Bank', loanOfficerName: '', buyerAgentTcName: '', listingAgentTcName: '', processorName: '' };
+    }
     if (q.op === 'rpc' && q.name === 'deal_contacts') return extra.contactsError ? { __error: 'deal_contacts refused' } : contacts;
     if (q.op === 'from' && q.table === 'crm_emails') return extra.emailRows || { __error: 'relation crm_emails does not exist' };
     return [];
@@ -94,19 +102,63 @@ const opened = await api.getCrmDeal(DEAL);
 check(opened.fileNumber === 'MD-26-97215' && opened._portalLink === `#/deals/${DEAL}` && opened._link === `#/crm/deals/${DEAL}`, 'the deal detail uses the list row and the portal order link');
 check(opened.people.length === 1 && opened.people[0].name === 'Ada Buyer' && opened.people[0].email === 'ada@example.test' && opened.people[0].link === '#/crm/contacts/c1', 'people come from one deal_contacts call');
 check(opened.emails.length === 0, 'a missing email table does not fail the deal');
-const dealRpcs = calls.filter((c) => c.op === 'rpc' && c.name === 'crm_deals');
+const oneRpcs = calls.filter((c) => c.op === 'rpc' && c.name === 'crm_deal_one');
+const listRpcs = calls.filter((c) => c.op === 'rpc' && c.name === 'crm_deals');
 const contactRpcs = calls.filter((c) => c.op === 'rpc' && c.name === 'deal_contacts');
-const orderRpcs = calls.filter((c) => c.op === 'rpc' && c.name === 'crm_deal_order_fields');
-check(dealRpcs.length === 1 && dealRpcs[0].args.p_status === 'All' && contactRpcs.length === 1 && contactRpcs[0].args.p_deal === DEAL && orderRpcs.length === 1, 'opening one deal is one list read, one order-fields read, and one contacts read');
+const orderRpcs = calls.filter((c) => c.op === 'rpc' && c.name === 'crm_deal_order_field');
+const orderAll = calls.filter((c) => c.op === 'rpc' && c.name === 'crm_deal_order_fields');
+check(oneRpcs.length === 1 && oneRpcs[0].args.p_id === DEAL && listRpcs.length === 0 && contactRpcs.length === 1 && contactRpcs[0].args.p_deal === DEAL && orderRpcs.length === 1 && orderAll.length === 0, 'opening one deal reads that deal and its order fields, not every deal');
 const fromTables = calls.filter((c) => c.op === 'from').map((c) => c.table);
 const rpcNames = calls.filter((c) => c.op === 'rpc').map((c) => c.name);
-const allowedRpc = new Set(['crm_deals', 'deal_contacts', 'crm_deal_order_fields', 'crm_invited_meetings', 'crm_assignees']);
+const allowedRpc = new Set(['crm_deal_one', 'deal_contacts', 'crm_deal_order_field', 'crm_invited_meetings', 'crm_assignees']);
 check(fromTables.filter((t) => t === 'crm_emails').length === 1 && fromTables.filter((t) => t === 'crm_activities').length === 1 && fromTables.filter((t) => t === 'crm_attachments').length === 1 && fromTables.length === 3 && rpcNames.every((n) => allowedRpc.has(n)) && rpcNames.filter((n) => n === 'crm_invited_meetings').length === 1 && rpcNames.filter((n) => n === 'crm_assignees').length <= 1, 'opening a deal reads emails, activities, and attachments once each, the same way a client does, and does not call a per-row access helper');
 
 let missing = '';
 try { await api.getCrmDeal('missing-deal'); } catch (e) { missing = e.message; }
 check(missing === 'Deal not found.', 'a deal outside the CRM list is refused');
 check(calls.filter((c) => c.op === 'rpc' && c.name === 'deal_contacts').length === 1, 'a missing deal does not read contacts');
+check(opened.lenderName === 'First Bank', 'the six order fields come from the one-deal read');
+
+const oldWay = hosted({ missingOne: true });
+const oldOpened = await oldWay.api.getCrmDeal(DEAL);
+check(oldOpened.fileNumber === 'MD-26-97215' && oldWay.calls.filter((c) => c.name === 'crm_deals').length === 1 && oldWay.calls.filter((c) => c.name === 'crm_deal_order_fields').length === 1, 'before the one-deal functions exist, opening a deal still uses the full list');
+
+function saveClient() {
+  const calls = [];
+  const from = (table) => {
+    const q = { table, row: null };
+    const api = {
+      insert(row) { q.row = row; calls.push({ op: 'insert', table, row }); return api; },
+      select() { return api; }, eq() { return api; }, order() { return api; },
+      single() { return Promise.resolve({ data: { id: 'new-1', created_at: '2026-12-03T00:00:00Z', ...(q.row || {}) }, error: null }); },
+      then(res, rej) { calls.push({ op: 'from', table }); return Promise.resolve({ data: [], error: null }).then(res, rej); },
+    };
+    return api;
+  };
+  const sb = { from, rpc: async (name, args) => {
+    calls.push({ op: 'rpc', name, args });
+    if (name === 'crm_deal_one') return { data: dealRow, error: null };
+    if (name === 'crm_deal_order_field') return { data: { id: DEAL, state: 'MD', lenderName: '', loanOfficerName: '', buyerAgentTcName: '', listingAgentTcName: '', processorName: '' }, error: null };
+    if (name === 'crm_assignees') return { data: [{ id: 'u-sales', name: 'Sam Sales', role: 'Sales Person' }], error: null };
+    if (name === 'deal_contacts') return { data: contacts, error: null };
+    if (name === 'crm_invited_meetings') return { data: [], error: null };
+    return { data: [], error: null };
+  } };
+  return { sb, calls };
+}
+const saver = saveClient();
+const saveApi = crmSupabase({ sb: saver.sb, ok: okFn, camel, me: async () => ({ id: 'u-sales', role: 'Sales Person', isAdmin: false, email: 'sam@example.test', firstName: 'Sam', lastName: 'Sales' }), flags: { crm: true } });
+await saveApi.addCrmNote('deal', DEAL, 'Called the lender');
+const noteSave = saver.calls.map((c) => c.op + ' ' + (c.name || c.table));
+saver.calls.length = 0;
+await saveApi.getCrmDeal(DEAL);
+const noteRefresh = saver.calls.map((c) => c.op + ' ' + (c.name || c.table));
+check(noteSave.length === 2 && noteSave[0] === 'insert crm_activities' && noteSave[1] === 'rpc crm_assignees', 'adding a note is one insert and one staff read');
+check(!noteRefresh.some((c) => c === 'rpc crm_deals' || c === 'rpc crm_deal_order_fields') && noteRefresh.filter((c) => c === 'rpc crm_deal_one').length === 1 && noteRefresh.filter((c) => c === 'rpc crm_invited_meetings').length === 1 && noteRefresh.filter((c) => c === 'from crm_activities').length === 1, 'reloading after a note reads that one deal, not every deal');
+saver.calls.length = 0;
+await saveApi.createCrmTask({ entity: 'deal', entityId: DEAL, subject: 'Call the lender', dueDate: '2026-12-04', status: 'Not Started' });
+const taskSave = saver.calls.map((c) => c.op + ' ' + (c.name || c.table));
+check(taskSave.length === 1 && taskSave[0] === 'insert crm_activities' && saver.calls[0].row.kind === 'task', 'saving a task is one insert; staff names are already loaded');
 
 const fallback = hosted({ contactsError: true });
 const fb = await fallback.api.getCrmDeal(DEAL);

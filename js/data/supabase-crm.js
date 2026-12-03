@@ -34,7 +34,18 @@ export function crmSupabase({ sb, ok, camel, me, flags }) {
       return (people || []).concat(extra);
     } catch { return people || []; }
   };
-  let staffCache = null; const staff = async () => (staffCache ||= (ok(await sb.rpc('crm_assignees')) || []).map((o) => ({ id: o.id, name: o.name, role: o.role })));
+  // One staff read, even when the deal page asks for names from several lists at once.
+  let staffCache = null; let staffFlight = null;
+  const staff = () => {
+    if (staffCache) return Promise.resolve(staffCache);
+    if (!staffFlight) staffFlight = (async () => {
+      try {
+        const rows = (ok(await sb.rpc('crm_assignees')) || []).map((o) => ({ id: o.id, name: o.name, role: o.role }));
+        staffCache = rows; return rows;
+      } catch (e) { staffFlight = null; throw e; }
+    })();
+    return staffFlight;
+  };
   const blank = (v) => (v === '' || v === undefined ? null : v);
   const num = (v) => (v == null || String(v).trim() === '' ? null : String(v).replace(/[$,\s%]/g, ''));
   const linksIn = (v) => { const l = {}; LINK_KEYS.forEach((k) => { const x = v.links && v.links[k] !== undefined ? v.links[k] : v['links.' + k]; if (x != null && String(x).trim()) l[k] = String(x).trim(); }); return l; };
@@ -385,31 +396,48 @@ export function crmSupabase({ sb, ok, camel, me, flags }) {
       return withActivity(withOrderFields((rows || []).map((r) => withDealName({ ...r, stage: dealStageOf(r.stage || r.status), _link: `#/crm/deals/${r.id}`, _portalLink: `#/deals/${r.id}`, _clientLink: '' })), extra), 'deal');
     },
     async listCrmDealFilters() { return rpc('crm_deal_filters'); },
-    // One crm_deals call (the same scope as the list). One deal_contacts call for this deal only. No per-row helper.
+    // One deal, not the whole list. The list still uses crm_deals. Until the one-deal
+    // functions are on the database, opening a deal falls back to that list.
     async getCrmDeal(id) {
       on(); const want = String(id || '').trim(); if (!want) throw new Error('Deal not found.');
-      let raw = await rpc('crm_deals', { p_status: 'All', p_owner: null, p_client: null, p_source: null });
-      if (typeof raw === 'string') { try { raw = JSON.parse(raw); } catch { raw = []; } }
-      const row = (Array.isArray(raw) ? raw : []).find((r) => r && r.id === want); if (!row) throw new Error('Deal not found.');
-      const extra = (await orderFieldRows()).find((r) => r && r.id === want) || null;
-      let people = [];
-      try {
-        const contacts = await rpc('deal_contacts', { p_deal: want }) || [];
-        people = (Array.isArray(contacts) ? contacts : []).filter((r) => r && !r.removed).map((r) => ({
-          role: r.role || '', name: `${r.first_name || ''} ${r.last_name || ''}`.trim(), email: r.contact_hidden ? '' : (r.email || ''),
-          link: r.contact_id ? `#/crm/contacts/${r.contact_id}` : '' }));
-      } catch { people = []; }
+      const fnMissing = (e) => /PGRST202|42883|could not find the function|schema cache/i.test(String(e && e.message || e || ''));
+      const asObj = (raw) => { if (typeof raw === 'string') { try { raw = JSON.parse(raw); } catch { return null; } } return raw && raw.id ? raw : null; };
+      let row = null; let oneDeal = false;
+      try { row = asObj(await rpc('crm_deal_one', { p_id: want })); oneDeal = true; }
+      catch (e) { if (e && e.message === CRM_OFF) throw e; if (!fnMissing(e)) throw e; }
+      if (!oneDeal) {
+        let raw = await rpc('crm_deals', { p_status: 'All', p_owner: null, p_client: null, p_source: null });
+        if (typeof raw === 'string') { try { raw = JSON.parse(raw); } catch { raw = []; } }
+        row = (Array.isArray(raw) ? raw : []).find((r) => r && r.id === want) || null;
+      }
+      if (!row) throw new Error('Deal not found.');
+      const pairs = [['deal', want]];
+      const loadPeople = async () => {
+        try {
+          const contacts = await rpc('deal_contacts', { p_deal: want }) || [];
+          return (Array.isArray(contacts) ? contacts : []).filter((r) => r && !r.removed).map((r) => ({
+            role: r.role || '', name: `${r.first_name || ''} ${r.last_name || ''}`.trim(), email: r.contact_hidden ? '' : (r.email || ''),
+            link: r.contact_id ? `#/crm/contacts/${r.contact_id}` : '' }));
+        } catch { return []; }
+      };
+      const loadExtra = async () => {
+        if (oneDeal) {
+          try { return asObj(await rpc('crm_deal_order_field', { p_id: want })); }
+          catch (e) { if (e && e.message === CRM_OFF) throw e; if (!fnMissing(e)) throw e; }
+        }
+        return (await orderFieldRows()).find((r) => r && r.id === want) || null;
+      };
+      const [extra, people0, emails, packed, invitedMeetings, activities, u] = await Promise.all([
+        loadExtra(), loadPeople(), this.listCrmEmails('deal', want), attachmentPack(pairs),
+        (async () => { try { return await invited('deal', want); } catch { return []; } })(), acts(pairs), me(),
+      ]);
+      let people = people0;
       if (!people.length) {
         if (row.clientName) people.push({ role: 'Client', name: row.clientName, email: '', link: '' });
         if (row.contactName) people.push({ role: 'Agent', name: row.contactName, email: '', link: '' });
       }
-      const emails = await this.listCrmEmails('deal', want); const u = await me();
-      const pairs = [['deal', want]];
-      const packed = await attachmentPack(pairs);
-      let invitedMeetings = [];
-      try { invitedMeetings = await invited('deal', want); } catch { invitedMeetings = []; }
       return withDealName(applyOrderFields({ ...row, stage: dealStageOf(row.stage || row.status), _link: `#/crm/deals/${row.id}`, _portalLink: `#/deals/${row.id}`, people, emails: Array.isArray(emails) ? emails : [], notes: row.notes || '', canEdit: !crmReadOnly(u),
-        activities: await acts(pairs), invitedMeetings, attachments: packed.attachments, noteFiles: packed.noteFiles, noteFilesReady: packed.noteFilesReady }, extra));
+        activities, invitedMeetings, attachments: packed.attachments, noteFiles: packed.noteFiles, noteFilesReady: packed.noteFilesReady }, extra));
     },
     async listCrmEmails(entity, id) {
       on(); const e = String(entity || ''); const rid = String(id || '');
