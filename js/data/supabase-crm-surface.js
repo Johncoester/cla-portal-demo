@@ -87,7 +87,7 @@ export function crmSurfaceSupabase({ sb, ok, camel, me, on, self }) {
     if (module === 'accounts') return self.listCrmAccounts();
     if (module === 'deals') return self.listCrmDeals({ status: 'All' });
     if (module === 'opportunities') return self.listCrmOpportunities();
-    if (module === 'tasks') return self.listCrmTasks();
+    if (module === 'tasks') return self.listCrmTasks({ limit: 0 });
     if (module === 'meetings' || module === 'calls') {
       const kind = module === 'meetings' ? 'meeting' : 'call';
       const ppl = await self.listCrmAssignees();

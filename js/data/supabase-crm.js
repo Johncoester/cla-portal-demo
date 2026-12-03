@@ -14,7 +14,7 @@ import { withDealName, cleanUiModule, cleanUiPrefs } from './crm-columns.js?v=20
 import { dealStageOf } from './crm-analytics.js?v=202612022100';
 import { applyOrderFields } from './crm-deal-order-fields.js?v=202612021300';
 import { crmJanineSupabase } from './supabase-crm-janine.js?v=202612022100';
-import { crmSurfaceSupabase } from './supabase-crm-surface.js?v=202612022100';
+import { crmSurfaceSupabase } from './supabase-crm-surface.js?v=202612030900';
 import { contactTypeSaveError } from './contact-insert.js?v=202611247700';
 import { propertyAddressOf } from './nov5-rules.js?v=202612022100';
 
@@ -55,6 +55,17 @@ export function crmSupabase({ sb, ok, camel, me, flags }) {
       } catch (e) { staffFlight = null; throw e; }
     })();
     return staffFlight;
+  };
+  // A save should not wait on the staff-name list. A warm cache is used. A cold cache is started and the signed-in person's name is used for this row.
+  const namedSave = async (row) => {
+    if (staffCache) return actOut(row, await staff());
+    staff().catch(() => {});
+    let ppl = [];
+    try {
+      const u = await me();
+      if (u && u.id) ppl = [{ id: u.id, name: u.name || `${u.firstName || ''} ${u.lastName || ''}`.trim(), role: u.role || '' }];
+    } catch { /* the saved row still comes back */ }
+    return actOut(row, ppl);
   };
   const blank = (v) => (v === '' || v === undefined ? null : v);
   const num = (v) => (v == null || String(v).trim() === '' ? null : String(v).replace(/[$,\s%]/g, ''));
@@ -311,8 +322,8 @@ export function crmSupabase({ sb, ok, camel, me, flags }) {
     async logCrmActivity(v) { on(); if (v.kind === 'task') return this.createCrmTask(v); if (v.kind === 'meeting') throw new Error('Use + Meeting to add a meeting.');
       return actOut(await one(sb.from('crm_activities').insert({ entity: v.entity, entity_id: v.entityId, kind: v.kind, subject: v.subject, body: v.body || '', status: 'done', occurred_on: blank(v.occurredOn) })), await staff()); },
     async addCrmNote(entity, entityId, text) { on(); const t = String(text || '').trim(); if (!t) throw new Error('Write a note first.');
-      const [row, ppl] = await Promise.all([one(sb.from('crm_activities').insert({ entity, entity_id: entityId, kind: 'note', subject: t.slice(0, 200), body: t.length > 200 ? t : '', status: 'done' })), staff()]);
-      return actOut(row, ppl); },
+      const row = await one(sb.from('crm_activities').insert({ entity, entity_id: entityId, kind: 'note', subject: t.slice(0, 200), body: t.length > 200 ? t : '', status: 'done' }));
+      return namedSave(row); },
     // Janine, Nov 16 (Feedback 27 item 1): fix or add to a note. The author, or an admin. No delete. The database already records modified_at on update.
     async updateCrmNote(id, text) {
       on(); const u = await me(); if (!canUseCrm(u)) throw new Error('The CRM is for CLA staff only.'); if (crmReadOnly(u)) throw new Error('The Processor has read-only access to the CRM.');
@@ -337,14 +348,60 @@ export function crmSupabase({ sb, ok, camel, me, flags }) {
       return actOut(saved, await staff());
     },
     async createCrmTask(v) { on();
-      const [row, ppl] = await Promise.all([one(sb.from('crm_activities').insert({ entity: v.entity, entity_id: v.entityId, kind: 'task', ...taskIn(v, true) })), staff()]);
-      return actOut(row, ppl); },
+      const row = await one(sb.from('crm_activities').insert({ entity: v.entity, entity_id: v.entityId, kind: 'task', ...taskIn(v, true) }));
+      return namedSave(row); },
     // Home My Tasks (Janine, Feedback 29 item 4): pass ownerId to keep the read on crm_activities_owner_idx.
     // The same select as before, with owner_id in the query. Names are a separate batched read, not a row filter.
+    // A page (limit) is the first screen of a long list. Dashboards pass limit 0 and still read every visible task.
     async listCrmTasks(opts) { on(); const ownerId = opts && opts.ownerId ? String(opts.ownerId) : '';
-      let q = sb.from('crm_activities').select('*').eq('kind', 'task'); if (ownerId) q = q.eq('owner_id', ownerId);
-      const [ppl, raw] = await Promise.all([staff(), q.then((r) => ok(r) || [])]);
-      const names = await taskPartyNames(raw); return raw.map((a) => taskWithParty(actOut(a, ppl), names)); },
+      const limit = opts && Number.isFinite(Number(opts.limit)) ? Math.max(0, Math.trunc(Number(opts.limit))) : 0;
+      const offset = opts && Number.isFinite(Number(opts.offset)) ? Math.max(0, Math.trunc(Number(opts.offset))) : 0;
+      const staffP = staff();
+      const taskQuery = () => { let q = sb.from('crm_activities').select('*').eq('kind', 'task'); if (ownerId) q = q.eq('owner_id', ownerId); return q; };
+      const canPage = limit > 0 && typeof taskQuery().neq === 'function' && typeof taskQuery().order === 'function' && typeof taskQuery().range === 'function';
+      let raw;
+      let more = false;
+      if (canPage) {
+        // Both reads start together. The completed read still runs when this page is already full of open
+        // tasks, so Show more stays on when completed tasks are waiting. It asks for one row past a full
+        // page. A later page that has already moved into the completed tasks asks for that slice on its own.
+        const openEnd = offset + limit;
+        const byDue = (q) => q.order('due_date', { ascending: true }).order('id', { ascending: true });
+        const openP = byDue(taskQuery().neq('status', 'Completed')).range(0, openEnd);
+        const closedP = byDue(taskQuery().eq('status', 'Completed')).range(0, limit);
+        const [openRows, closedHead] = (await Promise.all([openP, closedP])).map((r) => ok(r) || []);
+        if (openRows.length > openEnd) {
+          raw = openRows.slice(offset, offset + limit);
+          more = true;
+        } else {
+          const fromOpen = openRows.slice(offset);
+          const closedNeed = limit - fromOpen.length;
+          const closedStart = Math.max(0, offset - openRows.length);
+          const probeAt = closedStart + closedNeed;
+          const headCovers = probeAt < closedHead.length || closedHead.length <= limit;
+          const closedRows = headCovers ? closedHead : (ok(await byDue(taskQuery().eq('status', 'Completed')).range(closedStart, probeAt)) || []);
+          raw = fromOpen.concat(headCovers ? closedRows.slice(closedStart, probeAt) : closedRows.slice(0, closedNeed));
+          more = closedRows.length > (headCovers ? probeAt : closedNeed);
+        }
+      } else {
+        let q = taskQuery();
+        if (limit > 0 && typeof q.order === 'function' && typeof q.range === 'function') q = q.order('due_date', { ascending: true }).order('id', { ascending: true }).range(offset, offset + limit - 1);
+        raw = ok(await q) || [];
+        more = limit > 0 && raw.length === limit;
+      }
+      const ppl = await staffP;
+      const names = await taskPartyNames(raw); const tasks = raw.map((a) => taskWithParty(actOut(a, ppl), names));
+      if (more) tasks.more = true;
+      return tasks; },
+    // Today's Leads on Home. One narrow read. Not every lead, and not a last-activity read.
+    async listCrmHomeLeads() { on();
+      const start = new Date(Date.now() - 36 * 60 * 60 * 1000).toISOString();
+      const rows = ok(await sb.from('crm_leads').select('id, first_name, last_name, company, email, source, created_at, archived_at, owner_id').gte('created_at', start).order('created_at', { ascending: false })) || [];
+      return rows.map((l) => leadRow(l, [])); },
+    // Amount by Stage on Home. One narrow read. Not every opportunity column, and not a last-activity read.
+    async listCrmHomeStages() { on();
+      const raw = ok(await sb.from('crm_opportunities').select('stage, est_volume, archived_at').is('archived_at', null)) || [];
+      return raw.map((o) => ({ stage: o.stage || '', estVolume: o.est_volume == null ? 0 : Number(o.est_volume), archived: false })); },
     // Task detail (Janine, Feedback 29 item 6). The activity row has the record id, not the person's name.
     // One read by that id, and only when the name is not already on the task. The Home list uses the batched read above.
     async getCrmTask(id) { on(); const a = ok(await sb.from('crm_activities').select('*').eq('id', id).eq('kind', 'task').maybeSingle()); if (!a) throw new Error('Task not found.'); return withTaskPerson(actOut(a, await staff())); },
@@ -362,9 +419,13 @@ export function crmSupabase({ sb, ok, camel, me, flags }) {
       return actOut(await one(sb.from('crm_activities').insert({ entity: v.entity, entity_id: v.entityId, kind: 'meeting', status: 'done', ...o })), await staff()); },
     async getCrmMeeting(id) { on(); const a = ok(await sb.from('crm_activities').select('*').eq('id', id).eq('kind', 'meeting').maybeSingle()); if (!a) throw new Error('Meeting not found.'); return actOut(a, await staff()); },
     async updateCrmMeeting(id, v) { on(); return actOut(await one(sb.from('crm_activities').update(meetingIn(v, false)).eq('id', id)), await staff()); },
-    async listCrmFollowUps({ ownerId = '', status = 'open' } = {}) {
-      const rows = camel(await rpc('crm_follow_ups', { p_owner: ownerId && ownerId !== 'all' ? ownerId : null, p_status: status, p_all: ownerId === 'all' }));
-      return rows.map((a) => ({ ...a, parentLink: linkOf(a.entity, a.entityId) })); },
+    async listCrmFollowUps({ ownerId = '', status = 'open', limit = null, offset = 0 } = {}) {
+      const args = { p_owner: ownerId && ownerId !== 'all' ? ownerId : null, p_status: status, p_all: ownerId === 'all' };
+      if (ownerId === 'all') { args.p_limit = limit == null ? 50 : limit; args.p_offset = offset || 0; }
+      const rows = camel(await rpc('crm_follow_ups', args));
+      const out = rows.map((a) => ({ ...a, parentLink: linkOf(a.entity, a.entityId) }));
+      if (ownerId === 'all' && args.p_limit > 0 && out.length === args.p_limit) out.more = true;
+      return out; },
     // Janine, Nov 16 (Feedback 27 item 2): a file on one note. Bytes go to the crm bucket under notes/.
     // The record Attachments list is a different read (note_id empty) and is still not uploaded here.
     async addCrmNoteFile(noteId, file = {}) {

@@ -127,7 +127,7 @@ function actTable(list, me, { closeBtn = false, empty = 'None.', cfg = null } = 
 const noteText = (n) => { const body = n && n.body != null ? String(n.body) : ''; if (body.trim()) return body; return n && n.subject != null ? String(n.subject) : ''; };
 const noteWasEdited = (n) => !!(n && !n.system && n.modifiedAt && n.createdAt && String(n.modifiedAt) > String(n.createdAt));
 const noteOwner = (n) => (n && (n.ownerId || n.createdBy)) || '';
-const canEditNote = (me, n) => !!(me && n && !n.system && canChangeCrmRecord(me, { ownerId: noteOwner(n) }));
+const canEditNote = (me, n) => !!(me && n && !n.pending && n.id !== 'pending-note' && !n.system && canChangeCrmRecord(me, { ownerId: noteOwner(n) }));
 const noteFilesReady = (rec) => !rec || rec.noteFilesReady !== false;
 const filesOnNote = (rec, id) => (rec && rec.noteFiles || []).filter((f) => f && f.noteId === id);
 const noteFileList = (files) => (files.length ? html`<ul class="plain" data-note-files>${files.map((f) => html`<li data-note-file-row="${f.id}">&#128206; <a href="#" data-note-file="${f.id}">${f.name}</a> <span class="muted small">${fmtSize(f.size)}</span></li>`)}</ul>` : '');
@@ -140,11 +140,11 @@ const FILE_LATER = 'The note was saved, but the file was not attached. Open Edit
 export function relatedHtml(rec, { entity, entityId, me, cfg = null }) {
   const rl = relatedLists(rec.activities || [], rec.invitedMeetings || [], localStamp());
   const ready = noteFilesReady(rec);
-  const noteItem = (n) => { const edit = canEditNote(me, n); const files = filesOnNote(rec, n.id);
+  const noteItem = (n) => { const pending = !!(n && (n.pending || n.id === 'pending-note')); const edit = canEditNote(me, n); const files = filesOnNote(rec, n.id);
     return html`<li data-note="${n.id}">
       <div data-note-view><strong>${n.subject}</strong>${n.body && n.body !== n.subject ? html`<br>${n.body}` : ''}
         <br><span class="muted small">${n.system ? 'CRM' : n.createdByName} &middot; ${fmtDateTime(n.createdAt)}${noteWasEdited(n) ? html` &middot; <span data-note-edited>Edited ${fmtDateTime(n.modifiedAt)}</span>` : ''}${n.entity !== entity ? ` · on the ${entityLabel(n.entity).toLowerCase()}` : ''}</span>
-        ${edit ? html` <button type="button" class="ghost" data-note-edit="${n.id}">Edit</button>` : (!n.system ? html` <button type="button" class="ghost" disabled data-locked-edit style="opacity:.45">Edit</button> <span class="muted" data-lock-note>${CRM_LOCK_NOTE}</span>` : '')}</div>
+        ${pending ? '' : edit ? html` <button type="button" class="ghost" data-note-edit="${n.id}">Edit</button>` : (!n.system ? html` <button type="button" class="ghost" disabled data-locked-edit style="opacity:.45">Edit</button> <span class="muted" data-lock-note>${CRM_LOCK_NOTE}</span>` : '')}</div>
       ${noteFileList(files)}
       ${edit ? html`<form data-note-form="${n.id}" class="form-grid" hidden>
         <label class="span2">Note<textarea name="text" rows="3" maxlength="4000">${noteText(n)}</textarea></label>
@@ -203,7 +203,7 @@ export function wireRelated(root, api, refresh, ctx) {
       const who = ctx.me || {};
       const name = who.name || `${who.firstName || ''} ${who.lastName || ''}`.trim();
       const typed = String(text).trim();
-      ctx.rec.activities = [{ id: pendingId, kind: 'note', subject: typed.slice(0, 200), body: typed.length > 200 ? typed : '', status: 'done', createdAt: new Date().toISOString(), createdByName: name, system: false, entity: ctx.entity, entityId: ctx.entityId }, ...acts];
+      ctx.rec.activities = [{ id: pendingId, pending: true, kind: 'note', subject: typed.slice(0, 200), body: typed.length > 200 ? typed : '', status: 'done', createdAt: new Date().toISOString(), createdByName: name, system: false, entity: ctx.entity, entityId: ctx.entityId }, ...acts];
       paint();
     }
     let note; try { note = await api.addCrmNote(ctx.entity, ctx.entityId, text); }
