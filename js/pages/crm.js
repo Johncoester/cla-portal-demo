@@ -14,15 +14,15 @@ import { newActivityPage, importPage, wireCompanyDup, dupHtml } from './crm-jani
 import { flattenCustom, defaultOption, fieldsInSection } from '../data/crm-config.js?v=202612022100';
 import { optSel, lbl, fopts, hiddenField, cfInputs, cfRows, cfCols, cfFilters, cfSorts, cfSearch, cfExtraSections, wireCfFiles } from './crm-custom.js?v=202612022100';
 import { settingsPage } from './crm-settings.js?v=202612022100';
-import { personModal, personView, relatedHtml, wireRelated, taskModal, meetingModal } from './crm-forms.js?v=202612022100';
+import { personModal, personView, relatedHtml, wireRelated, taskModal, meetingModal } from './crm-forms.js?v=202612030800';
 import { pipelinePage, reportsPage } from './crm-more.js?v=202612022100';
-import { homePage, taskPage, meetingPage } from './crm-home.js?v=202612022100';
+import { homePage, taskPage, meetingPage } from './crm-home.js?v=202612030800';
 import { templatesPage, signaturePage, composeBtn, wireCompose } from './crm-templates.js?v=202612022100';
 import { sendEmailBtn, wireSendEmail, emailsCard, wireEmails } from './crm-compose.js?v=202612022100';
 import { searchPage } from './crm-search.js?v=202612022100';
 import { dashboardsPage } from './crm-dashboards.js?v=202612022100';
 import { reportsHome } from './crm-reports.js?v=202612022100';
-import { dealsPage } from './crm-deals.js?v=202612022100';
+import { dealsPage } from './crm-deals.js?v=202612030800';
 import { recordShell, wireShortcuts } from './crm-shortcuts.js?v=202612022100';
 import { callPage, callModal, callsList } from './crm-calls.js?v=202612022100';
 import { viewPage, viewsBar, wireViewsBar } from './crm-views.js?v=202612022100';
@@ -62,7 +62,14 @@ export async function render(ctx) {
 }
 async function renderCrm(ctx) {
   const { api, params } = ctx; const me = await api.crmMe(); setCrmAdmin(me.canConfigure); setCrmMe(me);
-  const [owners, assignees, cfg] = await Promise.all([api.listCrmOwners(), api.listCrmAssignees(), api.getCrmSettings()]); const c = { ...ctx, me, owners, assignees, cfg };
+  const section = (params && params.section) || 'home';
+  const homeData = (section === 'home' || section === 'followups') ? Promise.all([
+    api.listCrmTasks({ ownerId: me.id }),
+    api.listCrmLeads(),
+    api.listCrmOpportunities(),
+    api.listCrmCallReminders ? api.listCrmCallReminders().catch(() => []) : Promise.resolve([]),
+  ]) : null;
+  const [owners, assignees, cfg] = await Promise.all([api.listCrmOwners(), api.listCrmAssignees(), api.getCrmSettings()]); const c = { ...ctx, me, owners, assignees, cfg, homeData };
   // Nov 3 (b): choices for User and Lookup custom fields (only loaded when such a field exists)
   const cfl = (cfg.customFields || []).filter((f) => !f.archivedAt); cfg.userOptions = owners.map((o) => [o.id, o.name]);
   const targets = [...new Set(cfl.filter((f) => f.type === 'lookup').map((f) => (f.config || {}).target).filter(Boolean))]; cfg.lookupOptions = {};
@@ -72,7 +79,7 @@ async function renderCrm(ctx) {
   // Janine, Nov 3: "+" Create New -> #/crm/new/<module> (opens the module's own create form), CSV import (Admin / Super admin)
   if (s === 'new') return newPage(c);
   if (s === 'import') return importPage(c, { tabs, head });
-  if (s === 'home' || s === 'followups') return homePage(c);
+  if (s === 'home' || s === 'followups') { const pack = homeData ? await homeData : null; return homePage({ ...c, homePack: pack }); }
   if (s === 'leads') return params.id ? leadPage(c) : leadsList(c);
   if (s === 'contacts') return params.id ? contactPage(c) : contactsList(c);
   if (s === 'accounts') return params.id ? accountPage(c) : accountsList(c);

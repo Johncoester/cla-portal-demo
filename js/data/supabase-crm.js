@@ -23,7 +23,17 @@ export function crmSupabase({ sb, ok, camel, me, flags }) {
   const raiseType = (e) => { const mapped = contactTypeSaveError(e); if (mapped) throw mapped; throw e; };
   const rpc = async (n, args) => { on(); try { return ok(await sb.rpc(n, args || {})); } catch (e) { raiseType(e); } };
   const nameOf = (people, id) => (people.find((o) => o.id === id) || {}).name || '';
-  let ownersCache = null; const owners = async () => (ownersCache ||= (ok(await sb.rpc('crm_owners')) || []).map((o) => ({ id: o.id, name: o.name, role: o.role })));
+  let ownersCache = null; let ownersFlight = null;
+  const owners = () => {
+    if (ownersCache) return Promise.resolve(ownersCache);
+    if (!ownersFlight) ownersFlight = (async () => {
+      try {
+        const rows = (ok(await sb.rpc('crm_owners')) || []).map((o) => ({ id: o.id, name: o.name, role: o.role }));
+        ownersCache = rows; return rows;
+      } catch (e) { ownersFlight = null; throw e; }
+    })();
+    return ownersFlight;
+  };
   // The picker is only people who can own a record. A record kept from before the tick still shows that person's name.
   const named = async (people, ids) => {
     const have = new Set((people || []).map((p) => p.id));
@@ -242,7 +252,9 @@ export function crmSupabase({ sb, ok, camel, me, flags }) {
     async listCrmOwners() { on(); return owners(); },
     async listCrmAssignees() { on(); return staff(); },
     async listCrmUsers() { on(); return staff(); },   // participants: the CLA staff the caller can pick (other users can be added by an Admin later)
-    async listCrmLeads() { on(); const rows = ok(await sb.from('crm_leads').select('*')) || []; const os = await named(await owners(), rows.map((l) => l.owner_id)); return withActivity(rows.map((l) => leadRow(l, os)), 'lead'); },
+    async listCrmLeads() { on(); const rows = ok(await sb.from('crm_leads').select('*')) || [];
+      const [os, stamped] = await Promise.all([owners().then((p) => named(p, rows.map((l) => l.owner_id))), withActivity(rows, 'lead')]);
+      return stamped.map((l) => leadRow(l, os)); },
     async getCrmLead(id) { on(); const l = ok(await sb.from('crm_leads').select('*').eq('id', id).maybeSingle()); if (!l) throw new Error('Lead not found.');
       const os = await named(await owners(), [l.owner_id]);
       const packed = await attachmentPack([['lead', id]]);
@@ -288,8 +300,8 @@ export function crmSupabase({ sb, ok, camel, me, flags }) {
     async createCrmAccount(v) { on(); return camel(await one(sb.from('crm_accounts').insert(await withCustom('account', accIn(v), v)))); },
     async updateCrmAccount(id, v) { on(); return camel(await one(sb.from('crm_accounts').update(await withCustom('account', accIn(v), v)).eq('id', id))); },
     async listCrmOpportunities() { on(); const raw = ok(await sb.from('crm_opportunities').select('*, contact:contacts(first_name, last_name), account:crm_accounts(name)')) || [];
-      const os = await named(await owners(), raw.map((o) => o.owner_id));
-      return withActivity(camel(raw).map((o) => ({ ...o, ownerName: nameOf(os, o.ownerId), contactName: o.contact ? `${o.contact.firstName} ${o.contact.lastName}`.trim() : '', accountName: o.account ? o.account.name : '', archived: !!o.archivedAt })), 'opportunity'); },
+      const [os, stamped] = await Promise.all([owners().then((p) => named(p, raw.map((o) => o.owner_id))), withActivity(raw, 'opportunity')]);
+      return stamped.map((o) => { const row = camel(o); return { ...row, ownerName: nameOf(os, row.ownerId), contactName: row.contact ? `${row.contact.firstName} ${row.contact.lastName}`.trim() : '', accountName: row.account ? row.account.name : '', archived: !!row.archivedAt }; }); },
     async createCrmOpportunity(v) { on(); return camel(await one(sb.from('crm_opportunities').insert(await withCustom('opportunity', oppIn(v), v)))); },
     async updateCrmOpportunity(id, v) { on(); return camel(await one(sb.from('crm_opportunities').update(await withCustom('opportunity', oppIn(v), v)).eq('id', id))); },
     async moveCrmOpportunity(id, stage) { on(); return camel(await one(sb.from('crm_opportunities').update({ stage }).eq('id', id))); },
@@ -299,7 +311,8 @@ export function crmSupabase({ sb, ok, camel, me, flags }) {
     async logCrmActivity(v) { on(); if (v.kind === 'task') return this.createCrmTask(v); if (v.kind === 'meeting') throw new Error('Use + Meeting to add a meeting.');
       return actOut(await one(sb.from('crm_activities').insert({ entity: v.entity, entity_id: v.entityId, kind: v.kind, subject: v.subject, body: v.body || '', status: 'done', occurred_on: blank(v.occurredOn) })), await staff()); },
     async addCrmNote(entity, entityId, text) { on(); const t = String(text || '').trim(); if (!t) throw new Error('Write a note first.');
-      return actOut(await one(sb.from('crm_activities').insert({ entity, entity_id: entityId, kind: 'note', subject: t.slice(0, 200), body: t.length > 200 ? t : '', status: 'done' })), await staff()); },
+      const [row, ppl] = await Promise.all([one(sb.from('crm_activities').insert({ entity, entity_id: entityId, kind: 'note', subject: t.slice(0, 200), body: t.length > 200 ? t : '', status: 'done' })), staff()]);
+      return actOut(row, ppl); },
     // Janine, Nov 16 (Feedback 27 item 1): fix or add to a note. The author, or an admin. No delete. The database already records modified_at on update.
     async updateCrmNote(id, text) {
       on(); const u = await me(); if (!canUseCrm(u)) throw new Error('The CRM is for CLA staff only.'); if (crmReadOnly(u)) throw new Error('The Processor has read-only access to the CRM.');
@@ -323,12 +336,15 @@ export function crmSupabase({ sb, ok, camel, me, flags }) {
       }
       return actOut(saved, await staff());
     },
-    async createCrmTask(v) { on(); return actOut(await one(sb.from('crm_activities').insert({ entity: v.entity, entity_id: v.entityId, kind: 'task', ...taskIn(v, true) })), await staff()); },
+    async createCrmTask(v) { on();
+      const [row, ppl] = await Promise.all([one(sb.from('crm_activities').insert({ entity: v.entity, entity_id: v.entityId, kind: 'task', ...taskIn(v, true) })), staff()]);
+      return actOut(row, ppl); },
     // Home My Tasks (Janine, Feedback 29 item 4): pass ownerId to keep the read on crm_activities_owner_idx.
     // The same select as before, with owner_id in the query. Names are a separate batched read, not a row filter.
-    async listCrmTasks(opts) { on(); const ppl = await staff(); const ownerId = opts && opts.ownerId ? String(opts.ownerId) : '';
+    async listCrmTasks(opts) { on(); const ownerId = opts && opts.ownerId ? String(opts.ownerId) : '';
       let q = sb.from('crm_activities').select('*').eq('kind', 'task'); if (ownerId) q = q.eq('owner_id', ownerId);
-      const raw = ok(await q) || []; const names = await taskPartyNames(raw); return raw.map((a) => taskWithParty(actOut(a, ppl), names)); },
+      const [ppl, raw] = await Promise.all([staff(), q.then((r) => ok(r) || [])]);
+      const names = await taskPartyNames(raw); return raw.map((a) => taskWithParty(actOut(a, ppl), names)); },
     // Task detail (Janine, Feedback 29 item 6). The activity row has the record id, not the person's name.
     // One read by that id, and only when the name is not already on the task. The Home list uses the batched read above.
     async getCrmTask(id) { on(); const a = ok(await sb.from('crm_activities').select('*').eq('id', id).eq('kind', 'task').maybeSingle()); if (!a) throw new Error('Task not found.'); return withTaskPerson(actOut(a, await staff())); },

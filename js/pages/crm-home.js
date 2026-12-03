@@ -4,7 +4,7 @@ import { html, raw, $, $$, guard, toast, toText, fmtDate, fmtDateTime, fmtMoney,
 import { localDate } from '../data/constants.js?v=202611302300';
 import { HOME_TASK_FILTERS, HOME_TASK_DEFAULT, homeTaskFilter, sortTasks, amountByStage, entityLabel, REPEAT_EVERY, dueTone, daysOverdue, taskOpen } from '../data/crm.js?v=202612022100';
 import { tabs, head } from './crm-kit.js?v=202612022100';
-import { taskModal, meetingModal, fmtWhen } from './crm-forms.js?v=202612022100';
+import { taskModal, meetingModal, fmtWhen } from './crm-forms.js?v=202612030800';
 import { canChangeCrmRecord, CRM_LOCK_NOTE } from '../data/crm-visibility.js?v=202611247100';
 import { inviteBtn, invitePreview } from './crm-janine.js?v=202612022100';
 import { optionsOf, optLabel } from '../data/crm-config.js?v=202612022100';
@@ -22,10 +22,10 @@ const TASK_COLS = [['dueDate', 'Due Date'], ['subject', 'Subject'], ['contactNam
 const LEADS_PER_PAGE = 5;
 
 // ---------------- HOME ----------------
-export async function homePage({ api, me, params, cfg, refresh, assignees }) {
+export async function homePage({ api, me, params, cfg, refresh, assignees, homePack = null }) {
   if (!me || !me.id) throw new Error('Sign in to see your tasks.');
   // Every Home view is this person's tasks. The owner filter is on the query (indexed owner_id), including for an admin.
-  const [tasks, leads, opps, callRem] = await Promise.all([api.listCrmTasks({ ownerId: me.id }), api.listCrmLeads(), api.listCrmOpportunities(), api.listCrmCallReminders ? api.listCrmCallReminders().catch(() => []) : []]);   // video 11: call reminders (recorded only)
+  const [tasks, leads, opps, callRem] = homePack || await Promise.all([api.listCrmTasks({ ownerId: me.id }), api.listCrmLeads(), api.listCrmOpportunities(), api.listCrmCallReminders ? api.listCrmCallReminders().catch(() => []) : []]);   // video 11: call reminders (recorded only)
   const today = localDate(); const todayLeads = leads.filter((l) => !l.archived && localDay(l.createdAt) === today).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
   const so = optionsOf(cfg, 'oppStage'); const stages = amountByStage(opps, so.map((o) => o.value), so.filter((o) => o.retired).map((o) => o.value)); const max = Math.max(1, ...stages.map((s) => s.amount));
   const reminders = tasks.filter((t) => t.reminderDue && (t.ownerId === me.id));
@@ -282,7 +282,7 @@ export async function homePage({ api, me, params, cfg, refresh, assignees }) {
       if (!edit && !close) return;
       const id = (edit || close).dataset.quickEdit || (edit || close).dataset.quickClose;
       const t = tasks.find((z) => z.id === id); if (!t || !canChangeCrmRecord(me, t) || t.system) return;
-      if (edit) { taskModal(api, { entity: t.entity, entityId: t.entityId, parentName: t.relatedTo || t.contactName, me, assignees: assignees || [], cfg }, t, () => refresh()); return; }
+      if (edit) { taskModal(api, { entity: t.entity, entityId: t.entityId, parentName: t.relatedTo || t.contactName, me, assignees: assignees || [], cfg }, t, (r) => { const i = tasks.findIndex((z) => z.id === (r && r.id)); if (r && i >= 0) tasks[i] = { ...tasks[i], ...r }; else if (r) tasks.unshift(r); draw(); }); return; }
       await api.closeCrmTask(t.id); toast('Task closed'); refresh();
     }));
     $$('[data-sort]', root).forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); const k = a.dataset.sort; if (k === sk) sd = sd === 'asc' ? 'desc' : 'asc'; else { sk = k; sd = 'asc'; } draw(); }));
