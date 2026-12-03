@@ -584,7 +584,12 @@ export function crmPart(x, flags) {
     },
     // ownerId is the same predicate the hosted query sends as .eq('owner_id'). Home always passes the signed-in user, including an admin.
     async listCrmTasks(opts) { const u = crmUser(); const ownerId = opts && opts.ownerId ? String(opts.ownerId) : '';
-      return db().crmActivities.filter((a) => a.kind === 'task' && (!ownerId || a.ownerId === ownerId) && seen(u, a.entity, a.entityId)).map(actOut); },
+      const limit = opts && Number(opts.limit) > 0 ? Math.trunc(Number(opts.limit)) : 0;
+      const offset = opts && Number(opts.offset) > 0 ? Math.trunc(Number(opts.offset)) : 0;
+      let rows = db().crmActivities.filter((a) => a.kind === 'task' && (!ownerId || a.ownerId === ownerId) && seen(u, a.entity, a.entityId)).map(actOut);
+      rows.sort((a, b) => String(a.dueDate || '').localeCompare(String(b.dueDate || '')));
+      if (limit) { const page = rows.slice(offset, offset + limit); if (rows.length > offset + limit) page.more = true; return page; }
+      return rows; },
     async getCrmTask(id) { const u = crmUser(); return actOut(taskOf(u, id)); },
     async updateCrmTask(id, patch) {
       const u = crmEditor(); const t = taskOf(u, id); if (t.system) fail('This entry was written by the CRM and cannot be changed.');
@@ -612,11 +617,13 @@ export function crmPart(x, flags) {
       touch(a, u); save(); return actOut(a);
     },
     // My follow-ups (older screen, now Home): tasks for one owner (default: me). status open | done | all ('cancelled' = closed as cancelled)
-    async listCrmFollowUps({ ownerId = '', status = 'open' } = {}) {
+    async listCrmFollowUps({ ownerId = '', status = 'open', limit = null, offset = 0 } = {}) {
       const u = crmUser(); const who = ownerId || u.id;
       const st = (a) => status === 'all' || (status === 'open' ? taskOpen(a) : status === 'done' ? !taskOpen(a) && !a.cancelled : status === 'cancelled' ? !!a.cancelled : a.status === status);
-      return db().crmActivities.filter((a) => a.kind === 'task' && st(a) && (who === 'all' || a.ownerId === who) && seen(u, a.entity, a.entityId)).map(actOut)
+      const rows = db().crmActivities.filter((a) => a.kind === 'task' && st(a) && (who === 'all' || a.ownerId === who) && seen(u, a.entity, a.entityId)).map(actOut)
         .sort((a, b) => (b.overdue - a.overdue) || String(a.dueDate).localeCompare(String(b.dueDate)));
+      if (who === 'all') { const n = Number(limit) > 0 ? Math.trunc(Number(limit)) : 50; const skip = Number(offset) > 0 ? Math.trunc(Number(offset)) : 0; const page = rows.slice(skip, skip + n); if (rows.length > skip + n) page.more = true; return page; }
+      return rows;
     },
 
     // ---------- MEETINGS (Zoho): Title*, Location, All Day, From*/To*, Host, Type*, Participants. NO calendar sync, NO invitations, nothing is emailed. ----------

@@ -3388,6 +3388,7 @@ Rollback: `supabase/rollbacks/20261131420000_mf079_email_message_reads.sql`.
 - Previous and Next on a task opened from Home stay on that person's tasks when the browser has not kept the list order.
 - Dashboards that list every visible task are unchanged.
 - CRM Home starts the task, lead, and opportunity lists while the owners and settings load. Editing a task on Home updates that row without reloading the page. Closing a task still reloads the page, because the next occurrence has to be read.
+- Home asks for the first 50 of this person's tasks and offers Show more. Today's leads and the stage amounts are each one narrow read. The all-tasks list checks the visible deals once, then keeps 50 rows when every owner's tasks are asked for. A task moved to someone else leaves the list. The reminder line updates with the edit. A note that is still saving has no Edit button.
 
 **What's still missing**
 

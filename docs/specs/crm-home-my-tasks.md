@@ -21,3 +21,7 @@ Nothing new. The task's assignee is still the owner already stored on the task. 
 ## What this does not change
 
 Who can open the CRM. Who can own a lead, client, company, or deal. Task, deal, and profile access rules. The file-page task list. Reminders still show only for the signed-in person, from the same Home list.
+
+## Home speed
+
+Home shows the first 50 of this person's tasks and a Show more button when there are more. Today's Leads is one read of recent leads, not every lead. Amount by Stage is one read of stage and amount, not every opportunity. The all-tasks list (every owner's tasks, and the task query with no owner) checks the visible deals once. Asking for every owner returns 50 tasks at a time. A task reassigned to someone else leaves this list. The reminder line updates when a task is edited. Database file `supabase/migrations/20261203080000_crm_home_task_list.sql`. Not applied on TEST yet. Not Live.

@@ -4,7 +4,7 @@ import { html, raw, $, $$, guard, toast, toText, fmtDate, fmtDateTime, fmtMoney,
 import { localDate } from '../data/constants.js?v=202611302300';
 import { HOME_TASK_FILTERS, HOME_TASK_DEFAULT, homeTaskFilter, sortTasks, amountByStage, entityLabel, REPEAT_EVERY, dueTone, daysOverdue, taskOpen } from '../data/crm.js?v=202612022100';
 import { tabs, head } from './crm-kit.js?v=202612022100';
-import { taskModal, meetingModal, fmtWhen } from './crm-forms.js?v=202612030800';
+import { taskModal, meetingModal, fmtWhen } from './crm-forms.js?v=202612030900';
 import { canChangeCrmRecord, CRM_LOCK_NOTE } from '../data/crm-visibility.js?v=202611247100';
 import { inviteBtn, invitePreview } from './crm-janine.js?v=202612022100';
 import { optionsOf, optLabel } from '../data/crm-config.js?v=202612022100';
@@ -25,7 +25,7 @@ const LEADS_PER_PAGE = 5;
 export async function homePage({ api, me, params, cfg, refresh, assignees, homePack = null }) {
   if (!me || !me.id) throw new Error('Sign in to see your tasks.');
   // Every Home view is this person's tasks. The owner filter is on the query (indexed owner_id), including for an admin.
-  const [tasks, leads, opps, callRem] = homePack || await Promise.all([api.listCrmTasks({ ownerId: me.id }), api.listCrmLeads(), api.listCrmOpportunities(), api.listCrmCallReminders ? api.listCrmCallReminders().catch(() => []) : []]);   // video 11: call reminders (recorded only)
+  const [tasks, leads, opps, callRem] = homePack || await Promise.all([api.listCrmTasks({ ownerId: me.id, limit: 50, offset: 0 }), api.listCrmHomeLeads ? api.listCrmHomeLeads() : api.listCrmLeads(), api.listCrmHomeStages ? api.listCrmHomeStages() : api.listCrmOpportunities(), api.listCrmCallReminders ? api.listCrmCallReminders().catch(() => []) : []]);   // video 11: call reminders (recorded only)
   const today = localDate(); const todayLeads = leads.filter((l) => !l.archived && localDay(l.createdAt) === today).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
   const so = optionsOf(cfg, 'oppStage'); const stages = amountByStage(opps, so.map((o) => o.value), so.filter((o) => o.retired).map((o) => o.value)); const max = Math.max(1, ...stages.map((s) => s.amount));
   const reminders = tasks.filter((t) => t.reminderDue && (t.ownerId === me.id));
@@ -36,7 +36,8 @@ export async function homePage({ api, me, params, cfg, refresh, assignees, homeP
     ${reminders.length ? html`<p class="card" data-reminders>${pill('Reminder', 'warn')} ${reminders.length} task reminder(s) due: ${reminders.map((t, i) => html`${i ? ', ' : ''}<a href="#/crm/tasks/${t.id}">${subj(cfg, t.subject)}</a>`)} <span class="muted small">(shown in the portal only; never emailed)</span></p>` : ''}
     ${callRem.length ? html`<p class="card" data-call-reminders>${pill('Reminder', 'warn')} ${callRem.length} call reminder(s) due: ${callRem.map((a, i) => html`${i ? ', ' : ''}<a href="#/crm/calls/${a.id}" data-call-reminder-link="${a.id}">${a.subject}</a> <span class="muted small">(${String(a.callStart || '').replace('T', ' ')})</span>`)} <span class="muted small">(shown in the portal only; nothing is sent)</span></p>` : ''}
     <div class="card" data-home-tasks><h3><select data-task-filter aria-label="Task view">${HOME_TASK_FILTERS.map((f) => html`<option value="${f}">${f}</option>`)}</select> <span class="muted small" data-task-count></span></h3>
-      <table class="tbl" id="home-tasks"><thead><tr>${TASK_COLS.map(([k, l]) => html`<th><a href="#" data-sort="${k}">${l}</a> <span class="muted small" data-sort-mark="${k}"></span></th>`)}<th></th></tr></thead><tbody></tbody></table></div>
+      <table class="tbl" id="home-tasks"><thead><tr>${TASK_COLS.map(([k, l]) => html`<th><a href="#" data-sort="${k}">${l}</a> <span class="muted small" data-sort-mark="${k}"></span></th>`)}<th></th></tr></thead><tbody></tbody></table>
+      <p data-home-more ${tasks.more ? '' : raw('hidden')}><button type="button" class="ghost" data-home-more-btn>Show more</button></p></div>
     <div class="card" data-home-leads><h3>Today's Leads <a class="right small" href="#/crm/leads" data-view-all>View All</a></h3>
       <table class="tbl" id="home-leads"><thead><tr><th>Lead Name</th><th>Company</th><th>Email</th><th>Lead Source</th></tr></thead><tbody></tbody></table>
       <p><button class="ghost" data-leads-prev>&lsaquo; Prev</button> <span class="muted small" data-leads-page></span> <button class="ghost" data-leads-next>Next &rsaquo;</button></p></div>
@@ -260,6 +261,30 @@ export async function homePage({ api, me, params, cfg, refresh, assignees, homeP
   let chartsReady = Promise.resolve();
   return { title: 'CRM Home', crumbs: crumbs('Home'), body, chartsReady: () => chartsReady, mount(root) {
     rootEl = root;
+    const paintReminders = () => {
+      const due = tasks.filter((t) => t.reminderDue && t.ownerId === me.id);
+      const box = $('[data-reminders]', root);
+      if (!due.length) { if (box) box.remove(); return; }
+      const line = html`<p class="card" data-reminders>${pill('Reminder', 'warn')} ${due.length} task reminder(s) due: ${due.map((t, i) => html`${i ? ', ' : ''}<a href="#/crm/tasks/${t.id}">${subj(cfg, t.subject)}</a>`)} <span class="muted small">(shown in the portal only; never emailed)</span></p>`;
+      if (box) box.outerHTML = toText(line);
+      else { const tabsEl = $('.tabs', root) || root.firstElementChild; if (tabsEl) tabsEl.insertAdjacentHTML('afterend', toText(line)); }
+    };
+    let taskOffset = tasks.length;
+    const moreBtn = $('[data-home-more]', root);
+    const showMore = () => { if (moreBtn) moreBtn.hidden = !tasks.more; };
+    showMore();
+    const more = $('[data-home-more-btn]', root);
+    if (more) more.addEventListener('click', guard(async () => {
+      more.disabled = true;
+      try {
+        const next = await api.listCrmTasks({ ownerId: me.id, limit: 50, offset: taskOffset });
+        taskOffset += (next || []).length;
+        const have = new Set(tasks.map((t) => t.id));
+        (next || []).forEach((t) => { if (t && !have.has(t.id)) tasks.push(t); });
+        tasks.more = !!(next && next.more);
+        draw(); paintReminders(); showMore();
+      } finally { more.disabled = false; }
+    }));
     const reorderBtn = $('[data-home-reorder]', root); if (reorderBtn) reorderBtn.addEventListener('click', () => startReorder());
     const doneBtn = $('[data-home-reorder-done]', root); if (doneBtn) doneBtn.addEventListener('click', () => stopReorder());
     const fsel = $('[data-task-filter]', root); fsel.value = HOME_TASK_FILTERS.includes(SS('filter')) ? SS('filter') : HOME_TASK_DEFAULT;
@@ -282,7 +307,13 @@ export async function homePage({ api, me, params, cfg, refresh, assignees, homeP
       if (!edit && !close) return;
       const id = (edit || close).dataset.quickEdit || (edit || close).dataset.quickClose;
       const t = tasks.find((z) => z.id === id); if (!t || !canChangeCrmRecord(me, t) || t.system) return;
-      if (edit) { taskModal(api, { entity: t.entity, entityId: t.entityId, parentName: t.relatedTo || t.contactName, me, assignees: assignees || [], cfg }, t, (r) => { const i = tasks.findIndex((z) => z.id === (r && r.id)); if (r && i >= 0) tasks[i] = { ...tasks[i], ...r }; else if (r) tasks.unshift(r); draw(); }); return; }
+      if (edit) { taskModal(api, { entity: t.entity, entityId: t.entityId, parentName: t.relatedTo || t.contactName, me, assignees: assignees || [], cfg }, t, (r) => {
+        const i = tasks.findIndex((z) => z.id === (r && r.id));
+        if (r && r.ownerId && r.ownerId !== me.id) { if (i >= 0) tasks.splice(i, 1); }
+        else if (r && i >= 0) tasks[i] = { ...tasks[i], ...r };
+        else if (r) tasks.unshift(r);
+        draw(); paintReminders();
+      }); return; }
       await api.closeCrmTask(t.id); toast('Task closed'); refresh();
     }));
     $$('[data-sort]', root).forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); const k = a.dataset.sort; if (k === sk) sd = sd === 'asc' ? 'desc' : 'asc'; else { sk = k; sd = 'asc'; } draw(); }));

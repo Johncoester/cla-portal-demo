@@ -127,7 +127,7 @@ function actTable(list, me, { closeBtn = false, empty = 'None.', cfg = null } = 
 const noteText = (n) => { const body = n && n.body != null ? String(n.body) : ''; if (body.trim()) return body; return n && n.subject != null ? String(n.subject) : ''; };
 const noteWasEdited = (n) => !!(n && !n.system && n.modifiedAt && n.createdAt && String(n.modifiedAt) > String(n.createdAt));
 const noteOwner = (n) => (n && (n.ownerId || n.createdBy)) || '';
-const canEditNote = (me, n) => !!(me && n && !n.system && canChangeCrmRecord(me, { ownerId: noteOwner(n) }));
+const canEditNote = (me, n) => !!(me && n && !n.pending && n.id !== 'pending-note' && !n.system && canChangeCrmRecord(me, { ownerId: noteOwner(n) }));
 const noteFilesReady = (rec) => !rec || rec.noteFilesReady !== false;
 const filesOnNote = (rec, id) => (rec && rec.noteFiles || []).filter((f) => f && f.noteId === id);
 const noteFileList = (files) => (files.length ? html`<ul class="plain" data-note-files>${files.map((f) => html`<li data-note-file-row="${f.id}">&#128206; <a href="#" data-note-file="${f.id}">${f.name}</a> <span class="muted small">${fmtSize(f.size)}</span></li>`)}</ul>` : '');
@@ -203,7 +203,7 @@ export function wireRelated(root, api, refresh, ctx) {
       const who = ctx.me || {};
       const name = who.name || `${who.firstName || ''} ${who.lastName || ''}`.trim();
       const typed = String(text).trim();
-      ctx.rec.activities = [{ id: pendingId, kind: 'note', subject: typed.slice(0, 200), body: typed.length > 200 ? typed : '', status: 'done', createdAt: new Date().toISOString(), createdByName: name, system: false, entity: ctx.entity, entityId: ctx.entityId }, ...acts];
+      ctx.rec.activities = [{ id: pendingId, pending: true, kind: 'note', subject: typed.slice(0, 200), body: typed.length > 200 ? typed : '', status: 'done', createdAt: new Date().toISOString(), createdByName: name, system: false, entity: ctx.entity, entityId: ctx.entityId }, ...acts];
       paint();
     }
     let note; try { note = await api.addCrmNote(ctx.entity, ctx.entityId, text); }

@@ -67,7 +67,10 @@ let noteMs = 0;
 let seenPending = false;
 for (let i = 0; i < 40 && !noteMs; i += 1) {
   await sleep(20);
-  if (host.textContent.includes('Called the lender') && deal.activities[0] && deal.activities[0].id === 'pending-note') seenPending = true;
+  if (host.textContent.includes('Called the lender') && deal.activities[0] && deal.activities[0].id === 'pending-note') {
+    seenPending = true;
+    if (host.querySelector('[data-note-edit]')) seenPending = false;
+  }
   if (deal.activities[0] && deal.activities[0].id === 'note-1') noteMs = Date.now() - t0;
 }
 check(seenPending, 'the note text shows before the save comes back');

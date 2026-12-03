@@ -29,7 +29,7 @@ const { toText } = await import('../js/ui.js');
 
 const homeSrc = read('js/pages/crm-home.js');
 const homeLoad = homeSrc.slice(homeSrc.indexOf('export async function homePage'), homeSrc.indexOf('export async function taskPage'));
-ok(homeLoad.includes('api.listCrmTasks({ ownerId: me.id })') && !homeLoad.includes('api.listCrmTasks()'), 'Home asks for this user on the task query and does not load every task');
+ok(homeLoad.includes('ownerId: me.id') && homeLoad.includes('limit: 50') && !homeLoad.includes('api.listCrmTasks()'), 'Home asks for this user on the task query, one page at a time, and does not load every task');
 ok(!/isAdmin[\s\S]{0,120}listCrmTasks/.test(homeLoad), 'an admin uses the same owner filter as everyone else');
 const taskLoad = homeSrc.slice(homeSrc.indexOf('export async function taskPage'), homeSrc.indexOf('export async function meetingPage'));
 ok(taskLoad.includes('api.listCrmTasks({ ownerId: me.id })'), 'previous and next stay on this user when the Home order is missing');
