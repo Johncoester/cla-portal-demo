@@ -438,7 +438,10 @@ export function crmSupabase({ sb, ok, camel, me, flags }) {
         ask = limit == null ? 50 : limit;
         args.p_limit = ask > 0 ? ask + 1 : ask;
         args.p_offset = cursor && cursor.id ? 0 : (offset || 0);
-        if (cursor && cursor.id) args.p_cursor = { overdue: !!cursor.overdue, due: cursor.dueDate || cursor.due || null, id: cursor.id };
+        if (cursor && cursor.id) {
+          const due = cursor.dueDate != null && cursor.dueDate !== '' ? cursor.dueDate : (cursor.due != null && cursor.due !== '' ? cursor.due : null);
+          args.p_cursor = { overdue: cursor.overdue === true, due, id: cursor.id };
+        }
       }
       const rows = camel(await rpc('crm_follow_ups', args));
       const out = rows.map((a) => ({ ...a, parentLink: linkOf(a.entity, a.entityId) }));

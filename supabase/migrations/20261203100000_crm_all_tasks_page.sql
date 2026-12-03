@@ -142,11 +142,11 @@ begin
   end if;
   if not p_all then
     if lim is null then
-      return coalesce((select jsonb_agg(to_jsonb(a) || jsonb_build_object('ownerName', coalesce(private.crm_name(a.owner_id), ''), 'open', a.status <> 'Completed', 'overdue', a.status <> 'Completed' and a.due_date < today,
+      return coalesce((select jsonb_agg(to_jsonb(a) || jsonb_build_object('ownerName', coalesce(private.crm_name(a.owner_id), ''), 'open', a.status <> 'Completed', 'overdue', coalesce(a.status <> 'Completed' and a.due_date < today, false),
           'reminderDue', a.status <> 'Completed' and a.reminder and a.reminder_at <= (now() at time zone 'America/New_York'),
           'parentName', case a.entity when 'lead' then (select btrim(first_name || ' ' || last_name) from public.crm_leads where id = a.entity_id) when 'contact' then (select btrim(first_name || ' ' || last_name) from public.contacts where id = a.entity_id)
             when 'account' then (select name from public.crm_accounts where id = a.entity_id) else (select name from public.crm_opportunities where id = a.entity_id) end)
-        order by (a.status <> 'Completed' and a.due_date < today) desc, a.due_date, a.id)
+        order by coalesce(a.status <> 'Completed' and a.due_date < today, false) desc, a.due_date, a.id)
         from public.crm_activities a
         where a.kind = 'task'
           and (p_status = 'all' or (p_status = 'open' and a.status <> 'Completed') or (p_status = 'done' and a.status = 'Completed' and not a.cancelled) or (p_status = 'cancelled' and a.cancelled))
@@ -155,11 +155,11 @@ begin
             or (sales and a.entity_id = any(vis))
             or (scope_all and not sales and exists (select 1 from public.deals dx where dx.id = a.entity_id and dx.is_demo = demo)))), '[]'::jsonb);
     end if;
-    return coalesce((select jsonb_agg(to_jsonb(a) || jsonb_build_object('ownerName', coalesce(private.crm_name(a.owner_id), ''), 'open', a.status <> 'Completed', 'overdue', a.status <> 'Completed' and a.due_date < today,
+    return coalesce((select jsonb_agg(to_jsonb(a) || jsonb_build_object('ownerName', coalesce(private.crm_name(a.owner_id), ''), 'open', a.status <> 'Completed', 'overdue', coalesce(a.status <> 'Completed' and a.due_date < today, false),
         'reminderDue', a.status <> 'Completed' and a.reminder and a.reminder_at <= (now() at time zone 'America/New_York'),
         'parentName', case a.entity when 'lead' then (select btrim(first_name || ' ' || last_name) from public.crm_leads where id = a.entity_id) when 'contact' then (select btrim(first_name || ' ' || last_name) from public.contacts where id = a.entity_id)
           when 'account' then (select name from public.crm_accounts where id = a.entity_id) else (select name from public.crm_opportunities where id = a.entity_id) end)
-      order by (a.status <> 'Completed' and a.due_date < today) desc, a.due_date, a.id)
+      order by coalesce(a.status <> 'Completed' and a.due_date < today, false) desc, a.due_date, a.id)
       from (
         select * from public.crm_activities a
         where a.kind = 'task'
@@ -168,17 +168,18 @@ begin
           and (a.entity is distinct from 'deal'
             or (sales and a.entity_id = any(vis))
             or (scope_all and not sales and exists (select 1 from public.deals dx where dx.id = a.entity_id and dx.is_demo = demo)))
-        order by (a.status <> 'Completed' and a.due_date < today) desc, a.due_date, a.id
+        order by coalesce(a.status <> 'Completed' and a.due_date < today, false) desc, a.due_date, a.id
+        offset skip_n
         limit lim
       ) a
       where a.entity is distinct from 'deal' or private.crm_deal_visible(a.entity_id)), '[]'::jsonb);
   end if;
   if not scope_all then
-    return coalesce((select jsonb_agg(to_jsonb(a) || jsonb_build_object('ownerName', coalesce(private.crm_name(a.owner_id), ''), 'open', a.status <> 'Completed', 'overdue', a.status <> 'Completed' and a.due_date < today,
+    return coalesce((select jsonb_agg(to_jsonb(a) || jsonb_build_object('ownerName', coalesce(private.crm_name(a.owner_id), ''), 'open', a.status <> 'Completed', 'overdue', coalesce(a.status <> 'Completed' and a.due_date < today, false),
         'reminderDue', a.status <> 'Completed' and a.reminder and a.reminder_at <= (now() at time zone 'America/New_York'),
         'parentName', case a.entity when 'lead' then (select btrim(first_name || ' ' || last_name) from public.crm_leads where id = a.entity_id) when 'contact' then (select btrim(first_name || ' ' || last_name) from public.contacts where id = a.entity_id)
           when 'account' then (select name from public.crm_accounts where id = a.entity_id) else (select name from public.crm_opportunities where id = a.entity_id) end)
-      order by (a.status <> 'Completed' and a.due_date < today) desc, a.due_date, a.id)
+      order by coalesce(a.status <> 'Completed' and a.due_date < today, false) desc, a.due_date, a.id)
       from (
         select * from (
           select * from public.crm_activities
@@ -190,21 +191,26 @@ begin
             and (p_status = 'all' or (p_status = 'open' and status <> 'Completed') or (p_status = 'done' and status = 'Completed' and not cancelled) or (p_status = 'cancelled' and cancelled))
         ) u
         where not seeking or (
-            ((not (u.status <> 'Completed' and u.due_date < today))::int, coalesce(u.due_date, date '9999-12-31'), u.id)
-            > ((not cur_overdue)::int, coalesce(cur_due, date '9999-12-31'), cur_id)
+            (not coalesce(u.status <> 'Completed' and u.due_date < today, false))::int,
+            coalesce(u.due_date, date '9999-12-31'),
+            u.id
+          ) > (
+            (not cur_overdue)::int,
+            coalesce(cur_due, date '9999-12-31'),
+            cur_id
           )
-        order by (u.status <> 'Completed' and u.due_date < today) desc, u.due_date, u.id
+        order by coalesce(u.status <> 'Completed' and u.due_date < today, false) desc, u.due_date, u.id
         offset skip_n
         limit lim
       ) a
       where a.entity is distinct from 'deal' or private.crm_deal_visible(a.entity_id)), '[]'::jsonb);
   end if;
   if lim is null then
-    return coalesce((select jsonb_agg(to_jsonb(a) || jsonb_build_object('ownerName', coalesce(private.crm_name(a.owner_id), ''), 'open', a.status <> 'Completed', 'overdue', a.status <> 'Completed' and a.due_date < today,
+    return coalesce((select jsonb_agg(to_jsonb(a) || jsonb_build_object('ownerName', coalesce(private.crm_name(a.owner_id), ''), 'open', a.status <> 'Completed', 'overdue', coalesce(a.status <> 'Completed' and a.due_date < today, false),
         'reminderDue', a.status <> 'Completed' and a.reminder and a.reminder_at <= (now() at time zone 'America/New_York'),
         'parentName', case a.entity when 'lead' then (select btrim(first_name || ' ' || last_name) from public.crm_leads where id = a.entity_id) when 'contact' then (select btrim(first_name || ' ' || last_name) from public.contacts where id = a.entity_id)
           when 'account' then (select name from public.crm_accounts where id = a.entity_id) else (select name from public.crm_opportunities where id = a.entity_id) end)
-      order by (a.status <> 'Completed' and a.due_date < today) desc, a.due_date, a.id)
+      order by coalesce(a.status <> 'Completed' and a.due_date < today, false) desc, a.due_date, a.id)
       from public.crm_activities a
       where a.kind = 'task'
         and (p_status = 'all' or (p_status = 'open' and a.status <> 'Completed') or (p_status = 'done' and a.status = 'Completed' and not a.cancelled) or (p_status = 'cancelled' and a.cancelled))
@@ -221,21 +227,24 @@ begin
         and (not demo or a.entity is distinct from 'deal' or exists (select 1 from public.deals dx where dx.id = a.entity_id and dx.is_demo))
         and (
           not seeking
-          or (a.status <> 'Completed' and a.due_date < today) <> cur_overdue and not (a.status <> 'Completed' and a.due_date < today)
-          or (a.status <> 'Completed' and a.due_date < today) = cur_overdue and (
-            a.due_date > cur_due
-            or a.due_date is not distinct from cur_due and a.id > cur_id
-            or cur_due is not null and a.due_date is null
+          or (
+            (not coalesce(a.status <> 'Completed' and a.due_date < today, false))::int,
+            coalesce(a.due_date, date '9999-12-31'),
+            a.id
+          ) > (
+            (not cur_overdue)::int,
+            coalesce(cur_due, date '9999-12-31'),
+            cur_id
           )
         )
-      order by (a.status <> 'Completed' and a.due_date < today) desc, a.due_date, a.id
+      order by coalesce(a.status <> 'Completed' and a.due_date < today, false) desc, a.due_date, a.id
       offset step
       limit batch
     loop
       got := got + 1;
       if rec.entity is distinct from 'deal' or private.crm_deal_visible(rec.entity_id) then
         if passed >= skip_n and taken < lim then
-          out := out || jsonb_build_array(to_jsonb(rec) || jsonb_build_object('ownerName', coalesce(private.crm_name(rec.owner_id), ''), 'open', rec.status <> 'Completed', 'overdue', rec.status <> 'Completed' and rec.due_date < today,
+          out := out || jsonb_build_array(to_jsonb(rec) || jsonb_build_object('ownerName', coalesce(private.crm_name(rec.owner_id), ''), 'open', rec.status <> 'Completed', 'overdue', coalesce(rec.status <> 'Completed' and rec.due_date < today, false),
             'reminderDue', rec.status <> 'Completed' and rec.reminder and rec.reminder_at <= (now() at time zone 'America/New_York'),
             'parentName', case rec.entity when 'lead' then (select btrim(first_name || ' ' || last_name) from public.crm_leads where id = rec.entity_id) when 'contact' then (select btrim(first_name || ' ' || last_name) from public.contacts where id = rec.entity_id)
               when 'account' then (select name from public.crm_accounts where id = rec.entity_id) else (select name from public.crm_opportunities where id = rec.entity_id) end));

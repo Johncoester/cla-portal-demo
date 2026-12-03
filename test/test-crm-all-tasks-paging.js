@@ -67,6 +67,16 @@ const insert = {
   single() { return Promise.resolve({ data: { id: 'n1', kind: 'note', entity: 'deal', entity_id: 'd1', subject: 'Hi', body: '', status: 'done', created_by: 'u1', owner_id: 'u1', participants: [] }, error: null }); },
 };
 const camel = (o) => (Array.isArray(o) ? o.map(camel) : o && typeof o === 'object' ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k.replace(/_([a-z])/g, (_, c) => c.toUpperCase()), camel(v)])) : o);
+let sent = null;
+const spy = crmSupabase({
+  sb: { rpc: async (_name, args) => { sent = args; return { data: [], error: null }; }, from() { return {}; } },
+  ok: (r) => r.data,
+  camel,
+  me: async () => ({ id: 'u1', name: 'Ada Admin', role: 'Admin', isAdmin: true }),
+  flags: { crm: true },
+});
+await spy.listCrmFollowUps({ ownerId: 'all', status: 'open', limit: 50, cursor: { id: 't-blank', overdue: null, dueDate: null } });
+check(sent && sent.p_cursor && sent.p_cursor.overdue === false && sent.p_cursor.due === null && sent.p_cursor.id === 't-blank', 'a task with no due date is not overdue in the next cursor');
 const saveApi = crmSupabase({
   sb: { from() { return insert; }, rpc: async () => ({ data: [], error: null }) },
   ok: (r) => { if (r.error) throw new Error(r.error.message); return r.data; },

@@ -292,6 +292,159 @@ end
 SQL
 echo "sweep ok"
 
+echo "undated tasks and own offset"
+"${PSQL[@]}" -d "$DB" -v ON_ERROR_STOP=1 -c "drop table if exists public.jn_keep_act; create table public.jn_keep_act as select * from public.crm_activities; delete from public.crm_activities;"
+"${PSQL[@]}" -d "$DB" -v ON_ERROR_STOP=1 <<SQL
+insert into public.crm_activities (entity, entity_id, kind, subject, status, due_date, owner_id, created_by, cancelled)
+select 'lead', (select id from public.crm_leads limit 1), 'task', 'Ada overdue', 'Not Started', date '2020-01-01', '$ADA', '$ADA', false from generate_series(1, 10);
+insert into public.crm_activities (entity, entity_id, kind, subject, status, due_date, owner_id, created_by, cancelled)
+select 'lead', (select id from public.crm_leads limit 1), 'task', 'Ada future', 'Not Started', date '2027-06-01', '$ADA', '$ADA', false from generate_series(1, 10);
+insert into public.crm_activities (entity, entity_id, kind, subject, status, due_date, owner_id, created_by, cancelled)
+select 'lead', (select id from public.crm_leads limit 1), 'task', 'Ada undated', 'Not Started', null, '$ADA', '$ADA', false from generate_series(1, 40);
+insert into public.crm_activities (entity, entity_id, kind, subject, status, due_date, owner_id, created_by, cancelled)
+select 'lead', (select id from public.crm_leads limit 1), 'task', kind, status, due, owner, owner, cancelled
+from (
+  select 'Sam overdue' kind, 'Not Started' status, date '2020-01-02' due, '$SAM'::uuid owner, false cancelled from generate_series(1, 4)
+  union all select 'Sam future', 'Not Started', date '2027-07-01', '$SAM'::uuid, false from generate_series(1, 4)
+  union all select 'Sam undated', 'Not Started', null, '$SAM'::uuid, false from generate_series(1, 4)
+  union all select 'Sam done', 'Completed', date '2026-03-01', '$SAM'::uuid, false from generate_series(1, 6)
+  union all select 'Sam done undated', 'Completed', null, '$SAM'::uuid, false from generate_series(1, 4)
+  union all select 'Sam cancelled', 'Completed', date '2026-02-01', '$SAM'::uuid, true from generate_series(1, 6)
+  union all select 'Sam cancelled undated', 'Completed', null, '$SAM'::uuid, true from generate_series(1, 4)
+  union all select 'Proc overdue', 'Not Started', date '2020-01-03', '$DEMO_PROC'::uuid, false from generate_series(1, 4)
+  union all select 'Proc future', 'Not Started', date '2027-08-01', '$DEMO_PROC'::uuid, false from generate_series(1, 4)
+  union all select 'Proc undated', 'Not Started', null, '$DEMO_PROC'::uuid, false from generate_series(1, 4)
+  union all select 'Proc done', 'Completed', date '2026-03-02', '$DEMO_PROC'::uuid, false from generate_series(1, 6)
+  union all select 'Proc done undated', 'Completed', null, '$DEMO_PROC'::uuid, false from generate_series(1, 4)
+  union all select 'Proc cancelled', 'Completed', date '2026-02-02', '$DEMO_PROC'::uuid, true from generate_series(1, 6)
+  union all select 'Proc cancelled undated', 'Completed', null, '$DEMO_PROC'::uuid, true from generate_series(1, 4)
+) s;
+insert into public.crm_activities (entity, entity_id, kind, subject, status, due_date, owner_id, created_by, cancelled)
+values
+  ('deal', '$DEAL', 'task', 'Real deal task', 'Not Started', date '2020-01-04', '$SAM', '$SAM', false),
+  ('deal', '$DEMO_DEAL', 'task', 'Demo deal task', 'Not Started', date '2020-01-05', '$DEMO_PROC', '$DEMO_PROC', false);
+SQL
+"${PSQL[@]}" -d "$DB" -v ON_ERROR_STOP=1 <<SQL
+set role authenticated;
+do \$blank\$
+declare
+  people uuid[] := array['$ADA', '$DEMO_USER', '$DEMO_PROC', '$SAM']::uuid[];
+  owners uuid[] := array['$SAM', '$DEMO_PROC']::uuid[];
+  statuses text[] := array['open', 'all', 'done', 'cancelled'];
+  who uuid;
+  owner uuid;
+  st text;
+  ref jsonb;
+  page jsonb;
+  got jsonb;
+  cursor jsonb;
+  n int;
+  i int;
+  seen int;
+  ended boolean;
+begin
+  foreach who in array people loop
+    perform set_config('request.jwt.claim.sub', who::text, true);
+    foreach st in array statuses loop
+      ref := public.crm_follow_ups(null, st, true, 0, 0);
+      n := coalesce(jsonb_array_length(ref), 0);
+      if n < 8 then raise exception '% % has only % rows', who, st, n; end if;
+      if not exists (select 1 from jsonb_array_elements(ref) e where e->>'due_date' is null) then
+        raise exception '% % has no undated task', who, st;
+      end if;
+      got := '[]'::jsonb;
+      cursor := null;
+      ended := false;
+      for i in 1..40 loop
+        page := public.crm_follow_ups(null, st, true, 7, 0, cursor);
+        if coalesce(jsonb_array_length(page), 0) = 0 then raise exception '% % empty page', who, st; end if;
+        if jsonb_array_length(page) > 7 then raise exception '% % page longer than 7', who, st; end if;
+        if exists (select 1 from jsonb_array_elements(page) e where e->>'overdue' is null) then
+          raise exception '% % returned a null overdue flag', who, st;
+        end if;
+        if page->-1->>'due_date' is null then
+          if (page->-1->>'overdue')::boolean is distinct from false then
+            raise exception '% % undated task was overdue', who, st;
+          end if;
+          ended := true;
+        end if;
+        got := got || page;
+        exit when jsonb_array_length(page) < 7;
+        cursor := jsonb_build_object('overdue', (page->-1->>'overdue')::boolean, 'due', page->-1->>'due_date', 'id', page->-1->>'id');
+      end loop;
+      if not ended then raise exception '% % never ended a page on an undated task', who, st; end if;
+      if coalesce(jsonb_array_length(got), 0) is distinct from n then
+        raise exception '% % cursor length got % full %', who, st, jsonb_array_length(got), n;
+      end if;
+      for i in 0..n-1 loop
+        if got->i is distinct from ref->i then raise exception '% % cursor row % differs', who, st, i; end if;
+      end loop;
+      select count(*) into seen from (
+        select e->>'id' id from jsonb_array_elements(got) e group by 1 having count(*) > 1
+      ) d;
+      if seen <> 0 then raise exception '% % cursor repeats %', who, st, seen; end if;
+    end loop;
+  end loop;
+  perform set_config('request.jwt.claim.sub', '$ADA', true);
+  page := public.crm_follow_ups(null, 'open', true, 50, 0);
+  if coalesce(jsonb_array_length(page), 0) <> 50 then raise exception 'Ada open page is %', jsonb_array_length(page); end if;
+  if page->-1->>'due_date' is not null or (page->-1->>'overdue')::boolean is distinct from false then
+    raise exception 'Ada page of 50 did not end on an undated task';
+  end if;
+  cursor := jsonb_build_object('overdue', false, 'due', null, 'id', page->-1->>'id');
+  if coalesce(jsonb_array_length(public.crm_follow_ups(null, 'open', true, 50, 0, cursor)), 0) = 0 then
+    raise exception 'Ada page 2 after an undated task was empty';
+  end if;
+  foreach who in array owners loop
+    perform set_config('request.jwt.claim.sub', who::text, true);
+    foreach st in array statuses loop
+      ref := public.crm_follow_ups(null, st, false, 0, 0);
+      n := coalesce(jsonb_array_length(ref), 0);
+      if n < 8 then raise exception 'own % % has only % rows', who, st, n; end if;
+      got := '[]'::jsonb;
+      i := 0;
+      while i < n loop
+        page := public.crm_follow_ups(null, st, false, 7, i);
+        if coalesce(jsonb_array_length(page), 0) > 7 then raise exception 'own % % page longer than 7', who, st; end if;
+        if i + 7 < n and coalesce(jsonb_array_length(page), 0) <> 7 then raise exception 'own % % short page at %', who, st, i; end if;
+        got := got || coalesce(page, '[]'::jsonb);
+        i := i + 7;
+      end loop;
+      if coalesce(jsonb_array_length(got), 0) is distinct from n then
+        raise exception 'own % % length got % full %', who, st, jsonb_array_length(got), n;
+      end if;
+      for i in 0..n-1 loop
+        if got->i is distinct from ref->i then raise exception 'own % % row % differs', who, st, i; end if;
+      end loop;
+    end loop;
+    perform set_config('request.jwt.claim.sub', '$ADA', true);
+    foreach st in array statuses loop
+      ref := public.crm_follow_ups(who, st, false, 0, 0);
+      n := coalesce(jsonb_array_length(ref), 0);
+      if n < 8 then raise exception 'p_owner % % has only % rows', who, st, n; end if;
+      got := '[]'::jsonb;
+      i := 0;
+      while i < n loop
+        page := public.crm_follow_ups(who, st, false, 7, i);
+        if coalesce(jsonb_array_length(page), 0) > 7 then raise exception 'p_owner % % page longer than 7', who, st; end if;
+        if i + 7 < n and coalesce(jsonb_array_length(page), 0) <> 7 then raise exception 'p_owner % % short page at %', who, st, i; end if;
+        got := got || coalesce(page, '[]'::jsonb);
+        i := i + 7;
+      end loop;
+      if coalesce(jsonb_array_length(got), 0) is distinct from n then
+        raise exception 'p_owner % % length got % full %', who, st, jsonb_array_length(got), n;
+      end if;
+      for i in 0..n-1 loop
+        if got->i is distinct from ref->i then raise exception 'p_owner % % row % differs', who, st, i; end if;
+      end loop;
+    end loop;
+  end loop;
+end
+\$blank\$;
+SQL
+"${PSQL[@]}" -d "$DB" -v ON_ERROR_STOP=1 -c "delete from public.crm_activities; insert into public.crm_activities select * from public.jn_keep_act; drop table public.jn_keep_act; analyze public.crm_activities;"
+echo "undated cursor and own offset ok"
+
 time_role() {
   local tag="$1" who="$2" uid="$3"
   local p1 p2 own cap
