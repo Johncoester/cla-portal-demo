@@ -129,6 +129,16 @@ The nightly run does not need `E2E_GMAIL_CLIENT_ID`, `E2E_GMAIL_CLIENT_SECRET`, 
 
 It does not use the seeded file MD-26-99001, whose Processor other specs need. It uses its own file, `E2E-INBOX-FILE` (street `101 E2E Inbox File`, file number `MD-26-99011`), which `helpers/file-inbox.js` creates on the first run with the same four client and agent people as the seeded file. The file stays; its notes do not start with `E2E-RUN-`, so `cleanup-runs.mjs` never deletes the order. At the start and end of every run the spec removes its own conversations, their messages and participants, the bell rows for that file, and the Processor, so the next run starts with no Processor. It needs the service-role key the job already has.
 
+## Seller agreements and seller task checks (MF-102, MF-103, MF-107)
+
+`specs/seller-agreements-tasks.spec.js` is the signed-in check for three items Matt asked for on Dec 2 2026, all on the seller (and, where noted, buyer) side:
+
+- MF-102: a seller with two or more agreements to acknowledge sees ONE row "Read and acknowledge your N agreements" first on the Overview, and one link on the To-do list that opens the Agreements page. Other tasks stay open to start. With one left, the link names that agreement. A buyer still sees one row per agreement, after the other tasks. Checked at 390px wide (no sideways scrolling).
+- MF-103: a seller who acknowledges the last agreement lands on My Tasks (with the thank-you message). A buyer stays on Agreements. A seller who already acknowledged everything is not moved when opening Agreements.
+- MF-107: no "Your agent filled this in for you" note on a Forwarding address task the seller saved themselves. A task the E2E Listing Agent really filled still shows the note, and it goes once the seller saves it.
+
+It runs on the suite's own fake file `E2E-INBOX-FILE` (`MD-26-99011`), never on `MD-26-99001` or a real file. `helpers/seller-agreements.js` refuses any other file, and puts the E2E buyer's and E2E seller's acknowledgements, and the seller's Forwarding address task, back to "nothing done" before and after the run (pass or fail). The audit-log lines a save or an acknowledgement writes stay (the service role may not delete them). It leaves the wire-fraud and file-inbox specs' rows alone. No passwords are handled: the sign-in uses the existing role secrets.
+
 ## Buyer wire-fraud acknowledgment checks (FF-037 / FF-057)
 
 `specs/wire-fraud-buyer.spec.js` signs in as the E2E Buyer on TEST and checks Francis's Wire Fraud Prevention Buyer Acknowledgment: the To-do row title, the warning callout, Our Security Policy, the 4-row DO / NEVER DO THIS table, the 4 numbered steps and the 5 acknowledgement bullets (her wording is typed into the spec, not read from the portal). At 390px wide the table must stack (two columns on a computer). Acknowledge must be refused while the box is not ticked, with nothing saved. The E2E Seller, buyer agent and listing agent must still see the old "Wire Fraud Warning".
