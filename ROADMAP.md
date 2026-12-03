@@ -4894,7 +4894,7 @@ Matt Landsberg, Portal Feedback Nov 25 2026. Tracker item MF-068.
 
 **What's still missing**
 
-- Not checked signed in on TEST yet. MF-103 (take the seller to My Tasks after the last agreement) is a separate item.
+- An automated signed-in check runs in the e2e-roles-test suite (`tests/e2e-roles/specs/seller-agreements-tasks.spec.js`, on the fake E2E file MD-26-99011). A human check is still open. MF-103 (take the seller to My Tasks after the last agreement) is a separate item.
 
 **Decisions**
 
@@ -4938,7 +4938,7 @@ Matt Landsberg, Portal Feedback Nov 25 2026. Tracker item MF-068.
 
 **What's still missing**
 
-- Not checked signed in on TEST yet.
+- An automated signed-in check runs in the e2e-roles-test suite (`tests/e2e-roles/specs/seller-agreements-tasks.spec.js`, on the fake E2E file MD-26-99011). A human check is still open.
 
 **Decisions**
 
@@ -4959,7 +4959,7 @@ Matt Landsberg, Portal Feedback Nov 25 2026. Tracker item MF-068.
 **What's still missing**
 
 - Buyer and agent tasks keep the old check, so a buyer who filled their own task can still see the note. Questions for Matt: (1) should the same fix apply to buyer and agent tasks? (2) what should the seller see when an agent really did fill a task (keep the note as is, or something else)?
-- Not checked signed in on TEST yet.
+- An automated signed-in check runs in the e2e-roles-test suite (`tests/e2e-roles/specs/seller-agreements-tasks.spec.js`, on the fake E2E file MD-26-99011). A human check is still open.
 
 **Decisions**
 
