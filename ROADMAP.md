@@ -4795,6 +4795,24 @@ Matt Landsberg, Portal Feedback Nov 25 2026. Tracker item MF-068.
 - Matt, Dec 2 2026, 11:20 AM ET: remove the lender phone number on Outstanding Mortgage Information.
 - An older phone is kept, not deleted, so Payoffs can still copy it.
 
+
+## Optional "Current servicer name" on seller Outstanding Mortgage Information (MF-105)
+
+**How it should work.** Each mortgage on the seller's Outstanding Mortgage Information has an optional "Current servicer name" next to the lender name. It does not replace the lender name and can be left blank.
+
+**Status: Building.** Tracker row MF-105 (Requests row 555). Matt Landsberg confirmed Dec 2 2026, 11:20 AM ET (Gmail 1a2378f2929feda0), Seller User item 4. TEST only. No database file. Not Live until this is merged and John checks it signed in on TEST.
+
+**What's built**
+
+- A "Current servicer name (optional)" box after the lender, on the first row and on "Add another mortgage" rows. Trimmed to 120 characters.
+- Staff Intake, Tasks and the read-only view show it as `Servicer X` right after the lender. Accounting > Payoffs shows a Servicer column only when a seller gave one.
+- Older answers without a servicer open, read and save as before.
+- Spec: [docs/specs/mf-105-servicer-name.md](docs/specs/mf-105-servicer-name.md)
+
+**What's still missing**
+
+- Not checked signed in on TEST yet. MF-106 (other mortgages Yes/No) follows on the same form.
+
 ## Saving the Social Security number keeps the other answers (MF-110)
 
 **How it should work.** On Personal information (seller and buyer), clicking "Save Social Security number" saves the number and every answer typed on the form, together, the same as "Save progress". Nothing on the screen is erased, and the answers are still there when the task is reopened. A finished task stays finished.
