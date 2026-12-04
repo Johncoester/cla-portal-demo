@@ -5144,3 +5144,20 @@ Matt Landsberg, Portal Feedback Nov 25 2026. Tracker item MF-068.
 
 - A signed-in TEST check after merge (a transient 503 on `file-open.js` during a Documents open should recover, or a later open should).
 
+## Dashboard reload speed (PORTAL-DASHBOARD-RELOAD-1)
+
+**How it should work.** A reload of the Admin dashboard reads only what it draws, all at once, and starts those reads with the page script, instead of walking the Users directory, the Teams list and a 300-row activity log one table at a time. Users and Teams pages send their reads together. Every other role's dashboard reads and draws exactly as before.
+
+**Status: In progress.** Leader, for John Coester. TEST only. No database file, RLS unchanged.
+
+**What's built**
+
+- Slim Admin overview read (`js/data/admin-overview.js`): counts and names from one `profiles` read, teams with members, eight newest user changes. Slim Admin dashboard read (no closed count, roles or processors).
+- Boot-time start in `app.js`, shared for one navigation, keyed to the signed-in person and View-as state.
+- `directory()`, `listTeams()` and the Activity page's two log reads run together.
+- Measured (rig at 110 ms): Super admin dashboard reload drawn 1486 → 761 ms; reads 30 → 18. Other roles unchanged.
+- Spec: [docs/specs/portal-dashboard-reload.md](docs/specs/portal-dashboard-reload.md).
+
+**What's still missing**
+
+- A signed-in TEST check after merge. The per-file task counts still follow the open-files read (they need the file ids).

@@ -7,6 +7,7 @@ import { MAX_UPLOAD_BYTES } from './constants.js?v=202611302300';
 import { idUploadStoredName } from './id-upload-name.js?v=202611311000';
 import { SALES_PICK_ROLES, tidyPersonName } from './place-order.js?v=202611247700';
 import { parseMilestones, toggleMilestone, derivedStage } from './milestones.js?v=202611312200';
+import { shapeTeams } from './admin-overview.js?v=202612040400';
 const day = (d) => new Date(d).toISOString().slice(0, 10);
 const plusDays = (n) => { const d = new Date(); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const full = (p) => tidyPersonName(p).name;
@@ -47,13 +48,24 @@ export function staffSupabase({ sb, ok, camel, me, api }) {
   };
   const directory = async () => {
     await needAdmin();
-    const profiles = camel(ok(await sb.from('profiles').select('id, email, first_name, last_name, phone, role, is_admin, status, can_own_crm').order('last_name'))) || [];
-    const contacts = camel(ok(await sb.from('contacts').select('id, profile_id, contact_type'))) || [];
-    const parts = camel(ok(await sb.from('deal_participants').select('deal_id, contact_id, role'))) || [];
-    const deals = camel(ok(await sb.from('deals').select('id, file_number'))) || [];
-    const links = camel(ok(await sb.from('client_sales_reps').select('client_id, sales_id, created_at'))) || [];
-    const members = camel(ok(await sb.from('team_members').select('team_id, profile_id'))) || [];
-    const teams = camel(ok(await sb.from('teams').select('id, name'))) || [];
+    // Dashboard reload speed (Dec 4 2026): the seven reads do not depend on each other, so they are sent together (they ran one after the other).
+    // Each answer is checked in the same order as before, so the same error is the one thrown.
+    const [profilesRes, contactsRes, partsRes, dealsRes, linksRes, membersRes, teamsRes] = await Promise.all([
+      sb.from('profiles').select('id, email, first_name, last_name, phone, role, is_admin, status, can_own_crm').order('last_name'),
+      sb.from('contacts').select('id, profile_id, contact_type'),
+      sb.from('deal_participants').select('deal_id, contact_id, role'),
+      sb.from('deals').select('id, file_number'),
+      sb.from('client_sales_reps').select('client_id, sales_id, created_at'),
+      sb.from('team_members').select('team_id, profile_id'),
+      sb.from('teams').select('id, name'),
+    ]);
+    const profiles = camel(ok(profilesRes)) || [];
+    const contacts = camel(ok(contactsRes)) || [];
+    const parts = camel(ok(partsRes)) || [];
+    const deals = camel(ok(dealsRes)) || [];
+    const links = camel(ok(linksRes)) || [];
+    const members = camel(ok(membersRes)) || [];
+    const teams = camel(ok(teamsRes)) || [];
     const byId = new Map(profiles.map((p) => [p.id, p]));
     const dealNo = new Map(deals.map((d) => [d.id, d.fileNumber]));
     const contactOf = new Map(contacts.filter((c) => c.profileId).map((c) => [c.profileId, c]));
@@ -102,11 +114,16 @@ export function staffSupabase({ sb, ok, camel, me, api }) {
     },
     async listTeams() {
       await uid();
-      const teams = camel(ok(await sb.from('teams').select('*').order('name'))) || [];
-      const members = camel(ok(await sb.from('team_members').select('*'))) || [];
-      const profiles = camel(ok(await sb.from('profiles').select('id, first_name, last_name, role'))) || [];
-      const byId = new Map(profiles.map((p) => [p.id, p]));
-      return teams.map((t) => ({ ...t, members: members.filter((m) => m.teamId === t.id).map((m) => { const p = byId.get(m.profileId) || {}; return { ...m, name: full(p), role: p.role || '' }; }) }));
+      // Dashboard reload speed (Dec 4 2026): the three reads are independent, so they are sent together. Same answers, same order of checks.
+      const [teamsRes, membersRes, profilesRes] = await Promise.all([
+        sb.from('teams').select('*').order('name'),
+        sb.from('team_members').select('*'),
+        sb.from('profiles').select('id, first_name, last_name, role'),
+      ]);
+      const teams = camel(ok(teamsRes)) || [];
+      const members = camel(ok(membersRes)) || [];
+      const profiles = camel(ok(profilesRes)) || [];
+      return shapeTeams(teams, members, profiles);
     },
     async createTeam(name) {
       const u = await uid(); const n = String(name || '').trim(); if (!n) throw new Error('Team name is required.');
