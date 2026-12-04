@@ -1,10 +1,11 @@
 /* File-tab modules. Loading one evaluates local helpers only. It does not check who is signed in and it does not read a file. */
+import { importWithRetry } from '../data/import-retry.js?v=202611242200';
 const TABS = Object.assign(Object.create(null), {
-  tasks: './dealtasks.js?v=202612032300',
+  tasks: './dealtasks.js?v=202612040200',
   inbox: './dealmsgs.js?v=202612022000',
   email: './dealemail.js?v=202612021500',   // John, Nov 9: Gmail phase 1 (staff only; the tab module refuses everyone else)
   documents: './dealdocs.js?v=202612032200',
-  contacts: './dealcontacts.js?v=202612032300',
+  contacts: './dealcontacts.js?v=202612040200',
   activity: './dealactivity.js?v=202611161500',
   closing: './dealclosing.js?v=202612031300',
   agreements: './dealagreements.js?v=202612031900',
@@ -14,7 +15,7 @@ const TABS = Object.assign(Object.create(null), {
   wires: './dealfwp.js?v=202611247700',
   policy: './dealfwp.js?v=202611247700',
 });
-const TASK_FORM = './dealtaskform.js?v=202612032300';
+const TASK_FORM = './dealtaskform.js?v=202612040200';
 
 function ownSpec(tab) {
   if (typeof tab !== 'string' || !Object.prototype.hasOwnProperty.call(TABS, tab)) return '';
@@ -28,8 +29,12 @@ export function dealTabSpec(tab, sub) {
   return tab === 'tasks' && sub ? TASK_FORM : spec;
 }
 
-const importTab = (spec) => import(spec);
+// Same 3 tries (200 ms, then 600 ms) as route scripts. A failed background warm is not kept, so the next real open tries again.
+let importSpec = (spec) => import(spec);
+let retryOpts = {};
+const importTab = (spec) => importWithRetry(() => importSpec(spec), retryOpts);
 let loadTab = importTab;
+const flights = new Map();
 
 export function useDealTabLoader(next) {
   const prev = loadTab;
@@ -37,12 +42,26 @@ export function useDealTabLoader(next) {
   return () => { loadTab = prev; };
 }
 
+// Tests only: replace the inner import while leaving the retry in place. Optional sleep / waits keep the test fast.
+export function useDealTabImport(next, opts) {
+  const prevImport = importSpec;
+  const prevOpts = retryOpts;
+  if (typeof next === 'function') importSpec = next;
+  if (opts) retryOpts = opts;
+  return () => { importSpec = prevImport; retryOpts = prevOpts; };
+}
+
 export function prefetchDealTab(tab, sub) {
   const spec = dealTabSpec(tab, sub);
   if (!spec) return null;
-  let flight;
-  try { flight = Promise.resolve(loadTab(spec)); }
-  catch (err) { flight = Promise.reject(err); }
+  let flight = flights.get(spec);
+  if (!flight) {
+    try { flight = Promise.resolve(loadTab(spec)); }
+    catch (err) { flight = Promise.reject(err); }
+    flights.set(spec, flight);
+    const clear = () => { if (flights.get(spec) === flight) flights.delete(spec); };
+    flight.then(clear, clear);
+  }
   flight.catch(() => {});
   return flight;
 }
