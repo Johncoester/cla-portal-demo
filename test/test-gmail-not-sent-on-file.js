@@ -20,7 +20,7 @@ const rows = [
 
 // every role: only Admins, Processors, Preprocessors and TCs read the outbox (same as outbox_select RLS); nobody else causes a call
 const roles = ['Processor', 'Preprocessor', 'Transaction Coordinator', 'Admin', 'Super admin', 'Sales Person', 'Sales Team', 'Employee', 'Outside user', 'Buyer Agent', 'Listing Agent', 'Client-Buyer', 'Client-Seller', 'Lender', 'HR', 'Accounting'];
-const allowed = new Set(['Processor', 'Preprocessor', 'Transaction Coordinator', 'Admin', 'Super admin']);
+const allowed = new Set(['202612040500', '202612040400', Processor', 'Preprocessor', 'Transaction Coordinator', 'Admin', 'Super admin']);
 for (const role of roles) ok(canSeeFileOutbox({ role }) === allowed.has(role), `${role}: ${allowed.has(role) ? 'sees' : 'does not see'} Not sent emails`);
 ok(canSeeFileOutbox({ role: 'Sales Person', isAdmin: true }) && !canSeeFileOutbox(null), 'admins see it; no user sees nothing');
 let calls = 0;

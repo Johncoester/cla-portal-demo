@@ -4,13 +4,13 @@ import { html, raw, toText, $, $$, guard, formData, toast, fmtDate, fmtMoney, pi
 import { CONTACT_TYPES, contactTypeLabel, AGENT_TC_TYPE_NOTE } from '../data/constants.js?v=202611302300';
 import { crmFilter, crmSort, toCsv } from '../data/crm.js?v=202612022100';
 import { modOn, modBeta, BETA_LABEL } from '../data/modules.js?v=202611247700';   // module switches: Deals hidden when not Live (beta badge for Admins)
-import { columnChooserHtml, columnState, wireColumnChooser } from './crm-columns.js?v=202612040300';
-import { beginColumnPrefs, schedulePageSizeSave } from '../data/crm-columns.js?v=202612040300';
+import { columnChooserHtml, columnState, wireColumnChooser } from './crm-columns.js?v=202612040500';
+import { beginColumnPrefs, schedulePageSizeSave } from '../data/crm-columns.js?v=202612040500';
 import { savedFiltersHtml, wireSavedFilters } from './crm-saved-filters.js?v=202611161500';
-import { pageOf, selectionState, selectPage, loadPageSize, normalizePageSize, PAGE_SIZE_OPTIONS } from '../data/crm-bulk.js?v=202612040300';
-import { filterFromValues, matchBannerState } from '../data/crm-match.js?v=202612040300';
+import { pageOf, selectionState, selectPage, loadPageSize, normalizePageSize, PAGE_SIZE_OPTIONS } from '../data/crm-bulk.js?v=202612040500';
+import { filterFromValues, matchBannerState } from '../data/crm-match.js?v=202612040500';
 import { DATE_OPS, DATE_UNITS, matchesDateWindow } from '../data/crm-date-filter.js?v=202611141300';
-import { bulkBar, wireBulk } from './crm-bulk.js?v=202612040300';
+import { bulkBar, wireBulk } from './crm-bulk.js?v=202612040500';
 import { canChangeCrmRecord, CRM_LOCK_NOTE } from '../data/crm-visibility.js?v=202611247100';
 
 // A click on the row (not on a link, button, or checkbox) opens the record. The name link still navigates on its own.

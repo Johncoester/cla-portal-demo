@@ -28,7 +28,7 @@ import { taskSwitchesSupabase } from './supabase-task-switches.js?v=202612022700
 import { callItemsSupabase } from './supabase-callitems.js?v=202612032300';
 import { automationPart } from './automation.js?v=202611247700';
 import { runsOrders as runsOrdersCI } from './constants.js?v=202611302300';
-import { crmSupabase } from './supabase-crm.js?v=202612040300';
+import { crmSupabase } from './supabase-crm.js?v=202612040500';
 import { hrSupabase } from './supabase-hr.js?v=202612032300';
 import { feedbackNov4Supabase } from './supabase-feedback-nov4.js?v=202612031300';
 import { officesSupabase } from './supabase-offices.js?v=202612031300';
@@ -40,7 +40,7 @@ import { gmailSupabase } from './supabase-gmail.js?v=202612032300';
 import { nov5Supabase } from './supabase-nov5.js?v=202612031300';
 import { orderOverviewSupabase, profileReadAllowed } from './supabase-order-overview.js?v=202612032300';
 import { agentInviteSupabase } from './supabase-agent-invite.js?v=202611312900';
-import { staffSupabase } from './supabase-staff.js?v=202612032200';
+import { staffSupabase } from './supabase-staff.js?v=202612040400';
 import { staffFeedbackSupabase } from './supabase-staff-feedback.js?v=202611312900';
 import { subscribeNotificationsChannel } from './notif-live.js?v=202612031900';
 import { withoutHiddenProfiles, PROCESSOR_PICK_ROLES, tidyPersonName } from './place-order.js?v=202611247700';
@@ -49,7 +49,8 @@ import { coordinatorRoster, duplicateOrders } from './order-duplicates.js?v=2026
 import { processorFields, missingProcessorIds, nameOfProfile } from './processor-assign.js?v=202611091600';
 import { propertyAddressOf } from './nov5-rules.js?v=202612022100';
 import { HOSTED_TASK_COLUMNS, fetchHostedTask, fetchHostedTaskRows, mapHostedTaskList, viewerOnFile } from './task-actions.js?v=202612022700';
-import { fetchDashboard, indexDashboardExtras, decorateDashboardDeals, shapeDashboardTask, DASHBOARD_TASK_COLUMNS } from './dashboard-load.js?v=202611291400';
+import { fetchDashboard, indexDashboardExtras, decorateDashboardDeals, shapeDashboardTask, DASHBOARD_TASK_COLUMNS, ADMIN_DASHBOARD_OPTS } from './dashboard-load.js?v=202612040400';
+import { fetchAdminOverview } from './admin-overview.js?v=202612040400';
 import { partyTaskCopiesStillOpen, PARTY_TASK_ROLES } from './party-task-completion.js?v=202611314500';
 import { readHostedAgentTask, submitHostedAgentTask, hostedAgentTaskView } from './agent-task-host.js?v=202611091050';
 import { contactInsertRow, contactTypeSaveError } from './contact-insert.js?v=202611247700';
@@ -941,12 +942,22 @@ export async function createSupabaseAdapter(cfg) {
     // FF-071b (Janine, Nov 12): the filters (type, person, from, to, text) now reach the query, and each entry gets a name and role.
     async listActivity(dealId, filters = {}) {
       const f = activityFilters(filters);
-      return fileRead('activity#' + fileGen + ':' + (dealId || '') + ':' + JSON.stringify(f), async () => {
+      // Dashboard reload speed (Dec 4 2026): the two log reads (everything, then the filtered rows) did not depend on each other, but ran one after the
+      // other. They are sent together now. A caller that only draws the rows (`itemsOnly`) and set a filter does not need the unfiltered log at all:
+      // that log only feeds the Activity page's type and person pickers, so those are then built from the rows read.
+      const filtered = hasActivityFilter(f);
+      const itemsOnly = filters.itemsOnly === true && filtered;
+      return fileRead('activity#' + fileGen + ':' + (dealId || '') + ':' + JSON.stringify(f) + (itemsOnly ? ':items' : ''), async () => {
         const scope = (q) => (dealId ? q.eq('deal_id', dealId) : q.is('deal_id', null));
         const read = (q) => q.order('created_at', { ascending: false }).limit(300);
-        const all = camel(ok(await read(scope(sb.from('activity_log').select('*'))))) || [];
-        const picked = hasActivityFilter(f) ? (camel(ok(await read(applyActivityFilters(scope(sb.from('activity_log').select('*')), f)))) || []).filter((a) => matchesActivity(a, f)) : all;
-        const ids = [...new Set([...all, ...picked].map((a) => a.actorId).filter(Boolean))];
+        const [allRes, pickedRes] = await Promise.all([
+          itemsOnly ? null : read(scope(sb.from('activity_log').select('*'))),
+          filtered ? read(applyActivityFilters(scope(sb.from('activity_log').select('*')), f)) : null,
+        ]);
+        const all = itemsOnly ? [] : (camel(ok(allRes)) || []);
+        const picked = filtered ? (camel(ok(pickedRes)) || []).filter((a) => matchesActivity(a, f)) : all;
+        const seen = itemsOnly ? picked : all;
+        const ids = [...new Set([...seen, ...picked].map((a) => a.actorId).filter(Boolean))];
         const people = new Map(); const fileRoles = new Map();
         if (ids.length && await profileReadAllowed(sb)) {
           try { const r = await sb.from('profiles').select('id, first_name, last_name, email, role').in('id', ids); (r.data || []).forEach((p) => people.set(p.id, { name: nameOfProfile(p), role: p.role || '' })); } catch (e) { /* names fall back */ }
@@ -954,9 +965,9 @@ export async function createSupabaseAdapter(cfg) {
         if (dealId && ids.length) {
           try { const r = await sb.from('deal_participants').select('role, contacts(profile_id)').eq('deal_id', dealId); (r.data || []).forEach((x) => { const pid = x.contacts && x.contacts.profile_id; if (pid && !fileRoles.has(pid)) fileRoles.set(pid, x.role); }); } catch (e) { /* roles fall back */ }
         }
-        const named = withActors(all, people, fileRoles);
-        const items = picked === all ? named : withActors(picked, people, fileRoles);
-        return { items, total: items.length, types: [...new Set(all.map((a) => String(a.action || '').split('.')[0]))].sort(), actors: actorList(named) };
+        const named = withActors(seen, people, fileRoles);
+        const items = picked === seen ? named : withActors(picked, people, fileRoles);
+        return { items, total: items.length, types: [...new Set(seen.map((a) => String(a.action || '').split('.')[0]))].sort(), actors: actorList(named) };
       });
     },
     // Buyers, sellers, and agents never read activity_log. Their tab is the documents,
@@ -1534,6 +1545,24 @@ export async function createSupabaseAdapter(cfg) {
     }
   }
   a.dropFileReads = dropFileReads;
+  // DASHBOARD RELOAD SPEED (Dec 4 2026): the Admin overview and the Admin dashboard's open-file read can start as soon as the signed-in person
+  // is known (app.js starts them with the page script, not after the module and HR checks). They are read-only (the `read` prefix keeps the
+  // write wrapper below off them) and shared inside this navigation only. The share key is the carry owner (signed-in person plus View-as /
+  // demo state), the file-read generation (any View-as change or file write drops it) and the write count, so another person, a View-as start,
+  // stop or switch, or a save never gets an earlier read. Nothing is kept after the navigation: the next one reads again.
+  const loadDashboardRaw = a.loadDashboard;
+  const adminShare = (name, fn) => {
+    const who = nav.userId() || pendingAuthId || '';
+    if (!who) return Promise.resolve().then(fn);   // no confirmed person: never shared
+    return fileRead(name + '#' + ownerOf(who) + '#' + fileGen + '.' + writes, fn);
+  };
+  const needAdminNow = async () => { const u = await me(); if (!u || !u.isAdmin) throw new Error('User management is for Admins only.'); return u; };
+  a.readAdminOverview = function () {
+    return adminShare('admin-overview', async () => { await needAdminNow(); return fetchAdminOverview(sb, ok, camel); });
+  };
+  a.readAdminDashboard = function () {
+    return adminShare('admin-dashboard', () => loadDashboardRaw.call(a, { ...ADMIN_DASHBOARD_OPTS }));
+  };
   // CARRY: every method that is not a read is treated as a write. It drops the carried order reads before it runs and again when it
   // settles, so the refresh after a save reads fresh. A read named like a write only costs a re-read; never the other way round.
   const READ_ONLY = /^(list|get|read|preview|search|find)[A-Z]|^(demoViewStatus|notificationCount|unreadCount|authGeneration|beginNavigation|sessionUser|crmMe|crmMergeFields|crmRelatedEmails|crmReport|hrMe|closingLocationFlags|closingLocationPrompt|writeSerial|watchIdentity|loadRoleAccess|fileEmailUnreadCount|gmailSendProblem|subscribeNotifications|requestVoicePass)$/;
