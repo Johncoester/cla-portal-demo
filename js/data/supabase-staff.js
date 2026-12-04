@@ -197,8 +197,13 @@ export function staffSupabase({ sb, ok, camel, me, api }) {
     },
     async listDealFolders(dealId) {
       await uid();
-      const folders = camel(ok(await sb.from('folders').select('*').eq('scope', 'deal').eq('deal_id', dealId))) || [];
-      const docs = camel(ok(await sb.from('documents').select('id, folder_id').eq('deal_id', dealId))) || [];
+      // Tab speed (Dec 3 2026): the folders and the file's documents are read together. The documents come from the same carried read the
+      // Documents list uses (same table, same deal, same RLS), so the folder counts no longer cost a second documents read.
+      const docsRead = Promise.resolve().then(() => (api && typeof api.readDealDocRows === 'function'
+        ? api.readDealDocRows(dealId)
+        : sb.from('documents').select('id, folder_id').eq('deal_id', dealId).then((r) => camel(ok(r))))).then((rows) => rows || []);
+      const folderRead = Promise.resolve().then(() => sb.from('folders').select('*').eq('scope', 'deal').eq('deal_id', dealId)).then((r) => camel(ok(r)) || []);
+      const [folders, docs] = await Promise.all([folderRead, docsRead]);
       return [...folders.map((f) => ({ ...f, count: docs.filter((d) => d.folderId === f.id).length })), { id: '', name: 'Unfiled', scope: 'deal', dealId, virtual: true, count: docs.filter((d) => !d.folderId).length }];
     },
     async createFolder({ scope, dealId, name, staffOnly } = {}) {

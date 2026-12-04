@@ -19,10 +19,10 @@ import { canManageClosingLocations } from '../data/closing-location.js?v=2026120
 import { settlementSectionHtml, mountSettlement } from './settlement-section.js?v=202612021400';
 import { sampleFacts, SAMPLE } from './theme-cards.js?v=202612031300';
 import { themeOn } from '../theme.js?v=202611070139';
-import { renderClientOverview, clientSide, isPureClient, clientTabChrome } from './client-overview.js?v=202612031300';
+import { renderClientOverview, clientSide, isPureClient, clientTabChrome } from './client-overview.js?v=202612031900';
 import { renderTcOverview, tcTabChrome } from './tc-overview.js?v=202612031300';
 import { gatherReads } from '../data/read-batch.js?v=202611111200';
-import { prefetchDealTab } from './deal-tab.js?v=202612031300';
+import { prefetchDealTab, warmDealTabs } from './deal-tab.js?v=202612031900';
 import { placeText } from '../data/cla-offices.js?v=202612031300';
 import { CLA_REPRESENTATION, claRepresentationWritesEnabled } from '../data/cla-representation.js?v=202611090950';
 import { lenderRoleLabel } from '../data/lender-file.js?v=202611247700';
@@ -64,6 +64,20 @@ function staffSections(ctx, dealId) {
   });
 }
 
+// Tab speed (Dec 3 2026): the fee fill-in check ran on every tab of a file (4-5 reads each time). When it found nothing to fill in, the next
+// tabs of the same file skip it for 30 s, as long as nothing was saved in between (writeSerial) and it is the same person.
+const AUTO_FILL_QUIET_MS = 30000; let autoFillQuiet = null;
+// Tabs whose drawing can mark something read (a conversation, an email) count after they draw; the rest count while they draw.
+const chromeWithTab = (tab) => tab !== 'inbox' && tab !== 'email';
+function autoFillDue(api, userId, dealId) {
+  const q = autoFillQuiet; if (!q || typeof api.writeSerial !== 'function') return true;
+  return !(q.user === userId && q.deal === dealId && q.w === api.writeSerial() && Date.now() - q.at < AUTO_FILL_QUIET_MS);
+}
+// The accounting access check refused (off, staff only, read-only): nothing to fill in for this person here either.
+const autoFillRefused = (e) => (/^Accounting is (turned off on this portal|for CLA staff only|read-only for your role)\.$/.test((e && e.message) || '') ? { applied: false, refused: true } : null);
+function autoFillChecked(api, userId, dealId, r) {
+  autoFillQuiet = r && r.applied === false && typeof api.writeSerial === 'function' ? { user: userId, deal: dealId, w: api.writeSerial(), at: Date.now() } : null;
+}
 export async function render(ctx) {
   const { api, params } = ctx; const tab = params.tab;
   const tabName = params.tab || 'overview';
@@ -74,6 +88,7 @@ export async function render(ctx) {
   const staffOverview = tabName === 'overview' && ctx.user && !ctx.user.accountRole && ctx.user.role !== 'Outside user' && ctx.user.role !== 'Transaction Coordinator';
   const dealP = staffShell ? api.readFileShell(params.id) : (api.readDeal ? api.readDeal(params.id) : api.getDeal(params.id));
   const tabP = prefetchDealTab(tabName, params.sub);
+  warmDealTabs(tabName);
   let earlySections = null;
   if (staffOverview) { try { earlySections = staffSections(ctx, params.id); } catch (e) { earlySections = Promise.reject(e); } if (earlySections) earlySections.catch(() => {}); }
   const deal = await dealP;
@@ -87,8 +102,8 @@ export async function render(ctx) {
       : ctx.user);
   ctx = { ...ctx, user };
   // REC-CALC-9 (John, Nov 24 2026): opening a file fills in its fees from CLA rates once the order has the basics (the Accounting tab does it itself)
-  if (api.autoFillFees && tab !== 'accounting' && !user.accountRole && user.role !== 'Outside user' && runsOrders(user)) {
-    Promise.resolve().then(() => api.autoFillFees(deal.id)).then((r) => { if (r && r.applied && (r.added || r.updated || r.retired)) toast(autoFillToast(r)); }).catch(() => {});
+  if (api.autoFillFees && tab !== 'accounting' && !user.accountRole && user.role !== 'Outside user' && runsOrders(user) && autoFillDue(api, user.id, deal.id)) {
+    Promise.resolve().then(() => api.autoFillFees(deal.id)).then((r) => { autoFillChecked(api, user.id, deal.id, r); return r; }, (e) => { autoFillChecked(api, user.id, deal.id, autoFillRefused(e)); throw e; }).then((r) => { if (r && r.applied && (r.added || r.updated || r.retired)) toast(autoFillToast(r)); }).catch(() => {});
   }
   const here = [['Orders', '#/orders'], [deal.fileNumber, `#/deals/${deal.id}`]];
   if (tab === 'spouse') throw new Error('That page does not exist.');
@@ -98,13 +113,17 @@ export async function render(ctx) {
   // CLIENT TABS (John, Nov 4: every buyer tab in the light client layout; same for the seller): the tab's own content, under the client file line +
   // pill tabs, drawn in the client shell (app.js: white top bar, CLA logo, no sidebar). The content and its rules are unchanged.
   if (tabP && user.role === 'Transaction Coordinator' && !user.accountRole) {
+    // Tab speed (Dec 3 2026): the tab chrome (counts) is read while the tab draws, not after it. Messages and Email still count after
+    // the tab, because opening a conversation there marks it read.
+    const topP = chromeWithTab(tab) ? tcTabChrome(ctx, deal, tab) : null; if (topP) topP.catch(() => {});
     const mod = await tabP; const v = await mod.render({ ...ctx, deal });
-    const top = await tcTabChrome(ctx, deal, tab);
+    const top = topP ? await topP : await tcTabChrome(ctx, deal, tab);
     return { ...v, deal, crumbs: [...here, ...(v.crumbs || [])], tcPage: true, body: html`<div class="co-page tc-page" data-tc-tabpage="${tab}">${top}<section class="co-card co-tabcard"><div class="co-cb">${v.body}</div></section></div>` };
   }
   if (tabP && user.accountRole && clientSide(user)) {
+    const topP = chromeWithTab(tab) ? clientTabChrome(ctx, deal, tab) : null; if (topP) topP.catch(() => {});
     const mod = await tabP; const v = await mod.render({ ...ctx, deal });
-    const top = await clientTabChrome(ctx, deal, tab);
+    const top = topP ? await topP : await clientTabChrome(ctx, deal, tab);
     return { ...v, deal, crumbs: [...here, ...(v.crumbs || [])], clientPage: { deal, side: clientSide(user), tab }, body: html`<div class="co-page co-tabpage" data-client-tab="${tab}">${top}<section class="co-card co-tabcard"><div class="co-cb">${v.body}</div></section></div>` };
   }
   if (tabP) { const mod = await tabP; const v = await mod.render({ ...ctx, deal }); return { ...v, deal, crumbs: [...here, ...(v.crumbs || [])] }; }
@@ -117,7 +136,7 @@ export async function render(ctx) {
   }
   // CLIENT OVERVIEW (John, Nov 4): the buyer / seller get the redesigned overview (client-overview.js) in place of the old overview + card summary (no Cash to Close / payoff mockup figures for clients).
   if (user.accountRole && clientSide(user)) {
-    const ov0 = await ctx.api.getOrderOverview(deal.id);
+    const ov0 = await (ctx.api.readOverview ? ctx.api.readOverview(deal.id) : ctx.api.getOrderOverview(deal.id));   // tab speed: the same carried read as the tab counts
     { const co = await renderClientOverview({ ...ctx, wireModal, shareModal: (o) => shareModal(ctx, deal, ov0, o) }, deal, here); return { ...co, deal }; }   // MF-112: the old "where will you be at closing" to-do no longer shows on the client overview
   }
   // The sections need the file id, not the party rows. They run with the file read, and the page still waits for every section.
@@ -301,13 +320,18 @@ async function wireModal(api, d) {
 async function editModal(api, d, refresh, meId) {
   const v = (k) => d[k] == null ? '' : d[k]; const refi = isRefi(d); const ev = earnestView(d);
   // Matt, Nov 3 (b): source of business (CRM Settings Lead Source list; a retired / renamed value already on the order stays selectable) + money with commas
-  const preprocs = await api.listPreprocessors(); const procs = api.listProcessors ? await api.listProcessors() : [];
+  // Tab speed (Dec 3 2026): the four staff lists are read together (they were read one after another). A failed preprocessor or
+  // processor list still stops the form, as before; a failed closer or coordinator list still leaves that list empty.
+  const [preprocs, procs, closerStaff, tcs] = await Promise.all([
+    api.listPreprocessors(),
+    api.listProcessors ? api.listProcessors() : [],
+    Promise.resolve().then(() => (api.listActiveStaff ? api.listActiveStaff() : [])).catch(() => []),
+    // John, Nov 9: the file's Transaction Coordinator (informational; every TC sees every file). A TC no longer on the list stays selectable.
+    Promise.resolve().then(() => (api.listCoordinators ? api.listCoordinators() : [])).catch(() => []),
+  ]);
   const preproc = preprocessorChoices(preprocs, d.preprocessorUserId || '', d.preprocessorName || '');
-  let closerStaff = []; try { closerStaff = api.listActiveStaff ? await api.listActiveStaff() : []; } catch (e) { closerStaff = []; }
-  const closers = closerChoices(closerStaff);
-  // John, Nov 9: the file's Transaction Coordinator (informational; every TC sees every file). A TC no longer on the list stays selectable.
-  let tcs = []; try { tcs = api.listCoordinators ? await api.listCoordinators() : []; } catch (e) { tcs = []; }
-  const tcOpts = tcs.map((t) => ({ id: t.profileId || t.id, name: `${t.firstName || ''} ${t.lastName || ''}`.trim() || t.email || 'Transaction Coordinator' }));
+  const closers = closerChoices(closerStaff || []);
+  const tcOpts = (tcs || []).map((t) => ({ id: t.profileId || t.id, name: `${t.firstName || ''} ${t.lastName || ''}`.trim() || t.email || 'Transaction Coordinator' }));
   if (d.tcUserId && !tcOpts.some((t) => t.id === d.tcUserId)) tcOpts.push({ id: d.tcUserId, name: d.tcName || 'Current Transaction Coordinator' });
   const srcOpts = sourceChoices(d.sourceOfBusiness, d.sourceOfBusinessLabel, refi, referralContacts(d.participants));
   const m = modal('Edit order details', html`<form id="edf" class="form-grid">

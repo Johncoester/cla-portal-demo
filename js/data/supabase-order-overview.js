@@ -53,6 +53,9 @@ export function orderOverviewSupabase({ sb, ok, camel, me, api }) {
         api.listDocuments(dealId),
         api.listThreads(dealId),
       ]);
+      // Tab speed (Dec 3 2026): the file's Gmail list starts with the other lists instead of after them.
+      const emailsP = api.listDealEmails ? Promise.resolve().then(() => api.listDealEmails(dealId)).catch(() => []) : Promise.resolve([]);
+      listsP.catch(() => {});
       const user = await userP;
       if (!user || !user.id) throw new Error('Please sign in.');
       // Email-tab badge stays staff-only (table RLS). Messages loads mail through listDealEmails / list_deal_emails.
@@ -64,7 +67,7 @@ export function orderOverviewSupabase({ sb, ok, camel, me, api }) {
         throw new Error('Order overview could not be loaded.');
       }
       // CONNECT-6: Gmail on this file also belongs on Messages / the overview conversation list.
-      const emails = api.listDealEmails ? await api.listDealEmails(dealId).catch(() => []) : [];
+      const emails = await emailsP;
       const mailCursor = (api.emailReadCursor && emails.length)
         ? await api.emailReadCursor(dealId).catch(() => ({ readAt: '' }))
         : { readAt: '' };

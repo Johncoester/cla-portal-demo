@@ -19,7 +19,8 @@ const PROFILES = {
   [SAM]: { id: SAM, role: 'Sales Person', is_admin: false, status: 'active', is_demo: true, first_name: 'Sam', last_name: 'Demo', email: 'sam-demo@example.test' },
 };
 
-// state.demo = null (no view) or { actor, target, active }. state.profileAnswers: optional queue of ids my_profile answers first.
+// state.demo = null (no view) or { actor, target, active }. state.profileAnswers: optional queue of ids my_profile answers first;
+// state.profileAlways: my_profile always answers this id (a profile that never matches).
 function rig(state) {
   state.rpcs = []; state.reads = [];
   const effective = () => (state.demo && state.demo.active && state.demo.actor === ADMIN ? state.demo.target : ADMIN);
@@ -42,7 +43,7 @@ function rig(state) {
     async rpc(name) {
       state.rpcs.push(name);
       if (name === 'my_profile') {
-        const id = state.profileAnswers && state.profileAnswers.length ? state.profileAnswers.shift() : effective();
+        const id = state.profileAlways || (state.profileAnswers && state.profileAnswers.length ? state.profileAnswers.shift() : effective());
         return { data: PROFILES[id] || { ...PROFILES[SAM], id }, error: null };
       }
       if (name === 'demo_view_status') {
@@ -78,11 +79,10 @@ const count = (state, name) => state.rpcs.filter((n) => n === name).length;
 
 // 2) A profile for someone else with no active demo is still rejected (old rule).
 {
-  const state = { demo: null, profileAnswers: [SAM, SAM, SAM, SAM, SAM, SAM, SAM, SAM, SAM, SAM] };
+  const state = { demo: null, profileAlways: SAM };
   const api = await fresh(state);
   const nav = await api.beginNavigation(null);
   check(nav && nav.user === null, 'no active demo: a profile with another id is not accepted by the boot');
-  state.profileAnswers = [SAM, SAM, SAM, SAM, SAM, SAM, SAM, SAM];
   check((await api.getSession()) === null, 'no active demo: getSession does not accept it either');
 }
 
@@ -116,13 +116,13 @@ const count = (state, name) => state.rpcs.filter((n) => n === name).length;
 
 // 4) A demo that names another target (or another actor) is rejected.
 {
-  const state = { demo: { actor: ADMIN, target: OTHER, active: true }, profileAnswers: [SAM, SAM, SAM, SAM, SAM, SAM, SAM, SAM, SAM, SAM] };
+  const state = { demo: { actor: ADMIN, target: OTHER, active: true }, profileAlways: SAM };
   const api = await fresh(state);
   const nav = await api.beginNavigation(null);
   check(nav && nav.user === null, 'the profile is not the demo target: rejected');
 }
 {
-  const state = { demo: { actor: 'X-someone-else', target: SAM, active: true }, profileAnswers: [SAM, SAM, SAM, SAM, SAM, SAM, SAM, SAM, SAM, SAM] };
+  const state = { demo: { actor: 'X-someone-else', target: SAM, active: true }, profileAlways: SAM };
   const api = await fresh(state);
   const nav = await api.beginNavigation(null);
   check(nav && nav.user === null, 'the demo names another actor: rejected');

@@ -169,3 +169,13 @@ export function createNotificationLive({
 
   return { start, stop, refresh, getMode: () => mode, isStopped: () => stopped };
 }
+
+// Tab speed (Dec 3 2026): the last bell count a person saw, reused to draw the next page while the new count loads. Only for the same
+// person and only while nothing was saved since (writeSerial): marking one or all notifications read is a save, so the next page waits
+// for the real count. An adapter without writeSerial never reuses it.
+export function keepBellCount(who, count, w) { return { who: who || '', n: Math.max(0, Number(count) || 0), w: typeof w === 'number' ? w : null }; }
+export function keptBellCount(kept, who, w) {
+  if (!kept || !who || kept.who !== who || kept.w === null || typeof w !== 'number' || kept.w !== w) return null;
+  return kept.n;
+}
+
