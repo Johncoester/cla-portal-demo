@@ -5012,7 +5012,7 @@ Matt Landsberg, Portal Feedback Nov 25 2026. Tracker item MF-068.
 
 **How it should work.** A full reload shows signed-in content in 1–2 s (CRM Home 1.5 s) and a tab switch in under 0.87 s, for every role. The portal starts its data layer while the rest of the code downloads, and once the server has confirmed who is signed in it keeps that person and profile in memory for the tab, re-checking with the server in the background on every navigation. RLS on every read stays the real gate.
 
-**Status: In progress.** Leader, for John Coester (target 1–2 s reloads, under 1 s tab switches). TEST only. No database file. Merges first; PR 521 takes the stamp conflicts afterwards.
+**Status: Partial.** Leader, for John Coester (target 1–2 s reloads, under 1 s tab switches). On TEST (PR 522). Tab switches continue in PORTAL-TAB-SPEED-1 below.
 
 **What's built**
 
@@ -5035,3 +5035,27 @@ Matt Landsberg, Portal Feedback Nov 25 2026. Tracker item MF-068.
 **Decisions**
 
 - Leader, Dec 3 2026: the kept identity lasts at most 10 minutes and its profile is re-read at most every 30 s; a revoked session or role change shows up on the next navigation's background check.
+
+## Portal tab-switch speed (PORTAL-TAB-SPEED-1)
+
+**How it should work.** Every tab switch and action takes under 1 s for every role. Moving between a file's tabs reuses what was already read for that file and person (for 30 s, dropped by any save), reads that do not depend on each other run together, the bell count no longer holds the page, and the code of the common file tabs loads while the browser is idle.
+
+**Status: In progress.** Leader, for John Coester (TEST after PR 522: file tabs 1.0–2.6 s, CRM tabs 0.9–2.5 s, note save 1.1 s). TEST only. No database file, RLS unchanged.
+
+**What's built**
+
+- Checks that change nothing (fee fill-in when a file opens, email badge, Gmail banner, notification subscription, voice check) no longer count as saves, so a tab switch keeps the file reads and the sidebar file list.
+- Parallel reads: file email badge, folders and their counts (one documents read instead of two), agreements, Edit order staff lists, file overview Gmail list, Documents party list; client/TC tab headers read while the tab draws.
+- Agreements once per person and file; "your agent" with the bell count; the bell count drawn from the last known value and repainted.
+- Tab code (Tasks, Documents, Messages, Contacts) loads while idle.
+- CRM Bot review (rule 27) fixes: the kept bell count is only used when nothing was saved since (Mark all read / opening a notification wait for the new count); View-as (viewed person, role, end time) is part of the carry owner, so any View-as change, its expiry or a start/stop in another tab drops all carried reads, and nothing is carried while View-as is on.
+- Measured (fake Supabase, 110 ms latency, TEST-like 0.9 s bell count): Super admin file tabs 1.04–1.07 s → 0.15–0.28 s, Client-Buyer 0.92–1.17 s → 0.24–0.26 s, CRM tab switches 0.92–0.94 s → 0.25–0.51 s, Open Edit order 0.67 → 0.31 s. [docs/perf/tab-speed-2026-12-03.md](docs/perf/tab-speed-2026-12-03.md)
+- Spec: [docs/specs/portal-tab-speed.md](docs/specs/portal-tab-speed.md).
+
+**What's still missing**
+
+- CRM Leads (5 reads in a row) and Deals (4 in a row): CRM Bot area.
+- The bell count (demo_scope policy, can_access_deal per row) and the documents policy (readable_document_ids) are slow in the database; needs SQL, not done.
+- A note save is 4 writes/reads in a row (about 0.6 s in the rig); unchanged.
+- A signed-in TEST browser check after merge.
+

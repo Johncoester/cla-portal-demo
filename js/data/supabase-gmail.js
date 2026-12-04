@@ -279,20 +279,17 @@ export function gmailSupabase({ sb, ok, camel, confirmedId = null }) {
       const id = await readerId();
       if (!id || !dealId) return 0;
       try {
-        let emails = [];
-        if (typeof sb.rpc === 'function') {
-          try {
-            const listed = await sb.rpc('list_deal_emails', { p_deal: dealId });
-            if (!listed.error) emails = camel(listed.data) || [];
-          } catch (e) { emails = []; }
-        }
+        // Tab speed (Dec 3 2026): the email list, the read cursor and the read marks are three separate reads; run them together, not one after another.
+        const listedP = typeof sb.rpc === 'function'
+          ? Promise.resolve().then(() => sb.rpc('list_deal_emails', { p_deal: dealId })).then((listed) => (!listed.error ? camel(listed.data) || [] : []), () => [])
+          : Promise.resolve([]);
+        const [listed, cursor, readIds] = await Promise.all([listedP, cursorFor(dealId, id), messageReadIds(sb, camel, id, dealId)]);
+        let emails = listed;
         if (!emails.length) {
           const res = await sb.from('deal_emails').select('id,deal_id,sent_at,sent_by,direction,mailbox_profile_id').eq('deal_id', dealId).order('sent_at', { ascending: false }).limit(500);
           if (res.error) return 0;
           emails = camel(res.data) || [];
         }
-        const cursor = await cursorFor(dealId, id);
-        const readIds = await messageReadIds(sb, camel, id, dealId);
         return countUnreadEmails(emails, { userId: id, readAt: cursor.readAt, readIds });
       } catch (e) { return 0; }
     },
