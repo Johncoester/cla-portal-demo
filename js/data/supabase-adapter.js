@@ -42,7 +42,7 @@ import { orderOverviewSupabase, profileReadAllowed } from './supabase-order-over
 import { agentInviteSupabase } from './supabase-agent-invite.js?v=202611312900';
 import { staffSupabase } from './supabase-staff.js?v=202612040400';
 import { staffFeedbackSupabase } from './supabase-staff-feedback.js?v=202611312900';
-import { subscribeNotificationsChannel } from './notif-live.js?v=202612031900';
+import { subscribeNotificationsChannel } from './notif-live.js?v=202612041430';
 import { withoutHiddenProfiles, PROCESSOR_PICK_ROLES, tidyPersonName } from './place-order.js?v=202611247700';
 import { CLOSER_STAFF_ROLES } from './closer.js?v=202611247700';
 import { coordinatorRoster, duplicateOrders } from './order-duplicates.js?v=202611247700';
@@ -69,6 +69,7 @@ import { ensureShareInvite, waitingParticipant } from './share-invite.js?v=20261
 import { activityFilters, actorList, applyActivityFilters, hasActivityFilter, matchesActivity, withActors } from './activity-filter.js?v=202611162000';
 import { resetRedirect } from './reset-redirect.js?v=202611161900';
 import { authEventAction, carriedReads, gatherReads, identitySlot, mapLimit, navigationReads, profileFlight, speculativeReads } from './read-batch.js?v=202611111200';
+const NOTIFICATION_COUNT_CAP = 100;   // the bell count reads at most this many unread rows; 100 shows as "99+"
 const SB = 'https://esm.sh/@supabase/supabase-js@2.45.4';   // pinned. Used only after John confirms the login switch on CLA Portal Live Test.
 const todo = (n) => async () => { throw new Error('Supabase adapter: ' + n + ' is not implemented yet.'); };
 // These stay reachable with no user session. Everything else under /rest/v1/ is skipped after sign-out,
@@ -1100,7 +1101,10 @@ export async function createSupabaseAdapter(cfg) {
     async listOutbox() { return camel(ok(await sb.from('outbox').select('*').order('created_at', { ascending: false }))); },
     // Matt, Nov 2: my_notifications() adds the order's file number + address (blank once the person can no longer open that order)
     async listNotifications({ limit = 20 } = {}) { return camel(ok(await sb.rpc('my_notifications', { p_limit: limit }))); },
-    async notificationCount() { const r = await sb.from('notifications').select('id', { count: 'exact', head: true }).is('read_at', null); if (r.error) throw new Error(r.error.message); return r.count || 0; },
+    // NOTIF-COUNT-TIMEOUT (Dec 4 2026): the bell only needs to know "how many, up to 99+". An exact count read every unread row and ran the
+    // per-row notification rules on each one (about 18,000 page reads per call on TEST; 9,627 unread for one account), and this one call was the
+    // slowest, most repeated read on the project. Reading at most 100 rows stops after 100 pass (about 220 page reads). 100 means "99+".
+    async notificationCount() { const r = await sb.from('notifications').select('id').is('read_at', null).limit(NOTIFICATION_COUNT_CAP); if (r.error) throw new Error(r.error.message); return (r.data || []).length; },
     async markNotificationRead(id) { ok(await sb.from('notifications').update({ read_at: new Date().toISOString() }).eq('id', id)); },
     async markAllNotificationsRead() { ok(await sb.from('notifications').update({ read_at: new Date().toISOString() }).is('read_at', null)); },
     // FF-115: Realtime on this person's notification rows. Returns an unsubscribe function, or null if the listen is not available.
