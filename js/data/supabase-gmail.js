@@ -114,6 +114,20 @@ export function gmailSupabase({ sb, ok, camel, confirmedId = null }) {
   // Boot speed (Dec 3 2026): the unread counts and read cursors only need the id this page was opened for, which the adapter
   // already confirmed for this navigation. getUser() held the client's auth lock for a server round trip, twice per file page,
   // and every other read waited. With no confirmed id it is asked as before. Marking mail read still asks the server who this is.
+  // Reload speed (Dec 3 2026): the file's Gmail list and the Email unread count asked list_deal_emails for the same file at the same moment.
+  // A call made while the same person's same read is still in flight now shares it. Nothing is kept once it answers.
+  const listFlight = new Map();
+  const listDealEmailsRpc = (dealId) => {
+    const key = (typeof confirmedId === 'function' ? confirmedId() || '' : '') + '|' + dealId;
+    let f = listFlight.get(key);
+    if (!f) {
+      f = Promise.resolve().then(() => sb.rpc('list_deal_emails', { p_deal: dealId }));
+      listFlight.set(key, f);
+      const drop = () => { if (listFlight.get(key) === f) listFlight.delete(key); };
+      f.then(drop, drop);
+    }
+    return f;
+  };
   const readerId = async () => { const id = typeof confirmedId === 'function' ? confirmedId() : ''; return id || thisUser(); };
   const cursorFor = async (dealId, userId) => {
     let server = '';
@@ -158,7 +172,7 @@ export function gmailSupabase({ sb, ok, camel, confirmedId = null }) {
       // If the database file is not applied yet, staff still fall back to the table.
       if (typeof sb.rpc === 'function') {
         try {
-          const res = await sb.rpc('list_deal_emails', { p_deal: dealId });
+          const res = await listDealEmailsRpc(dealId);
           if (!res.error) return camel(res.data) || [];
           if (!relationMissing(res.error)) return [];
         } catch (e) { if (!relationMissing(e)) return []; }
@@ -280,12 +294,13 @@ export function gmailSupabase({ sb, ok, camel, confirmedId = null }) {
       if (!id || !dealId) return 0;
       try {
         // Tab speed (Dec 3 2026): the email list, the read cursor and the read marks are three separate reads; run them together, not one after another.
+        // An empty list is the answer; the staff table is read only when list_deal_emails itself failed (not applied yet).
         const listedP = typeof sb.rpc === 'function'
-          ? Promise.resolve().then(() => sb.rpc('list_deal_emails', { p_deal: dealId })).then((listed) => (!listed.error ? camel(listed.data) || [] : []), () => [])
-          : Promise.resolve([]);
+          ? listDealEmailsRpc(dealId).then((listed) => (!listed.error ? { rows: camel(listed.data) || [] } : { rows: [], failed: true }), () => ({ rows: [], failed: true }))
+          : Promise.resolve({ rows: [], failed: true });
         const [listed, cursor, readIds] = await Promise.all([listedP, cursorFor(dealId, id), messageReadIds(sb, camel, id, dealId)]);
-        let emails = listed;
-        if (!emails.length) {
+        let emails = listed.rows;
+        if (listed.failed) {
           const res = await sb.from('deal_emails').select('id,deal_id,sent_at,sent_by,direction,mailbox_profile_id').eq('deal_id', dealId).order('sent_at', { ascending: false }).limit(500);
           if (res.error) return 0;
           emails = camel(res.data) || [];

@@ -29,6 +29,8 @@ export async function render(ctx) {
   const { isPureClient, isPureSeller, agreementTasks, sellerAgreementLink, tasksWithLenderOnFile } = await import('./client-overview.js?v=202612031900');
   // MF-061 (Matt, Nov 22): name the buyer / seller on each task. The tab opens on the file shell, so the parties are read on their own.
   const partiesP = (deal.participants && deal.participants.length) || !api.listTaskParties ? Promise.resolve(deal.participants || []) : api.listTaskParties(deal.id).catch(() => []);
+  // Tab speed (Dec 3 2026): the agent fee boxes (agent_fee_sides + agent_fees) are read with the task list, not after it. Same rule: none for a pure client.
+  const feesP = user.accountRole && isPureClient(user) ? null : agentFeesPanel(ctx, deal); if (feesP) feesP.catch(() => {});
   const [listed, parties] = await Promise.all([api.listTasks(deal.id), partiesP]);
   const allTasks = nameTasks(tasksWithLenderOnFile(listed, deal), parties);
   const taskQuery = new URLSearchParams(location.hash.split('?')[1] || '');
@@ -91,7 +93,7 @@ export async function render(ctx) {
   // has their own copy of a per-person form; it was showing here as "Not yours to open". Staff and TCs are unchanged.
   const shown = mineOnly ? tasksForViewer(user, mineFirst).filter((t) => manage || !fileAgent || t.mine) : mineFirst;
   // FF-101c: Agent fees under buyer-agent / listing-agent task sections (same roles that saw them on File Overview)
-  const fees = pure ? { bySide: {}, mount() {} } : await agentFeesPanel(ctx, deal);
+  const fees = pure || !feesP ? { bySide: {}, mount() {} } : await feesP;
   const feeHtmlForBox = (boxKey) => {
     const side = Object.keys(FEE_SIDE_TASK_BOX).find((k) => FEE_SIDE_TASK_BOX[k] === boxKey);
     return side && fees.bySide[side] ? fees.bySide[side] : '';

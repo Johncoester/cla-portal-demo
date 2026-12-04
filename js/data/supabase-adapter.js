@@ -792,10 +792,13 @@ export async function createSupabaseAdapter(cfg) {
     async listSourceOptions() { return ok(await sb.rpc('source_of_business_options')) || []; },
     async listCoordinators() {
       const u = await me();
+      // Reload speed (Dec 3 2026): the staff profiles read runs with coordinator_choices (it waited for it). Same fallback when it fails.
+      const profilesP = Promise.resolve().then(() => sb.from('profiles').select('id, first_name, last_name, email, phone, is_demo, role, status').in('role', PROCESSOR_PICK_ROLES).eq('status', 'active')).then((r) => ({ rows: camel(ok(r)) || [] }), (e) => ({ failed: e }));
       const fromRpc = (ok(await sb.rpc('coordinator_choices')) || []).map((r) => camel(r));
       let profiles = [];
       try {
-        profiles = camel(ok(await sb.from('profiles').select('id, first_name, last_name, email, phone, is_demo, role, status').in('role', PROCESSOR_PICK_ROLES).eq('status', 'active'))) || [];
+        const got = await profilesP; if (got.failed) throw got.failed;
+        profiles = got.rows;
       } catch (e) {
         const visible = new Set((camel(ok(await sb.from('profiles').select('id'))) || []).map((p) => p.id));
         return fromRpc.filter((r) => r.contactId && visible.has(r.profileId));
@@ -1125,9 +1128,10 @@ export async function createSupabaseAdapter(cfg) {
       const agsP = Promise.resolve().then(() => sb.from('agreements').select('*').order('code')).then((r) => camel(ok(r))); agsP.catch(() => {});
       const u = await me();
       if (!u || !u.id) throw new Error('Please sign in.');
-      const ags = await agsP;
       const staff = u.role !== 'Outside user' && !u.accountRole;
-      const [mine, statusRows] = await Promise.all([
+      // Reload speed (Dec 3 2026): my acknowledgements and the status table no longer wait for the agreement list; all three run together.
+      const [ags, mine, statusRows] = await Promise.all([
+        agsP,
         Promise.resolve().then(() => sb.from('agreement_acks').select('*').eq('deal_id', dealId).eq('profile_id', u.id)).then((r) => camel(ok(r))),
         staff ? Promise.resolve().then(() => sb.rpc('agreement_status', { p_deal: dealId })).then((r) => camel(ok(r)) || []) : null,
       ]);

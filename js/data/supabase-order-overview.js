@@ -123,18 +123,21 @@ export function orderOverviewSupabase({ sb, ok, camel, me, api }) {
     async listUpdateRequests(dealId) {
       const user = await me();
       if (!user || !user.id) throw new Error('Please sign in.');
+      // Reload speed (Dec 3 2026): the rows (RLS-scoped) are read with the file check; they are used only after the file is found.
+      const rowsP = Promise.resolve().then(() => sb.from('update_requests').select('*').eq('deal_id', dealId).order('created_at', { ascending: false })); rowsP.catch(() => {});
       const deal = await (api.readDeal ? api.readDeal(dealId) : api.getDeal(dealId));
       if (!deal || !deal.id) throw new Error('Order not found.');
-      const rows = camel(ok(await sb.from('update_requests').select('*').eq('deal_id', dealId).order('created_at', { ascending: false }))) || [];
+      const rows = camel(ok(await rowsP)) || [];
       const who = await names(rows.flatMap((r) => [r.requestedBy, r.respondedBy]));
       return rows.map((r) => ({ ...r, requestedByName: who.get(r.requestedBy) || '', respondedByName: r.respondedBy ? (who.get(r.respondedBy) || '') : '' }));
     },
     async listSharedAccess(dealId) {
       const user = await me();
       if (!user || !user.id) throw new Error('Please sign in.');
+      const rowsP = Promise.resolve().then(() => sb.from('access_invites').select('*').eq('deal_id', dealId).order('created_at', { ascending: false })); rowsP.catch(() => {});   // with the file check, as above
       const deal = await (api.readDeal ? api.readDeal(dealId) : api.getDeal(dealId));
       if (!deal || !deal.id) throw new Error('Order not found.');
-      const rows = camel(ok(await sb.from('access_invites').select('*').eq('deal_id', dealId).order('created_at', { ascending: false }))) || [];
+      const rows = camel(ok(await rowsP)) || [];
       const who = await names(rows.map((r) => r.invitedBy));
       return rows.map((r) => ({ ...r, invitedByName: who.get(r.invitedBy) || '' }));
     },
