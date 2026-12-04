@@ -515,6 +515,7 @@ export function crmSupabase({ sb, ok, camel, me, flags }) {
           const contacts = await rpc('deal_contacts', { p_deal: want }) || [];
           return (Array.isArray(contacts) ? contacts : []).filter((r) => r && !r.removed).map((r) => ({
             role: r.role || '', name: `${r.first_name || ''} ${r.last_name || ''}`.trim(), email: r.contact_hidden ? '' : (r.email || ''),
+            phone: r.contact_hidden ? '' : (r.phone == null ? '' : String(r.phone)), company: r.company == null ? '' : String(r.company),
             link: r.contact_id ? `#/crm/contacts/${r.contact_id}` : '' }));
         } catch { return []; }
       };
@@ -531,8 +532,8 @@ export function crmSupabase({ sb, ok, camel, me, flags }) {
       ]);
       let people = people0;
       if (!people.length) {
-        if (row.clientName) people.push({ role: 'Client', name: row.clientName, email: '', link: '' });
-        if (row.contactName) people.push({ role: 'Agent', name: row.contactName, email: '', link: '' });
+        if (row.clientName) people.push({ role: 'Client', name: row.clientName, email: '', phone: '', company: '', link: '' });
+        if (row.contactName) people.push({ role: 'Agent', name: row.contactName, email: '', phone: '', company: '', link: '' });
       }
       return withDealName(applyOrderFields({ ...row, stage: dealStageOf(row.stage || row.status), _link: `#/crm/deals/${row.id}`, _portalLink: `#/deals/${row.id}`, people, emails: Array.isArray(emails) ? emails : [], notes: row.notes || '', canEdit: !crmReadOnly(u),
         activities, invitedMeetings, attachments: packed.attachments, noteFiles: packed.noteFiles, noteFilesReady: packed.noteFilesReady }, extra));
