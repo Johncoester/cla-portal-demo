@@ -3789,6 +3789,29 @@ Rollback: `supabase/rollbacks/20261131420000_mf079_email_message_reads.sql`.
 
 ---
 
+## Mass update every field (CCB-21)
+
+**How it should work.** Update a field on Leads, Clients, Companies, and Deals offers every editable field. Each field uses the right box (text, number, date, or a list) and checks the value before it saves. Notes are still added on the end. A salesperson changes only records they own. Create a task includes a list of CRM users so the task can be assigned.
+
+**Status: In progress.** Janine Santos, Feedback 26, confirmed Nov 11 2026, and followed up Dec 2 2026. Database file `20261204020000_crm_mass_update_fields.sql` is not applied. Not Live.
+
+**What's built**
+
+- The field list, the matching input, and the checks.
+- Selected rows and Select all matching use one bulk save.
+- Create a task assigns a CRM user.
+- A local timing of 110,000 leads is one update, under a second.
+
+**What's still missing**
+
+- Apply the database file on TEST, then a person checks it. Do not mark Live before that.
+
+**Links**
+
+- Spec: [docs/specs/crm-mass-fields.md](docs/specs/crm-mass-fields.md)
+
+---
+
 ## Custom view checkboxes and mass actions (F37)
 
 **How it should work.** A custom view on Leads, Clients, Companies, or Deals has the same row checkboxes as that module's All list: one in the header for the page, and one on each row. The selection bar and the mass actions are the same ones (Update a field, Email, Change owner or Change salesperson, Create task, and Select all matching when the page is not the whole list). They act on the rows in that view, including the search on the view. A salesperson still changes only records they own, and the result says how many were saved and how many were skipped. The checkbox is not a column they can choose or drag.

@@ -1,7 +1,7 @@
 /* Mass actions on the current page of a CRM list. Drafts are not sent. Each row uses the existing save. */
-import { html, $, $$, guard, toast, modal, closeModal } from '../ui.js?v=202611161500';
-import { BULK_FIELDS, BULK_TASK_ENTITIES, fieldPatch, updateSelectedNotes, ownerAllowed, runEach } from '../data/crm-bulk.js?v=202611160300';
-import { EMAIL_RECIPIENT_CAP, emailConfirm } from '../data/crm-match.js?v=202611160400';
+import { html, toText, $, $$, guard, toast, modal, closeModal } from '../ui.js?v=202611161500';
+import { BULK_FIELDS, BULK_TASK_ENTITIES, fieldPatch, updateSelectedNotes, ownerAllowed, runEach } from '../data/crm-bulk.js?v=202612032000';
+import { EMAIL_RECIPIENT_CAP, emailConfirm } from '../data/crm-match.js?v=202612032000';
 import { splitOwnedRecords, skippedLine, CRM_LOCK_NOTE } from '../data/crm-visibility.js?v=202611247100';
 
 const UPDATERS = { lead: 'updateCrmLead', contact: 'updateCrmContact', account: 'updateCrmAccount', opportunity: 'updateCrmOpportunity', deal: 'updateDeal' };
@@ -36,7 +36,7 @@ function massLine(result) {
   return `${updated} saved, ${failed} not saved. ${skippedLine(result && result.skipped)}`;
 }
 
-export function wireBulk(root, { module, api, me, owners, getPageRows, getMatch, clear, refresh }) {
+export function wireBulk(root, { module, api, me, owners, assignees, getPageRows, getMatch, clear, refresh }) {
   if (!me) return;
   if (module === 'deal' && !me.canEdit) return;
   const bar = $('[data-bulk-bar]', root); if (!bar) return;
@@ -87,52 +87,64 @@ export function wireBulk(root, { module, api, me, owners, getPageRows, getMatch,
     await openEmail({ ids: resultIds });
     if (kept.skipped) toast(skippedLine(kept.skipped));
   }));
+  const valueControl = (spec) => {
+    if (!spec) return html`<input name="value" maxlength="2000" required data-bulk-value>`;
+    if (spec.type === 'picklist') return html`<select name="value" required data-bulk-value><option value="">Choose</option>${(spec.options || []).map((o) => html`<option value="${o}">${o}</option>`)}</select>`;
+    if (spec.type === 'number') return html`<input name="value" inputmode="decimal" required data-bulk-value>`;
+    if (spec.type === 'date') return html`<input name="value" type="date" required data-bulk-value>`;
+    return html`<input name="value" type="text" maxlength="2000" required data-bulk-value>`;
+  };
+  const fieldForm = (intro, submitLabel) => {
+    const fields = BULK_FIELDS[module] || [];
+    const first = fields[0];
+    return html`<form id="bulk-field" class="form-grid">${intro}
+      <label>Field<select name="field" data-bulk-field-select>${fields.map((f) => html`<option value="${f.key}">${f.label}</option>`)}</select></label>
+      <label>New value<span data-bulk-value-slot>${valueControl(first)}</span></label>
+      <p class="span2 muted" data-notes-append>Notes are appended. The notes already on each record stay, then a line with today's date and your name, then this text.</p>
+      <p class="err-text span2" data-form-err></p>
+      <div class="span2"><button class="m-btn" type="submit">${submitLabel}</button> <button class="ghost" type="button" data-close>Cancel</button></div></form>`;
+  };
+  const wireFieldForm = (m, onSubmit) => {
+    const fieldSel = $('#bulk-field [name=field]', m);
+    const slot = $('[data-bulk-value-slot]', m);
+    const notesHint = $('[data-notes-append]', m);
+    const paint = () => {
+      const spec = (BULK_FIELDS[module] || []).find((f) => f.key === fieldSel.value);
+      if (slot) slot.innerHTML = toText(valueControl(spec));
+      if (notesHint) notesHint.hidden = fieldSel.value !== 'notes';
+    };
+    fieldSel.addEventListener('change', paint); paint();
+    $('#bulk-field', m).addEventListener('submit', guard(async (e) => { e.preventDefault(); await onSubmit(e); }));
+  };
+  const saveField = async ({ field, value, ids, filter }) => {
+    fieldPatch(module, field, value);
+    if (typeof api.crmMassUpdate !== 'function') throw new Error('This list cannot be updated in bulk.');
+    return api.crmMassUpdate({ module, field, value, ids, filter: filter || {} });
+  };
   const fieldBtn = $('[data-bulk-field]', bar);
   if (fieldBtn) fieldBtn.addEventListener('click', guard(async () => {
     if (scope().all) {
-      const plan = await exact('update'); const fields = BULK_FIELDS[module] || [];
-      const m = modal('Update a field', html`<form id="bulk-field" class="form-grid"><p class="span2" data-match-exact>This changes ${plan.count} matching record${plan.count === 1 ? '' : 's'}. Confirm before it saves. ${module === 'deal' ? '' : 'Records you do not own are skipped.'}</p>
-        <label>Field<select name="field">${fields.map(([k, l]) => html`<option value="${k}">${l}</option>`)}</select></label>
-        <label>New value<input name="value" maxlength="2000" required></label>
-        <p class="span2 muted" data-notes-append>Notes are appended. The notes already on each record stay, then a line with today's date and your name, then this text.</p>
-        <p class="err-text span2" data-form-err></p>
-        <div class="span2"><button class="m-btn" type="submit">Update matching records</button> <button class="ghost" type="button" data-close>Cancel</button></div></form>`);
-      const fieldSel = $('#bulk-field [name=field]', m);
-      const notesHint = $('[data-notes-append]', m);
-      const showNotes = () => { if (notesHint) notesHint.hidden = fieldSel.value !== 'notes'; };
-      fieldSel.addEventListener('change', showNotes); showNotes();
-      $('#bulk-field', m).addEventListener('submit', guard(async (e) => { e.preventDefault();
-        if (typeof api.crmMassUpdate !== 'function') throw new Error('This list cannot be updated in bulk.');
-        fieldPatch(module, e.target.field.value, e.target.value.value);
-        const result = await api.crmMassUpdate({ module, filter: scope().filter, field: e.target.field.value, value: e.target.value.value });
+      const plan = await exact('update');
+      const m = modal('Update a field', fieldForm(html`<p class="span2" data-match-exact>This changes ${plan.count} matching record${plan.count === 1 ? '' : 's'}. Confirm before it saves. ${module === 'deal' ? '' : 'Records you do not own are skipped.'}</p>`, 'Update matching records'));
+      wireFieldForm(m, async (e) => {
+        const result = await saveField({ field: e.target.field.value, value: e.target.value.value, filter: scope().filter });
         closeModal(); modal('Field update', html`<div data-bulk-result><p data-bulk-counts>${massLine(result)}</p><p><button type="button" class="m-btn" data-close>Close</button></p></div>`);
-        clear(); if (refresh) refresh(); }));
+        clear(); if (refresh) refresh();
+      });
       return;
     }
-    const rows = need(); const fields = BULK_FIELDS[module] || [];
-    const m = modal('Update a field', html`<form id="bulk-field" class="form-grid"><p class="span2">This changes ${rows.length} record${rows.length === 1 ? '' : 's'} on this page. Confirm before it saves.</p>
-      <label>Field<select name="field">${fields.map(([k, l]) => html`<option value="${k}">${l}</option>`)}</select></label>
-      <label>New value<input name="value" maxlength="2000" required></label>
-      <p class="span2 muted" data-notes-append>Notes are appended. The notes already on each record stay, then a line with today's date and your name, then this text.</p>
-      <p class="err-text span2" data-form-err></p>
-      <div class="span2"><button class="m-btn" type="submit">Update selected</button> <button class="ghost" type="button" data-close>Cancel</button></div></form>`);
-    const fieldSel = $('#bulk-field [name=field]', m);
-    const notesHint = $('[data-notes-append]', m);
-    const showNotes = () => { if (notesHint) notesHint.hidden = fieldSel.value !== 'notes'; };
-    fieldSel.addEventListener('change', showNotes); showNotes();
-    $('#bulk-field', m).addEventListener('submit', guard(async (e) => { e.preventDefault();
+    const rows = need();
+    const m = modal('Update a field', fieldForm(html`<p class="span2">This changes ${rows.length} record${rows.length === 1 ? '' : 's'} on this page. Confirm before it saves.</p>`, 'Update selected'));
+    wireFieldForm(m, async (e) => {
       const field = e.target.field.value; const value = e.target.value.value;
       const kept = keepOwned(rows);
       if (!kept.rows.length) { closeModal(); modal('Field update', html`<div data-bulk-result><p data-bulk-counts>${massLine({ updated: 0, failed: 0, skipped: kept.skipped })}</p><p><button type="button" class="m-btn" data-close>Close</button></p></div>`); return; }
-      if (field === 'notes') {
-        const result = await updateSelectedNotes(api, { module, rows: kept.rows, value });
-        closeModal(); modal('Field update', html`<div data-bulk-result><p data-bulk-counts>${massLine({ ...result, skipped: (Number(result.skipped) || 0) + kept.skipped })}</p><p><button type="button" class="m-btn" data-close>Close</button></p></div>`);
-        clear(); if (refresh) refresh();
-        return;
-      }
-      const fn = api[UPDATERS[module]]; if (typeof fn !== 'function') throw new Error('This list cannot be updated in bulk.');
-      const result = await runEach(kept.rows, (r) => fn.call(api, r.id, fieldPatch(module, field, value)));
-      closeModal(); report('Field update', { ...result, skipped: kept.skipped }); clear(); if (refresh) refresh(); })); }));
+      const result = field === 'notes'
+        ? await updateSelectedNotes(api, { module, rows: kept.rows, value })
+        : await saveField({ field, value, ids: kept.rows.map((r) => r.id) });
+      closeModal(); modal('Field update', html`<div data-bulk-result><p data-bulk-counts>${massLine({ ...result, skipped: (Number(result.skipped) || 0) + kept.skipped })}</p><p><button type="button" class="m-btn" data-close>Close</button></p></div>`);
+      clear(); if (refresh) refresh();
+    }); }));
   const ownerBtn = $('[data-bulk-owner]', bar);
   if (ownerBtn) ownerBtn.addEventListener('click', () => { const rows = pageOnly(); const list = owners || [];
     const m = modal('Change owner', html`<form id="bulk-owner" class="form-grid"><p class="span2">Only people who can own a record are listed.</p>
@@ -148,18 +160,21 @@ export function wireBulk(root, { module, api, me, owners, getPageRows, getMatch,
       closeModal(); report('Owner change', { ...result, skipped: kept.skipped }); clear(); if (refresh) refresh(); })); });
   const taskBtn = $('[data-bulk-task]', bar);
   if (taskBtn) taskBtn.addEventListener('click', () => { const rows = pageOnly(); if (!TASK[module]) throw new Error('Tasks attach to a lead, client, company, or opportunity.');
-    const m = modal('Create a task', html`<form id="bulk-task" class="form-grid"><p class="span2">One task on each selected record, using the same task fields as a single task.</p>
+    const people = (assignees && assignees.length ? assignees : owners) || [];
+    const m = modal('Create a task', html`<form id="bulk-task" class="form-grid"><p class="span2">One task on each selected record. Assign it to a CRM user.</p>
       <label class="span2">Subject<input name="subject" maxlength="200" required></label>
       <label>Due date<input name="dueDate" type="date" required></label>
+      <label>Assign to<select name="ownerId" required data-bulk-assignee>${people.length ? people.map((p) => html`<option value="${p.id}">${p.name}${p.role ? ` (${p.role})` : ''}</option>`) : html`<option value="">No CRM users</option>`}</select></label>
       <p class="err-text span2" data-form-err></p>
       <div class="span2"><button class="m-btn" type="submit">Create tasks</button> <button class="ghost" type="button" data-close>Cancel</button></div></form>`);
     $('#bulk-task', m).addEventListener('submit', guard(async (e) => { e.preventDefault();
-      const subject = e.target.subject.value; const dueDate = e.target.dueDate.value;
+      const subject = e.target.subject.value; const dueDate = e.target.dueDate.value; const ownerId = e.target.ownerId.value;
+      if (!ownerAllowed(ownerId, people)) throw new Error('Choose a CRM user from the list.');
       const kept = keepOwned(rows);
       if (!kept.rows.length) { closeModal(); report('Tasks', { ok: [], failed: [], skipped: kept.skipped }); return; }
       const result = module === 'deal'
-        ? await runEach(kept.rows, (r) => { if (typeof api.createTask !== 'function') throw new Error('A task on a deal is a portal task, and that save is not available here.'); return api.createTask(r.id, { title: subject, dueDate, assignedRole: 'Processor', description: subject }); })
-        : await runEach(kept.rows, (r) => { if (typeof api.createCrmTask !== 'function') throw new Error('Tasks are not available here.'); return api.createCrmTask({ entity: TASK[module], entityId: r.id, subject, dueDate }); });
+        ? await runEach(kept.rows, (r) => { if (typeof api.createTask !== 'function') throw new Error('A task on a deal is a portal task, and that save is not available here.'); const person = people.find((p) => p.id === ownerId); const role = person && ['Processor', 'Seller', 'Buyer', 'Buyer Agent', 'Listing Agent'].includes(person.role) ? person.role : 'Processor'; return api.createTask(r.id, { title: subject, dueDate, assignedRole: role, description: subject }); })
+        : await runEach(kept.rows, (r) => { if (typeof api.createCrmTask !== 'function') throw new Error('Tasks are not available here.'); return api.createCrmTask({ entity: TASK[module], entityId: r.id, subject, dueDate, ownerId }); });
       closeModal(); report('Tasks', { ...result, skipped: kept.skipped }); clear(); if (refresh) refresh(); })); });
   paint();
 }

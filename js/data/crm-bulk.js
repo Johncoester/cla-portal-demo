@@ -1,5 +1,7 @@
 /* crm-bulk.js : mass actions on the rows currently shown. Nothing is deleted. Email is a draft only.
  * Each write still goes through the existing record method, so a refused row is reported and the rest continue. */
+import { ACCOUNT_KINDS, LEAD_RELATIONSHIP_STATUSES, LEAD_SOURCES, OPP_STAGES, RELATIONSHIP_STATUSES, ROLES_IN_COMPANY } from './crm.js?v=202612022100';
+import { US_STATES } from './constants.js?v=202611302300';
 export const PAGE_SIZE_OPTIONS = [10, 20, 30, 40, 50, 100];
 export const DEFAULT_PAGE_SIZE = 100;
 export const BULK_PAGE_SIZE = DEFAULT_PAGE_SIZE;
@@ -25,13 +27,28 @@ export function savePageSize(storage, userId, module, size) {
   return n;
 }
 
+const text = (key, label) => ({ key, label, type: 'text' });
+const num = (key, label) => ({ key, label, type: 'number' });
+const date = (key, label) => ({ key, label, type: 'date' });
+const pick = (key, label, options) => ({ key, label, type: 'picklist', options });
+const NOTES = { key: 'notes', label: 'Notes', type: 'text', append: true };
+const PERSON = [
+  text('firstName', 'First name'), text('lastName', 'Last name'), text('company', 'Company'),
+  text('phone', 'Phone'), text('mobile', 'Mobile'), text('title', 'Title'),
+  pick('roleInCompany', 'Role in company', ROLES_IN_COMPANY), text('assistant', 'Assistant'), text('asstPhone', 'Assistant phone'),
+  text('licenseNo', 'License number'), num('agentSplit', 'Agent split'), num('salesVolumeLastYear', 'Sales volume last year'),
+  num('dealsClosedLastYear', 'Deals closed last year'), text('street', 'Street'), text('city', 'City'),
+  pick('state', 'State', US_STATES), text('zip', 'ZIP'), text('county', 'County'),
+];
 export const BULK_FIELDS = {
-  lead: [['notes', 'Notes'], ['relationshipStatus', 'Relationship status'], ['leadSource', 'Lead source']],
-  contact: [['notes', 'Notes']],
-  account: [['notes', 'Notes'], ['kind', 'Company type']],
-  opportunity: [['notes', 'Notes'], ['stage', 'Stage']],
-  deal: [['notes', 'Notes']],
+  lead: [NOTES, pick('relationshipStatus', 'Relationship status', [...new Set([...RELATIONSHIP_STATUSES, ...LEAD_RELATIONSHIP_STATUSES])]), pick('leadSource', 'Lead source', LEAD_SOURCES), ...PERSON],
+  contact: [NOTES, pick('relationshipStatus', 'Relationship status', RELATIONSHIP_STATUSES), ...PERSON],
+  account: [NOTES, text('name', 'Company name'), pick('kind', 'Company type', ACCOUNT_KINDS.map(([, label]) => label).length ? ACCOUNT_KINDS.map(([value, label]) => value) : []), text('phone', 'Phone'), text('website', 'Website'), text('city', 'City'), pick('state', 'State', US_STATES)],
+  opportunity: [NOTES, text('name', 'Name'), pick('stage', 'Stage', OPP_STAGES), num('estVolume', 'Estimated volume'), date('expectedClose', 'Expected close')],
+  deal: [NOTES, text('street', 'Street'), text('city', 'City'), pick('state', 'State', US_STATES), text('zip', 'ZIP'), date('closingDate', 'Closing date'), num('purchasePrice', 'Purchase price'), num('loanAmount', 'Loan amount'), text('lenderName', 'Lender')],
 };
+// Company type options are [code, label]. Rebuild that entry so the value saved is the code.
+BULK_FIELDS.account[2] = pick('kind', 'Company type', ACCOUNT_KINDS.map(([value]) => value));
 
 export const BULK_TASK_ENTITIES = ['lead', 'contact', 'account', 'opportunity', 'deal'];
 export const EMAIL_DRAFT_ENTITIES = ['lead', 'contact', 'account', 'deal'];
@@ -118,12 +135,25 @@ export async function updateSelectedNotes(api, { module, rows, value } = {}) {
   return api.crmMassUpdate({ module, ids, field: 'notes', value });
 }
 
+export function bulkField(module, key) {
+  return (BULK_FIELDS[module] || []).find((f) => f.key === key) || null;
+}
+
 export function fieldPatch(module, field, value) {
-  const allowed = (BULK_FIELDS[module] || []).map(([k]) => k);
-  if (!allowed.includes(field)) throw new Error('That field cannot be changed for every selected record.');
+  const spec = bulkField(module, field);
+  if (!spec) throw new Error('That field cannot be changed for every selected record.');
   const v = String(value == null ? '' : value).trim();
-  if (!v) throw new Error('Enter the new value.');
+  if (spec.type === 'picklist') {
+    if (!spec.options.includes(v)) throw new Error('Choose a value from the list.');
+  } else if (spec.type === 'number') {
+    if (!v || Number.isNaN(Number(v.replace(/[$,\s%]/g, '')))) throw new Error('Enter a number.');
+  } else if (spec.type === 'date') {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) throw new Error('Enter a date.');
+  } else if (spec.key === 'email') {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) throw new Error('Enter an email address.');
+  } else if (!v) throw new Error('Enter the new value.');
   if (field === 'leadSource') return { source: v, leadSource: v };
+  if (field === 'relationshipStatus') return { status: v, relationshipStatus: v };
   return { [field]: v };
 }
 

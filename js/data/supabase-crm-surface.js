@@ -10,7 +10,7 @@ import {
   calendarBucket, groupingWithCalendar, presetKey, withPresetKeys, withFileColumns, withTaskColumns, taskTitlesInUse, reportKeys, reportUsesTasks, isTaskKey, reportEditable, dealStageOf,
 } from './crm-analytics.js?v=202612022100';
 import { cleanHomeTitle, homeChartsMissing, homeChartMessage } from './crm-home-charts.js?v=202611247000';
-import { withDealName } from './crm-columns.js?v=202611160300';
+import { withDealName } from './crm-columns.js?v=202612032000';
 import { propertyAddressOf } from './nov5-rules.js?v=202612022100';
 
 const RECENT = new Map();
