@@ -17,7 +17,7 @@ This file lists the portal's major features: how each one should work, how far a
 
 **How it should work.** On a CRM deal, People on the file shows Role, Name, Email, Phone, and Company. A phone looks like the other phones in the CRM. A missing phone or company is blank.
 
-**Status: In progress.** Janine Santos confirmed this on Dec 2 2026. No database file. Not Live until someone checks a deal on TEST.
+**Status: In progress.** Janine Santos confirmed this on Dec 2 2026. Pull request: [PR 532](https://github.com/Johncoester/cla-portal-demo/pull/532). No database file. Not Live until someone checks a deal on TEST.
 
 **What's built**
 
@@ -32,6 +32,7 @@ This file lists the portal's major features: how each one should work, how far a
 **Links**
 
 - Spec: [docs/specs/jn-crm-deal-parties-1.md](docs/specs/jn-crm-deal-parties-1.md)
+- Pull request: [PR 532](https://github.com/Johncoester/cla-portal-demo/pull/532)
 
 **Decisions**
 

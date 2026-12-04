@@ -2,7 +2,7 @@
 
 **Requested by:** Janine Santos. Confirmed Dec 2 2026. Tracker: JN-CRM-DEAL-PARTIES-1.
 
-**Status:** In progress. No database file. Not Live until someone checks a deal on TEST.
+**Status:** In progress. Pull request [532](https://github.com/Johncoester/cla-portal-demo/pull/532). No database file. Not Live until someone checks a deal on TEST.
 
 ## What the user sees
 
