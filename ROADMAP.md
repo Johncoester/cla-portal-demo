@@ -13,6 +13,34 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Phone and Company on a CRM deal (JN-CRM-DEAL-PARTIES-1)
+
+**How it should work.** On a CRM deal, People on the file shows Role, Name, Email, Phone, and Company. A phone looks like the other phones in the CRM. A missing phone or company is blank.
+
+**Status: In progress.** Janine Santos confirmed this on Dec 2 2026. No database file. Not Live until someone checks a deal on TEST.
+
+**What's built**
+
+- The deal keeps the phone and company that the file's people read already returns. The demo does the same from the contact on the file.
+- The people table adds Phone and Company. A blank stays empty. A phone is shown as xxx-xxx-xxxx.
+- Spec: [docs/specs/jn-crm-deal-parties-1.md](docs/specs/jn-crm-deal-parties-1.md).
+
+**What's still missing**
+
+- Not checked on TEST yet. Do not mark Live before that.
+
+**Links**
+
+- Spec: [docs/specs/jn-crm-deal-parties-1.md](docs/specs/jn-crm-deal-parties-1.md)
+
+**Decisions**
+
+- No new read. Phone and company were already on the people read and were being dropped.
+- A person the viewer is not allowed to see still has a blank phone, the same as the blank email. The company still shows.
+- Phone and Company are added after Email. Role, Name, and Email stay where they are.
+
+---
+
 ## Order fields on a CRM deal (JN-CRM-FIELDS-1)
 
 **How it should work.** A CRM deal shows the order's state, lender, loan officer, the buyer's agent's transaction coordinator, the listing agent's transaction coordinator, and CLA's processor. The same six are columns on Deals. They start hidden, like County. Search, sort, and deal filters can use them. The agent transaction coordinators are not CLA's transaction coordinator on the file.
