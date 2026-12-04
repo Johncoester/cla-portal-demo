@@ -17,13 +17,14 @@ This file lists the portal's major features: how each one should work, how far a
 
 **How it should work.** Aaron Kowalski's lead owner goes back to Sloan Demo only while it is blank. Darius Cole's lead owner goes back to Sloan Demo only while it is Sam Demo. No other lead changes. Who can own a record does not change.
 
-**Status: In progress.** Data file only. Not applied on TEST. The live owner check refuses Sloan Demo (Sales Team, Can own CRM records off), so applying the file on TEST rolls back.
+**Status: In progress.** Data file only. Pull request: [PR 534](https://github.com/Johncoester/cla-portal-demo/pull/534). Not applied on TEST. The live owner check refuses Sloan Demo (Sales Team, Can own CRM records off), so applying the file on TEST rolls back.
 
 **What's built**
 
 - `supabase/migrations/20261204140000_crm_lead_owner_restore.sql` and `supabase/rollbacks/20261204140000_crm_lead_owner_restore.sql`.
 - Aaron Kowalski is `b54c15f4-2d18-4f77-8c1a-387e508b508d`. Darius Cole is `050a1ce4-cb16-416c-877a-637e29d50548`. Sam Demo is `00000000-0000-4000-8d00-000000000003`. Sloan Demo is `00000000-0000-4000-8d00-000000000004`.
 - Spec: [docs/specs/crm-lead-owner-restore.md](docs/specs/crm-lead-owner-restore.md).
+- Pull request: [PR 534](https://github.com/Johncoester/cla-portal-demo/pull/534).
 
 **What's still missing**
 
