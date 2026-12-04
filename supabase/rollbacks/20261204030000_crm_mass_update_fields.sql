@@ -6,8 +6,11 @@ do $guard$
 declare src text;
 begin
   select pg_get_functiondef('public.crm_mass_update(text,jsonb,text,text,uuid[])'::regprocedure) into src;
-  if position('closing_date' in src) = 0 then
-    raise exception 'rollback refused: mass update is not the all-fields body';
+  if position('relationship_status' in src) = 0 or position('lender_name' in src) = 0 then
+    raise exception 'rollback refused: mass update is not the revised field list';
+  end if;
+  if position('closing_date' in src) > 0 then
+    raise exception 'rollback refused: mass update still writes an order field';
   end if;
 end
 $guard$;

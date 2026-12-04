@@ -1,7 +1,9 @@
 -- Mass update can change every editable field on a lead, client, company, or deal.
 -- One update for the whole set. Notes are still appended. Other owners are still skipped.
 -- No per-row helper. Not applied by this pull request. TEST only, after merge. Never production.
--- Rollback: supabase/rollbacks/20261204020000_crm_mass_update_fields.sql
+-- Clients relationship status is relationship_status, not the CRM stage code.
+-- Deals do not mass-update street, city, state, ZIP, closing date, purchase price, or loan amount.
+-- Those belong to the order. Rollback: supabase/rollbacks/20261204030000_crm_mass_update_fields.sql
 begin;
 set local lock_timeout = '3s';
 
@@ -48,27 +50,46 @@ begin
   end if;
   select map.col_name, map.kind into col, kind from (values
     ('lead','notes','notes','notes'), ('lead','firstName','first_name','text'), ('lead','lastName','last_name','text'), ('lead','company','company','text'),
-    ('lead','phone','phone','text'), ('lead','mobile','mobile','text'), ('lead','title','title','text'), ('lead','roleInCompany','role_in_company','text'),
+    ('lead','phone','phone','text'), ('lead','mobile','mobile','text'), ('lead','title','title','text'), ('lead','roleInCompany','role_in_company','pick'),
     ('lead','assistant','assistant','text'), ('lead','asstPhone','asst_phone','text'), ('lead','licenseNo','license_no','text'),
     ('lead','agentSplit','agent_split','num'), ('lead','salesVolumeLastYear','sales_volume_last_year','num'), ('lead','dealsClosedLastYear','deals_closed_last_year','int'),
-    ('lead','street','crm_street','text'), ('lead','city','crm_city','text'), ('lead','state','crm_state','text'), ('lead','zip','crm_zip','text'), ('lead','county','crm_county','text'),
-    ('lead','relationshipStatus','status','text'), ('lead','leadSource','source','text'),
+    ('lead','street','crm_street','text'), ('lead','city','crm_city','text'), ('lead','state','crm_state','pick'), ('lead','zip','crm_zip','text'), ('lead','county','crm_county','text'),
+    ('lead','relationshipStatus','status','text'), ('lead','leadSource','source','pick'),
     ('contact','notes','crm_notes','notes'), ('contact','firstName','first_name','text'), ('contact','lastName','last_name','text'), ('contact','company','company','text'),
-    ('contact','phone','phone','text'), ('contact','mobile','mobile','text'), ('contact','title','title','text'), ('contact','roleInCompany','role_in_company','text'),
+    ('contact','phone','phone','text'), ('contact','mobile','mobile','text'), ('contact','title','title','text'), ('contact','roleInCompany','role_in_company','pick'),
     ('contact','assistant','assistant','text'), ('contact','asstPhone','asst_phone','text'), ('contact','licenseNo','license_no','text'),
+    ('contact','street','crm_street','text'), ('contact','city','crm_city','text'), ('contact','state','crm_state','pick'), ('contact','zip','crm_zip','text'), ('contact','county','crm_county','text'),
     ('contact','agentSplit','agent_split','num'), ('contact','salesVolumeLastYear','sales_volume_last_year','num'), ('contact','dealsClosedLastYear','deals_closed_last_year','int'),
-    ('contact','relationshipStatus','crm_stage','text'),
-    ('account','notes','notes','notes'), ('account','name','name','text'), ('account','kind','kind','text'), ('account','phone','phone','text'),
-    ('account','website','website','text'), ('account','city','city','text'), ('account','state','state','text'),
-    ('opportunity','notes','notes','notes'), ('opportunity','name','name','text'), ('opportunity','stage','stage','text'), ('opportunity','estVolume','est_volume','num'), ('opportunity','expectedClose','expected_close','date'),
-    ('deal','notes','notes','notes'), ('deal','street','street','text'), ('deal','city','city','text'), ('deal','state','state','text'), ('deal','zip','zip','text'),
-    ('deal','closingDate','closing_date','date'), ('deal','purchasePrice','purchase_price','num'), ('deal','loanAmount','loan_amount','num'), ('deal','lenderName','lender_name','text')
+    ('contact','relationshipStatus','relationship_status','text'),
+    ('account','notes','notes','notes'), ('account','name','name','text'), ('account','kind','kind','pick'), ('account','phone','phone','text'),
+    ('account','website','website','text'), ('account','city','city','text'), ('account','state','state','pick'),
+    ('opportunity','notes','notes','notes'), ('opportunity','name','name','text'), ('opportunity','stage','stage','pick'), ('opportunity','estVolume','est_volume','num'), ('opportunity','expectedClose','expected_close','date'),
+    ('deal','notes','notes','notes'), ('deal','lenderName','lender_name','text')
   ) as map(mod, fld, col_name, kind) where map.mod = m and map.fld = field;
   if col is null then raise exception 'That field cannot be changed for every selected record.' using errcode = '22023'; end if;
   if val = '' then raise exception 'Enter the new value.' using errcode = '22023'; end if;
   if kind = 'num' and val !~ '^[0-9]+(\.[0-9]+)?$' then raise exception 'Enter a number.' using errcode = '22023'; end if;
   if kind = 'int' and val !~ '^[0-9]+$' then raise exception 'Enter a number.' using errcode = '22023'; end if;
   if kind = 'date' and val !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' then raise exception 'Enter a date.' using errcode = '22023'; end if;
+  if kind = 'pick' and not (
+    (field = 'roleInCompany' and val in ('Realtor', 'Real Estate Broker', 'Transaction Coordinator', 'Loan Officer', 'Mortgage Broker', 'Team Lead'))
+    or (field = 'state' and val in ('AL','AK','AZ','AR','CA','CO','CT','DE','DC','FL','GA','HI','ID','IL','IN','IA','KS','KY','LA','ME','MD','MA','MI','MN','MS','MO','MT','NE','NV','NH','NJ','NM','NY','NC','ND','OH','OK','OR','PA','RI','SC','SD','TN','TX','UT','VT','VA','WA','WV','WI','WY'))
+    or (field = 'leadSource' and val in ('Business Group', 'Call in/Walk in', 'Direct Mail', 'Door Knocking', 'Email Campaign', 'Existing Client or Agent', 'Facebook/IG Ads', 'Facebook Group', 'FB/IG Organic', 'Google Ads', 'Other Agent (Our Team)', 'Partnering w/ Other Agents', 'Personal Network', 'Re-assigned', 'Search Engine', 'Social Media', 'Warm Call'))
+    or (field = 'kind' and val in ('brokerage', 'lender', 'payoff_lender', 'hoa', 'utility', 'other'))
+    or (field = 'stage' and val in ('New', 'Meeting set', 'Proposal', 'Won', 'Lost'))
+  ) then raise exception 'Choose a value from the list.' using errcode = '22023'; end if;
+  if kind = 'int' and val::numeric > 2147483647 then raise exception 'Enter a number up to 2147483647.' using errcode = '22023'; end if;
+  if kind = 'num' and col = 'agent_split' and val::numeric > 999.99 then raise exception 'Enter a number up to 999.99.' using errcode = '22023'; end if;
+  if kind = 'num' and col = 'sales_volume_last_year' and val::numeric > 99999999999999.99 then raise exception 'Enter a smaller number.' using errcode = '22023'; end if;
+  if kind = 'num' and col = 'est_volume' and val::numeric > 999999999999.99 then raise exception 'Enter a smaller number.' using errcode = '22023'; end if;
+  if kind = 'date' then
+    begin
+      perform val::date;
+    exception
+      when datetime_field_overflow or invalid_datetime_format then
+        raise exception 'Enter a real date.' using errcode = '22023';
+    end;
+  end if;
   select coalesce(p.is_admin, false) into v_admin from public.profiles p where p.id = auth.uid() and p.status = 'active';
   v_admin := coalesce(v_admin, false);
   v_uid := auth.uid();
@@ -82,7 +103,7 @@ begin
   elsif kind = 'num' then set_sql := format('%I = $7::numeric', col);
   elsif kind = 'int' then set_sql := format('%I = $7::integer', col);
   elsif kind = 'date' then set_sql := format('%I = $7::date', col);
-  else set_sql := format('%I = $7', col);
+  else set_sql := format('%I = $7', col); -- text and picklist
   end if;
   tbl := case m when 'lead' then 'public.crm_leads' when 'contact' then 'public.contacts' when 'account' then 'public.crm_accounts' when 'opportunity' then 'public.crm_opportunities' else 'public.deals' end;
   owner_col := case when m = 'contact' then 'crm_owner_id' when m = 'deal' then '' else 'owner_id' end;
@@ -91,11 +112,18 @@ begin
   execute format(
     'select count(*) from %s where (case when $1::uuid[] is null then id in (select public.crm_match_ids($2, coalesce($4, ''{}''::jsonb))) else id = any($1) end)',
     tbl) into matched using p_ids, m, v_uid, p_filter, v_admin, stamp, val;
-  execute format(
-    'update %s set %s where (case when $1::uuid[] is null then id in (select public.crm_match_ids($2, coalesce($4, ''{}''::jsonb))) else id = any($1) end)%s',
-    tbl, set_sql, case when owner_col = '' then '' else format(' and ($5 or %I = $3)', owner_col) end)
-    using p_ids, m, v_uid, p_filter, v_admin, stamp, val;
-  get diagnostics n = row_count;
+  begin
+    execute format(
+      'update %s set %s where (case when $1::uuid[] is null then id in (select public.crm_match_ids($2, coalesce($4, ''{}''::jsonb))) else id = any($1) end)%s',
+      tbl, set_sql, case when owner_col = '' then '' else format(' and ($5 or %I = $3)', owner_col) end)
+      using p_ids, m, v_uid, p_filter, v_admin, stamp, val;
+    get diagnostics n = row_count;
+  exception
+    when numeric_value_out_of_range then
+      raise exception 'That number is too large for this field.' using errcode = '22023';
+    when datetime_field_overflow then
+      raise exception 'Enter a real date.' using errcode = '22023';
+  end;
   if m <> 'deal' then skipped := greatest(matched - n, 0); end if;
   return jsonb_build_object('count', n, 'updated', n, 'failed', 0, 'skipped', skipped);
 end
@@ -110,7 +138,8 @@ begin
   select pg_get_functiondef('public.crm_mass_update(text,jsonb,text,text,uuid[])'::regprocedure) into src;
   if position('private.' in src) > 0 then raise exception 'readback: mass update calls private'; end if;
   if position('for r in' in lower(src)) > 0 then raise exception 'readback: mass update walks one row at a time'; end if;
-  if position('first_name' in src) = 0 or position('closing_date' in src) = 0 then raise exception 'readback: mass update lost a field'; end if;
+  if position('first_name' in src) = 0 or position('relationship_status' in src) = 0 or position('lender_name' in src) = 0 then raise exception 'readback: mass update lost a field'; end if;
+  if position('closing_date' in src) > 0 or position('purchase_price' in src) > 0 then raise exception 'readback: mass update still writes an order field'; end if;
   if position('owner_id' in src) = 0 or position('crm_owner_id' in src) = 0 or position('skipped' in src) = 0 then raise exception 'readback: mass update does not skip other owners'; end if;
 end
 $readback$;

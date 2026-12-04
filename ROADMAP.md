@@ -3793,14 +3793,15 @@ Rollback: `supabase/rollbacks/20261131420000_mf079_email_message_reads.sql`.
 
 **How it should work.** Update a field on Leads, Clients, Companies, and Deals offers every editable field. Each field uses the right box (text, number, date, or a list) and checks the value before it saves. Notes are still added on the end. A salesperson changes only records they own. Create a task includes a list of CRM users so the task can be assigned.
 
-**Status: In progress.** Janine Santos, Feedback 26, confirmed Nov 11 2026, and followed up Dec 2 2026. Database file `20261204020000_crm_mass_update_fields.sql` is not applied. Not Live.
+**Status: In progress.** Janine Santos, Feedback 26, confirmed Nov 11 2026, and followed up Dec 2 2026. Database file `20261204030000_crm_mass_update_fields.sql` is not applied. Not Live.
 
 **What's built**
 
-- The field list, the matching input, and the checks.
+- The field list, the matching input, and the checks. A client's relationship status is saved as relationship status, not as the CRM stage code.
 - Selected rows and Select all matching use one bulk save.
-- Create a task assigns a CRM user.
-- A local timing of 110,000 leads is one update, 542 ms.
+- Create a task assigns a CRM user. On a deal it says the task goes to the file's Processor.
+- A deal mass update does not change street, city, state, ZIP, closing date, purchase price, or loan amount. Those belong to the order.
+- A local timing of 110,000 leads, as a non-superuser with row security and a row trigger, is one update, 634 ms.
 
 **What's still missing**
 

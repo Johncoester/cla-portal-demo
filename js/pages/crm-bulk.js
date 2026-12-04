@@ -161,19 +161,20 @@ export function wireBulk(root, { module, api, me, owners, assignees, getPageRows
   const taskBtn = $('[data-bulk-task]', bar);
   if (taskBtn) taskBtn.addEventListener('click', () => { const rows = pageOnly(); if (!TASK[module]) throw new Error('Tasks attach to a lead, client, company, or opportunity.');
     const people = (assignees && assignees.length ? assignees : owners) || [];
-    const m = modal('Create a task', html`<form id="bulk-task" class="form-grid"><p class="span2">One task on each selected record. Assign it to a CRM user.</p>
+    const onDeal = module === 'deal';
+    const m = modal('Create a task', html`<form id="bulk-task" class="form-grid"><p class="span2">${onDeal ? 'One task on each selected order.' : 'One task on each selected record. Assign it to a CRM user.'}</p>
       <label class="span2">Subject<input name="subject" maxlength="200" required></label>
       <label>Due date<input name="dueDate" type="date" required></label>
-      <label>Assign to<select name="ownerId" required data-bulk-assignee>${people.length ? people.map((p) => html`<option value="${p.id}">${p.name}${p.role ? ` (${p.role})` : ''}</option>`) : html`<option value="">No CRM users</option>`}</select></label>
+      ${onDeal ? html`<p class="span2" data-bulk-assignee>Assigned to the file's Processor.</p>` : html`<label>Assign to<select name="ownerId" required data-bulk-assignee>${people.length ? people.map((p) => html`<option value="${p.id}">${p.name}${p.role ? ` (${p.role})` : ''}</option>`) : html`<option value="">No CRM users</option>`}</select></label>`}
       <p class="err-text span2" data-form-err></p>
       <div class="span2"><button class="m-btn" type="submit">Create tasks</button> <button class="ghost" type="button" data-close>Cancel</button></div></form>`);
     $('#bulk-task', m).addEventListener('submit', guard(async (e) => { e.preventDefault();
-      const subject = e.target.subject.value; const dueDate = e.target.dueDate.value; const ownerId = e.target.ownerId.value;
-      if (!ownerAllowed(ownerId, people)) throw new Error('Choose a CRM user from the list.');
+      const subject = e.target.subject.value; const dueDate = e.target.dueDate.value; const ownerId = onDeal ? '' : e.target.ownerId.value;
+      if (!onDeal && !ownerAllowed(ownerId, people)) throw new Error('Choose a CRM user from the list.');
       const kept = keepOwned(rows);
       if (!kept.rows.length) { closeModal(); report('Tasks', { ok: [], failed: [], skipped: kept.skipped }); return; }
-      const result = module === 'deal'
-        ? await runEach(kept.rows, (r) => { if (typeof api.createTask !== 'function') throw new Error('A task on a deal is a portal task, and that save is not available here.'); const person = people.find((p) => p.id === ownerId); const role = person && ['Processor', 'Seller', 'Buyer', 'Buyer Agent', 'Listing Agent'].includes(person.role) ? person.role : 'Processor'; return api.createTask(r.id, { title: subject, dueDate, assignedRole: role, description: subject }); })
+      const result = onDeal
+        ? await runEach(kept.rows, (r) => { if (typeof api.createTask !== 'function') throw new Error('A task on a deal is a portal task, and that save is not available here.'); return api.createTask(r.id, { title: subject, dueDate, assignedRole: 'Processor', description: subject }); })
         : await runEach(kept.rows, (r) => { if (typeof api.createCrmTask !== 'function') throw new Error('Tasks are not available here.'); return api.createCrmTask({ entity: TASK[module], entityId: r.id, subject, dueDate, ownerId }); });
       closeModal(); report('Tasks', { ...result, skipped: kept.skipped }); clear(); if (refresh) refresh(); })); });
   paint();

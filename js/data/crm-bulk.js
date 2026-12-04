@@ -45,7 +45,7 @@ export const BULK_FIELDS = {
   contact: [NOTES, pick('relationshipStatus', 'Relationship status', RELATIONSHIP_STATUSES), ...PERSON],
   account: [NOTES, text('name', 'Company name'), pick('kind', 'Company type', ACCOUNT_KINDS.map(([, label]) => label).length ? ACCOUNT_KINDS.map(([value, label]) => value) : []), text('phone', 'Phone'), text('website', 'Website'), text('city', 'City'), pick('state', 'State', US_STATES)],
   opportunity: [NOTES, text('name', 'Name'), pick('stage', 'Stage', OPP_STAGES), num('estVolume', 'Estimated volume'), date('expectedClose', 'Expected close')],
-  deal: [NOTES, text('street', 'Street'), text('city', 'City'), pick('state', 'State', US_STATES), text('zip', 'ZIP'), date('closingDate', 'Closing date'), num('purchasePrice', 'Purchase price'), num('loanAmount', 'Loan amount'), text('lenderName', 'Lender')],
+  deal: [NOTES, text('lenderName', 'Lender')],
 };
 // Company type options are [code, label]. Rebuild that entry so the value saved is the code.
 BULK_FIELDS.account[2] = pick('kind', 'Company type', ACCOUNT_KINDS.map(([value]) => value));
