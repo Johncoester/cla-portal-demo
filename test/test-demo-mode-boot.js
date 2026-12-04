@@ -128,6 +128,26 @@ const count = (state, name) => state.rpcs.filter((n) => n === name).length;
   check(nav && nav.user === null, 'the demo names another actor: rejected');
 }
 
+// 4b) Demo boot, then the demo ends, then a stale answer still names the target: nobody is ever the target (rule 27, PR 525).
+{
+  const state = { demo: { actor: ADMIN, target: SAM, active: true } };
+  const api = await fresh(state);
+  const nav = await api.beginNavigation(null); await nav.demo;
+  check(nav.user && nav.user.id === SAM, 'stale-answer case: the demo boot is the demo person');
+  state.demo.active = false; state.profileAlways = SAM;   // the demo ended, but my_profile still answers for the target
+  const boot2 = await api.beginNavigation(null);
+  check(boot2.user === null, 'after the demo ended, a stale target answer boots nobody');
+  const s = await api.getSession();
+  const p = await api.getMyProfile();
+  check(!s || s.id !== SAM, 'after the demo ended, getSession is never the target');
+  check(!p || p.id !== SAM, 'after the demo ended, getMyProfile is never the target');
+  // and with a clean answer the real user comes back
+  state.profileAlways = null;
+  const boot3 = await api.beginNavigation(null);
+  check(boot3.user && boot3.user.id === ADMIN && !boot3.user.authId, 'once my_profile answers for the real user, the real Super admin is back');
+  check((await api.getSession()).id === ADMIN && (await api.getMyProfile()).id === ADMIN, 'getSession and getMyProfile return the real user');
+}
+
 // 5) Writes stay blocked by the server while the view is on (view_as_readonly in the TEST schema); this fix adds no write path.
 {
   const schema = readFileSync(new URL('../supabase/baseline/test_schema.sql', import.meta.url), 'utf8');

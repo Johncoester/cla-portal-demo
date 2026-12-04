@@ -348,9 +348,11 @@ export async function createSupabaseAdapter(cfg) {
     early.clear();
     carry.clear();
   }
+  const realHeld = () => !!(lastHeld && lastHeld.id && !lastHeld.authId);
   function remember(person) {
     if (!person || !person.id) return person;
-    lastHeld = person;
+    // A demo person is never the fallback person: after the view ends, a late answer must not hand the target back.
+    lastHeld = person.authId ? null : person;
     lastGoodUser = { id: authIdOf(person), email: (person.authId ? person.authEmail : person.email) || '' };
     return person;
   }
@@ -428,7 +430,7 @@ export async function createSupabaseAdapter(cfg) {
       if (ticket !== ident.generation() || openNavId !== navAt) continue;
       if (auth && auth.signedOut) { if (ticket === ident.generation() && openNavId === navAt) confirmedSignOut(); return null; }
       if (!user) {
-        if (lastHeld && lastHeld.id) return lastHeld;
+        if (realHeld()) return lastHeld;
         return null;
       }
       if (nav.userId() !== user.id) {
@@ -445,7 +447,7 @@ export async function createSupabaseAdapter(cfg) {
       if (kept) return remember(kept);
       return kept;
     }
-    return lastHeld && lastHeld.id ? lastHeld : null;
+    return realHeld() ? lastHeld : null;
   };
   function attachScheduled(d) {
     if (!d || (!d.scheduledAt && !d.scheduledLocation)) return d;
@@ -551,7 +553,7 @@ export async function createSupabaseAdapter(cfg) {
       const user = auth && auth.data && auth.data.user;
       if (ticket !== ident.generation() || openNavId !== navAt) return null;
       if (auth && auth.signedOut) { confirmedSignOut(); return null; }
-      if (!user) return lastHeld && lastHeld.id ? lastHeld : null;
+      if (!user) return realHeld() ? lastHeld : null;
       const cached = ident.current();
       if (cached && authIdOf(cached) === user.id && nav.userId() === user.id) return cached;
       if (ticket !== ident.generation() || openNavId !== navAt) return null;
@@ -559,10 +561,10 @@ export async function createSupabaseAdapter(cfg) {
       if (!openingNav && !early.adopt(nav, user.id, ticket, ident.generation())) return null;
       const raw = await meFrom(user);
       const loaded = ticket === ident.generation() && openNavId === navAt ? await asSessionPerson(user, raw) : null;
-      if (ticket !== ident.generation() || openNavId !== navAt || !loaded || authIdOf(loaded) !== user.id) return lastHeld && authIdOf(lastHeld) === (user && user.id) ? lastHeld : null;
+      if (ticket !== ident.generation() || openNavId !== navAt || !loaded || authIdOf(loaded) !== user.id) return realHeld() && lastHeld.id === (user && user.id) ? lastHeld : null;
       const kept = ident.hold(loaded, ticket);
       if (kept) return remember(kept);
-      return lastHeld && authIdOf(lastHeld) === user.id ? lastHeld : null;
+      return realHeld() && lastHeld.id === user.id ? lastHeld : null;
     },
     authGeneration() { return ident.generation(); },
     async signOut() { signedOut = true; dropHeld(); if (notifUnsub) { try { notifUnsub(); } catch (e) { /* ignore */ } notifUnsub = null; } dropAuth(); await sb.auth.signOut(); },
@@ -593,7 +595,7 @@ export async function createSupabaseAdapter(cfg) {
       const extra = indexDashboardExtras(raw);
       let taskRows = (raw.taskRows || []).map(shapeDashboardTask);
       let u = ident.current() || await me();
-      if ((!u || !u.id) && lastHeld && lastHeld.id) u = lastHeld;
+      if ((!u || !u.id) && realHeld()) u = lastHeld;
       const staff = !!(u && (u.isAdmin || runsOrdersCI(u)));
       // The open-task page does not include a buyer or seller who already finished. Their copy is
       // still part of the party task until everyone on that side has finished (MF-057).
@@ -963,7 +965,7 @@ export async function createSupabaseAdapter(cfg) {
     async listTasks(dealId) {
       const raw = fileRead('taskrows:' + dealId, () => fetchHostedTaskRows(sb, dealId));
       let u = ident.current() || await me();
-      if ((!u || !u.id) && lastHeld && lastHeld.id) u = lastHeld;
+      if ((!u || !u.id) && realHeld()) u = lastHeld;
       // A moved navigation or a blip is not a sign-out. Throwing here rejects the overview batch and the page reports "Please sign in."
       if (!u || !u.id) return [];
       if (nav.userId() && nav.userId() !== authIdOf(u)) return [];
@@ -982,7 +984,7 @@ export async function createSupabaseAdapter(cfg) {
       const out = new Map(ids.map((id) => [id, []]));
       if (!ids.length) return out;
       let u = ident.current() || await me();
-      if ((!u || !u.id) && lastHeld && lastHeld.id) u = lastHeld;
+      if ((!u || !u.id) && realHeld()) u = lastHeld;
       if (!u || !u.id) return out;
       if (nav.userId() && nav.userId() !== authIdOf(u)) return out;
       const PAGE = 1000;   // PostgREST returns at most 1000 rows per request: page until a short page
