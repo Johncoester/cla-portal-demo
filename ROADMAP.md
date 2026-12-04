@@ -5059,6 +5059,23 @@ Matt Landsberg, Portal Feedback Nov 25 2026. Tracker item MF-068.
 
 - Leader, Dec 3 2026: the kept identity lasts at most 10 minutes and its profile is re-read at most every 30 s; a revoked session or role change shows up on the next navigation's background check.
 
+## Staff document read fast path (PORTAL-DOC-READ-FAST-1)
+
+**How it should work.** A documents read by an active admin, Processor, Sales Team or Transaction Coordinator (or a Super admin viewing as one) no longer walks every document in the portal; everyone else reads exactly as before.
+
+**Status: In progress.** Leader, for John Coester (TEST, Dec 3 2026: a file's documents read is 145 ms in the database, 202-386 ms through the API, for 4 documents). Database file plus rollback, rule 27 review. TEST only.
+
+**What's built**
+
+- `private.document_reader_sees_all()` and `documents_select` = fast path OR the full read. Migration `20261204010000_document_read_staff_fast.sql`, rollback beside it.
+- Scratch Postgres at TEST volume: 28 viewer cases identical before/after, rollback identical, Super admin file read about 200 ms → under 2 ms.
+- Spec: [docs/specs/portal-doc-read-fast.md](docs/specs/portal-doc-read-fast.md).
+
+**What's still missing**
+
+- Apply once on TEST after merge, md5 check, API timing.
+- Clients and agents still pay the full walk (about 330 ms at TEST volume); separate change.
+
 ## Portal tab-switch speed (PORTAL-TAB-SPEED-1)
 
 **How it should work.** Every tab switch and action takes under 1 s for every role. Moving between a file's tabs reuses what was already read for that file and person (for 30 s, dropped by any save), reads that do not depend on each other run together, the bell count no longer holds the page, and the code of the common file tabs loads while the browser is idle.
@@ -5082,3 +5099,21 @@ Matt Landsberg, Portal Feedback Nov 25 2026. Tracker item MF-068.
 - A note save is 4 writes/reads in a row (about 0.6 s in the rig); unchanged.
 - A signed-in TEST browser check after merge.
 
+
+## Demo mode boot (DEMO-MODE-BOOT-1)
+
+**How it should work.** A Super admin picks Demo mode > a seeded demo person and sees the portal as that person (their name, role, menus and demo files) with a "Viewing as" banner and "Back to my account". Nothing can be changed while viewing. Back to my account, or the 30-minute end, returns to the Super admin's own portal.
+
+**Status: In review.** Leader, for John Coester (Dec 3 2026, after the Super admin login kept returning to the sign-in page at about 7:03–7:30 PM ET right after Demo mode > Sam Demo). PR: fix/demo-mode-boot. No database file.
+
+**What's built**
+
+- Cause: during a demo view the server's my_profile answers for the demo person (effective_uid), but since Nov 8 the sign-in check required that profile to have the signed-in id, so every page load gave up and went to the sign-in page until the view ended 30 minutes later. Other accounts were not affected.
+- The demo person's profile is now accepted only when this signed-in user's own demo status is active and names them as the actor and this person as the target. No active demo, another target or another actor is rejected as before; an ended demo falls back to the real account.
+- All sign-in, navigation, carried-read and session keys stay on the signed-in id; PR 523's View-as carry owner (viewed person, role, end time) still drops carried reads on start, stop, expiry or another tab.
+- Writes stay blocked by the server (view_as_readonly); this change adds no write path.
+- Spec: [docs/specs/demo-mode-boot.md](docs/specs/demo-mode-boot.md).
+
+**What's still missing**
+
+- A signed-in TEST browser check after merge (Demo mode > Sam Demo, reload, a tab switch, Back to my account).
