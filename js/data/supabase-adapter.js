@@ -38,9 +38,9 @@ import { tcSupabase } from './supabase-tc.js?v=202611247700';
 import { emailSendersSupabase } from './supabase-email-senders.js?v=202611247700';
 import { gmailSupabase } from './supabase-gmail.js?v=202612031900';
 import { nov5Supabase } from './supabase-nov5.js?v=202612031300';
-import { orderOverviewSupabase, profileReadAllowed } from './supabase-order-overview.js?v=202612031900';
+import { orderOverviewSupabase, profileReadAllowed } from './supabase-order-overview.js?v=202612032200';
 import { agentInviteSupabase } from './supabase-agent-invite.js?v=202611312900';
-import { staffSupabase } from './supabase-staff.js?v=202612031900';
+import { staffSupabase } from './supabase-staff.js?v=202612032200';
 import { staffFeedbackSupabase } from './supabase-staff-feedback.js?v=202611312900';
 import { subscribeNotificationsChannel } from './notif-live.js?v=202612031900';
 import { withoutHiddenProfiles, PROCESSOR_PICK_ROLES, tidyPersonName } from './place-order.js?v=202611247700';
@@ -490,7 +490,28 @@ export async function createSupabaseAdapter(cfg) {
   }
   // Nov 13: newest first in the query itself. The API returns at most 1,000 rows, and an unordered read of a file with more
   // than that (the walkthrough's test file has about 1,300 uploads) left out the newest documents, so a fresh upload never appeared.
-  const rawDocs = async (id) => camel(ok(await sb.from('documents').select('*').eq('deal_id', id).order('created_at', { ascending: false })));
+  // Documents speed (Dec 3 2026): only the columns a document list row uses (no title-package or policy columns), so the read sends less.
+  const DOC_LIST_COLS = 'id,deal_id,name,description,mime_type,size_bytes,storage_path,visibility,uploaded_by,created_at,folder_id,doc_type,wire_instructions,shared_with_client,shared_with_client_by,shared_with_client_at,shared_with_seller,shared_with_seller_by,shared_with_seller_at,email_attachment_key';
+  const rawDocs = async (id) => camel(ok(await sb.from('documents').select(DOC_LIST_COLS).eq('deal_id', id).order('created_at', { ascending: false })));
+  // Documents speed: a count is a count query (RLS decides which rows count, same as the list), not every row read and counted here.
+  // The API returns at most 1,000 rows, so counting the rows of a big file was also wrong. null = the server sent no count (use the rows).
+  const DOC_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const docFolderFilter = (q, folderId) => (folderId === '' ? q.is('folder_id', null) : (folderId ? q.eq('folder_id', folderId) : q));
+  const docCount = async (dealId, folderId) => {
+    const r = await docFolderFilter(sb.from('documents').select('id', { count: 'exact', head: true }).eq('deal_id', dealId), folderId);
+    if (r && r.error) throw new Error(r.error.message);
+    return r && typeof r.count === 'number' ? r.count : null;
+  };
+  // One page of a file's documents, newest first (id breaks ties so pages never overlap), with the total for the same filter.
+  // from: 'sent' = uploaded by this person, 'received' = by anyone else or not recorded (the page's Sent / Received tabs).
+  const docPage = async (dealId, { folderId, from, who, offset, limit }) => {
+    let q = docFolderFilter(sb.from('documents').select(DOC_LIST_COLS, { count: 'exact' }).eq('deal_id', dealId), folderId);
+    if (from === 'sent') q = q.eq('uploaded_by', who);
+    else if (from === 'received') q = q.or('uploaded_by.is.null,uploaded_by.neq.' + who);
+    const r = await q.order('created_at', { ascending: false }).order('id', { ascending: true }).range(offset, offset + limit - 1);
+    const rows = camel(ok(r)) || [];
+    return { rows, total: typeof r.count === 'number' ? r.count : null };
+  };
   const a = {
     mode: 'supabase',
     // ---- auth (real logins; the dev picker and ?as= links are mock-only and ignored in this mode) ----
@@ -1072,6 +1093,25 @@ export async function createSupabaseAdapter(cfg) {
     // the uploader. Only the Documents tab asks for senders; other callers get the rows as before.
     async listDocuments(dealId, { folderId, senders = false } = {}) { const rows = (await fileRead('docs:' + dealId, () => rawDocs(dealId))) || []; const listed = filterListedDocuments(rows, folderId).map((d) => shapeListedDocument(d));
       if (!senders) return listed;
+      return a.readDocumentSenders(dealId, listed); },
+    // Documents speed (Dec 3 2026): the Documents tab reads one page (about 100) at a time, with the total, instead of every row.
+    // Same table, same RLS, same carry rules (per person and View-as, dropped by any save) as the full list.
+    async listDocumentsPage(dealId, { folderId, from = 'all', userId = '', offset = 0, limit = 100, senders = false } = {}) {
+      const off = Math.max(0, Math.floor(Number(offset) || 0)); const lim = Math.min(1000, Math.max(1, Math.floor(Number(limit) || 100)));
+      const who = DOC_UUID.test(String(userId || '')) ? String(userId) : '';
+      const by = who && (from === 'sent' || from === 'received') ? from : 'all';
+      const fid = folderId === undefined || folderId === null ? undefined : String(folderId);
+      const key = 'docs:page:' + dealId + ':' + (fid === undefined ? '*' : fid) + ':' + by + ':' + (by === 'all' ? '' : who) + ':' + off + ':' + lim;
+      const page = await fileRead(key, () => docPage(dealId, { folderId: fid, from: by, who, offset: off, limit: lim }));
+      const listed = (page.rows || []).map((d) => shapeListedDocument(d));
+      const rows = senders ? await a.readDocumentSenders(dealId, listed) : listed;
+      return { rows, total: page.total == null ? null : page.total, offset: off, limit: lim, from: by };
+    },
+    async readDocumentCount(dealId, folderId) {
+      const fid = folderId === undefined || folderId === null ? undefined : String(folderId);
+      return fileRead('docs:count:' + dealId + ':' + (fid === undefined ? '*' : fid), () => docCount(dealId, fid));
+    },
+    async readDocumentSenders(dealId, listed) {
       let user = null; let participants = [];
       try { user = await me(); } catch (e) { user = null; }
       try { participants = ((await a.readDeal(dealId)) || {}).participants || []; } catch (e) { participants = []; }
@@ -1427,7 +1467,7 @@ export async function createSupabaseAdapter(cfg) {
     if (!orig) return;
     a[name] = (id, ...rest) => (rest.length || id == null ? orig(id, ...rest) : fileRead(name + ':' + id, () => orig(id)));
   };
-  ['listThreads', 'listDealFolders', 'listSignatureRequests', 'listEntityDocRequests'].forEach(shareRead);
+  ['listThreads', 'listDealFolders', 'listDealFolderNames', 'listSignatureRequests', 'listEntityDocRequests'].forEach(shareRead);
   function warmFile(hint) {
     if (!hint || !hint.dealId || hint.gated) return;
     const id = hint.dealId;
@@ -1435,7 +1475,7 @@ export async function createSupabaseAdapter(cfg) {
     if (tab === 'overview') {
       fileRead('deal:' + id, () => fetchDeal(id));
       fileRead('taskrows:' + id, () => fetchHostedTaskRows(sb, id));
-      fileRead('docs:' + id, () => rawDocs(id));
+      a.readDocumentCount(id).catch(() => null);   // the overview shows a count only
       if (a.listThreads) a.listThreads(id).catch(() => null);
       if (a.readOverview) a.readOverview(id).catch(() => null);
       return;
@@ -1444,8 +1484,9 @@ export async function createSupabaseAdapter(cfg) {
     if (tab === 'activity' && a.listActivity) a.listActivity(id).catch(() => null);
     if (tab === 'tasks') { fileRead('taskrows:' + id, () => fetchHostedTaskRows(sb, id)); a.listTaskParties(id).catch(() => null); }
     if (tab === 'documents') {
-      fileRead('docs:' + id, () => rawDocs(id));
-      if (a.listDealFolders) a.listDealFolders(id).catch(() => null);
+      const who = nav.userId() || '';
+      a.listDocumentsPage(id, { userId: who, limit: 100 }).catch(() => null);   // the All files tab's first page
+      if (a.listDealFolderNames) a.listDealFolderNames(id).catch(() => null);   // the All files tab needs the names, not the numbers
       if (a.listSignatureRequests) a.listSignatureRequests(id).catch(() => null);
       if (a.listEntityDocRequests) a.listEntityDocRequests(id).catch(() => null);
     }

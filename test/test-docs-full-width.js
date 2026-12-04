@@ -7,7 +7,8 @@ const ok = (c, m) => { if (c) console.log('ok', m); else { fail++; console.log('
 const src = readFileSync(new URL('../js/pages/dealdocs.js', import.meta.url), 'utf8');
 const css = readFileSync(new URL('../css/portal.css', import.meta.url), 'utf8');
 ok(src.includes("let keptView = { dealId: '', q: '', sort: 'date', dir: 'desc' };") && src.includes("keptView = { dealId: deal.id, q: '', sort: 'date', dir: 'desc' };"), 'a file\'s Documents tab starts sorted by Date, newest first');
-ok(src.includes('const rows = (view.sort ? sortDocs(shown, view.sort, view.dir) : shown).map((d) =>'), 'rows are drawn in that order (no reshuffle after the page shows)');
+// Documents speed (PORTAL-DOCS-PAGE-1): the same sorted list is drawn, the first rows with the page and the rest right after, in order.
+ok(src.includes('const ordered = view.sort ? sortDocs(shown, view.sort, view.dir) : shown;') && src.includes('const rows = firstDraw.map(rowHtml);') && src.includes('await drawRows(ordered)'), 'rows are drawn in that order (no reshuffle after the page shows)');
 const docs = [{ id: 'a', createdAt: '2026-11-10T10:00:00Z' }, { id: 'b', createdAt: '2026-11-12T10:00:00Z' }, { id: 'c', createdAt: '2026-11-11T10:00:00Z' }];
 ok(sortDocs(docs, 'date', 'desc').map((d) => d.id).join('') === 'bca', 'newest first means the latest upload is on top');
 ok(css.includes('#doctable td { overflow-wrap: anywhere; }') && css.includes('#doctable td.nowrap { white-space: normal; }') && css.includes('#doctable .pill { white-space: normal; }'), 'long names, instructions, access labels and row buttons wrap inside the table instead of widening it');

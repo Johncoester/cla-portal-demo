@@ -12,13 +12,17 @@ const check = (cond, msg) => { if (cond) console.log('ok', msg); else { fail += 
 function makeClient(state) {
   const query = (table) => {
     const q = { table, filters: [] };
-    const rows = () => (state.tables[table] || []).filter((x) => q.filters.every(([col, val]) => x[col] === val));
+    const rows = () => (state.tables[table] || []).filter((x) => q.filters.every(([col, val, how]) => (how === 'is' ? (x[col] == null ? null : x[col]) === val : x[col] === val)));
     Object.assign(q, {
-      select() { return q; }, order() { return q; }, limit() { return q; }, is() { return q; }, update() { state.writes = (state.writes || 0) + 1; return q; },
+      // Documents speed (PORTAL-DOCS-PAGE-1): count queries (head) answer a count and no rows, like PostgREST; is(col, null) filters.
+      select(cols, opts) { if (opts && opts.head) q.head = true; if (opts && opts.count) q.counted = true; return q; }, order() { return q; }, limit() { return q; }, range() { return q; }, or() { return q; },
+      is(col, val) { q.filters.push([col, val, 'is']); return q; }, update() { state.writes = (state.writes || 0) + 1; return q; },
       eq(col, val) { q.filters.push([col, val]); return q; },
       async single() { state.reads.push(`${table}:single:${state.who}`); const r = rows()[0]; return { data: r || null, error: r ? null : { message: 'none' } }; },
       async maybeSingle() { state.reads.push(`${table}:maybe:${state.who}`); return { data: rows()[0] || null, error: null }; },
-      then(res, rej) { state.reads.push(`${table}:${state.who}`); return Promise.resolve({ data: rows(), error: null }).then(res, rej); },
+      then(res, rej) {
+        if (q.head) { state.reads.push(`${table}:count:${state.who}`); return Promise.resolve({ data: null, count: rows().length, error: null }).then(res, rej); }
+        state.reads.push(`${table}:${state.who}`); return Promise.resolve({ data: rows(), error: null, ...(q.counted ? { count: rows().length } : {}) }).then(res, rej); },
     });
     return q;
   };
@@ -104,10 +108,12 @@ const count = (state, prefix) => state.reads.filter((r) => r.startsWith(prefix))
 // ---- folders: the counts come from the same documents read as the Documents list ----
 {
   const { state, api, go } = await setup();
-  await go('documents');
+  await go('documents'); await new Promise((r) => setTimeout(r, 5));
+  const before = count(state, 'documents:A');   // the Documents tab's first page, read early by the navigation
   const [docs, folders] = await Promise.all([api.listDocuments('f1'), api.listDealFolders('f1')]);
   check(docs.length === 2, 'the documents list is unchanged');
-  check(count(state, 'documents:') === 1, 'the folder counts do not read the documents a second time');
+  // Documents speed: the folder numbers are count queries now (no rows sent), so the only documents rows read are the list's.
+  check(count(state, 'documents:A') - before === 1 && count(state, 'documents:count:') === 2, 'the folder counts do not read the documents a second time (two count queries)');
   const fo1 = folders.find((f) => f.id === 'fo1'); const unfiled = folders.find((f) => f.virtual);
   check(fo1 && fo1.count === 1 && unfiled && unfiled.count === 1, 'the folder counts are still right (1 in Title, 1 unfiled)');
 }

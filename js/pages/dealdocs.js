@@ -1,5 +1,5 @@
 // Documents tab with folders. Upload, open/download, file into folders, edit description/visibility, rename (MF-077). There is NO delete: documents are kept permanently.
-import { html, raw, $, $$, guard, formData, modal, closeModal, options, fmtDateTime, fmtSize, pill, toast, plainError } from '../ui.js?v=202611161500';
+import { html, raw, toText, $, $$, guard, formData, modal, closeModal, options, fmtDateTime, fmtSize, pill, toast, plainError } from '../ui.js?v=202611161500';
 import { sameUploadId } from '../data/supabase-nov5.js?v=202612031300';
 import { composeModal } from './compose.js?v=202611312900';
 import { runsOrders, viewOnly, MAX_UPLOAD_BYTES, ALLOWED_UPLOAD_EXT, isClient, isRefi, visibilityChoices, visibilityLabel, clientShareVisibility, CLIENT_SHARE_NOTE, BUYER_SHARE_NOTE, DOC_TYPES, docTypeChoices, isWireDocName, STAFF_ACCOUNT_ROLES } from '../data/constants.js?v=202611302300';
@@ -76,6 +76,13 @@ export function downloadHref(content) {
   if (content.blob && typeof URL !== 'undefined' && URL.createObjectURL) return URL.createObjectURL(content.blob);
   return '';
 }
+// Documents speed (Dec 3 2026, PORTAL-DOCS-PAGE-1): the file tabs read about 100 documents at a time and draw rows in small slices,
+// so no single browser task draws hundreds of rows. Search or a sort other than newest first loads the rest first (it needs every row).
+export const DOC_PAGE = 100;
+export const DOC_FIRST_DRAW = 20;   // rows drawn with the page itself; the rest of the page is added right after, a slice at a time
+const DOC_ALL_PAGE = 1000;          // the API's largest page, used when search or sort needs every row
+export const docSliceDone = (startedAt, now, budget = 30) => now - startedAt >= budget;
+const nextTask = () => new Promise((r) => setTimeout(r, 0));
 const readFile = (f) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(new Error('Could not read the file.')); r.readAsDataURL(f); });
 // Tab speed (Dec 3 2026): readDeal is the same read as getDeal, shared with the other tabs of this file for a short while (dropped by any save).
 async function fileParties(api, dealId) {
@@ -97,22 +104,35 @@ export async function render({ api, user, deal, refresh }) {
   const listFolder = tab === 'folders' ? null : folder;   // the three file tabs still honor ?f=; Folders needs every file so one can be moved
   // Tab speed: the file's people (for "Who can see it") are read together with the lists, not after them.
   const partiesP = (deal.participants && deal.participants.length) ? Promise.resolve(deal.participants) : fileParties(api, deal.id);
+  // Documents speed: All files / Received / Sent read one page with the total; the Folders tab still reads every file (it can move any of them).
+  const paged = tab !== 'folders' && typeof api.listDocumentsPage === 'function';
+  const pageFrom = tab === 'sent' ? 'sent' : (tab === 'received' ? 'received' : 'all');
+  const pageArgs = { ...(listFolder === null ? {} : { folderId: folder }), from: pageFrom, userId: user.id, limit: DOC_PAGE, senders: true };
+  let pageInfo = null;
   const [rawDocs, folders, sigs, ents] = await Promise.all([
-    api.listDocuments(deal.id, listFolder === null ? { senders: true } : { folderId: folder, senders: true }),   // MF-045: with who shared each one
-    api.listDealFolders(deal.id),
+    paged
+      ? api.listDocumentsPage(deal.id, { ...pageArgs, offset: 0 }).then((pg) => { pageInfo = pg || { rows: [] }; return pageInfo.rows || []; })
+      : api.listDocuments(deal.id, listFolder === null ? { senders: true } : { folderId: folder, senders: true }),   // MF-045: with who shared each one
+    // Documents speed: the folder numbers (count queries) are only shown on the Folders tab.
+    (tab === 'folders' || typeof api.listDealFolderNames !== 'function') ? api.listDealFolders(deal.id) : api.listDealFolderNames(deal.id),
     api.listSignatureRequests(deal.id),
     api.listEntityDocRequests(deal.id).catch(() => []),
   ]);
-  const docs = rawDocs.map((d) => docListRow(d, folders));   // hosted rows: size_bytes, storage path, folder name
+  let docs = rawDocs.map((d) => docListRow(d, folders));   // hosted rows: size_bytes, storage path, folder name
   const manage = runsOrders(user) || user.role === 'Transaction Coordinator'; const realFolders = folders.filter((f) => !f.virtual);
   const canRename = canRenameDocument(user);
   const href = (t, f) => `#/deals/${deal.id}/documents?t=${t}${f === null ? '' : '&f=' + encodeURIComponent(f)}`;
   const portalDocs = docs.filter((d) => !d.sample);
-  const shown = portalDocs.filter((d) => {
+  const shownOf = (list) => list.filter((d) => {
+    if (d.sample) return false;
     if (folderOpen) return openId ? d.folderId === openId : !d.folderId;
     if (tab === 'folders') return false;
     return tab === 'all' || (tab === 'sent') === (d.uploadedBy === user.id);
   });
+  const shown = shownOf(docs);
+  // How many match this tab in all (the server's count); unknown = what was read.
+  let total = paged && pageInfo && typeof pageInfo.total === 'number' && (pageInfo.from === pageFrom || pageFrom === 'all') ? pageInfo.total : shown.length;
+  let readCount = paged ? (pageInfo && pageInfo.rows ? pageInfo.rows.length : 0) : docs.length;
   const staffView = !user.accountRole && user.role !== 'Outside user'; const types = orderedDocTypes(staffView ? DOC_TYPES : docTypeChoices(user.role));   // Miscellaneous/Other first; sellers keep the seller list
   // Matt, Nov 3: entity documents requested from a buyer / seller acting as an entity (shown to the person, the processor, the coordinator and Admin)
   const entBlock = ents.length ? html`<div class="box-title"><h2><span class="h-ico"></span>Requested entity documents</h2></div>
@@ -146,7 +166,9 @@ export async function render({ api, user, deal, refresh }) {
   const unfiled = folders.find((f) => f.virtual) || { id: '', name: 'Unfiled', count: 0, virtual: true };
   // Counts match the files this page can move. Sample rows stay in the store and are not listed.
   const fileCount = (id) => portalDocs.filter((d) => (id ? d.folderId === id : !d.folderId)).length;
-  const folderRows = [...orderedFolders, unfiled].map((f) => ({ ...f, count: fileCount(f.virtual ? '' : f.id) }));
+  // Documents speed: on the hosted portal the folder numbers are the server's counts (right past the 1,000-row read limit).
+  const serverCounts = typeof api.readDocumentCount === 'function' && folders.every((f) => typeof f.count === 'number');
+  const folderRows = [...orderedFolders, unfiled].map((f) => ({ ...f, count: serverCounts ? f.count : fileCount(f.virtual ? '' : f.id) }));
   const openFolderRow = folderOpen
     ? (openId === '' ? unfiled : (orderedFolders.find((f) => f.id === openId) || null))
     : null;
@@ -175,12 +197,18 @@ export async function render({ api, user, deal, refresh }) {
     </form>` : html`<p class="muted" data-move-empty>No documents on this order yet. Upload a file from All files, then come back here to put it in a folder.</p>`) : ''}
   </div>`;
   const sortHead = (k, label) => html`<th data-sort="${k}"><button type="button" class="th-sort" title="Sort by ${label}">${label} <span class="sort-arrows" aria-hidden="true"><span class="up">&#9650;</span><span class="dn">&#9660;</span></span></button></th>`;
-  const rows = (view.sort ? sortDocs(shown, view.sort, view.dir) : shown).map((d) => html`<tr data-doc-item="${d.id}"><td class="center"><img class="fileico" src="assets/img/${icon(d.name)}" alt=""></td>
+  const rowHtml = (d) => html`<tr data-doc-item="${d.id}"><td class="center"><img class="fileico" src="assets/img/${icon(d.name)}" alt=""></td>
     <td data-doc-row="${d.id}"${d.wireInstructions ? raw(' data-wire-doc') : ''}><a href="#" data-open="${d.id}" class="doc-link">${d.name}</a>${d.wireInstructions ? html` ${pill('wire instructions - buyer only', 'warn')}` : ''}<br><span class="muted small">${d.docType ? html`<span data-doctype>${d.docType}</span> &middot; ` : ''}${fmtSize(d.size)}${d.hasContent ? '' : ' \u00b7 sample file'}</span></td>
     <td>${d.folderName || html`<span class="muted">Unfiled</span>`}</td><td>${fmtDateTime(d.createdAt)}</td><td data-doc-from>${d.uploadedByName || html`<span class="muted">Not recorded</span>`}${d.uploadedByRole ? html`<br><span class="muted small" data-doc-from-role>${d.uploadedByRole}</span>` : ''}</td><td>${d.description}</td><td>${clientView && d.sharedWithMe ? pill('Shared with you by CLA Title', 'info') : pill(VL(d.visibility), d.visibility === 'all' ? '' : 'info')}${!clientView && d.sharedWithClient ? html`<br><span data-shared-client="${d.id}">${pill('shared with the buyer', 'ok')}</span><br><span class="muted small">by ${d.sharedWithClientByName} ${fmtDateTime(d.sharedWithClientAt)}</span>` : ''}${!clientView && d.sharedWithSeller ? html`<br><span data-shared-seller="${d.id}">${pill('shared with the seller', 'ok')}</span><br><span class="muted small">by ${d.sharedWithSellerByName} ${fmtDateTime(d.sharedWithSellerAt)}</span>` : ''}</td>
-    <td class="nowrap">${runsOrders(user) || d.uploadedBy === user.id || manage || canRename ? html`<button class="ghost" data-meta="${d.id}">Details</button>` : ''}${manage ? html` <button class="ghost" data-sign="${d.id}">Request signature</button>` : ''}${canShareClient && d.buyerShareable ? html` <button class="ghost" data-share-client="${d.id}" data-share-on="${d.sharedWithClient ? '0' : '1'}">${d.sharedWithClient ? 'Stop sharing with buyer' : 'Share with buyer'}</button>` : ''}${canShareClient && d.sellerShareable ? html` <button class="ghost" data-share-seller="${d.id}" data-share-on="${d.sharedWithSeller ? '0' : '1'}">${d.sharedWithSeller ? 'Stop sharing with seller' : 'Share with seller'}</button>` : ''}</td></tr>`);
+    <td class="nowrap">${runsOrders(user) || d.uploadedBy === user.id || manage || canRename ? html`<button class="ghost" data-meta="${d.id}">Details</button>` : ''}${manage ? html` <button class="ghost" data-sign="${d.id}">Request signature</button>` : ''}${canShareClient && d.buyerShareable ? html` <button class="ghost" data-share-client="${d.id}" data-share-on="${d.sharedWithClient ? '0' : '1'}">${d.sharedWithClient ? 'Stop sharing with buyer' : 'Share with buyer'}</button>` : ''}${canShareClient && d.sellerShareable ? html` <button class="ghost" data-share-seller="${d.id}" data-share-on="${d.sharedWithSeller ? '0' : '1'}">${d.sharedWithSeller ? 'Stop sharing with seller' : 'Share with seller'}</button>` : ''}</td></tr>`;
+  const ordered = view.sort ? sortDocs(shown, view.sort, view.dir) : shown;
+  // Newest first is the server's order, so a page drawn in that order is right; any other order or a search waits for every row (see mount).
+  const firstDraw = ordered.slice(0, DOC_FIRST_DRAW);
+  const rows = firstDraw.map(rowHtml);
+  const moreLabel = (drawnRead, all) => `Show more (${drawnRead} of ${all} shown)`;
   const fileList = rows.length ? html`<div class="filter-bar" data-doc-tools><label>Search <input type="search" data-doc-search placeholder="File name, type, folder or sender" autocomplete="off" value="${view.q}"></label> <span class="muted small" data-doc-count role="status"></span></div>
-    <table class="tbl striped" id="doctable"><thead><tr>${sortHead('type', 'File Type')}${sortHead('name', 'File Name')}${sortHead('folder', 'Folder')}${sortHead('date', 'Date')}${sortHead('from', 'From')}<th>Additional Instruction</th><th>Access</th><th></th></tr></thead><tbody>${rows}<tr data-doc-nomatch hidden><td colspan="8" class="muted center">No documents match your search.</td></tr></tbody></table>` : html`<p class="muted" data-docs-empty>${folderOpen ? 'No documents in this folder yet.' : 'No documents have been shared on this file yet.'}</p>`;
+    <table class="tbl striped" id="doctable"><thead><tr>${sortHead('type', 'File Type')}${sortHead('name', 'File Name')}${sortHead('folder', 'Folder')}${sortHead('date', 'Date')}${sortHead('from', 'From')}<th>Additional Instruction</th><th>Access</th><th></th></tr></thead><tbody>${rows}<tr data-doc-nomatch hidden><td colspan="8" class="muted center">No documents match your search.</td></tr></tbody></table>
+    ${paged && total > readCount ? html`<p data-doc-more><button type="button" class="ghost" data-doc-more-btn>${moreLabel(readCount, total)}</button></p>` : ''}` : html`<p class="muted" data-docs-empty>${folderOpen ? 'No documents in this folder yet.' : 'No documents have been shared on this file yet.'}</p>`;
   const openPane = html`<div data-doc-folder-open="${openFolderRow ? (openFolderRow.virtual ? 'unfiled' : openFolderRow.id) : 'missing'}">
     <p class="muted small"><a href="${href('folders', null)}" data-folder-back>All folders</a></p>
     <div class="box-title"><h2><span class="h-ico"></span><span data-open-folder-name>${openFolderRow ? openFolderRow.name : 'Folder'}</span></h2></div>
@@ -198,29 +226,83 @@ export async function render({ api, user, deal, refresh }) {
     ${sigs.length ? html`<div class="box-title"><h2><span class="h-ico"></span>Signatures</h2></div><p class="muted small">Demo e-sign: not legally binding. A real provider (DocuSign / Dropbox Sign) plugs in at the same place.</p>
       <table class="tbl striped" id="sigtable"><thead><tr><th>Document</th><th>Signers</th><th>Status</th><th></th></tr></thead><tbody>${sigRows}</tbody></table>` : ''}`;
   return { title: 'Documents', crumbs: [['Documents']], body, mount(root) {
-    $$('[data-open]', root).forEach((a) => a.addEventListener('click', guard(async (e) => { e.preventDefault(); downloadNamed(await api.getDocumentContent(a.dataset.open)); })));
-    $$('[data-meta]', root).forEach((b) => b.addEventListener('click', () => meta(docs.find((d) => d.id === b.dataset.meta))));
+    // Documents speed: one click handler per table instead of one per row, so rows added later work the same.
+    // It sits on this page's own tables (new on every draw), so it never piles up across pages.
+    const onRowClick = guard(async (e) => {
+      const t = e.target && e.target.closest ? e.target.closest('[data-open],[data-meta],[data-sign],[data-share-client],[data-share-seller]') : null;
+      if (!t || !e.currentTarget.contains(t)) return;
+      if (t.dataset.open !== undefined) { e.preventDefault(); downloadNamed(await api.getDocumentContent(t.dataset.open)); return; }
+      if (t.dataset.meta !== undefined) { meta(docs.find((d) => d.id === t.dataset.meta)); return; }
+      if (t.dataset.sign !== undefined) { signReq(docs.find((d) => d.id === t.dataset.sign)); return; }
+      if (t.dataset.shareClient !== undefined) { const on = t.dataset.shareOn === '1';
+        await api.shareDocumentWithClient(t.dataset.shareClient, on); toast(on ? 'Shared with the buyer (in the portal only; nothing is emailed)' : 'No longer shared with the buyer'); refresh(); return; }
+      if (t.dataset.shareSeller !== undefined) { const on = t.dataset.shareOn === '1';
+        await api.shareDocumentWithSeller(t.dataset.shareSeller, on); toast(on ? 'Shared with the seller (in the portal only; nothing is emailed)' : 'No longer shared with the seller'); refresh(); }
+    });
+    const tables = [$('#doctable', root), $('#entity-docs', root)].filter(Boolean);
+    tables.forEach((el) => el.addEventListener('click', onRowClick));
+    $$('[data-open]', root).forEach((el) => { if (!tables.some((tb) => tb.contains(el))) el.addEventListener('click', (e) => onRowClick({ target: el, currentTarget: el, preventDefault: () => e.preventDefault() })); });
     // Matt, Nov 11: search and sort run in the browser on the rows already loaded for this tab (js/data/doc-list.js).
     const tbody = $('#doctable tbody', root); const search = $('[data-doc-search]', root);
     if (tbody && search) {
+      const none = $('[data-doc-nomatch]', tbody);
+      const moreP = $('[data-doc-more]', root); const moreBtn = $('[data-doc-more-btn]', root);
+      let list = shown.slice();                 // every row read for this tab so far
+      const drawn = new Set(firstDraw.map((d) => d.id));
+      let busy = null;                          // the slice drawing or page reading now
+      const alive = () => tbody.isConnected;
+      // Adds rows a slice at a time: each slice stops after about 30 ms and the browser gets a turn before the next one.
+      const drawRows = async (items) => {
+        let k = 0;
+        while (k < items.length) {
+          if (!alive()) return;
+          const t0 = performance.now(); let out = '';
+          while (k < items.length) { const d = items[k++]; if (drawn.has(d.id)) continue; drawn.add(d.id); out += toText(rowHtml(d)); if (docSliceDone(t0, performance.now(), 20)) break; }
+          if (out) none.insertAdjacentHTML('beforebegin', out);
+          if (k < items.length) await nextTask();
+        }
+      };
+      const showMore = () => { if (!moreP) return; const left = paged && total > readCount; moreP.hidden = !left; if (moreBtn) { moreBtn.textContent = moreLabel(readCount, total); moreBtn.disabled = false; } };
+      const readPage = async (offset, limit) => {
+        const pg = await api.listDocumentsPage(deal.id, { ...pageArgs, offset, limit });
+        const got = ((pg && pg.rows) || []).map((d) => docListRow(d, folders));
+        if (pg && typeof pg.total === 'number' && (pg.from === pageFrom || pageFrom === 'all')) total = pg.total;
+        readCount += got.length;
+        const known = new Set(docs.map((d) => d.id)); const fresh = got.filter((d) => !known.has(d.id));
+        docs = docs.concat(fresh); const add = shownOf(fresh); list = list.concat(add);
+        if (!got.length) total = readCount;     // nothing more came back: what was read is all there is
+        return add;
+      };
+      const readAll = async () => { while (paged && readCount < total) { const add = await readPage(readCount, DOC_ALL_PAGE); if (!add.length && readCount >= total) break; if (!alive()) return; } };
+      const byId = () => { const m = new Map(); $$('tr[data-doc-item]', tbody).forEach((r) => m.set(r.dataset.docItem, r)); return m; };
       const marks = () => $$('#doctable th[data-sort]', root).forEach((th) => { const on = th.dataset.sort === view.sort; if (on) th.setAttribute('aria-sort', view.dir === 'asc' ? 'ascending' : 'descending'); else th.removeAttribute('aria-sort');
         $('.up', th).classList.toggle('on', on && view.dir === 'asc'); $('.dn', th).classList.toggle('on', on && view.dir === 'desc'); });
-      const apply = () => { const none = $('[data-doc-nomatch]', tbody); const vis = new Set(shown.filter((d) => docMatches(d, view.q)).map((d) => d.id));
-        (view.sort ? sortDocs(shown, view.sort, view.dir) : shown).forEach((d) => { const tr = $$('tr[data-doc-item]', tbody).find((r) => r.dataset.docItem === d.id); if (tr) { tbody.insertBefore(tr, none); tr.hidden = !vis.has(d.id); } });
+      const newestFirst = () => !view.sort || (view.sort === 'date' && view.dir === 'desc');
+      // Search and any other order need every row of this tab: read the rest, draw them a slice at a time, then sort and filter.
+      const apply = async () => {
+        if (paged && (view.q || !newestFirst()) && readCount < total) {
+          if (moreBtn) { moreBtn.disabled = true; moreBtn.textContent = 'Loading every document to search and sort\u2026'; }
+          await readAll(); if (!alive()) return;
+        }
+        if (view.q || !newestFirst() || !paged) await drawRows(view.sort ? sortDocs(list, view.sort, view.dir) : list);
+        if (!alive()) return;
+        const vis = new Set(list.filter((d) => docMatches(d, view.q)).map((d) => d.id)); const rowsById = byId();
+        (view.sort ? sortDocs(list, view.sort, view.dir) : list).forEach((d) => { const tr = rowsById.get(d.id); if (tr) { tbody.insertBefore(tr, none); tr.hidden = !vis.has(d.id); } });
         if (none) none.hidden = vis.size > 0;
-        const count = $('[data-doc-count]', root); if (count) count.textContent = vis.size === shown.length ? '' : `${vis.size} of ${shown.length} shown`; };
-      search.addEventListener('input', () => { view.q = search.value; apply(); });
+        const count = $('[data-doc-count]', root); if (count) count.textContent = vis.size === list.length ? '' : `${vis.size} of ${list.length} shown`;
+        showMore();
+      };
+      const run = (fn) => { const next = (busy || Promise.resolve()).then(fn, fn); busy = next.catch((e) => toast(plainError(e).text, 'err')); return busy; };
+      search.addEventListener('input', () => { view.q = search.value; run(apply); });
       $$('#doctable th[data-sort] button', root).forEach((b) => b.addEventListener('click', () => { const k = b.closest('th').dataset.sort;
-        view.dir = k === view.sort ? (view.dir === 'asc' ? 'desc' : 'asc') : (DOC_SORT_DIR[k] || 'asc'); view.sort = k; marks(); apply(); }));
-      marks(); if (view.q || view.sort) apply();
+        view.dir = k === view.sort ? (view.dir === 'asc' ? 'desc' : 'asc') : (DOC_SORT_DIR[k] || 'asc'); view.sort = k; marks(); run(apply); }));
+      if (moreBtn) moreBtn.addEventListener('click', () => run(async () => { moreBtn.disabled = true; const add = await readPage(readCount, DOC_PAGE); await drawRows(add); await apply(); }));
+      marks();
+      // The rest of the first page is drawn right after the page shows, a slice at a time.
+      run(async () => { await drawRows(ordered); if (view.q || !newestFirst()) await apply(); else showMore(); });
     }
     const ub = $('#upbtn', root); if (ub) ub.addEventListener('click', upload);
     const sfb = $('#sharefiles', root); if (sfb) sfb.addEventListener('click', guard(() => composeModal({ api, deal, user, go: (p) => { location.hash = p; } }, { title: 'New Conversation', withFiles: true })));
-    $$('[data-share-client]', root).forEach((b) => b.addEventListener('click', guard(async () => { const on = b.dataset.shareOn === '1';
-      await api.shareDocumentWithClient(b.dataset.shareClient, on); toast(on ? 'Shared with the buyer (in the portal only; nothing is emailed)' : 'No longer shared with the buyer'); refresh(); })));
-    $$('[data-share-seller]', root).forEach((b) => b.addEventListener('click', guard(async () => { const on = b.dataset.shareOn === '1';
-      await api.shareDocumentWithSeller(b.dataset.shareSeller, on); toast(on ? 'Shared with the seller (in the portal only; nothing is emailed)' : 'No longer shared with the seller'); refresh(); })));
-    $$('[data-sign]', root).forEach((b) => b.addEventListener('click', guard(() => signReq(docs.find((d) => d.id === b.dataset.sign)))));
     $$('[data-sigcancel]', root).forEach((b) => b.addEventListener('click', guard(async () => { if (!confirm('Cancel this signature request?')) return; await api.cancelSignatureRequest(b.dataset.sigcancel); toast('Request cancelled'); refresh(); })));
     const nf = $('#newfolder', root); if (nf) nf.addEventListener('click', guard(async () => { const n = prompt('New folder name'); if (!n) return; await api.createFolder({ scope: 'deal', dealId: deal.id, name: n }); toast('Folder created'); refresh(); }));
     const rf = $('#renamefolder', root); if (rf) rf.addEventListener('click', guard(async () => { const cur = folders.find((f) => f.id === folder); const n = prompt('Rename folder', cur ? cur.name : ''); if (!n) return; await api.renameFolder(folder, n); refresh(); }));
