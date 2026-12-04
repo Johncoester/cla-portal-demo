@@ -281,7 +281,7 @@ function fakeDom(count = 2) {
   const app = read('js/app.js');
   const hosted = read('js/data/supabase-adapter.js');
   const adapter = read('js/data/adapter.js');
-  ok(app.includes("from './data/notif-live.js?v=202612031900'") && app.includes('startNotificationLive') && app.includes('stopNotificationLive'),
+  ok(app.includes("from './data/notif-live.js?v=202612041430'") && app.includes('startNotificationLive') && app.includes('stopNotificationLive'),
     'the shell starts and stops the live notification helper');
   ok(app.includes('startNotificationLive(u)') && app.includes('wireChrome'),
     'the helper starts from the chrome after the page is painted, not before');

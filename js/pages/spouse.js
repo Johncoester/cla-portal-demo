@@ -57,11 +57,16 @@ export function spouseSectionHidden(status) {
   return String(status || '') === 'Single';
 }
 
+/* MF-117 (Matt Landsberg, Dec 4 2026, Gmail 1a2426c754e20f51): on a seller's Spouse information, "POA given" reads "Is a Power of Attorney needed?".
+ * Buyers keep "POA given" until Matt asks for the same. The saved answer (Yes/No, poaGiven) is unchanged. */
+export const SELLER_SPOUSE_POA_LABEL = 'Is a Power of Attorney needed?';
+export const spousePoaLabel = (role) => (role === 'Client-Seller' ? SELLER_SPOUSE_POA_LABEL : 'POA given');
+
 export function spouseSectionHtml(row, staff, opts = {}) {
   if (!row) return '';
   const ssn = row.ssn || '';
   const hidden = !!(opts && opts.hidden);
-  const choice = (name, value, options) => html`<label>${name === 'spouseGender' ? 'Gender' : name === 'spouseMaritalStatus' ? 'Marital status' : 'POA given'}<select name="${name}"><option value="">Choose&hellip;</option>${options.map((o) => html`<option ${o === value ? raw('selected') : ''}>${o}</option>`)}</select></label>`;
+  const choice = (name, value, options) => html`<label>${name === 'spouseGender' ? 'Gender' : name === 'spouseMaritalStatus' ? 'Marital status' : spousePoaLabel(row.role)}<select name="${name}"><option value="">Choose&hellip;</option>${options.map((o) => html`<option ${o === value ? raw('selected') : ''}>${o}</option>`)}</select></label>`;
   return html`<fieldset class="span2" data-spouse-section ${hidden ? raw('hidden') : ''} data-spouse="${row.participantId}" data-spouse-task="${row.taskId || ''}">
     <legend>Spouse information</legend>
     <p class="span2 muted">This is separate from the primary person's information. The same record is saved for this person.</p>
@@ -99,7 +104,7 @@ function card(row, staff) {
     <label>Work phone<input name="workPhone" value="${row.workPhone || ''}" ${raw(PHONE_ATTRS)}></label>
     <label>Email<input name="email" value="${row.email || ''}" maxlength="200"></label>
     <label>Date of birth<input type="date" name="dateOfBirth" value="${row.dateOfBirth || ''}"></label>
-    <label>POA given<select name="poaGiven"><option value="">Choose&hellip;</option>${yn('poaGiven', row.poaGiven)}</select></label>
+    <label>${spousePoaLabel(row.role)}<select name="poaGiven"><option value="">Choose&hellip;</option>${yn('poaGiven', row.poaGiven)}</select></label>
     <div class="span2" data-spouse-ssn><span>Social Security number</span>
       ${staff && ssn ? html`<output data-ssn-staff>${ssn}</output>` : ssn ? html`<span data-ssn-mask>${ssn}</span>` : ''}
       <input data-buyer-ssn type="text" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="11" data-ssn-dash aria-label="Spouse Social Security number" placeholder="***-**-****">
