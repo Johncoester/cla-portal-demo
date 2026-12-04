@@ -1,9 +1,9 @@
 // app.js : hash router + role-aware layout (topbar, sidebar, welcome title, footer).
 import { openNotification } from './data/bell-open.js?v=202611162100';
-import { getAdapter } from './data/adapter.js?v=202612032200';
+import { getAdapter } from './data/adapter.js?v=202612040100';
 import { createNotificationLive, paintNotificationBadge, keepBellCount, keptBellCount } from './data/notif-live.js?v=202612031900';
 import { importWithRetry } from './data/import-retry.js?v=202611242200';
-import { prefetchDealTab } from './pages/deal-tab.js?v=202612031900';
+import { prefetchDealTab } from './pages/deal-tab.js?v=202612032200';
 import { html, raw, toText, esc, $, $$, toast, closeModal, fmtDate, fmtMoney } from './ui.js?v=202611161500';
 import { fileDatesHtml, fileDateCanEdit, mountFileDates } from './pages/file-dates.js?v=202611300430';
 import { runsOrders, isProcessor, isStaff, isClient, isAgent, isOutside, roleLabel, fileRolesLabel, accountTypeLabel, isClientOnlyUser, phoneTyping, formatMoneyInput, localDate } from './data/constants.js?v=202611302300';
@@ -48,10 +48,10 @@ export function useRouteLoader(next) {
 const loadRoute = (load) => importWithRetry(() => fetchRoute(load));
 const pages = {
   login: () => loadRoute(() => import('./pages/entry.js?v=202612031300')),
-  dashboard: () => loadRoute(() => import('./pages/dashboard.js?v=202612031900')),
+  dashboard: () => loadRoute(() => import('./pages/dashboard.js?v=202612032200')),
   orders: () => loadRoute(() => import('./pages/orders.js?v=202611314800')),
   'orders/new': () => loadRoute(() => import('./pages/ordernew.js?v=202612031300')),
-  deal: () => loadRoute(() => import('./pages/deal.js?v=202612031900')),
+  deal: () => loadRoute(() => import('./pages/deal.js?v=202612032200')),
   users: () => loadRoute(() => import('./pages/users.js?v=202611312900')),
   profile: () => loadRoute(() => import('./pages/profile.js?v=202611314000')),
   'contact-us': () => loadRoute(() => import('./pages/contact.js?v=202611161500')),
@@ -61,11 +61,11 @@ const pages = {
   library: () => loadRoute(() => import('./pages/library.js?v=202611312900')),
   activity: () => loadRoute(() => import('./pages/activity.js?v=202611161500')),
   outbox: () => loadRoute(() => import('./pages/outbox.js?v=202611310100')),
-  tasks: () => loadRoute(() => import('./pages/tasks.js?v=202612031900')),            // Matt, Nov 2: all tasks across files (filters, sort, Buyer / Seller / Agent groups)
+  tasks: () => loadRoute(() => import('./pages/tasks.js?v=202612032200')),            // Matt, Nov 2: all tasks across files (filters, sort, Buyer / Seller / Agent groups)
   'task-grid': () => loadRoute(() => import('./pages/taskgrid.js?v=202611314500')),   // Matt, Nov 2: files down the side. MF-053: File No, Property, Closing Date, then the four party columns.
   schedule: () => loadRoute(() => import('./pages/schedule.js?v=202612031300')),   // public closing-time link (no sign-in needed)
   'schedule-party': () => loadRoute(() => import('./pages/schedule-party.js?v=202611247700')),   // MF-056 buyer / seller scheduling link (no sign-in)
-  crm: () => loadRoute(() => import('./pages/crm.js?v=202612032200')),   // John, Nov 2: the CRM. Only reachable when the `crm` feature flag is on (features.js)
+  crm: () => loadRoute(() => import('./pages/crm.js?v=202612040100')),   // John, Nov 2: the CRM. Only reachable when the `crm` feature flag is on (features.js)
   modules: () => loadRoute(() => import('./pages/modules.js?v=202611247700')),
   'role-access': () => loadRoute(() => import('./pages/role-access.js?v=202611161500')),   // John, Nov 9: Admin / Settings > Role access (Super admin only)
   'agent-invites': () => loadRoute(() => import('./pages/agent-invites.js?v=202611312900')),   // John, Nov 4: invite agents; Create and Resend email from the inviter's Gmail
@@ -615,7 +615,9 @@ export async function render() {
     if (staffShell) {
       api.readFileShell(id).catch(() => null);
       if (tab === 'tasks' && api.listTasks) api.listTasks(id).catch(() => null);
-      if (tab === 'documents' && api.listDocuments) api.listDocuments(id).catch(() => null);
+      // Documents speed: the Documents tab reads one page at a time; warm the first page, not every row.
+      if (tab === 'documents' && api.listDocumentsPage) api.listDocumentsPage(id, { userId: u.id, limit: 100 }).catch(() => null);
+      else if (tab === 'documents' && api.listDocuments) api.listDocuments(id).catch(() => null);
     } else if (api.readDeal) {
       api.readDeal(id).catch(() => null);
       if (tab === 'overview' && api.readOverview) api.readOverview(id).catch(() => null);
@@ -761,7 +763,7 @@ function wireChrome(u) {
   if (demoTimer) clearTimeout(demoTimer);
   if (DEMO_VIEW && DEMO_VIEW.active && DEMO_VIEW.expiresAt) { const ms = new Date(DEMO_VIEW.expiresAt).getTime() - Date.now(); demoTimer = setTimeout(() => render(), Math.min(Math.max(ms + 250, 1000), 30 * 60 * 1000)); }
   getAdapter().then((api) => { if (crmSearchOn(u, api) && $('[data-global-search]')) {
-    import('./pages/crm-search.js?v=202612032200').then((m) => m.wireHeaderSearch(api));
+    import('./pages/crm-search.js?v=202612040100').then((m) => m.wireHeaderSearch(api));
     import('./pages/crm-janine.js?v=202612022100').then((m) => m.mountHeaderCreate(u));
   } });
   const btn = $('[data-usermenu]'); const dd = $('.user-dd');

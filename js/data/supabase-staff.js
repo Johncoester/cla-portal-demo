@@ -195,14 +195,33 @@ export function staffSupabase({ sb, ok, camel, me, api }) {
       const docs = camel(ok(await sb.from('documents').select('*').is('deal_id', null))) || [];
       return folders.map((f) => ({ ...f, documents: docs.filter((d) => d.folderId === f.id).sort((a, b) => a.name.localeCompare(b.name)) }));
     },
+    // Documents speed (Dec 3 2026): the folder names only (All files / Received / Sent show each row's folder, not the numbers).
+    async listDealFolderNames(dealId) {
+      await uid();
+      return camel(ok(await sb.from('folders').select('*').eq('scope', 'deal').eq('deal_id', dealId))) || [];
+    },
     async listDealFolders(dealId) {
       await uid();
+      const folderRead = Promise.resolve().then(() => sb.from('folders').select('*').eq('scope', 'deal').eq('deal_id', dealId)).then((r) => camel(ok(r)) || []);
+      // Documents speed (Dec 3 2026): each folder's number is a count query (same table, file and RLS as the list), read together once the
+      // folders are known. Reading every row to count them was slow on a big file and wrong past the API's 1,000-row limit.
+      // A server that sends no count (or a failed count) falls back to counting the file's document rows, as before.
+      if (api && typeof api.readDocumentCount === 'function') {
+        const unfiledP = Promise.resolve().then(() => api.readDocumentCount(dealId, '')).catch(() => null);
+        const folders = await folderRead;
+        const counts = await Promise.all(folders.map((f) => Promise.resolve().then(() => api.readDocumentCount(dealId, f.id)).catch(() => null)));
+        const unfiled = await unfiledP;
+        if (unfiled != null && counts.every((n) => typeof n === 'number')) {
+          return [...folders.map((f, i) => ({ ...f, count: counts[i] })), { id: '', name: 'Unfiled', scope: 'deal', dealId, virtual: true, count: unfiled }];
+        }
+        const docs = (await (typeof api.readDealDocRows === 'function' ? api.readDealDocRows(dealId) : sb.from('documents').select('id, folder_id').eq('deal_id', dealId).then((r) => camel(ok(r))))) || [];
+        return [...folders.map((f) => ({ ...f, count: docs.filter((d) => d.folderId === f.id).length })), { id: '', name: 'Unfiled', scope: 'deal', dealId, virtual: true, count: docs.filter((d) => !d.folderId).length }];
+      }
       // Tab speed (Dec 3 2026): the folders and the file's documents are read together. The documents come from the same carried read the
       // Documents list uses (same table, same deal, same RLS), so the folder counts no longer cost a second documents read.
       const docsRead = Promise.resolve().then(() => (api && typeof api.readDealDocRows === 'function'
         ? api.readDealDocRows(dealId)
         : sb.from('documents').select('id, folder_id').eq('deal_id', dealId).then((r) => camel(ok(r))))).then((rows) => rows || []);
-      const folderRead = Promise.resolve().then(() => sb.from('folders').select('*').eq('scope', 'deal').eq('deal_id', dealId)).then((r) => camel(ok(r)) || []);
       const [folders, docs] = await Promise.all([folderRead, docsRead]);
       return [...folders.map((f) => ({ ...f, count: docs.filter((d) => d.folderId === f.id).length })), { id: '', name: 'Unfiled', scope: 'deal', dealId, virtual: true, count: docs.filter((d) => !d.folderId).length }];
     },

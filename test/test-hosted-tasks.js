@@ -144,7 +144,7 @@ const current = withMyAcknowledgements([{ code: 'wire', version: 2 }], [{ agreem
 ok(current[0].myAck && current[0].myAck.at === '2026-11-02', 'the same agreement and version stays linked');
 const docSrc = adapter.slice(adapter.indexOf('const rawDocs'), adapter.indexOf('async listAllTasks'));
 const nov5 = readFileSync(new URL('../js/data/supabase-nov5.js', import.meta.url), 'utf8');
-ok(docSrc.includes(".from('documents').select('*').eq('deal_id', id)") && docSrc.includes('rawDocs(dealId)') && !docSrc.includes('share_parties') && nov5.includes('visibility: file.visibility') && !nov5.includes('share_parties'), 'document list and upload use the saved visibility and not the held party-checkbox share');
+ok(docSrc.includes(".from('documents').select(DOC_LIST_COLS).eq('deal_id', id)") && !/DOC_LIST_COLS = '[^']*share_parties/.test(docSrc) && docSrc.includes('rawDocs(dealId)') && !docSrc.includes('share_parties') && nov5.includes('visibility: file.visibility') && !nov5.includes('share_parties'), 'document list and upload use the saved visibility and not the held party-checkbox share');
 
 console.log(fail ? fail + ' failed' : 'hosted task path passed');
 if (fail) process.exit(1);

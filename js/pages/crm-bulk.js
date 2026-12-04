@@ -1,7 +1,7 @@
 /* Mass actions on the current page of a CRM list. Drafts are not sent. Each row uses the existing save. */
 import { html, toText, $, $$, guard, toast, modal, closeModal } from '../ui.js?v=202611161500';
-import { BULK_FIELDS, BULK_TASK_ENTITIES, fieldPatch, updateSelectedNotes, ownerAllowed, runEach } from '../data/crm-bulk.js?v=202612032200';
-import { EMAIL_RECIPIENT_CAP, emailConfirm } from '../data/crm-match.js?v=202612032200';
+import { BULK_FIELDS, BULK_TASK_ENTITIES, fieldPatch, updateSelectedNotes, ownerAllowed, runEach } from '../data/crm-bulk.js?v=202612040100';
+import { EMAIL_RECIPIENT_CAP, emailConfirm } from '../data/crm-match.js?v=202612040100';
 import { splitOwnedRecords, skippedLine, CRM_LOCK_NOTE } from '../data/crm-visibility.js?v=202611247100';
 
 const UPDATERS = { lead: 'updateCrmLead', contact: 'updateCrmContact', account: 'updateCrmAccount', opportunity: 'updateCrmOpportunity', deal: 'updateDeal' };

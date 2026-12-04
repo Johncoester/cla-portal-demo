@@ -2,7 +2,7 @@
 // RLS decides the file, the other side's contact, tasks, documents, threads, and demo world.
 // activity_log is not read here. The Activity tab loads it.
 // A failed read is thrown. An empty list is only what the database returned.
-import { buildOrderOverview } from './order-overview.js?v=202611314800';
+import { buildOrderOverview } from './order-overview.js?v=202612032200';
 import { canUseGmail } from './gmail-email.js?v=202611191000';
 import { shapeGmailThreads, mergeConversationLists } from './gmail-in-messages.js?v=202611314520';
 
@@ -50,7 +50,10 @@ export function orderOverviewSupabase({ sb, ok, camel, me, api }) {
       const dealP = api.readDeal ? api.readDeal(dealId) : api.getDeal(dealId);
       const listsP = Promise.all([
         api.listTasks(dealId),
-        api.listDocuments(dealId),
+        // Documents speed (Dec 3 2026): the overview shows only how many documents the file has, so it asks for the count, not every row.
+        api.readDocumentCount
+          ? Promise.resolve().then(() => api.readDocumentCount(dealId)).catch(() => null).then((n) => (typeof n === 'number' ? n : api.listDocuments(dealId)))
+          : api.listDocuments(dealId),
         api.listThreads(dealId),
       ]);
       // Tab speed (Dec 3 2026): the file's Gmail list starts with the other lists instead of after them.
@@ -63,7 +66,7 @@ export function orderOverviewSupabase({ sb, ok, camel, me, api }) {
       const deal = await dealP;
       if (!deal || !deal.id) throw new Error('Order not found.');
       const [tasks, documents, threads] = await listsP;
-      if (!Array.isArray(tasks) || !Array.isArray(documents) || !Array.isArray(threads)) {
+      if (!Array.isArray(tasks) || !(Array.isArray(documents) || typeof documents === 'number') || !Array.isArray(threads)) {
         throw new Error('Order overview could not be loaded.');
       }
       // CONNECT-6: Gmail on this file also belongs on Messages / the overview conversation list.
@@ -106,7 +109,7 @@ export function orderOverviewSupabase({ sb, ok, camel, me, api }) {
       }
       const emailUnread = await emailP;
       const conversations = mergeConversationLists(threads, gmailThreads);
-      return buildOrderOverview({ deal, me: user, tasks, documents, threads: conversations, activity: null, salesPeople: deal.salesPeople || [], emailUnread });
+      return buildOrderOverview({ deal, me: user, tasks, documents: Array.isArray(documents) ? documents : [], documentCount: typeof documents === 'number' ? documents : null, threads: conversations, activity: null, salesPeople: deal.salesPeople || [], emailUnread });
     },
     async requestUpdate(dealId, { topic, note } = {}) {
       const user = await me();
