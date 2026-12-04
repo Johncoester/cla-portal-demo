@@ -5134,3 +5134,20 @@ Matt Landsberg, Portal Feedback Nov 25 2026. Tracker item MF-068.
 
 - The Folders tab and its Move form still read the full list. A signed-in TEST check after merge.
 
+## Portal reload speed (PORTAL-RELOAD-SPEED-1)
+
+**How it should work.** A reload (F5) of a file page reads in fewer rounds: the voice check no longer holds the page, reads that do not depend on each other run together, the same read is not sent twice, and the fee fill-in check runs after the page is drawn.
+
+**Status: In progress.** Leader, for John Coester (TEST: file reload 1.6–2.4 s, CRM Home 1.5–2.4 s; target 1–2 s). TEST only. No database file, RLS unchanged.
+
+**What's built**
+
+- Voice check off the page's critical path (the shell still waits for it); role access read once; HR employee row with the HR role; one shared Gmail list call (in flight only, per person and file).
+- Parallel: agreements + acknowledgements + status, underwriter splits + log, update requests and shared access with the file check, coordinators + staff profiles, agent fees with the task list. Fee fill-in after first paint.
+- Measured (rig at TEST latency): file reload drawn 1729 → 1554 ms, 1735 → 1515 ms; 42 → 40 reads.
+- Spec: [docs/specs/portal-reload-speed.md](docs/specs/portal-reload-speed.md).
+
+**What's still missing**
+
+- CRM Home and Leads read rounds (CRM Bot area). The second sign-in/profile chain seen on TEST reloads. Preflights (infrastructure). A signed-in TEST check after merge.
+

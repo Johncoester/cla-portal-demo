@@ -23,22 +23,22 @@ import { fundingSupabase } from './supabase-funding.js?v=202611247900';
 import { postClosingSupabase } from './supabase-postclosing.js?v=202611111900';
 import { wiresSupabase } from './supabase-wires.js?v=202611111800';
 import { modulesSupabase } from './supabase-modules.js?v=202612031300';
-import { roleAccessSupabase } from './supabase-role-access.js?v=202611100100';   // John, Nov 9: Admin > Role access
+import { roleAccessSupabase } from './supabase-role-access.js?v=202612032300';   // John, Nov 9: Admin > Role access
 import { taskSwitchesSupabase } from './supabase-task-switches.js?v=202612022700';
-import { callItemsSupabase } from './supabase-callitems.js?v=202611247900';
+import { callItemsSupabase } from './supabase-callitems.js?v=202612032300';
 import { automationPart } from './automation.js?v=202611247700';
 import { runsOrders as runsOrdersCI } from './constants.js?v=202611302300';
 import { crmSupabase } from './supabase-crm.js?v=202612040100';
-import { hrSupabase } from './supabase-hr.js?v=202612031300';
+import { hrSupabase } from './supabase-hr.js?v=202612032300';
 import { feedbackNov4Supabase } from './supabase-feedback-nov4.js?v=202612031300';
 import { officesSupabase } from './supabase-offices.js?v=202612031300';
 import { taskBuilderSupabase } from './supabase-task-builder.js?v=202611310000';   // John, Nov 13: Admin > Task Builder (TB-1)
 import { closingLocationSupabase } from './supabase-closing-location.js?v=202612031300';
 import { tcSupabase } from './supabase-tc.js?v=202611247700';
 import { emailSendersSupabase } from './supabase-email-senders.js?v=202611247700';
-import { gmailSupabase } from './supabase-gmail.js?v=202612031900';
+import { gmailSupabase } from './supabase-gmail.js?v=202612032300';
 import { nov5Supabase } from './supabase-nov5.js?v=202612031300';
-import { orderOverviewSupabase, profileReadAllowed } from './supabase-order-overview.js?v=202612032200';
+import { orderOverviewSupabase, profileReadAllowed } from './supabase-order-overview.js?v=202612032300';
 import { agentInviteSupabase } from './supabase-agent-invite.js?v=202611312900';
 import { staffSupabase } from './supabase-staff.js?v=202612032200';
 import { staffFeedbackSupabase } from './supabase-staff-feedback.js?v=202611312900';
@@ -159,10 +159,14 @@ export async function createSupabaseAdapter(cfg) {
   const VIEW_AS_SIGNAL = 'cla-portal-view-as';
   let viewAsKey = ''; let viewAsEnds = 0; let viewAsGen = 0; let navViewAsGen = 0;   // a navigation that saw a View-as change keeps nothing
   const viewAsKeyOf = (d) => (d && d.active ? ['as', d.targetId || d.target_id || '?', d.portalRole || d.portal_role || '', d.expiresAt || d.expires_at || ''].join(':') : '');
+  let writes = 0;                          // bumped by the write wrapper; the Gmail list share key includes it
+  let dropEmailListFlight = () => {};      // filled in after Gmail is attached; also dropped on View-as and sign-out
+  let dropRoleAccessState = () => {};
   const setViewAs = (key, ends, reason) => {
     if (key === viewAsKey) { viewAsEnds = ends; return false; }
     viewAsKey = key; viewAsEnds = ends; viewAsGen += 1;
     carry.clear(); dropFileReads();
+    dropEmailListFlight(); dropRoleAccessState();
     if (reason) identityMoved(reason);
     return true;
   };
@@ -336,6 +340,7 @@ export async function createSupabaseAdapter(cfg) {
   }
   function dropAuth() {
     dropHeld();
+    dropEmailListFlight(); dropRoleAccessState();
     ident.invalidate();
     clearSessionCache();
     procNames = null;
@@ -836,10 +841,13 @@ export async function createSupabaseAdapter(cfg) {
     async listSourceOptions() { return ok(await sb.rpc('source_of_business_options')) || []; },
     async listCoordinators() {
       const u = await me();
+      // Reload speed (Dec 3 2026): the staff profiles read runs with coordinator_choices (it waited for it). Same fallback when it fails.
+      const profilesP = Promise.resolve().then(() => sb.from('profiles').select('id, first_name, last_name, email, phone, is_demo, role, status').in('role', PROCESSOR_PICK_ROLES).eq('status', 'active')).then((r) => ({ rows: camel(ok(r)) || [] }), (e) => ({ failed: e }));
       const fromRpc = (ok(await sb.rpc('coordinator_choices')) || []).map((r) => camel(r));
       let profiles = [];
       try {
-        profiles = camel(ok(await sb.from('profiles').select('id, first_name, last_name, email, phone, is_demo, role, status').in('role', PROCESSOR_PICK_ROLES).eq('status', 'active'))) || [];
+        const got = await profilesP; if (got.failed) throw got.failed;
+        profiles = got.rows;
       } catch (e) {
         const visible = new Set((camel(ok(await sb.from('profiles').select('id'))) || []).map((p) => p.id));
         return fromRpc.filter((r) => r.contactId && visible.has(r.profileId));
@@ -1188,9 +1196,10 @@ export async function createSupabaseAdapter(cfg) {
       const agsP = Promise.resolve().then(() => sb.from('agreements').select('*').order('code')).then((r) => camel(ok(r))); agsP.catch(() => {});
       const u = await me();
       if (!u || !u.id) throw new Error('Please sign in.');
-      const ags = await agsP;
       const staff = u.role !== 'Outside user' && !u.accountRole;
-      const [mine, statusRows] = await Promise.all([
+      // Reload speed (Dec 3 2026): my acknowledgements and the status table no longer wait for the agreement list; all three run together.
+      const [ags, mine, statusRows] = await Promise.all([
+        agsP,
         Promise.resolve().then(() => sb.from('agreement_acks').select('*').eq('deal_id', dealId).eq('profile_id', u.id)).then((r) => camel(ok(r))),
         staff ? Promise.resolve().then(() => sb.rpc('agreement_status', { p_deal: dealId })).then((r) => camel(ok(r)) || []) : null,
       ]);
@@ -1252,8 +1261,9 @@ export async function createSupabaseAdapter(cfg) {
   Object.assign(a, wiresSupabase({ sb, ok, flags: a.features, me }));
   // MODULE SWITCHES (John, Nov 3; migration 35): Admin-only Live switch per module; off = beta (Admins only)
   Object.assign(a, modulesSupabase({ sb, ok, me, flags: a.features }));
-  Object.assign(a, roleAccessSupabase({ sb, ok, me }));   // John, Nov 9: role_module_access, read once (cached) in parallel with the module switches
+  Object.assign(a, roleAccessSupabase({ sb, ok, me, ownerKey: () => ownerOf(nav.userId() || pendingAuthId || '') }));   // John, Nov 9: role_module_access, read once (cached) in parallel with the module switches
   { const gma = a.getModuleAccess; a.getModuleAccess = async function (...args) { const ra = a.loadRoleAccess().catch(() => []); const m = await gma.apply(this, args); await ra; return m; }; }
+  { const rms = a.readModuleSettings; if (rms) a.readModuleSettings = function (...args) { a.loadRoleAccess().catch(() => []); return rms.apply(this, args); }; }   // reload speed: role access starts with the early module switches read
   Object.assign(a, taskSwitchesSupabase({ sb, ok, me }));   // John, Nov 4 (migration 49): Task Templates > Task switches (Admin only)
   Object.assign(a, callItemsSupabase({ sb, ok, me }));   // John, Nov 3 call (migration 38): underwriter splits, agent birthdate
   Object.assign(a, agentInviteSupabase({ sb, ok, me }));   // John, Nov 4 (migration 41): agent invites (nothing sent), agent profiles, the clients' agent card
@@ -1382,7 +1392,10 @@ export async function createSupabaseAdapter(cfg) {
   Object.assign(a, automationPart(a, { runsOrders: runsOrdersCI, me }));   // Email sellers and agents: preview only, nothing sent
   Object.assign(a, tcSupabase({ sb, ok, camel, api: a }));   // John, Nov 5 (migration 71): TC contract / EMD / ALTA / all-parties thread
   Object.assign(a, emailSendersSupabase({ sb, ok, me }));
-  Object.assign(a, gmailSupabase({ sb, ok, camel, confirmedId }));   // John, Nov 9: Gmail phase 1 (own @clatitle.com mailbox, TEST only)
+  Object.assign(a, gmailSupabase({ sb, ok, camel, confirmedId, ownerKey: () => ownerOf(confirmedId()), writeSerial: () => writes }));   // John, Nov 9: Gmail phase 1 (own @clatitle.com mailbox, TEST only)
+  dropEmailListFlight = a.dropDealEmailListFlight || dropEmailListFlight;
+  dropRoleAccessState = a.dropRoleAccessFlight || dropRoleAccessState;
+  delete a.dropDealEmailListFlight; delete a.dropRoleAccessFlight;
   // MF-058: the reminder list comes from the file's parties. Gmail sends it. The outbox row stays queued because TEST does not store a sent time.
   a.previewSchedulingReminder = async (dealId, side) => camel(ok(await sb.rpc('preview_scheduling_reminder', { p_deal: dealId, p_side: side === 'seller' ? 'seller' : 'buyer' }))) || { side, recipients: [], missing: [] };
   a.sendSchedulingReminder = async (dealId, side) => {
@@ -1524,7 +1537,7 @@ export async function createSupabaseAdapter(cfg) {
   // CARRY: every method that is not a read is treated as a write. It drops the carried order reads before it runs and again when it
   // settles, so the refresh after a save reads fresh. A read named like a write only costs a re-read; never the other way round.
   const READ_ONLY = /^(list|get|read|preview|search|find)[A-Z]|^(demoViewStatus|notificationCount|unreadCount|authGeneration|beginNavigation|sessionUser|crmMe|crmMergeFields|crmRelatedEmails|crmReport|hrMe|closingLocationFlags|closingLocationPrompt|writeSerial|watchIdentity|loadRoleAccess|fileEmailUnreadCount|gmailSendProblem|subscribeNotifications|requestVoicePass)$/;
-  let writes = 0; const wrote = () => { writes += 1; carry.clear(); };
+  const wrote = () => { writes += 1; carry.clear(); dropEmailListFlight(); };
   // Tab speed (Dec 3 2026): a check that usually changes nothing counts as a write only when it did change something (or failed).
   // autoFillFees runs on every file tab; before this, each run dropped the carried file reads and the sidebar file list, so every tab switch read them all again.
   // A refusal from the accounting access check (off, staff only, read-only) also changed nothing: it comes before any fee is written.
