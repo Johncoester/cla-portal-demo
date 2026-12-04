@@ -2,8 +2,8 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createMockAdapter } from '../js/data/mock-adapter.js?v=202612041200';
-import { crmSupabase } from '../js/data/supabase-crm.js?v=202612041200';
+import { createMockAdapter } from '../js/data/mock-adapter.js?v=202612041600';
+import { crmSupabase } from '../js/data/supabase-crm.js?v=202612041600';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 let fail = 0;
@@ -293,10 +293,10 @@ ok(dual.length === 0, 'dual-stamp scan ' + dual.length + (dual.length ? ': ' + d
 const chain = [
   ['js/pages/crm-forms.js', '202612041300'],
   ['js/pages/crm-home.js', '202612041300'],
-  ['js/pages/crm.js', '202612041400'],
-  ['js/data/mock-part-crm.js', '202612041200'],
+  ['js/pages/crm.js', '202612041600'],
+  ['js/data/mock-part-crm.js', '202612041600'],
   ['js/data/mock-adapter.js', '202612041700'],
-  ['js/data/supabase-crm.js', '202612041200'],
+  ['js/data/supabase-crm.js', '202612041600'],
   ['js/data/supabase-adapter.js', '202612041700'],
   ['js/data/adapter.js', '202612041700'],
   ['js/app.js', '202612041700'],

@@ -394,6 +394,17 @@ export function crmPart(x, flags) {
 
     // ---------- contacts (the portal's contacts table; "Clients" on screen) ----------
     async listCrmContacts() { const u = crmUser(); return db().contacts.filter((c) => contactSeen(u, c)).map((c) => contactOut(u, c)); },
+    async getCrmContactNav(id) {
+      const u = crmUser();
+      const rows = db().contacts.filter((c) => contactSeen(u, c)).map((c) => contactOut(u, c)).filter((r) => !r.archived || r.id === id).sort((a, b) => {
+        const an = String(a.name || '').toLowerCase(); const bn = String(b.name || '').toLowerCase();
+        if (an < bn) return -1; if (an > bn) return 1;
+        if (String(a.id) < String(b.id)) return -1; if (String(a.id) > String(b.id)) return 1; return 0;
+      });
+      const i = rows.findIndex((r) => r.id === id); if (i < 0) return null;
+      const prev = rows[i - 1]; const next = rows[i + 1];
+      return { pos: i + 1, total: rows.length, prev: prev ? { id: prev.id, name: prev.name } : null, next: next ? { id: next.id, name: next.name } : null };
+    },
     async getCrmContact(id) {
       const u = crmUser(); const c = get.contact(u, id); const orders = withAccess(u, ordersOf([c.id]));
       const pairs = [['contact', c.id]]; if (c.crmLeadId) pairs.push(['lead', c.crmLeadId]);
