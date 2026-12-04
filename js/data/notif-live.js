@@ -5,14 +5,20 @@
 export const POLL_MS = 30000;
 export const SUBSCRIBE_TIMEOUT_MS = 3000;
 
+// NOTIF-COUNT-TIMEOUT: the count is read up to 100 rows; 100 or more shows as "99+".
+export function bellNum(count) {
+  const n = Math.max(0, Number(count) || 0);
+  return n > 99 ? '99+' : String(n);
+}
+
 export function paintNotificationBadge(root, count) {
   if (!root || typeof root.querySelector !== 'function') return;
   const n = Math.max(0, Number(count) || 0);
   const badge = root.querySelector('.notification-num');
   const bell = root.querySelector('[data-bell]');
-  if (badge) badge.textContent = String(n);
+  if (badge) badge.textContent = bellNum(n);
   if (bell) {
-    const label = n + ' unread notification(s)';
+    const label = bellNum(n) + ' unread notification(s)';
     bell.setAttribute('title', label);
     if (bell.hasAttribute('aria-label') || bell.getAttribute('aria-label') != null) {
       bell.setAttribute('aria-label', 'Notifications, ' + label);

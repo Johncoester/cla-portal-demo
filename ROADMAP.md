@@ -43,9 +43,24 @@ This file lists the portal's major features: how each one should work, how far a
 
 - No new table, index, trigger, or permission rule. The row builder is not callable from the browser.
 - Neighbours are ordered by lower-case name, then id. A name with an accent can sit beside a different client than the old on-screen sort.
-- Cache stamp 202612041500 on the client page and the CRM readers that changed. The shell loads that page.
+- Cache stamp 202612041600 on the client page and the CRM readers that changed. The shell loads that page.
 
 ---
+
+## Seller spouse: "Is a Power of Attorney needed?" (MF-117)
+
+**How it should work.** On a seller's Spouse information, the question "POA given" reads "Is a Power of Attorney needed?" (Yes/No). Buyers keep "POA given" until Matt asks for the same.
+
+**Status: In progress.** Tracker row MF-117. Matt Landsberg, Dec 4 2026, 1:58 PM ET (Gmail 1a2426c754e20f51, reply to confirm-back 1a23c7e8b18f43a0). Front end only, no database file. Not Live until someone checks it signed in as a seller on TEST.
+
+**What's built**
+
+- `spousePoaLabel(role)` in `js/pages/spouse.js`: the new wording for Client-Seller, the old wording for everyone else. Used by the Personal information Spouse section and the Spouse tab. The saved key (`poaGiven`) is unchanged.
+- Spec: [docs/specs/mf-117-spouse-poa-label.md](docs/specs/mf-117-spouse-poa-label.md)
+
+**What's still missing**
+
+- Signed-in check on TEST. Whether buyers should get the same wording is not decided.
 
 ## CRM edit keeps Owner and Company (CRM-LEAD-OWNER-RESET)
 
@@ -502,6 +517,7 @@ This file lists the portal's major features: how each one should work, how far a
 - Agents' earlier "Confirm Your Transaction Information" submissions are kept (every version), and the file's processor gets an in-portal notice when they submit or revise it.
 - The Accounting fee ledger already has a "Commission" section that shows on the CD (section H, "Other") and on the settlement statement.
 - The portal has an in-portal notifications list, and Accounting fee changes are already logged.
+- NOTIF-COUNT-TIMEOUT (Leader investigation, Dec 4 2026; tracker row 573): the bell count reads at most 100 unread notifications and shows 99+ from 100 up, so it no longer reads every unread row (client-only, no database file). Not built: the Documents tab is also slow for outside people on a file with thousands of documents (they still walk every document); that needs its own reviewed database change.
 
 **What's still missing**
 
