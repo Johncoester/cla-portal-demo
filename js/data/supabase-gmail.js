@@ -118,7 +118,9 @@ export function gmailSupabase({ sb, ok, camel, confirmedId = null }) {
   // A call made while the same person's same read is still in flight now shares it. Nothing is kept once it answers.
   const listFlight = new Map();
   const listDealEmailsRpc = (dealId) => {
-    const key = (typeof confirmedId === 'function' ? confirmedId() || '' : '') + '|' + dealId;
+    const who = typeof confirmedId === 'function' ? confirmedId() || '' : '';
+    if (!who) return Promise.resolve().then(() => sb.rpc('list_deal_emails', { p_deal: dealId }));   // no confirmed person: never shared
+    const key = who + '|' + dealId;
     let f = listFlight.get(key);
     if (!f) {
       f = Promise.resolve().then(() => sb.rpc('list_deal_emails', { p_deal: dealId }));

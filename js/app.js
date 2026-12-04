@@ -1,9 +1,9 @@
 // app.js : hash router + role-aware layout (topbar, sidebar, welcome title, footer).
 import { openNotification } from './data/bell-open.js?v=202611162100';
-import { getAdapter } from './data/adapter.js?v=202612031900';
+import { getAdapter } from './data/adapter.js?v=202612032100';
 import { createNotificationLive, paintNotificationBadge, keepBellCount, keptBellCount } from './data/notif-live.js?v=202612031900';
 import { importWithRetry } from './data/import-retry.js?v=202611242200';
-import { prefetchDealTab } from './pages/deal-tab.js?v=202612031900';
+import { prefetchDealTab } from './pages/deal-tab.js?v=202612032100';
 import { html, raw, toText, esc, $, $$, toast, closeModal, fmtDate, fmtMoney } from './ui.js?v=202611161500';
 import { fileDatesHtml, fileDateCanEdit, mountFileDates } from './pages/file-dates.js?v=202611300430';
 import { runsOrders, isProcessor, isStaff, isClient, isAgent, isOutside, roleLabel, fileRolesLabel, accountTypeLabel, isClientOnlyUser, phoneTyping, formatMoneyInput, localDate } from './data/constants.js?v=202611302300';
@@ -48,10 +48,10 @@ export function useRouteLoader(next) {
 const loadRoute = (load) => importWithRetry(() => fetchRoute(load));
 const pages = {
   login: () => loadRoute(() => import('./pages/entry.js?v=202612031300')),
-  dashboard: () => loadRoute(() => import('./pages/dashboard.js?v=202612031900')),
+  dashboard: () => loadRoute(() => import('./pages/dashboard.js?v=202612032100')),
   orders: () => loadRoute(() => import('./pages/orders.js?v=202611314800')),
   'orders/new': () => loadRoute(() => import('./pages/ordernew.js?v=202612031300')),
-  deal: () => loadRoute(() => import('./pages/deal.js?v=202612031900')),
+  deal: () => loadRoute(() => import('./pages/deal.js?v=202612032100')),
   users: () => loadRoute(() => import('./pages/users.js?v=202611312900')),
   profile: () => loadRoute(() => import('./pages/profile.js?v=202611314000')),
   'contact-us': () => loadRoute(() => import('./pages/contact.js?v=202611161500')),
@@ -61,7 +61,7 @@ const pages = {
   library: () => loadRoute(() => import('./pages/library.js?v=202611312900')),
   activity: () => loadRoute(() => import('./pages/activity.js?v=202611161500')),
   outbox: () => loadRoute(() => import('./pages/outbox.js?v=202611310100')),
-  tasks: () => loadRoute(() => import('./pages/tasks.js?v=202612031900')),            // Matt, Nov 2: all tasks across files (filters, sort, Buyer / Seller / Agent groups)
+  tasks: () => loadRoute(() => import('./pages/tasks.js?v=202612032100')),            // Matt, Nov 2: all tasks across files (filters, sort, Buyer / Seller / Agent groups)
   'task-grid': () => loadRoute(() => import('./pages/taskgrid.js?v=202611314500')),   // Matt, Nov 2: files down the side. MF-053: File No, Property, Closing Date, then the four party columns.
   schedule: () => loadRoute(() => import('./pages/schedule.js?v=202612031300')),   // public closing-time link (no sign-in needed)
   'schedule-party': () => loadRoute(() => import('./pages/schedule-party.js?v=202611247700')),   // MF-056 buyer / seller scheduling link (no sign-in)
@@ -597,9 +597,9 @@ export async function render() {
     : ((u && api.getModuleAccess) ? api.getModuleAccess().then((m) => m || {}).catch(() => ({})) : Promise.resolve({}));
   const hrP = navStart ? navStart.then((s) => (s && s.hr) || {}).catch(() => ({})) : Promise.resolve(null);
   let voiceP = Promise.resolve();
+  // Reload speed (Dec 3 2026): this check (an edge function, two round trips) no longer holds the page reads. It only decides the
+  // voice menu in the shell, so the shell still waits for it (layoutReady below). A new person starts with no menu until their own answer.
   if (api.mode === 'supabase' && canRequestVoice(u) && !(DEMO_VIEW && DEMO_VIEW.active) && api.requestVoicePass) {
-    // Reload speed (Dec 3 2026): this check (an edge function, two round trips) no longer holds the page reads. It only decides the
-    // voice menu in the shell, so the shell still waits for it (layoutReady below). A new person starts with no menu until their own answer.
     if (voiceCheckedFor !== u.id) { const vid = u.id; voiceCheckedFor = vid; VOICE_OK = false; voiceP = api.requestVoicePass('check').then((chk) => { if (voiceCheckedFor === vid) VOICE_OK = !!(chk.ok && chk.data && chk.data.allowed === true); }).catch(() => { if (voiceCheckedFor === vid) VOICE_OK = false; }); }
   } else { VOICE_OK = false; if (!u) voiceCheckedFor = ''; }
   const earlyMod = u ? routeModule(route) : null;
