@@ -5036,6 +5036,23 @@ Matt Landsberg, Portal Feedback Nov 25 2026. Tracker item MF-068.
 
 - Leader, Dec 3 2026: the kept identity lasts at most 10 minutes and its profile is re-read at most every 30 s; a revoked session or role change shows up on the next navigation's background check.
 
+## Staff document read fast path (PORTAL-DOC-READ-FAST-1)
+
+**How it should work.** A documents read by an active admin, Processor, Sales Team or Transaction Coordinator (or a Super admin viewing as one) no longer walks every document in the portal; everyone else reads exactly as before.
+
+**Status: In progress.** Leader, for John Coester (TEST, Dec 3 2026: a file's documents read is 145 ms in the database, 202-386 ms through the API, for 4 documents). Database file plus rollback, rule 27 review. TEST only.
+
+**What's built**
+
+- `private.document_reader_sees_all()` and `documents_select` = fast path OR the full read. Migration `20261204010000_document_read_staff_fast.sql`, rollback beside it.
+- Scratch Postgres at TEST volume: 28 viewer cases identical before/after, rollback identical, Super admin file read about 200 ms → under 2 ms.
+- Spec: [docs/specs/portal-doc-read-fast.md](docs/specs/portal-doc-read-fast.md).
+
+**What's still missing**
+
+- Apply once on TEST after merge, md5 check, API timing.
+- Clients and agents still pay the full walk (about 330 ms at TEST volume); separate change.
+
 ## Portal tab-switch speed (PORTAL-TAB-SPEED-1)
 
 **How it should work.** Every tab switch and action takes under 1 s for every role. Moving between a file's tabs reuses what was already read for that file and person (for 30 s, dropped by any save), reads that do not depend on each other run together, the bell count no longer holds the page, and the code of the common file tabs loads while the browser is idle.
