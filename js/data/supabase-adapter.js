@@ -1191,6 +1191,7 @@ export async function createSupabaseAdapter(cfg) {
   Object.assign(a, modulesSupabase({ sb, ok, me, flags: a.features }));
   Object.assign(a, roleAccessSupabase({ sb, ok, me }));   // John, Nov 9: role_module_access, read once (cached) in parallel with the module switches
   { const gma = a.getModuleAccess; a.getModuleAccess = async function (...args) { const ra = a.loadRoleAccess().catch(() => []); const m = await gma.apply(this, args); await ra; return m; }; }
+  { const rms = a.readModuleSettings; if (rms) a.readModuleSettings = function (...args) { a.loadRoleAccess().catch(() => []); return rms.apply(this, args); }; }   // reload speed: role access starts with the early module switches read
   Object.assign(a, taskSwitchesSupabase({ sb, ok, me }));   // John, Nov 4 (migration 49): Task Templates > Task switches (Admin only)
   Object.assign(a, callItemsSupabase({ sb, ok, me }));   // John, Nov 3 call (migration 38): underwriter splits, agent birthdate
   Object.assign(a, agentInviteSupabase({ sb, ok, me }));   // John, Nov 4 (migration 41): agent invites (nothing sent), agent profiles, the clients' agent card

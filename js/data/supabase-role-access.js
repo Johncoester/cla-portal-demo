@@ -9,10 +9,19 @@ const fromRow = (r) => ({ role: r.role, module: r.module, allowed: r.allowed ===
 export function roleAccessSupabase({ sb, ok, me }) {
   let cached = null;   // the rows, once a staff read returned them (an empty read is not cached: signed out / outside user / not migrated)
   const rows = async () => { const { data, error } = await sb.from('role_module_access').select('role,module,allowed,updated_at,updated_by'); if (error) throw error; return (data || []).map(fromRow); };
+  // Reload speed (Dec 3 2026): one read in flight at a time. The sign-in check starts it with the module switches; the module map
+  // then reuses that same read instead of asking again after sign-in.
+  let flight = null;
   const load = async (force = false) => {
     if (cached && !force) return cached;
-    let list = []; try { list = await rows(); } catch (e) { list = []; }
-    if (list.length) cached = list; setRoleAccess(list); return list;
+    if (flight && !force) return flight;
+    const mine = (async () => {
+      let list = []; try { list = await rows(); } catch (e) { list = []; }
+      if (list.length) cached = list; setRoleAccess(list); return list;
+    })();
+    flight = mine;
+    mine.finally(() => { if (flight === mine) flight = null; }).catch(() => {});
+    return mine;
   };
   const superAdmin = async () => { const u = await me(); if (!canManageRoleAccess(u)) throw new Error('Only a Super admin can see or change Role access.'); return u; };
   return {
