@@ -60,7 +60,7 @@ const updated = await api.crmMassUpdate({ module: 'lead', filter: { q: ada.email
 ok(updated.updated >= 1 && updated.failed === 0 && !('rows' in updated), 'mass update reports how many saved and not the rows');
 const after = (await api.getCrmLead(ada.id)).notes;
 ok(after.startsWith(before) && after.includes('\n\n---\n') && after.includes('Called all') && after !== 'Called all' && (await api.getCrmLead(bea.id)).notes !== after, 'mass update appends notes and leaves the existing text');
-const statusUpdate = await api.crmMassUpdate({ module: 'lead', filter: { q: ada.email }, field: 'relationshipStatus', value: 'Potential/Warm' });
+const statusUpdate = await api.crmMassUpdate({ module: 'lead', filter: { q: ada.email }, field: 'relationshipStatus', value: 'Hot Prospect' });
 ok(statusUpdate.updated >= 1 && (await api.getCrmLead(ada.id)).notes === after, 'a mass update of another field still replaces that field and does not rewrite notes');
 const mailed = await api.crmMassEmail({ module: 'lead', filter: { q: ada.email }, subject: 'Hello', html: '<p>Hi</p>' });
 ok(mailed.drafted >= 1 && mailed.count === mailed.drafted && !('rows' in mailed) && !('drafts' in mailed), 'mass email returns a draft count and not the messages');

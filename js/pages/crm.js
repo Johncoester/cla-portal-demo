@@ -8,24 +8,24 @@ import { agentTcSectionHtml, mountAgentTcSection } from './agent-tc-panel.js?v=2
 import { LEAD_SOURCES, RELATIONSHIP_STATUSES, ROLES_IN_COMPANY, ACCOUNT_KINDS, accountKindLabel, accountKindForType } from '../data/crm.js?v=202612022100';
 import { canChangeCrmRecord } from '../data/crm-visibility.js?v=202611247100';
 import { display, moduleFields } from '../data/crm-analytics.js?v=202612022100';
-import { allListBuiltInKeys, allListCatalogKeys } from '../data/crm-all-columns.js?v=202612040500';
-import { tabs, head, sel, pairs, ownerSel, ctype, money, listView, ordersCard, wireArchive, setCrmAdmin, setCrmMe, editControl, archiveControl, lockNote, archiveBtn } from './crm-kit.js?v=202612040500';
+import { allListBuiltInKeys, allListCatalogKeys } from '../data/crm-all-columns.js?v=202612041200';
+import { tabs, head, sel, pairs, ownerSel, ctype, money, listView, ordersCard, wireArchive, setCrmAdmin, setCrmMe, editControl, archiveControl, lockNote, archiveBtn } from './crm-kit.js?v=202612041200';
 import { newActivityPage, importPage, wireCompanyDup, dupHtml } from './crm-janine.js?v=202612022100';
 import { flattenCustom, defaultOption, fieldsInSection } from '../data/crm-config.js?v=202612022100';
 import { optSel, lbl, fopts, hiddenField, cfInputs, cfRows, cfCols, cfFilters, cfSorts, cfSearch, cfExtraSections, wireCfFiles } from './crm-custom.js?v=202612022100';
-import { settingsPage } from './crm-settings.js?v=202612040500';
-import { personModal, personView, relatedHtml, wireRelated, taskModal, meetingModal } from './crm-forms.js?v=202612040500';
-import { pipelinePage, reportsPage } from './crm-more.js?v=202612040500';
-import { homePage, taskPage, meetingPage, tasksPage, startHomeCharts } from './crm-home.js?v=202612040500';
-import { templatesPage, signaturePage, composeBtn, wireCompose } from './crm-templates.js?v=202612040500';
+import { settingsPage } from './crm-settings.js?v=202612041200';
+import { personModal, personView, relatedHtml, wireRelated, taskModal, meetingModal } from './crm-forms.js?v=202612041200';
+import { pipelinePage, reportsPage } from './crm-more.js?v=202612041200';
+import { homePage, taskPage, meetingPage, tasksPage, startHomeCharts } from './crm-home.js?v=202612041200';
+import { templatesPage, signaturePage, composeBtn, wireCompose } from './crm-templates.js?v=202612041200';
 import { sendEmailBtn, wireSendEmail, emailsCard, wireEmails } from './crm-compose.js?v=202612022100';
-import { searchPage } from './crm-search.js?v=202612040500';
-import { dashboardsPage } from './crm-dashboards.js?v=202612040500';
-import { reportsHome } from './crm-reports.js?v=202612040500';
-import { dealsPage } from './crm-deals.js?v=202612041100';
+import { searchPage } from './crm-search.js?v=202612041200';
+import { dashboardsPage } from './crm-dashboards.js?v=202612041200';
+import { reportsHome } from './crm-reports.js?v=202612041200';
+import { dealsPage } from './crm-deals.js?v=202612041200';
 import { recordShell, wireShortcuts } from './crm-shortcuts.js?v=202612022100';
-import { callPage, callModal, callsList } from './crm-calls.js?v=202612040500';
-import { viewPage, viewsBar, wireViewsBar } from './crm-views.js?v=202612040500';
+import { callPage, callModal, callsList } from './crm-calls.js?v=202612041200';
+import { viewPage, viewsBar, wireViewsBar } from './crm-views.js?v=202612041200';
 
 const crumbs = (label, extra) => [['CRM', '#/crm'], ...(extra ? [[label, extra[0]], [extra[1]]] : [[label]])];
 const archivedOpts = [['only', 'Archived only'], ['all', 'Active + archived']];
@@ -161,7 +161,7 @@ async function leadsList({ api, me, owners, assignees, go, cfg, refresh, openCre
       ...(H('roleInCompany') ? [] : [pk(cfg, 'roleInCompany', 'roleInCompany', 'Role in Company')]), ...(H('county') ? [] : [['county', 'County']]),
       ['ownerName', 'Lead Owner', (r) => r.ownerName || muted('Unassigned'), (r) => r.ownerName], ...TIME_COLS, ...cfCols(cfg, 'lead')];
   const leadCols = colsInOrder('leads', cfg, leadBuilt);
-  const lv = listView({ bar, saved: { api, listKey: 'leads' }, dates: true, headerSort: true, key: 'leads', userId: me.id, rows, cols: leadCols.slice(0, 10), catalog: catalogInOrder('leads', cfg, leadCols), bulk: { module: 'lead', api, me, owners, assignees, refresh }, fields: ['name', 'email', 'company', 'phone', 'leadSource', 'notes', 'county', 'city', 'roleInCompany', ...cfSearch(cfg, 'lead')], sortDefault: 'createdAt:desc', csv: me.canConfigure ? 'crm-leads.csv' : '', exporter: (cols, out) => api.exportCrmList('leads', cols, out),   // John, Nov 3: CSV = Admin / Super admin only
+  const lv = listView({ bar, saved: { api, listKey: 'leads' }, dates: true, headerSort: true, key: 'leads', userId: me.id, rows, cols: leadCols.slice(0, 10), catalog: catalogInOrder('leads', cfg, leadCols), bulk: { module: 'lead', api, me, owners, assignees, cfg, refresh }, fields: ['name', 'email', 'company', 'phone', 'leadSource', 'notes', 'county', 'city', 'roleInCompany', ...cfSearch(cfg, 'lead')], sortDefault: 'createdAt:desc', csv: me.canConfigure ? 'crm-leads.csv' : '', exporter: (cols, out) => api.exportCrmList('leads', cols, out),   // John, Nov 3: CSV = Admin / Super admin only
    
     filters: [['ownerId', 'Lead Owner', ownerOpts(owners), 'Any owner'], ['roleInCompany', 'Role in Company', fopts(cfg, 'roleInCompany'), 'Any role'], ['relationshipStatus', 'Relationship Status', leadStatusOpts(cfg, rows), 'Any status'],
       ['leadSource', 'Lead Source', fopts(cfg, 'leadSource'), 'Any source'], ['county', 'County', countyOpts(rows), 'Any county'], ['state', 'State', stateOpts(rows), 'Any state'], ['contactType', 'Contact type', ctOpts, 'Any type'],
@@ -213,7 +213,7 @@ async function contactsList({ api, me, owners, assignees, go, cfg, refresh, open
       ['ownerName', 'Client Owner', (r) => r.ownerName || muted('Unassigned'), (r) => r.ownerName], ...CLIENT_TIME_COLS,
       ...(H('county') ? [] : [['county', 'County']]), ...(H('contactType') ? [] : [['contactType', 'Contact type', (r) => ctype(r.contactType), (r) => contactTypeLabel(r.contactType) || '']]), ['orders', 'Orders'], ['volume', 'Volume', (r) => money(r.volume), (r) => r.volume], ...cfCols(cfg, 'contact')];
   const contactCols = colsInOrder('contacts', cfg, contactBuilt);
-  const lv = listView({ bar, saved: { api, listKey: 'contacts' }, dates: true, headerSort: true, key: 'contacts', userId: me.id, rows, cols: contactCols.slice(0, 10), catalog: catalogInOrder('contacts', cfg, contactCols), bulk: { module: 'contact', api, me, owners, assignees, refresh }, fields: ['name', 'email', 'companyName', 'phone', 'mobile', 'tags', 'county', 'city', 'roleInCompany', ...cfSearch(cfg, 'contact')], csv: me.canConfigure ? 'crm-clients.csv' : '', exporter: (cols, out) => api.exportCrmList('contacts', cols, out),   // John, Nov 3: CSV = Admin / Super admin only
+  const lv = listView({ bar, saved: { api, listKey: 'contacts' }, dates: true, headerSort: true, key: 'contacts', userId: me.id, rows, cols: contactCols.slice(0, 10), catalog: catalogInOrder('contacts', cfg, contactCols), bulk: { module: 'contact', api, me, owners, assignees, cfg, refresh }, fields: ['name', 'email', 'companyName', 'phone', 'mobile', 'tags', 'county', 'city', 'roleInCompany', ...cfSearch(cfg, 'contact')], csv: me.canConfigure ? 'crm-clients.csv' : '', exporter: (cols, out) => api.exportCrmList('contacts', cols, out),   // John, Nov 3: CSV = Admin / Super admin only
     filters: [['ownerId', 'Client Owner', ownerOpts(owners), 'Any owner'], ['roleInCompany', 'Role in Company', fopts(cfg, 'roleInCompany'), 'Any role'], ['relationshipStatus', 'Status', [...fopts(cfg, 'relationshipStatus'), ['none', 'Not set']], 'Any status'],
       ['leadSource', 'Lead Source', fopts(cfg, 'leadSource'), 'Any source'], ['county', 'County', countyOpts(rows), 'Any county'], ['state', 'State', stateOpts(rows), 'Any state'], ['contactType', 'Contact type', ctOpts, 'Any type'], ['archived', 'Archived', archivedOpts, 'Hide archived'], ...cfFilters(cfg, 'contact')],
     sorts: [['name', 'Client Name'], ['companyName', 'Company Name'], ['relationshipStatus', 'Status'], ['county', 'County'], ['lastContactedOn', 'Last contacted'], ['orders', 'Orders'], ['volume', 'Volume'], ['ownerName', 'Client Owner'], ...TIME_SORTS, ...cfSorts(cfg, 'contact')] });
@@ -253,7 +253,7 @@ async function accountsList({ api, me, owners, assignees, go, cfg, refresh, open
   const accountBuilt = [['name', 'Company Name', (r) => html`${link('accounts', r)}${r.archived ? html` ${pill('Archived')}` : ''}`, (r) => r.name], pk(cfg, 'accountKind', 'kind', 'Type'), ...(hiddenField(cfg, 'account', 'city') ? [] : [['place', 'City']]), ['ownerName', 'Company Owner', (r) => r.ownerName || muted('Unassigned'), (r) => r.ownerName],
       ['contacts', 'Clients'], ['orders', 'Orders'], ['volume', 'Volume', (r) => money(r.volume), (r) => r.volume], ...TIME_COLS, ...cfCols(cfg, 'account')];
   const accountCols = colsInOrder('accounts', cfg, accountBuilt);
-  const lv = listView({ bar, saved: { api, listKey: 'accounts' }, dates: true, headerSort: true, sortDefault: 'name:asc', key: 'accounts', userId: me.id, rows, cols: accountCols.slice(0, 10), catalog: catalogInOrder('accounts', cfg, accountCols), bulk: { module: 'account', api, me, owners, assignees, refresh }, fields: ['name', 'city', 'website', 'notes', ...cfSearch(cfg, 'account')], csv: me.canConfigure ? 'crm-companies.csv' : '', exporter: (cols, out) => api.exportCrmList('accounts', cols, out),   // John, Nov 3: CSV = Admin / Super admin only
+  const lv = listView({ bar, saved: { api, listKey: 'accounts' }, dates: true, headerSort: true, sortDefault: 'name:asc', key: 'accounts', userId: me.id, rows, cols: accountCols.slice(0, 10), catalog: catalogInOrder('accounts', cfg, accountCols), bulk: { module: 'account', api, me, owners, assignees, cfg, refresh }, fields: ['name', 'city', 'website', 'notes', ...cfSearch(cfg, 'account')], csv: me.canConfigure ? 'crm-companies.csv' : '', exporter: (cols, out) => api.exportCrmList('accounts', cols, out),   // John, Nov 3: CSV = Admin / Super admin only
     filters: [['ownerId', 'Company Owner', ownerOpts(owners), 'Any owner'], ['kind', 'Type', fopts(cfg, 'accountKind'), 'Any type'], ['archived', 'Archived', archivedOpts, 'Hide archived'], ...cfFilters(cfg, 'account')],
     sorts: [['name', 'Name'], ['kind', 'Type'], ['orders', 'Orders'], ['volume', 'Volume'], ['ownerName', 'Company Owner'], ...TIME_SORTS, ...cfSorts(cfg, 'account')] });
   const body = html`${head('CRM: Companies', me)}${tabs('accounts')}${lv.body}`;

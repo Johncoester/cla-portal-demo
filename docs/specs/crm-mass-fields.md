@@ -8,6 +8,8 @@ Create a task asks who the task is for. The list is the CRM users. On a lead, cl
 
 A deal mass update does not change street, city, state, ZIP, closing date, purchase price, or loan amount. Those fields belong to the order. Writing them for every matching deal would renumber files, start closing-date task flows, and recalculate commissions. Notes and the lender name can still be updated.
 
-A client's relationship status is saved in relationship status, not in the CRM stage code.
+A client's relationship status is saved in relationship status, not in the CRM stage code. Leads offer only the lead status list, and clients offer only the client list. Each choice shows the configured label and saves the stored value. Retired choices are not offered. A custom view uses the same lists as the All list. Role in company and lead source do too, and the save checks those configured lists once.
 
-The database file is `20261204030000_crm_mass_update_fields.sql`. It is not applied by the pull request. On local scratch Postgres, as a non-superuser with row security and a row trigger on, one update of 110,000 lead cities took 634 ms.
+Last Activity on a long list is read in groups of 150, so each request stays under 8 KB. At most 6 of those requests run at once. A group that fails leaves only those rows blank.
+
+The database file is `20261204030000_crm_mass_update_fields.sql`. It is not applied by the pull request. On local scratch Postgres, as a non-superuser with row security and a row trigger on, one update of 110,000 lead cities took 634 ms. The follow-up file checks role and lead source against the configured lists, once per save. The same 110,000 city update with that body took 846 ms.

@@ -1,5 +1,6 @@
 /* Custom views use the All list's checkboxes and mass actions, on the view's own rows.
  * Fake data only. No network. */
+import { readFileSync, readdirSync } from 'node:fs';
 import { parseHTML } from '/tmp/domtest/node_modules/linkedom/worker.js';
 import { toText } from '../js/ui.js';
 import { createMockAdapter } from '../js/data/mock-adapter.js';
@@ -153,6 +154,50 @@ fire(mixForm, 'submit');
 await tick();
 const mixCounts = document.querySelector('[data-bulk-counts]');
 ok(calls.length === 1 && calls[0].ids.join() === 'own-1' && mixCounts && /1 saved/.test(mixCounts.textContent) && /1 skipped/.test(mixCounts.textContent) && /Only the owner or an admin can change this record/.test(mixCounts.textContent), 'a salesperson saves their own row and the result says the other was skipped');
+
+const misses = [];
+for (const name of readdirSync(new URL('../js/pages/', import.meta.url))) {
+  if (!name.endsWith('.js')) continue;
+  const text = readFileSync(new URL('../js/pages/' + name, import.meta.url), 'utf8');
+  if (name === 'crm-views.js') {
+    const at = text.indexOf('wireBulk(');
+    const call = text.slice(at, text.indexOf(');', at));
+    if (!call.includes('cfg:')) misses.push('crm-views.js wireBulk');
+  }
+  for (const mod of ['lead', 'contact']) {
+    const needle = "module: '" + mod + "'";
+    let from = 0;
+    while ((from = text.indexOf(needle, from)) >= 0) {
+      const start = text.lastIndexOf('{', from);
+      const end = text.indexOf('}', from);
+      if (!/\bcfg\b/.test(text.slice(start, end))) misses.push(name + ' ' + mod);
+      from += needle.length;
+    }
+  }
+}
+ok(misses.length === 0, 'every Leads and Clients mass update passes the configured lists' + (misses.length ? ' (' + misses.join(', ') + ')' : ''));
+
+const labelled = JSON.parse(JSON.stringify(cfg));
+labelled.picklists.relationshipStatus = labelled.picklists.relationshipStatus.map((o) => {
+  if (o.value === 'Churn') return { ...o, retired: true };
+  if (o.value === 'Prospecting') return { ...o, label: 'New Client - 2nd Deal' };
+  return o;
+});
+const statusPage = await viewPage({ api, me, cfg: labelled, owners, params: { id: view.id }, refresh() {} });
+root.innerHTML = toText(statusPage.body);
+statusPage.mount(root);
+root.querySelector('[data-bulk-page]').checked = true;
+fire(root.querySelector('[data-bulk-page]'), 'change');
+root.querySelector('[data-bulk-field]').click();
+await tick();
+const fieldSel = document.querySelector('#bulk-field [name=field]');
+const statusChoice = [...fieldSel.querySelectorAll('option')].find((o) => o.getAttribute('value') === 'relationshipStatus');
+statusChoice.selected = true;
+fire(fieldSel, 'change');
+const statusOpts = [...document.querySelectorAll('#bulk-field [name=value] option')];
+const prospectOpt = statusOpts.find((o) => o.value === 'Prospecting');
+ok(prospectOpt && prospectOpt.textContent === 'New Client - 2nd Deal', 'a custom view labels Prospecting as New Client - 2nd Deal');
+ok(!statusOpts.some((o) => o.value === 'Churn' || o.textContent.trim() === 'Churn'), 'a custom view does not offer the retired Churn');
 
 console.log(fail ? fail + ' failed' : 'crm view bulk passed');
 if (fail) process.exit(1);

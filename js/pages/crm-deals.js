@@ -5,20 +5,20 @@ import { crmSort } from '../data/crm.js?v=202612022100';
 import { DEAL_COLS } from '../data/crm-deal-cols.js?v=202612021200';
 import { display, moduleFields, DEAL_STAGES, dealStageOf, statusForDealStage } from '../data/crm-analytics.js?v=202612022100';
 import { runsOrders, fmtPhone } from '../data/constants.js?v=202611302300';
-import { crmDealName, beginColumnPrefs, schedulePageSizeSave } from '../data/crm-columns.js?v=202612040500';
-import { allListCatalogKeys, allListDefaultKeys, allListFirstPaint } from '../data/crm-all-columns.js?v=202612040500';
-import { columnChooserHtml, wireColumnChooser } from './crm-columns.js?v=202612040500';
-import { tabs, head, money, wireRowOpen, pageSizeControl, pageNav, dateOpControl, wireDateOps } from './crm-kit.js?v=202612040500';
+import { crmDealName, beginColumnPrefs, schedulePageSizeSave } from '../data/crm-columns.js?v=202612041200';
+import { allListCatalogKeys, allListDefaultKeys, allListFirstPaint } from '../data/crm-all-columns.js?v=202612041200';
+import { columnChooserHtml, wireColumnChooser } from './crm-columns.js?v=202612041200';
+import { tabs, head, money, wireRowOpen, pageSizeControl, pageNav, dateOpControl, wireDateOps } from './crm-kit.js?v=202612041200';
 import { matchesDateWindow } from '../data/crm-date-filter.js?v=202611141300';
 import { sendEmailBtn, wireSendEmail, emailsCard, wireEmails } from './crm-compose.js?v=202612022100';
-import { relatedHtml, wireRelated } from './crm-forms.js?v=202612040500';
+import { relatedHtml, wireRelated } from './crm-forms.js?v=202612041200';
 import { recordShell, wireShortcuts } from './crm-shortcuts.js?v=202612022100';
-import { viewsBar, wireViewsBar } from './crm-views.js?v=202612040500';
+import { viewsBar, wireViewsBar } from './crm-views.js?v=202612041200';
 import { savedFiltersHtml, wireSavedFilters } from './crm-saved-filters.js?v=202611161500';
 import { DISBURSEMENT_FIELDS } from '../data/crm-disbursement.js?v=202611070139';
-import { pageOf, selectionState, selectPage, loadPageSize } from '../data/crm-bulk.js?v=202612040500';
-import { filterFromValues, matchBannerState } from '../data/crm-match.js?v=202612040500';
-import { bulkBar, wireBulk } from './crm-bulk.js?v=202612040500';
+import { pageOf, selectionState, selectPage, loadPageSize } from '../data/crm-bulk.js?v=202612041200';
+import { filterFromValues, matchBannerState } from '../data/crm-match.js?v=202612041200';
+import { bulkBar, wireBulk } from './crm-bulk.js?v=202612041200';
 
 export async function dealsPage(c) { return c.params.id ? dealPage(c) : dealsList(c); }
 
