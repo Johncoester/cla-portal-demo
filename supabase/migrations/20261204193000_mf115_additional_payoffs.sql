@@ -27,7 +27,7 @@ begin
     from public.task_templates t where t.code = 'mortgage_info' and t.version = 3;
 
     if (select count(*) from jsonb_array_elements(f)) <> 14 then
-      raise exception 'drift: mortgage_info v3 should have 3 questions before this change';
+      raise exception 'drift: mortgage_info v3 should have 3 questions, so v3 plus the 11 new ones should total 14';
     end if;
 
     update public.task_templates set active = false where code = 'mortgage_info' and active;

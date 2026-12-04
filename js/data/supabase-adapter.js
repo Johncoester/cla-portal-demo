@@ -24,7 +24,7 @@ import { postClosingSupabase } from './supabase-postclosing.js?v=202611111900';
 import { wiresSupabase } from './supabase-wires.js?v=202611111800';
 import { modulesSupabase } from './supabase-modules.js?v=202612031300';
 import { roleAccessSupabase } from './supabase-role-access.js?v=202612032300';   // John, Nov 9: Admin > Role access
-import { taskSwitchesSupabase } from './supabase-task-switches.js?v=202612041545';
+import { taskSwitchesSupabase } from './supabase-task-switches.js?v=202612041700';
 import { callItemsSupabase } from './supabase-callitems.js?v=202612032300';
 import { automationPart } from './automation.js?v=202611247700';
 import { runsOrders as runsOrdersCI } from './constants.js?v=202611302300';
@@ -42,13 +42,13 @@ import { orderOverviewSupabase, profileReadAllowed } from './supabase-order-over
 import { agentInviteSupabase } from './supabase-agent-invite.js?v=202611312900';
 import { staffSupabase } from './supabase-staff.js?v=202612040400';
 import { staffFeedbackSupabase } from './supabase-staff-feedback.js?v=202611312900';
-import { subscribeNotificationsChannel } from './notif-live.js?v=202612031900';
+import { subscribeNotificationsChannel } from './notif-live.js?v=202612041430';
 import { withoutHiddenProfiles, PROCESSOR_PICK_ROLES, tidyPersonName } from './place-order.js?v=202611247700';
 import { CLOSER_STAFF_ROLES } from './closer.js?v=202611247700';
 import { coordinatorRoster, duplicateOrders } from './order-duplicates.js?v=202611247700';
 import { processorFields, missingProcessorIds, nameOfProfile } from './processor-assign.js?v=202611091600';
 import { propertyAddressOf } from './nov5-rules.js?v=202612022100';
-import { HOSTED_TASK_COLUMNS, fetchHostedTask, fetchHostedTaskRows, mapHostedTaskList, viewerOnFile } from './task-actions.js?v=202612041545';
+import { HOSTED_TASK_COLUMNS, fetchHostedTask, fetchHostedTaskRows, mapHostedTaskList, viewerOnFile } from './task-actions.js?v=202612041700';
 import { fetchDashboard, indexDashboardExtras, decorateDashboardDeals, shapeDashboardTask, DASHBOARD_TASK_COLUMNS, ADMIN_DASHBOARD_OPTS } from './dashboard-load.js?v=202612040400';
 import { fetchAdminOverview } from './admin-overview.js?v=202612040400';
 import { partyTaskCopiesStillOpen, PARTY_TASK_ROLES } from './party-task-completion.js?v=202611314500';
@@ -69,6 +69,7 @@ import { ensureShareInvite, waitingParticipant } from './share-invite.js?v=20261
 import { activityFilters, actorList, applyActivityFilters, hasActivityFilter, matchesActivity, withActors } from './activity-filter.js?v=202611162000';
 import { resetRedirect } from './reset-redirect.js?v=202611161900';
 import { authEventAction, carriedReads, gatherReads, identitySlot, mapLimit, navigationReads, profileFlight, speculativeReads } from './read-batch.js?v=202611111200';
+const NOTIFICATION_COUNT_CAP = 100;   // the bell count reads at most this many unread rows; 100 shows as "99+"
 const SB = 'https://esm.sh/@supabase/supabase-js@2.45.4';   // pinned. Used only after John confirms the login switch on CLA Portal Live Test.
 const todo = (n) => async () => { throw new Error('Supabase adapter: ' + n + ' is not implemented yet.'); };
 // These stay reachable with no user session. Everything else under /rest/v1/ is skipped after sign-out,
@@ -1100,7 +1101,10 @@ export async function createSupabaseAdapter(cfg) {
     async listOutbox() { return camel(ok(await sb.from('outbox').select('*').order('created_at', { ascending: false }))); },
     // Matt, Nov 2: my_notifications() adds the order's file number + address (blank once the person can no longer open that order)
     async listNotifications({ limit = 20 } = {}) { return camel(ok(await sb.rpc('my_notifications', { p_limit: limit }))); },
-    async notificationCount() { const r = await sb.from('notifications').select('id', { count: 'exact', head: true }).is('read_at', null); if (r.error) throw new Error(r.error.message); return r.count || 0; },
+    // NOTIF-COUNT-TIMEOUT (Dec 4 2026): the bell only needs to know "how many, up to 99+". An exact count read every unread row and ran the
+    // per-row notification rules on each one (about 18,000 page reads per call on TEST; 9,627 unread for one account), and this one call was the
+    // slowest, most repeated read on the project. Reading at most 100 rows stops after 100 pass (about 220 page reads). 100 means "99+".
+    async notificationCount() { const r = await sb.from('notifications').select('id').is('read_at', null).limit(NOTIFICATION_COUNT_CAP); if (r.error) throw new Error(r.error.message); return (r.data || []).length; },
     async markNotificationRead(id) { ok(await sb.from('notifications').update({ read_at: new Date().toISOString() }).eq('id', id)); },
     async markAllNotificationsRead() { ok(await sb.from('notifications').update({ read_at: new Date().toISOString() }).is('read_at', null)); },
     // FF-115: Realtime on this person's notification rows. Returns an unsubscribe function, or null if the listen is not available.

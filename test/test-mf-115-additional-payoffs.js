@@ -104,5 +104,8 @@ ok(/drift: mortgage_info v3 is not the active version/.test(sql) && /task\.saved
 ok(!/create (or replace )?function|create policy|alter policy|grant |drop /i.test(sql), 'it adds no function or policy and drops nothing');
 ok(/active = true where code = 'mortgage_info' and version = 3/.test(roll) && !/delete\s+from/i.test(roll), 'the rollback makes v3 active again and deletes nothing');
 
+ok(/version = 4 and active|v4 does not exist/.test(roll) && /v3 does not exist/.test(roll) && /already rolled back/.test(roll) && /readback/.test(roll) && /rollback refused/.test(roll), 'the rollback refuses unless v4 exists and is the one active version and v3 exists, does nothing on a second run, and ends with a readback');
+ok(/should have 3 questions, so v3 plus the 11 new ones should total 14/.test(sql) && !/should have 3 questions before/.test(sql), 'the forward file\'s drift message matches what it checks (3 + 11 = 14)');
+
 console.log(fail ? fail + ' failed' : 'mf-115 additional payoffs passed');
 if (fail) process.exit(1);

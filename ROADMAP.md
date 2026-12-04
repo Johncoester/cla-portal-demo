@@ -22,13 +22,43 @@ This file lists the portal's major features: how each one should work, how far a
 **What's built**
 
 - `mortgage_info` v4 = v3 plus eleven optional questions shown only on Yes. Only untouched to-do copies move to v4; copies with saved answers keep their version and answers.
-- Migration `20261204193000_mf115_additional_payoffs.sql` with drift check, readback and rollback; mock `applyMortgageInfoV4` (marker 135). The SQL test builds v4 on a scratch database and checks it equals the app's own v4 list.
+- Migration `20261204193000_mf115_additional_payoffs.sql` with drift check, readback and a guarded rollback (refuses unless v4 is the one active version and v3 exists, no-op on a second run, readback); mock `applyMortgageInfoV4` (marker 135). The SQL test builds v4 on a scratch database and checks it equals the app's own v4 list.
 - Spec: [docs/specs/mf-115-additional-payoffs.md](docs/specs/mf-115-additional-payoffs.md)
 
 **What's still missing**
 
 - Rule 27 review, merge, apply on TEST, signed-in check.
 - The Payoffs page does not yet list these additional payoffs; it reads only the mortgage list.
+
+## Seller spouse: remove "Marital status" (MF-119)
+
+**How it should work.** A seller's Spouse information no longer asks "Marital status". Buyers still do until Matt answers whether buyers should lose it too.
+
+**Status: In progress.** Tracker row MF-119. Matt Landsberg, Dec 4 2026, 1:58 PM ET (Gmail 1a2426c754e20f51, reply to confirm-back 1a23c7e8b18f43a0). Front end only, no database file. Not Live until someone checks it signed in as a seller on TEST.
+
+**What's built**
+
+- `spouseAsksMaritalStatus(role)` in `js/pages/spouse.js`: false for Client-Seller. The Personal information Spouse section and the Spouse tab both skip the question for sellers. An answer already saved for a seller's spouse rides along in a hidden box so saving does not erase it.
+- Spec: [docs/specs/mf-119-seller-spouse-no-marital-status.md](docs/specs/mf-119-seller-spouse-no-marital-status.md)
+
+**What's still missing**
+
+- Signed-in check on TEST. Buyers are unchanged: waiting on Matt.
+
+## Seller spouse: "Is a Power of Attorney needed?" (MF-117)
+
+**How it should work.** On a seller's Spouse information, the question "POA given" reads "Is a Power of Attorney needed?" (Yes/No). Buyers keep "POA given" until Matt asks for the same.
+
+**Status: In progress.** Tracker row MF-117. Matt Landsberg, Dec 4 2026, 1:58 PM ET (Gmail 1a2426c754e20f51, reply to confirm-back 1a23c7e8b18f43a0). Front end only, no database file. Not Live until someone checks it signed in as a seller on TEST.
+
+**What's built**
+
+- `spousePoaLabel(role)` in `js/pages/spouse.js`: the new wording for Client-Seller, the old wording for everyone else. Used by the Personal information Spouse section and the Spouse tab. The saved key (`poaGiven`) is unchanged.
+- Spec: [docs/specs/mf-117-spouse-poa-label.md](docs/specs/mf-117-spouse-poa-label.md)
+
+**What's still missing**
+
+- Signed-in check on TEST. Whether buyers should get the same wording is not decided.
 
 ## CRM edit keeps Owner and Company (CRM-LEAD-OWNER-RESET)
 
@@ -485,6 +515,7 @@ This file lists the portal's major features: how each one should work, how far a
 - Agents' earlier "Confirm Your Transaction Information" submissions are kept (every version), and the file's processor gets an in-portal notice when they submit or revise it.
 - The Accounting fee ledger already has a "Commission" section that shows on the CD (section H, "Other") and on the settlement statement.
 - The portal has an in-portal notifications list, and Accounting fee changes are already logged.
+- NOTIF-COUNT-TIMEOUT (Leader investigation, Dec 4 2026; tracker row 573): the bell count reads at most 100 unread notifications and shows 99+ from 100 up, so it no longer reads every unread row (client-only, no database file). Not built: the Documents tab is also slow for outside people on a file with thousands of documents (they still walk every document); that needs its own reviewed database change.
 
 **What's still missing**
 
@@ -4952,7 +4983,7 @@ Matt Landsberg, Portal Feedback Nov 25 2026. Tracker item MF-068.
 **What's built**
 
 - `mortgage_info` v3 = v2 plus a required Yes/No select (`other_mortgages`). Only untouched to-do copies move to v3; copies with saved answers keep their version and answers.
-- Migration `20261202233000_mf106_other_mortgages.sql` with drift check, readback and rollback; mock `applyMortgageInfoV3` (marker 134).
+- Migration `20261202233000_mf106_other_mortgages.sql` with drift check, readback and a guarded rollback (refuses unless v4 is the one active version and v3 exists, no-op on a second run, readback); mock `applyMortgageInfoV3` (marker 134).
 - Spec: [docs/specs/mf-106-other-mortgages.md](docs/specs/mf-106-other-mortgages.md)
 
 **What's still missing**
@@ -5176,6 +5207,22 @@ Matt Landsberg, Portal Feedback Nov 25 2026. Tracker item MF-068.
 
 - Apply once on TEST after merge, md5 check, API timing.
 - Clients and agents still pay the full walk (about 330 ms at TEST volume); separate change.
+
+## Outside users' document read, scoped to their files (DOCS-READABLE-IDS-TIMEOUT)
+
+**How it should work.** A client, agent or other person who is not staff reads exactly the same documents as before, but the database no longer works out the access rules for every document in the portal first. It looks only at documents on files the person is on (and documents with no file), and works out their role on a file once per file instead of once per document.
+
+**Status: In progress (PR open, not merged).** Leader investigation Dec 4 2026, tracker row 579. Database file plus rollback; the CRM Bot's rule 27 review is required before merge. TEST only, applied once after merge.
+
+**What's built**
+
+- `private.readable_document_ids()` rewritten inside (same signature, same result): scope the first step to the reader's files, per-file roles, per-file-and-uploader side. Migration `20261204201500_document_read_scope_walk.sql`, rollback beside it (both drift-guarded by the function body's md5).
+- Test `test/test-doc-read-scope-walk.js` (scratch Postgres at TEST volume plus a 5,000-document file): 28 viewer cases identical before and after through the documents rule and through the function; rollback identical; a Client-Buyer reading one file about 480 ms → 34 ms (336,000 → 7,700 page reads).
+
+**What's still missing**
+
+- Review, merge, apply once on TEST, md5 check, then re-time through the API.
+- A person who is on a file with thousands of documents still checks each of that file's documents (about 8x cheaper than before, not free).
 
 ## Portal tab-switch speed (PORTAL-TAB-SPEED-1)
 
