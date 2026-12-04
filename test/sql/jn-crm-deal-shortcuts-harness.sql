@@ -234,11 +234,10 @@ language sql stable security definer set search_path = pg_catalog, public, exten
 $fn$;
 
 create or replace function private.crm_deal_scope_all() returns boolean
-language sql stable security definer set search_path = pg_catalog, public as $fn$
+language sql stable security definer set search_path to 'pg_catalog', 'public', 'extensions' as $function$
   select private.crm_user() and coalesce((select p.is_admin or (p.role in ('Processor', 'Preprocessor', 'Sales Person', 'Sales Team')
       and coalesce((select bool_and(r.allowed) and count(*) = 2 from public.role_module_access r where r.role = p.role and r.module in ('crm', 'crm_all_deals')), false))
-    from public.profiles p where p.id = private.effective_uid() and p.status = 'active'), false)
-$fn$;
+    from public.profiles p where p.id = private.effective_uid() and p.status = 'active'), false) $function$;
 
 create or replace function private.crm_deal_visible(d uuid) returns boolean
 language sql stable security definer set search_path = pg_catalog, public as $fn$

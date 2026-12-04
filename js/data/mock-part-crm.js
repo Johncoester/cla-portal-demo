@@ -618,12 +618,17 @@ export function crmPart(x, flags) {
       touch(a, u); save(); return actOut(a);
     },
     // My follow-ups (older screen, now Home): tasks for one owner (default: me). status open | done | all ('cancelled' = closed as cancelled)
-    async listCrmFollowUps({ ownerId = '', status = 'open', limit = null, offset = 0 } = {}) {
+    async listCrmFollowUps({ ownerId = '', status = 'open', limit = null, offset = 0, cursor = null } = {}) {
       const u = crmUser(); const who = ownerId || u.id;
       const st = (a) => status === 'all' || (status === 'open' ? taskOpen(a) : status === 'done' ? !taskOpen(a) && !a.cancelled : status === 'cancelled' ? !!a.cancelled : a.status === status);
-      const rows = db().crmActivities.filter((a) => a.kind === 'task' && st(a) && (who === 'all' || a.ownerId === who) && seen(u, a.entity, a.entityId)).map(actOut)
-        .sort((a, b) => (b.overdue - a.overdue) || String(a.dueDate).localeCompare(String(b.dueDate)));
-      if (who === 'all') { const n = Number(limit) > 0 ? Math.trunc(Number(limit)) : 50; const skip = Number(offset) > 0 ? Math.trunc(Number(offset)) : 0; const page = rows.slice(skip, skip + n); if (rows.length > skip + n) page.more = true; return page; }
+      let rows = db().crmActivities.filter((a) => a.kind === 'task' && st(a) && (who === 'all' || a.ownerId === who) && seen(u, a.entity, a.entityId)).map(actOut)
+        .sort((a, b) => (b.overdue - a.overdue) || String(a.dueDate || '').localeCompare(String(b.dueDate || '')) || String(a.id).localeCompare(String(b.id)));
+      if (who === 'all') {
+        if (cursor && cursor.id) { const at = rows.findIndex((r) => r.id === cursor.id); rows = at >= 0 ? rows.slice(at + 1) : rows; }
+        const n = Number(limit) > 0 ? Math.trunc(Number(limit)) : 50;
+        const skip = cursor && cursor.id ? 0 : (Number(offset) > 0 ? Math.trunc(Number(offset)) : 0);
+        const page = rows.slice(skip, skip + n); if (rows.length > skip + n) page.more = true; return page;
+      }
       return rows;
     },
 

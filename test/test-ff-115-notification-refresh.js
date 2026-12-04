@@ -281,7 +281,7 @@ function fakeDom(count = 2) {
   const app = read('js/app.js');
   const hosted = read('js/data/supabase-adapter.js');
   const adapter = read('js/data/adapter.js');
-  ok(app.includes("from './data/notif-live.js?v=202612031800'") && app.includes('startNotificationLive') && app.includes('stopNotificationLive'),
+  ok(app.includes("from './data/notif-live.js?v=202612031900'") && app.includes('startNotificationLive') && app.includes('stopNotificationLive'),
     'the shell starts and stops the live notification helper');
   ok(app.includes('startNotificationLive(u)') && app.includes('wireChrome'),
     'the helper starts from the chrome after the page is painted, not before');
@@ -289,8 +289,8 @@ function fakeDom(count = 2) {
     'the helper stops on logout and is restarted when the signed-in person changes');
   ok(hosted.includes('subscribeNotifications') && hosted.includes('subscribeNotificationsChannel'),
     'the hosted adapter opens a Realtime channel for this person\'s notifications');
-  ok(adapter.includes("supabase-adapter.js?v=202612031800") && app.includes('adapter.js?v=202612031800')
-    && read('index.html').includes('js/app.js?v=202612031800'),
+  ok(adapter.includes("supabase-adapter.js?v=202612031900") && app.includes('adapter.js?v=202612031900')
+    && read('index.html').includes('js/app.js?v=202612031900'),
     'the restamped shell and hosted adapter load at 202611310700');
   ok(!app.includes('api.notificationCount(); startNotificationLive') && !app.includes('await startNotificationLive'),
     'starting the helper is not awaited on the first paint and does not add a second initial count read');

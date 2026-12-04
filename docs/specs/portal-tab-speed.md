@@ -23,7 +23,7 @@ Owner: Leader. Requested by John Coester (every tab switch and action under 1 s)
 ## Tests
 
 - `test/test-tab-switch-speed.js` (new): badge and banner checks are reads; a refused fee fill-in keeps the carried reads, another failure does not; agreements shared per page and across tabs, read again after acknowledging and for another person; folder counts from the one documents read and still right; the code warm-up is code only and skipped in tests; source checks for the Messages/Email exception, the fee-check key and the bell rules; the kept bell count is ignored after a save and for another person; View-as: read as the viewed person, nothing kept while on, dropped at expiry (including a late read on the View-as page), a switch between viewed people, and a start/stop in another tab (storage event).
-- Stamp-pin tests moved to 202612031800 for the changed modules only (rule 5 note in the PR).
+- Stamp-pin tests moved to 202612031900 for the changed modules only, above PR 521 (202612031400) and the first 523 stamp (rule 5 note in the PR).
 
 ## Not done (follow-ups)
 
