@@ -3499,7 +3499,7 @@ Rollback: `supabase/rollbacks/20261131420000_mf079_email_message_reads.sql`.
 - Call opens the Calls list: [PR 368](https://github.com/Johncoester/cla-portal-demo/pull/368)
 - Modules moved to the top tabs: [PR 404](https://github.com/Johncoester/cla-portal-demo/pull/404)
 - Deal shortcuts (JN-CRM-DEAL-SHORTCUTS-1, row 546): [PR 511](https://github.com/Johncoester/cla-portal-demo/pull/511). Database file `supabase/migrations/20261203013000_crm_deal_related.sql` is on TEST as version 20261203034949. The follow-up for the meetings error and the slow note and task save is [PR 517](https://github.com/Johncoester/cla-portal-demo/pull/517), merged as f926a9d3. Its database file `supabase/migrations/20261203050000_crm_deal_page_open.sql` is on TEST as version 20261203044721. A demo account sees only demo deals, and a real account sees only real deals. That is [PR 518](https://github.com/Johncoester/cla-portal-demo/pull/518), database file `supabase/migrations/20261203060000_crm_deal_demo_split.sql`, on TEST as version 20261203052536. Adding a note or saving a task without reloading the deal is [PR 519](https://github.com/Johncoester/cla-portal-demo/pull/519). No database file. Not Live.
-- Shortcut counts (JN-CRM-DEAL-SHORTCUT-COUNTS, tracker row 558): this pull request. No database file. Not Live until someone checks a lead, a client, a company, and deal MD-26-97550 on TEST.
+- Shortcut counts (JN-CRM-DEAL-SHORTCUT-COUNTS, tracker row 558): [PR 535](https://github.com/Johncoester/cla-portal-demo/pull/535). No database file. Not Live until someone checks a lead, a client, a company, and deal MD-26-97550 on TEST.
 
 **Decisions**
 
