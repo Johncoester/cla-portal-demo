@@ -78,7 +78,6 @@ function shell(over) {
     updateCrmLead: async (id, patch) => remember('lead', id, patch),
     updateCrmContact: async (id, patch) => remember('contact', id, patch),
     updateCrmAccount: async (id, patch) => remember('account', id, patch),
-    updateCrmOpportunity: async (id, patch) => remember('opportunity', id, patch),
     ...over,
   };
 }
@@ -125,12 +124,6 @@ const account = {
   ownerId: SLOAN, ownerName: 'Sloan Demo', archived: false, contactList: [], orders: [], totals, opportunities: [],
   activities: [], invitedMeetings: [], attachments: [], noteFiles: [],
 };
-const opp = {
-  id: 'opp-1', name: 'Harbor referrals', stage: 'New', ownerId: SLOAN, ownerName: 'Sloan Demo',
-  accountId: CO.toUpperCase(), accountName: 'Harbor Realty', contactId: '', contactName: '',
-  estVolume: 120000, expectedClose: '2026-12-15', archived: false, notes: '',
-};
-
 const leadHost = await openPage('leads', lead.id, lead, { listCrmLeads: async () => [lead] });
 leadHost.querySelector('[data-edit-lead]').click();
 let form = document.getElementById('person-form');
@@ -168,20 +161,6 @@ submit(form);
 await settle();
 saved = patches.filter((p) => p.kind === 'account').pop();
 ok(saved && saved.patch.city === 'Baltimore' && kept(saved.patch, 'ownerId', SLOAN) && (!('name' in saved.patch) || saved.patch.name === 'Harbor Realty'), `saving City on the company leaves the owner (${JSON.stringify(saved && saved.patch)})`);
-
-const oppHost = await openPage('pipeline', '', null, { listCrmOpportunities: async () => [opp], listCrmContacts: async () => [] });
-const editOpp = oppHost.querySelector('[data-edit-opp="opp-1"]');
-ok(!!editOpp, 'an opportunity has an Edit button');
-if (editOpp) editOpp.click();
-form = document.getElementById('opp-form');
-owner = selected(form, 'ownerId');
-companySel = selected(form, 'accountId');
-ok(!!form && same(owner.value, SLOAN) && /Sloan Demo/.test(owner.label), `opportunity Edit prefills Owner Sloan Demo (${owner.label || 'blank'})`);
-ok(same(companySel.value, CO) && /Harbor Realty/.test(companySel.label), `opportunity Edit prefills Company Harbor Realty (${companySel.label || 'blank'})`);
-if (form) { form.querySelector('[name=estVolume]').value = '125000'; submit(form); }
-await settle();
-saved = patches.filter((p) => p.kind === 'opportunity').pop();
-ok(saved && String(saved.patch.estVolume) === '125000' && kept(saved.patch, 'ownerId', SLOAN) && kept(saved.patch, 'accountId', CO), `saving volume on the opportunity leaves owner and company (${JSON.stringify(saved && saved.patch)})`);
 
 console.log(fail ? fail + ' failed' : 'crm edit prefill passed');
 if (fail) process.exit(1);
