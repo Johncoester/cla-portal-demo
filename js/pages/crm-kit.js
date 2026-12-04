@@ -48,10 +48,81 @@ const tabItem = (k, l, cur) => {
 export const tabs = (cur) => html`<div class="crm-tabs-row" data-crm-user="${(ME && ME.id) || ''}"><ul class="nav-tabs" data-crm-tabs>${[...SECTIONS, ...(ADMIN ? [['settings', 'Settings']] : [])].filter(([k]) => !TAB_MODULE[k] || modOn(TAB_MODULE[k])).map(([k, l]) => tabItem(k, l, cur))}</ul></div><style id="crm-tab-soon-css">${raw(TAB_SOON_CSS)}</style>`;
 export const head = (title, me, extra = '') => html`<div class="box-title crm-page-head"><h2><span class="h-ico"></span>${title}</h2><div class="crm-head-actions">${extra}</div></div>
   ${me.canEdit ? '' : html`<p class="muted" data-readonly>You can change a record you own. Only the owner or an admin can change any other record.</p>`}`;
-export const sel = (name, list, cur, blank) => html`<select name="${name}">${blank != null ? html`<option value="">${blank}</option>` : ''}${list.map(([v, l]) => html`<option value="${v}" ${String(v) === String(cur ?? '') ? raw('selected') : ''}>${l}</option>`)}</select>`;
+// Ids from the database and ids on a saved record can differ only by letter case (uuid text).
+// A stored company can also be the company's name while the option value is its id.
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export function sameLookup(a, b) {
+  const x = String(a == null ? '' : a).trim();
+  const y = String(b == null ? '' : b).trim();
+  if (x === y) return true;
+  if (!x || !y) return false;
+  return x.toLowerCase() === y.toLowerCase();
+}
+const plainLabel = (label) => String(label == null ? '' : label).replace(/\s*\([^)]*\)\s*$/, '').trim();
+// keepMissing: the record's current id stays selected even when it is not in the loaded list
+// (the owner was saved before they were removed from the picker, or the list has not loaded yet).
+export const sel = (name, list, cur, blank, extra) => {
+  const opt = extra && typeof extra === 'object' ? extra : {};
+  const rows = [];
+  (list || []).forEach((pair) => { if (pair && pair.length) rows.push([pair[0] == null ? '' : pair[0], pair[1]]); });
+  const curStr = String(cur == null ? '' : cur).trim();
+  let selected = '';
+  if (curStr) {
+    const byId = rows.find(([v]) => sameLookup(v, curStr));
+    if (byId) selected = String(byId[0]);
+    else if (!UUID_RE.test(curStr)) {
+      const byLabel = rows.find(([, l]) => sameLookup(l, curStr) || sameLookup(plainLabel(l), curStr));
+      if (byLabel) selected = String(byLabel[0]);
+    }
+    if (!selected && opt.keepMissing !== false) {
+      rows.push([curStr, opt.missingLabel || curStr]);
+      selected = curStr;
+    }
+  }
+  const original = opt.original != null ? String(opt.original) : selected;
+  let marked = false;
+  return html`<select name="${name}" data-original="${original}" ${opt.disabled ? raw('disabled') : ''}>${blank != null ? html`<option value="">${blank}</option>` : ''}${rows.map(([v, l]) => {
+    const on = !marked && selected !== '' && sameLookup(v, selected);
+    if (on) marked = true;
+    return html`<option value="${v}" ${on ? raw('selected') : ''}>${l}</option>`;
+  })}</select>`;
+};
+// A select the user did not touch is left out of the save. A blank choice is also left out when the
+// record's value is not among the options yet (the list loaded late, or the id never matched).
+export function changedFields(form) {
+  const now = formData(form);
+  const out = {};
+  Object.entries(now).forEach(([key, value]) => {
+    let el = null;
+    try { el = form.querySelector(`[name="${key}"]`); } catch (e) { el = null; }
+    if (el && String(el.tagName).toUpperCase() === 'SELECT' && el.hasAttribute('data-original')) {
+      const original = el.getAttribute('data-original') || '';
+      if (sameLookup(value, original)) return;
+      const blank = String(value || '') === '';
+      const loaded = [...el.options].some((o) => o.getAttribute('value') && sameLookup(o.getAttribute('value'), original));
+      if (blank && original && !loaded) return;
+    }
+    out[key] = value;
+  });
+  return out;
+}
+// The option marked selected is the value that was saved. Do not assign select.value:
+// a stand-in DOM clears the mark when that assignment does not stick, and the save would send a blank.
+export function syncSelects(form) {
+  if (!form || !form.querySelectorAll) return;
+  form.querySelectorAll('select').forEach((box) => {
+    const marked = [...box.options].find((o) => o.hasAttribute('selected'));
+    if (!marked) return;
+    [...box.options].forEach((o) => { if (o !== marked) o.removeAttribute('selected'); });
+  });
+}
 export const pairs = (list) => list.map((v) => [v, v]);
 export const ctypeSel = (cur, name = 'contactType') => html`${sel(name, CONTACT_TYPES, cur, '(not set)')}<span class="field-hint">${AGENT_TC_TYPE_NOTE}</span>`;
-export const ownerSel = (owners, cur, blank = 'Unassigned', name = 'ownerId') => sel(name, owners.map((o) => [o.id, `${o.name} (${o.role})`]), cur, blank == null ? undefined : blank);
+export const ownerSel = (owners, cur, blank = 'Unassigned', name = 'ownerId', missingLabel = '') => {
+  const id = cur && typeof cur === 'object' ? (cur.id || '') : cur;
+  const label = missingLabel || (cur && typeof cur === 'object' ? `${cur.name || ''}`.trim() : '');
+  return sel(name, (owners || []).map((o) => [o.id, `${o.name} (${o.role})`]), id, blank == null ? undefined : blank, { keepMissing: true, missingLabel: label });
+};
 export const ctype = (c) => contactTypeLabel(c) || html`<span class="muted">&mdash;</span>`;
 export const money = (n) => (n == null || n === '' ? '' : fmtMoney(n));
 export const dis = (me) => (me.canEdit ? '' : raw('disabled'));

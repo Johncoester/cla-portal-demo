@@ -5,15 +5,21 @@ import { html, raw, toText, $, $$, guard, formData, toast, fmtDate, fmtDateTime,
 import { CONTACT_TYPES, contactTypeLabel, US_STATE_NAMES, localDate, AGENT_TC_TYPE_NOTE } from '../data/constants.js?v=202611302300';
 import { ROLES_IN_COMPANY, LEAD_SOURCES, RELATIONSHIP_STATUSES, LINK_FIELDS, safeHref, TASK_SUBJECTS, TASK_STATUSES, TASK_PRIORITIES, REPEAT_EVERY, MEETING_TYPES, relatedLists,
   activityKindLabel, ACTIVITY_KINDS, entityLabel, localStamp } from '../data/crm.js?v=202612022100';
-import { sel, pairs, ownerSel } from './crm-kit.js?v=202612041200';
+import { sel, pairs, ownerSel, sameLookup, changedFields, syncSelects } from './crm-kit.js?v=202612041300';
 import { canChangeCrmRecord, CRM_LOCK_NOTE } from '../data/crm-visibility.js?v=202611247100';
 import { CONVERTED_STATUS } from '../data/crm.js?v=202612022100';
 import { fieldsInSection, builtinRequired, activeOptions, defaultOption } from '../data/crm-config.js?v=202612022100';
-import { optSel, lbl, lblOrDash, hiddenField, cfInputs, cfRows, cfExtraSections } from './crm-custom.js?v=202612022100';
-import { activityBoard, wireCalls } from './crm-calls.js?v=202612041200';
-import { wireZipCounty, wireSubjectTypeahead, inviteBtn, invitePreview } from './crm-janine.js?v=202612022100';
+import { optSel, lbl, lblOrDash, hiddenField, cfInputs, cfRows, cfExtraSections } from './crm-custom.js?v=202612041300';
+import { activityBoard, wireCalls } from './crm-calls.js?v=202612041300';
+import { wireZipCounty, wireSubjectTypeahead, inviteBtn, invitePreview } from './crm-janine.js?v=202612041300';
 
 const readFile = (f) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(new Error('Could not read the file.')); r.readAsDataURL(f); });
+// Company is an account id. Match that id even when only the letter case differs, or the typed company name when the id was never stored.
+const companySel = (accounts, v) => {
+  const rows = (accounts || []).filter((a) => a && (!a.archived || sameLookup(a.id, v.accountId))).map((a) => [a.id, a.state ? `${a.name} (${a.state})` : a.name]);
+  const text = v.accountName || v.company || v.companyText || '';
+  return sel('accountId', rows, v.accountId || text, '(none)', { keepMissing: true, missingLabel: text || (v.accountId ? 'Current company' : '') });
+};
 const v0 = (v) => (v == null ? '' : v);
 const dash = (v) => (v == null || v === '' ? html`<span class="muted">&mdash;</span>` : v);
 export const extLink = (url, label) => { const h = safeHref(url); return h ? html`<a href="${h}" target="_blank" rel="noopener noreferrer" data-ext-link>${label || h}</a>` : dash(''); };
@@ -35,10 +41,10 @@ export function personFormHtml(kind, v, { owners, accounts = [], me, edit = fals
   const linkFields = LINK_FIELDS.filter(([k]) => !H('links.' + k));
   return html`<form id="person-form" class="form-grid" data-person-form="${kind}" novalidate>
     <h4 class="span2">${L} Information</h4>
-    <label>${L} Owner${ownerSel(owners, v.ownerId)}</label>
+    <label>${L} Owner${ownerSel(owners, v.ownerId, 'Unassigned', 'ownerId', v.ownerName || '')}</label>
     ${idTxt('firstName', 'First Name')}<label>Last Name *<input name="lastName" maxlength="80" value="${v0(v.lastName)}" ${lockId ? raw('disabled') : ''}></label>
-    ${isLead ? html`<label>Company${sel('accountId', accounts.filter((a) => !a.archived || a.id === v.accountId).map((a) => [a.id, a.state ? `${a.name} (${a.state})` : a.name]), v.accountId, '(none)')}
-      ${!v.accountId && v.companyText ? html`<span class="muted small" data-old-company>Typed before the lookup: ${v.companyText} (kept until you pick a company)</span>` : ''}<a class="small" href="#/crm/new/account" target="_blank" rel="noopener" data-company-new>New company</a></label>` : html`<label>Company Name${sel('accountId', accounts.filter((a) => !a.archived || a.id === v.accountId).map((a) => [a.id, a.name]), v.accountId, '(none)')}</label>
+    ${isLead ? html`<label>Company${companySel(accounts, v)}
+      ${!v.accountId && v.companyText ? html`<span class="muted small" data-old-company>Typed before the lookup: ${v.companyText} (kept until you pick a company)</span>` : ''}<a class="small" href="#/crm/new/account" target="_blank" rel="noopener" data-company-new>New company</a></label>` : html`<label>Company Name${companySel(accounts, v)}</label>
       <label>Company (if not in the list)<input name="company" maxlength="120" value="${v0(v.company)}"></label>`}
     ${H('roleInCompany') ? '' : html`<label>Role in Company${R('roleInCompany')}${optSel(cfg, 'roleInCompany', 'roleInCompany', v.roleInCompany)}</label>`}${txt('title', 'Title')}
     ${idTxt('email', 'Email', 'email')}${idTxt('phone', 'Phone', 'tel')}
@@ -71,9 +77,9 @@ export function personFormHtml(kind, v, { owners, accounts = [], me, edit = fals
 // opens the form in a modal. save(values) -> record. done(record) after Save; Save and New keeps the modal open with an empty form.
 export function personModal(kind, v, opts, save, done) {
   const title = `${opts.edit ? 'Edit' : 'Create'} ${kind === 'lead' ? 'Lead' : 'Client'}`;
-  const open = (vals) => { const m = modal(title, personFormHtml(kind, vals, opts), { wide: true }); const f = $('#person-form', m); wireZipCounty(f);   // Janine, Nov 3: county from the ZIP
+  const open = (vals) => { const m = modal(title, personFormHtml(kind, vals, opts), { wide: true }); const f = $('#person-form', m); syncSelects(f); wireZipCounty(f);   // Janine, Nov 3: county from the ZIP
     const run = (andNew) => guard(async (e) => { if (e) e.preventDefault(); fieldErr(f, '');
-      try { const r = await save(formData(f)); toast(`${kind === 'lead' ? 'Lead' : 'Client'} ${opts.edit ? 'saved' : 'created'}`);
+      try { const r = await save(opts.edit ? changedFields(f) : formData(f)); toast(`${kind === 'lead' ? 'Lead' : 'Client'} ${opts.edit ? 'saved' : 'created'}`);
         if (andNew) { open(opts.blank ? opts.blank() : {}); const nf = $('#person-form'); if (nf) nf.dataset.savedNew = r.id; } else { closeModal(); done(r); } }
       catch (err) { fieldErr(f, err.message); throw err; } });
     f.addEventListener('submit', run(false)); const sn = $('[data-save-new]', f); if (sn) sn.addEventListener('click', run(true)); };

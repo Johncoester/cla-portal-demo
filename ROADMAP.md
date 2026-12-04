@@ -13,6 +13,34 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## CRM edit keeps Owner and Company (CRM-LEAD-OWNER-RESET)
+
+**How it should work.** Edit on a lead, client, or company opens with the owner and the company already on the record. Saving another field, such as City, does not replace the owner with Unassigned or the company with (none). Unassigned or (none) is saved only when the person picks that choice.
+
+**Status: In progress.** Reported on TEST against main 91f00d5c. Saving City on lead Aaron Kowalski cleared owner Sloan Demo. Pull request: [PR 533](https://github.com/Johncoester/cla-portal-demo/pull/533). No database file. Not Live until someone checks it on TEST.
+
+**What's built**
+
+- The owner and company lists select the saved id even when only the letter case differs, and they keep the current owner when that person is not in the usual owner list.
+- A company stored by name, with no company id, still shows that name.
+- A save sends a blank owner or company only when that choice was actually changed, or when the list never contained the saved value.
+- Spec: [docs/specs/crm-lead-owner-reset.md](docs/specs/crm-lead-owner-reset.md). An opportunity still has no Edit form. That button is a separate proposal, not this change.
+
+**What's still missing**
+
+- Not checked on TEST yet. Do not mark Live before that.
+- Aaron Kowalski's owner was already cleared on TEST. Restoring Sloan Demo is separate from this fix.
+
+**Links**
+
+- Spec: [docs/specs/crm-lead-owner-reset.md](docs/specs/crm-lead-owner-reset.md)
+- Pull request: [PR 533](https://github.com/Johncoester/cla-portal-demo/pull/533)
+
+**Decisions**
+
+- The owner list itself is unchanged. Sales Team is still not added for every new record. A person who already owns the record stays selected so a later edit does not wipe them.
+- Cache stamp 202612041300 on the CRM edit screens. Main had published 202612041200.
+
 ## Phone and Company on a CRM deal (JN-CRM-DEAL-PARTIES-1)
 
 **How it should work.** On a CRM deal, People on the file shows Role, Name, Email, Phone, and Company. A phone looks like the other phones in the CRM. A missing phone or company is blank.
