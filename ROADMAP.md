@@ -17,7 +17,7 @@ This file lists the portal's major features: how each one should work, how far a
 
 **How it should work.** Edit on a lead, client, company, or opportunity opens with the owner and the company already on the record. Saving another field, such as City, does not replace the owner with Unassigned or the company with (none). Unassigned or (none) is saved only when the person picks that choice.
 
-**Status: In progress.** Reported on TEST against main 91f00d5c. Saving City on lead Aaron Kowalski cleared owner Sloan Demo. Pull request to follow. No database file. Not Live until someone checks it on TEST.
+**Status: In progress.** Reported on TEST against main 91f00d5c. Saving City on lead Aaron Kowalski cleared owner Sloan Demo. Pull request: [PR 533](https://github.com/Johncoester/cla-portal-demo/pull/533). No database file. Not Live until someone checks it on TEST.
 
 **What's built**
 
@@ -35,6 +35,7 @@ This file lists the portal's major features: how each one should work, how far a
 **Links**
 
 - Spec: [docs/specs/crm-lead-owner-reset.md](docs/specs/crm-lead-owner-reset.md)
+- Pull request: [PR 533](https://github.com/Johncoester/cla-portal-demo/pull/533)
 
 **Decisions**
 
