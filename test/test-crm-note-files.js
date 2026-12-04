@@ -297,8 +297,8 @@ const chain = [
   ['js/data/mock-part-crm.js', '202612041200'],
   ['js/data/mock-adapter.js', '202612041200'],
   ['js/data/supabase-crm.js', '202612041200'],
-  ['js/data/supabase-adapter.js', '202612041200'],
-  ['js/data/adapter.js', '202612041200'],
+  ['js/data/supabase-adapter.js', '202612041430'],
+  ['js/data/adapter.js', '202612041430'],
   ['js/app.js', '202612041525'],
 ];
 const issues = [];
