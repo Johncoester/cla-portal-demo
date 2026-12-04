@@ -272,7 +272,7 @@ export async function createSupabaseAdapter(cfg) {
   function clearSessionCache() { sessionBox.clear(); sessionUser = ''; }
   // Survives tab changes. A new sign-in, or a write that bumps fileGen, reads again.
   function sessionCache(key, load) {
-    const id = ownerOf(nav.userId() || pendingAuthId || (ident.current() && ident.current().id) || '');
+    const id = ownerOf(nav.userId() || pendingAuthId || authIdOf(ident.current()) || '');
     if (!id || viewAsKey) return Promise.resolve().then(load);   // View-as: read again on every page
     if (id !== sessionUser) { sessionBox.clear(); sessionUser = id; }
     const full = id + '#' + fileGen + ':' + key;
@@ -299,7 +299,7 @@ export async function createSupabaseAdapter(cfg) {
   const confirmedId = () => (!signedOut && nav.userId()) || '';
   function heldFor(id) {
     const h = heldNav;
-    if (!h || !id || signedOut || h.person.id !== id || h.gen !== ident.generation() || Date.now() - h.at > HELD_MS) return null;
+    if (!h || !id || signedOut || authIdOf(h.person) !== id || h.gen !== ident.generation() || Date.now() - h.at > HELD_MS) return null;
     if (h.demo && h.demo.active) return null;   // a Super admin's demo view always takes the full check
     return h;
   }
@@ -320,7 +320,7 @@ export async function createSupabaseAdapter(cfg) {
     const user = auth && auth.data && auth.data.user;
     if (auth && auth.signedOut) { dropAuth(); identityMoved('signed-out'); return; }
     if (!user || auth.cached) return;
-    if (user.id !== h.person.id) { dropAuth(); identityMoved('person'); return; }
+    if (user.id !== authIdOf(h.person)) { dropAuth(); identityMoved('person'); return; }
     h.at = Date.now();
     if (Date.now() - h.freshAt < HELD_REFRESH_MS) return;
     h.freshAt = Date.now();
@@ -348,10 +348,12 @@ export async function createSupabaseAdapter(cfg) {
     early.clear();
     carry.clear();
   }
+  const realHeld = () => !!(lastHeld && lastHeld.id && !lastHeld.authId);
   function remember(person) {
     if (!person || !person.id) return person;
-    lastHeld = person;
-    lastGoodUser = { id: person.id, email: person.email || '' };
+    // A demo person is never the fallback person: after the view ends, a late answer must not hand the target back.
+    lastHeld = person.authId ? null : person;
+    lastGoodUser = { id: authIdOf(person), email: (person.authId ? person.authEmail : person.email) || '' };
     return person;
   }
   function confirmedSignOut() {
@@ -365,6 +367,24 @@ export async function createSupabaseAdapter(cfg) {
     carry.clear();
     ident.forget();
   }
+  // DEMO MODE (Dec 3 2026): while a Super admin views a seeded demo user, my_profile answers for that person (the server's
+  // effective_uid), so the profile id is the demo target, not the signed-in id. That profile is accepted only when this auth user's
+  // own demo_view_status is active, names this auth user as the actor and this profile as the target. Anything else is rejected as
+  // before. The person shown (name, role, permissions) is the target; authId keeps every sign-in, navigation, carry and session key
+  // on the signed-in id. The server still blocks every write while the view is on.
+  const authIdOf = (p) => (p && (p.authId || p.id)) || '';
+  const demoStatusRead = () => Promise.resolve().then(() => sb.rpc('demo_view_status')).then((r) => camel(ok(r)) || { active: false });
+  function demoNamesTarget(d, actorId, targetId) {
+    return !!d && d.active === true && !!actorId && !!targetId && String(d.actorId || '') === actorId && String(d.targetId || '') === targetId;
+  }
+  async function asSessionPerson(user, loaded, demoRead = null) {
+    if (!user || !user.id || !loaded || !loaded.id) return null;
+    if (loaded.id === user.id) return loaded;
+    let d = null;
+    try { d = await (demoRead ? demoRead() : (nav.userId() === user.id ? nav.share(user.id, 'demo', demoStatusRead) : demoStatusRead()).then(noteDemo)); } catch (e) { return null; }
+    if (!demoNamesTarget(d, user.id, loaded.id)) return null;
+    return { ...loaded, authId: user.id, authEmail: user.email || '', demoViewActive: true };
+  }
   let pendingAuthId = '';
   sb.auth.onAuthStateChange((event, session) => {
     const token = session && session.access_token || '';
@@ -373,7 +393,7 @@ export async function createSupabaseAdapter(cfg) {
     if (!token && event !== 'INITIAL_SESSION') dropHeld();   // a refresh that failed, or any event without a session
     const nextId = session && session.user && session.user.id || '';
     const held = ident.current();
-    const action = authEventAction(event, nextId, held && held.id || '', nav.userId(), pendingAuthId);
+    const action = authEventAction(event, nextId, authIdOf(held), nav.userId(), pendingAuthId);
     if (event === 'SIGNED_OUT') pendingAuthId = '';
     else if (nextId) pendingAuthId = nextId;
     if (action === 'drop') dropAuth();
@@ -404,13 +424,13 @@ export async function createSupabaseAdapter(cfg) {
       const ticket = ident.generation();
       const navAt = openNavId;
       const cached = ident.current();
-      if (cached && cached.id && nav.userId() === cached.id) return cached;
+      if (cached && cached.id && nav.userId() === authIdOf(cached)) return cached;
       const auth = await fetchAuthUser();
       const user = auth && auth.data && auth.data.user;
       if (ticket !== ident.generation() || openNavId !== navAt) continue;
       if (auth && auth.signedOut) { if (ticket === ident.generation() && openNavId === navAt) confirmedSignOut(); return null; }
       if (!user) {
-        if (lastHeld && lastHeld.id) return lastHeld;
+        if (realHeld()) return lastHeld;
         return null;
       }
       if (nav.userId() !== user.id) {
@@ -419,13 +439,15 @@ export async function createSupabaseAdapter(cfg) {
         ident.forget();
         if (!openingNav && !early.adopt(nav, user.id, ticket, ident.generation())) continue;
       }
-      const loaded = await meFrom(user);
-      if (ticket !== ident.generation() || openNavId !== navAt || !loaded || loaded.id !== user.id) continue;
+      const raw = await meFrom(user);
+      if (ticket !== ident.generation() || openNavId !== navAt) continue;
+      const loaded = await asSessionPerson(user, raw);
+      if (ticket !== ident.generation() || openNavId !== navAt || !loaded || authIdOf(loaded) !== user.id) continue;
       const kept = ident.hold(loaded, ticket);
       if (kept) return remember(kept);
       return kept;
     }
-    return lastHeld && lastHeld.id ? lastHeld : null;
+    return realHeld() ? lastHeld : null;
   };
   function attachScheduled(d) {
     if (!d || (!d.scheduledAt && !d.scheduledLocation)) return d;
@@ -531,17 +553,18 @@ export async function createSupabaseAdapter(cfg) {
       const user = auth && auth.data && auth.data.user;
       if (ticket !== ident.generation() || openNavId !== navAt) return null;
       if (auth && auth.signedOut) { confirmedSignOut(); return null; }
-      if (!user) return lastHeld && lastHeld.id ? lastHeld : null;
+      if (!user) return realHeld() ? lastHeld : null;
       const cached = ident.current();
-      if (cached && cached.id === user.id && nav.userId() === user.id) return cached;
+      if (cached && authIdOf(cached) === user.id && nav.userId() === user.id) return cached;
       if (ticket !== ident.generation() || openNavId !== navAt) return null;
       profile.begin();
       if (!openingNav && !early.adopt(nav, user.id, ticket, ident.generation())) return null;
-      const loaded = await meFrom(user);
-      if (ticket !== ident.generation() || openNavId !== navAt || !loaded || loaded.id !== user.id) return lastHeld && lastHeld.id === (user && user.id) ? lastHeld : null;
+      const raw = await meFrom(user);
+      const loaded = ticket === ident.generation() && openNavId === navAt ? await asSessionPerson(user, raw) : null;
+      if (ticket !== ident.generation() || openNavId !== navAt || !loaded || authIdOf(loaded) !== user.id) return realHeld() && lastHeld.id === (user && user.id) ? lastHeld : null;
       const kept = ident.hold(loaded, ticket);
       if (kept) return remember(kept);
-      return lastHeld && lastHeld.id === user.id ? lastHeld : null;
+      return realHeld() && lastHeld.id === user.id ? lastHeld : null;
     },
     authGeneration() { return ident.generation(); },
     async signOut() { signedOut = true; dropHeld(); if (notifUnsub) { try { notifUnsub(); } catch (e) { /* ignore */ } notifUnsub = null; } dropAuth(); await sb.auth.signOut(); },
@@ -572,7 +595,7 @@ export async function createSupabaseAdapter(cfg) {
       const extra = indexDashboardExtras(raw);
       let taskRows = (raw.taskRows || []).map(shapeDashboardTask);
       let u = ident.current() || await me();
-      if ((!u || !u.id) && lastHeld && lastHeld.id) u = lastHeld;
+      if ((!u || !u.id) && realHeld()) u = lastHeld;
       const staff = !!(u && (u.isAdmin || runsOrdersCI(u)));
       // The open-task page does not include a buyer or seller who already finished. Their copy is
       // still part of the party task until everyone on that side has finished (MF-057).
@@ -945,15 +968,15 @@ export async function createSupabaseAdapter(cfg) {
     async listTasks(dealId) {
       const raw = fileRead('taskrows:' + dealId, () => fetchHostedTaskRows(sb, dealId));
       let u = ident.current() || await me();
-      if ((!u || !u.id) && lastHeld && lastHeld.id) u = lastHeld;
+      if ((!u || !u.id) && realHeld()) u = lastHeld;
       // A moved navigation or a blip is not a sign-out. Throwing here rejects the overview batch and the page reports "Please sign in."
       if (!u || !u.id) return [];
-      if (nav.userId() && nav.userId() !== u.id) return [];
+      if (nav.userId() && nav.userId() !== authIdOf(u)) return [];
       // Francis (Nov 6): a task copy for the viewer's own file-party row counts as theirs. CLA staff who run orders skip this read.
       // A one-off has no owner. The buyer's account role is Outside user; Client-Buyer is only the role on this file.
       const onFileP = (u.isAdmin || runsOrdersCI(u)) ? Promise.resolve({ participantIds: [], roles: [] }) : viewerOnFile(sb, dealId, u);
       const got = await raw; const onFile = await onFileP;
-      if (nav.userId() && nav.userId() !== u.id) return [];
+      if (nav.userId() && nav.userId() !== authIdOf(u)) return [];
       return mapHostedTaskList(got.rows, u, got.off, { myParticipantIds: onFile.participantIds, fileRoles: onFile.roles });
     },
     // Dashboard (speed, Nov 9): listTasks for many files at once -> Map(dealId -> the same list listTasks gives). One paged tasks read
@@ -964,9 +987,9 @@ export async function createSupabaseAdapter(cfg) {
       const out = new Map(ids.map((id) => [id, []]));
       if (!ids.length) return out;
       let u = ident.current() || await me();
-      if ((!u || !u.id) && lastHeld && lastHeld.id) u = lastHeld;
+      if ((!u || !u.id) && realHeld()) u = lastHeld;
       if (!u || !u.id) return out;
-      if (nav.userId() && nav.userId() !== u.id) return out;
+      if (nav.userId() && nav.userId() !== authIdOf(u)) return out;
       const PAGE = 1000;   // PostgREST returns at most 1000 rows per request: page until a short page
       const chunks = []; for (let i = 0; i < ids.length; i += 100) chunks.push(ids.slice(i, i + 100));   // keeps the URL short
       const rows = (await mapLimit(chunks, 4, async (part) => {
@@ -984,7 +1007,7 @@ export async function createSupabaseAdapter(cfg) {
       const staff = u.isAdmin || runsOrdersCI(u);
       const onFile = new Map();
       if (!staff) await mapLimit(ids.filter((id) => byDeal.get(id).length), 4, async (id) => { onFile.set(id, await viewerOnFile(sb, id, u)); });
-      if (nav.userId() && nav.userId() !== u.id) return new Map(ids.map((id) => [id, []]));
+      if (nav.userId() && nav.userId() !== authIdOf(u)) return new Map(ids.map((id) => [id, []]));
       byDeal.forEach((list, id) => { const f = onFile.get(id) || { participantIds: [], roles: [] }; out.set(id, mapHostedTaskList(list, u, off, { myParticipantIds: f.participantIds, fileRoles: f.roles })); });
       return out;
     },
@@ -1200,7 +1223,7 @@ export async function createSupabaseAdapter(cfg) {
   Object.assign(a, callItemsSupabase({ sb, ok, me }));   // John, Nov 3 call (migration 38): underwriter splits, agent birthdate
   Object.assign(a, agentInviteSupabase({ sb, ok, me }));   // John, Nov 4 (migration 41): agent invites (nothing sent), agent profiles, the clients' agent card
   { const { hrSessionExtras, ...hrApi } = hrSupabase({ sb, ok, me }); Object.assign(a, hrApi);   // HR workspace, Phase 1 (Nov 4, migration 47): the session carries hrRole / hrEmployeeId / hrHasReports
-    const gs = a.getSession; a.getSession = async function () { const u = await gs.call(this); if (!u) return u; return { ...u, ...(await nav.share(u.id, 'hr-extras', () => hrSessionExtras())) }; };
+    const gs = a.getSession; a.getSession = async function () { const u = await gs.call(this); if (!u) return u; return { ...u, ...(await nav.share(authIdOf(u), 'hr-extras', () => hrSessionExtras())) }; };
     a.beginNavigation = async function (hint) {
       const myNav = ++navSerial;
       navViewAsGen = viewAsGen;
@@ -1216,18 +1239,18 @@ export async function createSupabaseAdapter(cfg) {
         // A held person needs a stored session of the same id. If another tab signed out or the session was cleared with no event
         // here, drop everything now; the full check below then finds nobody and the page redraws signed out.
         if (h) {
-          const stored = typeof sb.auth.getSession === 'function' ? await localSessionId() : h.person.id;
-          if (stored !== h.person.id) { dropAuth(); h = null; }
+          const stored = typeof sb.auth.getSession === 'function' ? await localSessionId() : authIdOf(h.person);
+          if (stored !== authIdOf(h.person)) { dropAuth(); h = null; }
         }
         if (h) {
           const ticket = ident.generation();
           profile.begin(); ident.forget(); early.clear(); nav.clear();
-          if (early.adopt(nav, h.person.id, ticket, ident.generation())) {
+          if (early.adopt(nav, authIdOf(h.person), ticket, ident.generation())) {
             const kept = ident.hold(h.person, ticket);
             if (kept) {
               remember(kept);
-              nav.seed(kept.id, 'hr-extras', Promise.resolve(h.hr));
-              nav.seed(kept.id, 'demo', Promise.resolve(h.demo));
+              nav.seed(authIdOf(kept), 'hr-extras', Promise.resolve(h.hr));
+              nav.seed(authIdOf(kept), 'demo', Promise.resolve(h.demo));
               warmFile(hint);
               recheckHeld(h, () => hrSessionExtras()).catch(() => {});
               return { user: kept, hr: Promise.resolve(h.hr), demo: Promise.resolve(h.demo), mods: Promise.resolve(h.mods), held: true };
@@ -1289,14 +1312,20 @@ export async function createSupabaseAdapter(cfg) {
           let loaded = earlyProfile && user.id === hinted ? await earlyProfile : null;
           if (openNavId !== myNav) return empty;
           if (ticket !== ident.generation()) { nav.clear(); early.clear(); ident.forget(); continue; }
-          if (!loaded || loaded.id !== user.id) {
+          // Demo mode: the profile is the demo target. It is kept only if this auth user's own demo status says so (no extra read).
+          if (loaded && loaded.id !== user.id) loaded = await asSessionPerson(user, loaded, () => demo);
+          if (openNavId !== myNav) return empty;
+          if (!loaded || authIdOf(loaded) !== user.id) {
             profile.begin();
             loaded = await meFrom(user);
             if (openNavId !== myNav) return empty;
             if (ticket !== ident.generation()) { nav.clear(); early.clear(); ident.forget(); continue; }
+            if (loaded && loaded.id !== user.id) loaded = await asSessionPerson(user, loaded, () => demo);
+            if (openNavId !== myNav) return empty;
           }
           if (openNavId !== myNav) return empty;
-          if (!loaded || loaded.id !== user.id) { ident.forget(); continue; }
+          if (ticket !== ident.generation()) { nav.clear(); early.clear(); ident.forget(); continue; }
+          if (!loaded || authIdOf(loaded) !== user.id) { ident.forget(); continue; }
           const kept = ident.hold(loaded, ticket);
           if (!kept) { if (openNavId !== myNav) return empty; continue; }
           remember(kept);
