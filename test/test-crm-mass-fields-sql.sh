@@ -138,7 +138,7 @@ SQL
 skipped=$("${PSQL[@]}" -d "$DB" -tAc "set request.jwt.claim.sub to 'a3333333-3333-4333-8333-333333333333'; select (public.crm_mass_update('lead', null, 'phone', '4105550100', array['b1111111-1111-4111-8111-111111111111']::uuid[]))->>'skipped'")
 [[ "$skipped" == "1" ]] || { echo "FAIL a sales person updated someone else's lead (skipped=$skipped)"; exit 1; }
 echo "owner skip ok"
-echo "picklists through the row guard"
+echo "picklists through the real settings check"
 python3 - << PY
 from pathlib import Path
 text = Path("$ROOT/supabase/baseline/test_schema.sql").read_text()
@@ -173,28 +173,135 @@ create trigger crm_leads_guard before insert or update or delete on public.crm_l
 create trigger crm_accounts_guard before insert or update or delete on public.crm_accounts for each row execute function private.crm_row_guard();
 create trigger crm_opportunities_guard before insert or update or delete on public.crm_opportunities for each row execute function private.crm_row_guard();
 create trigger crm_activities_guard before insert or update or delete on public.crm_activities for each row execute function private.crm_row_guard();
+alter table public.crm_leads add column if not exists account_id uuid, add column if not exists custom jsonb not null default '{}';
+alter table public.contacts add column if not exists lead_source text not null default '', add column if not exists crm_lead_id uuid, add column if not exists custom jsonb not null default '{}';
+alter table public.crm_accounts add column if not exists custom jsonb not null default '{}';
+alter table public.crm_opportunities add column if not exists custom jsonb not null default '{}';
+create table if not exists public.crm_picklist_options (
+  list_key text not null, value text not null, label text not null, position int not null default 0, retired boolean not null default false,
+  primary key (list_key, value));
+create table if not exists public.crm_field_settings (
+  scope text not null, key text not null, required boolean not null default false, primary key (scope, key));
+create table if not exists public.crm_custom_fields (
+  id uuid primary key default gen_random_uuid(), entity text, label text, type text, position int default 0,
+  archived_at timestamptz, required boolean default false, unique_values boolean default false,
+  perm_edit text[], config jsonb not null default '{}');
+SQL
+python3 - << PY
+from pathlib import Path
+root = Path("$ROOT")
+def grab(path, start, stop):
+    out, on = [], False
+    for line in Path(path).read_text().splitlines(keepends=True):
+        if not on:
+            if line.startswith(start):
+                on = True
+                out.append(line)
+            continue
+        if line.startswith(stop):
+            break
+        out.append(line)
+    if not out:
+        raise SystemExit("missing " + start + " in " + str(path))
+    return "".join(out)
+parts = [
+    grab(root / "supabase/migrations/20261105222924_crm_settings.sql", "create or replace function private.crm_required", "create or replace function private.crm_custom_in"),
+    grab(root / "supabase/migrations/20261105223011_crm_janine_nov3.sql", "create or replace function private.crm_list_label", "insert into"),
+    grab(root / "supabase/migrations/20261105222939_crm_nov3b.sql", "create or replace function private.crm_custom_in", "create or replace function private.crm_dup_key"),
+    grab(root / "supabase/migrations/20261105223011_crm_janine_nov3.sql", "create or replace function private.crm_settings_row", "create or replace function public.crm_convert_lead"),
+]
+Path("/tmp/crm-settings-live.sql").write_text("\n".join(parts))
+PY
+"${PSQL[@]}" -d "$DB" -v ON_ERROR_STOP=1 -f /tmp/crm-settings-live.sql
+settings_md5=$("${PSQL[@]}" -d "$DB" -tAc "select md5(pg_get_functiondef('private.crm_settings_row()'::regprocedure))")
+list_md5=$("${PSQL[@]}" -d "$DB" -tAc "select md5(pg_get_functiondef('private.crm_list_check(text,text,text,text,boolean,text)'::regprocedure))")
+label_md5=$("${PSQL[@]}" -d "$DB" -tAc "select md5(pg_get_functiondef('private.crm_list_label(text)'::regprocedure))")
+active_md5=$("${PSQL[@]}" -d "$DB" -tAc "select md5(pg_get_functiondef('private.crm_option_active(text,text)'::regprocedure))")
+custom_md5=$("${PSQL[@]}" -d "$DB" -tAc "select md5(pg_get_functiondef('private.crm_custom_in(text,jsonb,jsonb,boolean,boolean)'::regprocedure))")
+# These are the bodies from the latest migration that defines each function. A stub or an older body will not match.
+[[ "$settings_md5" == "72327fc4ba8ef3759181ad8272894fec" ]] || { echo "FAIL settings row md5 $settings_md5"; exit 1; }
+[[ "$list_md5" == "5929c6d86049e84271ce1b8e3aa160c5" ]] || { echo "FAIL list check md5 $list_md5"; exit 1; }
+[[ "$label_md5" == "dc3edb3b3afce1d73672bbb613f65bc2" ]] || { echo "FAIL list label md5 $label_md5"; exit 1; }
+[[ "$active_md5" == "741aab586cac7fa6aff398c7b9e726d5" ]] || { echo "FAIL option active md5 $active_md5"; exit 1; }
+[[ "$custom_md5" == "eaa98cdd3759b7e04a68645fef281325" ]] || { echo "FAIL custom in md5 $custom_md5"; exit 1; }
+echo "settings row $settings_md5"
+echo "list check $list_md5"
+"${PSQL[@]}" -d "$DB" <<'SQL'
+drop trigger if exists contacts_zz_settings on public.contacts;
+drop trigger if exists crm_leads_zz_settings on public.crm_leads;
+drop trigger if exists crm_accounts_zz_settings on public.crm_accounts;
+drop trigger if exists crm_opportunities_zz_settings on public.crm_opportunities;
+create trigger contacts_zz_settings before insert or update on public.contacts for each row execute function private.crm_settings_row();
+create trigger crm_leads_zz_settings before insert or update on public.crm_leads for each row execute function private.crm_settings_row();
+create trigger crm_accounts_zz_settings before insert or update on public.crm_accounts for each row execute function private.crm_settings_row();
+create trigger crm_opportunities_zz_settings before insert or update on public.crm_opportunities for each row execute function private.crm_settings_row();
 SQL
 node --input-type=module -e "
+import { writeFileSync } from 'node:fs';
 import { bulkFieldsFor } from './js/data/crm-bulk.js';
 import { defaultSettings } from './js/data/crm-config.js';
+const cfg = defaultSettings();
+cfg.picklists.relationshipStatus = cfg.picklists.relationshipStatus.map((o) => {
+  if (o.value === 'Churn') return { ...o, retired: true };
+  if (o.value === 'Prospecting') return { ...o, label: 'New Client - 2nd Deal' };
+  return o;
+});
+const q = (s) => \"'\" + String(s).replace(/'/g, \"''\") + \"'\";
+let pos = 0;
+const seed = ['set request.jwt.claim.sub to \\'a1111111-1111-4111-8111-111111111111\\';'];
+for (const [key, list] of Object.entries(cfg.picklists)) {
+  for (const o of list) {
+    pos += 10;
+    seed.push('insert into public.crm_picklist_options (list_key, value, label, position, retired) values (' + [q(key), q(o.value), q(o.label), String(pos), o.retired ? 'true' : 'false'].join(', ') + ');');
+  }
+}
+const ids = { lead: 'b1111111-1111-4111-8111-111111111111', contact: 'c1111111-1111-4111-8111-111111111111', account: 'e3333333-3333-4333-8333-333333333333', opportunity: 'd2222222-2222-4222-8222-222222222222' };
+const saves = [\"do \$saves\$\", \"begin\", \"perform set_config('request.jwt.claim.sub', 'a1111111-1111-4111-8111-111111111111', true);\", \"update public.crm_opportunities set stage = 'New' where id = 'd2222222-2222-4222-8222-222222222222';\"];
 for (const m of ['lead', 'contact', 'account', 'opportunity']) {
-  for (const f of bulkFieldsFor(m, defaultSettings())) {
+  for (const f of bulkFieldsFor(m, cfg)) {
     if (f.type !== 'picklist') continue;
     for (const o of f.options) {
       const v = o && typeof o === 'object' ? o.value : o;
-      console.log([m, f.key, v].join('\t'));
+      saves.push('perform public.crm_mass_update(' + [q(m), 'null', q(f.key), q(v), \"array['\" + ids[m] + \"']::uuid[]\"].join(', ') + ');');
     }
   }
 }
-" | while IFS=$'\t' read -r mod field value; do
-  case "$mod" in
-    lead) id='b1111111-1111-4111-8111-111111111111' ;;
-    contact) id='c1111111-1111-4111-8111-111111111111' ;;
-    account) id='e3333333-3333-4333-8333-333333333333' ;;
-    opportunity) id='d2222222-2222-4222-8222-222222222222' ;;
-  esac
-  "${PSQL[@]}" -d "$DB" -c "set request.jwt.claim.sub to 'a1111111-1111-4111-8111-111111111111'; select public.crm_mass_update('$mod', null, '$field', '$value', array['$id']::uuid[]);" >/dev/null
-done
+saves.push('end \$saves\$;');
+writeFileSync('/tmp/crm-picklist-seed.sql', seed.join('\n'));
+writeFileSync('/tmp/crm-picklist-saves.sql', saves.join('\n'));
+"
+"${PSQL[@]}" -d "$DB" -v ON_ERROR_STOP=1 -f /tmp/crm-picklist-seed.sql
+"${PSQL[@]}" -d "$DB" -v ON_ERROR_STOP=1 -f /tmp/crm-picklist-saves.sql
+"${PSQL[@]}" -d "$DB" <<'SQL'
+do $chk$
+begin
+  perform set_config('request.jwt.claim.sub', 'a1111111-1111-4111-8111-111111111111', true);
+  begin
+    perform public.crm_mass_update('lead', null, 'relationshipStatus', 'Potential/Warm', array['b1111111-1111-4111-8111-111111111111']::uuid[]);
+    raise exception 'saved Potential/Warm';
+  exception when check_violation then
+    if sqlstate <> '23514' then raise exception 'Potential/Warm sqlstate %', sqlstate; end if;
+  end;
+  begin
+    perform public.crm_mass_update('lead', null, 'relationshipStatus', 'Unresponsive', array['b1111111-1111-4111-8111-111111111111']::uuid[]);
+    raise exception 'saved Unresponsive';
+  exception when check_violation then
+    if sqlstate <> '23514' then raise exception 'Unresponsive sqlstate %', sqlstate; end if;
+  end;
+  begin
+    perform public.crm_mass_update('lead', null, 'relationshipStatus', 'Churn', array['b1111111-1111-4111-8111-111111111111']::uuid[]);
+    raise exception 'saved Churn on a lead';
+  exception when check_violation then
+    if sqlstate <> '23514' then raise exception 'lead Churn sqlstate %', sqlstate; end if;
+  end;
+  begin
+    perform public.crm_mass_update('contact', null, 'relationshipStatus', 'Churn', array['c1111111-1111-4111-8111-111111111111']::uuid[]);
+    raise exception 'saved retired Churn';
+  exception when check_violation then
+    if sqlstate <> '23514' then raise exception 'client Churn sqlstate %', sqlstate; end if;
+  end;
+end $chk$;
+SQL
 echo "picklists ok"
 echo "rollback"
 "${PSQL[@]}" -d "$DB" -f "$ROOT/supabase/rollbacks/20261204030000_crm_mass_update_fields.sql"

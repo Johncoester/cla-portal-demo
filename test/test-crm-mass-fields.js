@@ -40,6 +40,12 @@ const leadRetired = bulkFieldsFor('lead', retired).find((f) => f.key === 'relati
 const clientLabel = bulkFieldsFor('contact', retired).find((f) => f.key === 'relationshipStatus').options.find((o) => o.value === 'Prospecting');
 ok(!leadRetired.some((o) => o.value === 'Hot Prospect'), 'a retired lead status is not offered');
 ok(clientLabel.label === 'New Client - 2nd Deal' && clientLabel.value === 'Prospecting', 'the dialog shows the configured label and sends the stored value');
+retired.picklists.roleInCompany = retired.picklists.roleInCompany.map((o) => o.value === 'Team Lead' ? { ...o, retired: true } : o);
+retired.picklists.leadSource = retired.picklists.leadSource.map((o) => o.value === 'Warm Call' ? { ...o, label: 'Warm introduction' } : o);
+const roles = bulkFieldsFor('lead', retired).find((f) => f.key === 'roleInCompany').options;
+const sources = bulkFieldsFor('lead', retired).find((f) => f.key === 'leadSource').options;
+ok(!roles.some((o) => o.value === 'Team Lead') && roles.some((o) => o.value === 'Realtor'), 'a retired role is not offered');
+ok(sources.find((o) => o.value === 'Warm Call').label === 'Warm introduction' && sources.find((o) => o.value === 'Warm Call').value === 'Warm Call', 'a lead source shows its configured label');
 let retiredThrow = '';
 try { fieldPatch('lead', 'relationshipStatus', 'Hot Prospect', retired); } catch (e) { retiredThrow = e.message; }
 ok(/list/.test(retiredThrow), 'a retired lead status is refused');

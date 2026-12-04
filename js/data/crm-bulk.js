@@ -55,10 +55,15 @@ BULK_FIELDS.account[2] = pick('kind', 'Company type', ACCOUNT_KINDS.map(([value]
 /* Leads and clients each use their own configured list. Retired options are left off. */
 export function bulkFieldsFor(module, cfg) {
   const rows = (BULK_FIELDS[module] || []).map((f) => ({ ...f, options: f.options ? f.options.slice() : f.options }));
-  if (module !== 'lead' && module !== 'contact') return rows;
-  const key = module === 'lead' ? 'leadRelationshipStatus' : 'relationshipStatus';
-  const i = rows.findIndex((f) => f.key === 'relationshipStatus');
-  if (i >= 0) rows[i] = pick('relationshipStatus', 'Relationship status', choice(cfg, key));
+  const use = (key, listKey) => {
+    const i = rows.findIndex((f) => f.key === key);
+    if (i >= 0) rows[i] = pick(key, rows[i].label, choice(cfg, listKey));
+  };
+  if (module === 'lead' || module === 'contact') {
+    use('relationshipStatus', module === 'lead' ? 'leadRelationshipStatus' : 'relationshipStatus');
+    use('roleInCompany', 'roleInCompany');
+    use('leadSource', 'leadSource');
+  }
   return rows;
 }
 const optionValue = (o) => (o && typeof o === 'object' ? String(o.value) : String(o));

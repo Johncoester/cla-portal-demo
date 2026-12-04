@@ -178,7 +178,7 @@ export async function viewPage(c) {
         if (el.matches('[data-bulk-page]')) { if (!el.checked) allMatching = false; selected = selectPage(selected, pageRows, el.checked); apply(); return; }
         if (!el.matches('[data-bulk-row]')) return; if (el.checked) selected.add(el.value); else selected.delete(el.value); apply();
       });
-      wireBulk(root, { module: bulkModule, api: viewBulkApi(api, () => matchState), me, owners: m === 'deals' ? dealOwners : (c.owners || []), getPageRows: () => pageRows.filter((row) => selected.has(row.id)), getMatch: () => matchState, clear: () => { selected = new Set(); allMatching = false; apply(); }, refresh: c.refresh });
+      wireBulk(root, { module: bulkModule, api: viewBulkApi(api, () => matchState), me, owners: m === 'deals' ? dealOwners : (c.owners || []), cfg: c.cfg, getPageRows: () => pageRows.filter((row) => selected.has(row.id)), getMatch: () => matchState, clear: () => { selected = new Set(); allMatching = false; apply(); }, refresh: c.refresh });
     }
     root.addEventListener('click', (e) => { const t = e.target; if (!(t && t.matches)) return;
       if (t.matches('[data-select-all-matching]')) { allMatching = true; apply(); return; }

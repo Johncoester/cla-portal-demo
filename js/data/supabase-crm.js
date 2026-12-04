@@ -191,13 +191,16 @@ export function crmSupabase({ sb, ok, camel, me, flags }) {
     const failed = new Set();
     const chunks = [];
     for (let i = 0; i < ids.length; i += 150) chunks.push(ids.slice(i, i + 150));
-    await Promise.all(chunks.map(async (chunk) => {
-      try {
-        // Chunks stay under 8 KB. The newest stamp's created_by is Last Activity By.
-        const acts = ok(await sb.from('crm_activities').select('entity_id,occurred_on,created_at,created_by').eq('entity', entity).in('entity_id', chunk)) || [];
-        acts.forEach((a) => { const stamp = a.occurred_on || a.created_at || ''; const prev = best.get(a.entity_id); if (!prev || String(stamp) > String(prev.stamp)) best.set(a.entity_id, { stamp, by: a.created_by || null }); });
-      } catch { chunk.forEach((id) => failed.add(id)); }
-    }));
+    // A long list is many requests. Keep only a few in flight.
+    for (let i = 0; i < chunks.length; i += 6) {
+      await Promise.all(chunks.slice(i, i + 6).map(async (chunk) => {
+        try {
+          // Chunks stay under 8 KB. The newest stamp's created_by is Last Activity By.
+          const acts = ok(await sb.from('crm_activities').select('entity_id,occurred_on,created_at,created_by').eq('entity', entity).in('entity_id', chunk)) || [];
+          acts.forEach((a) => { const stamp = a.occurred_on || a.created_at || ''; const prev = best.get(a.entity_id); if (!prev || String(stamp) > String(prev.stamp)) best.set(a.entity_id, { stamp, by: a.created_by || null }); });
+        } catch { chunk.forEach((id) => failed.add(id)); }
+      }));
+    }
     return (rows || []).map((r) => {
       if (failed.has(r.id)) return { ...r, lastActivityAt: null, lastActivityBy: null };
       const hit = best.get(r.id);

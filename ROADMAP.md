@@ -3822,12 +3822,14 @@ Rollback: `supabase/rollbacks/20261131420000_mf079_email_message_reads.sql`.
 **What's built**
 
 - The row guard only looks at the system flag on an activity. Saving a lead, company, or opportunity no longer fails because that flag is missing.
-- Leads and clients use their own status lists. The box shows the configured name and saves the stored value. Retired choices are hidden.
-- Last Activity is read in groups of 150. A failed group blanks only its own rows.
+- Leads and clients use their own status lists. The box shows the configured name and saves the stored value. Retired choices are hidden. A custom view uses that same list.
+- Role in company and lead source use the configured list too. A retired role is not offered.
+- Last Activity is read in groups of 150, with at most 6 requests at once. A failed group blanks only its own rows.
 
 **What's still missing**
 
 - Apply the database file on TEST, then a person checks a lead save. Do not mark Live before that.
+- A role or lead source added in Settings past the original list is offered, and the save says to choose a value from the list. The already-applied bulk update still checks that original list.
 
 **Links**
 
@@ -3844,6 +3846,7 @@ Rollback: `supabase/rollbacks/20261131420000_mf079_email_message_reads.sql`.
 **What's built**
 
 - The custom view list uses the All list's selection bar and mass actions.
+- Update a field on a Leads or Clients view uses the configured lists, including a renamed status and a retired one left off.
 - Select all matching uses the rows that match the view, including the search typed on the view.
 - Saved column order still shows. The checkbox stays in front and is not in Choose Columns.
 

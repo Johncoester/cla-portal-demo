@@ -59,13 +59,20 @@ alter table public.crm_leads enable trigger crm_leads_guard;
 alter table public.crm_accounts enable trigger crm_accounts_guard;
 alter table public.crm_opportunities enable trigger crm_opportunities_guard;
 alter table public.crm_activities enable trigger crm_activities_guard;
-create function public.crm_mass_update(p_module text, p_filter jsonb, p_field text, p_value text, p_ids uuid[] default null) returns jsonb
-language plpgsql security invoker set search_path = pg_catalog, public as $$
-begin
-  update public.crm_leads set crm_city = p_value where id = any(p_ids);
-  return jsonb_build_object('updated', 1);
-end $$;
+create function public.crm_match_ids(p_module text, p_filter jsonb) returns setof uuid language sql stable as $$ select id from public.crm_leads where false $$;
 SQL
+python3 - << PY
+from pathlib import Path
+src = Path("$ROOT/supabase/migrations/20261125330000_crm_visibility_edit_own.sql").read_text()
+start = src.index("create or replace function public.crm_mass_update")
+end = src.index("revoke all on function public.crm_mass_update", start)
+Path("/tmp/mass-old-fn.sql").write_text(src[start:end])
+PY
+"${PSQL[@]}" -d "$DB" -v ON_ERROR_STOP=1 -f /tmp/mass-old-fn.sql
+"${PSQL[@]}" -d "$DB" -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/20261204030000_crm_mass_update_fields.sql"
+massmd5=$("${PSQL[@]}" -d "$DB" -tAc "select md5(pg_get_functiondef('public.crm_mass_update(text,jsonb,text,text,uuid[])'::regprocedure))")
+[[ "$massmd5" == "33942056a9e7ddfa7fc76e2c0a679e04" ]] || { echo "FAIL real mass update md5 $massmd5"; exit 1; }
+echo "real mass update $massmd5"
 before=$("${PSQL[@]}" -d "$DB" -tAc "select md5(pg_get_functiondef('private.crm_row_guard()'::regprocedure))")
 [[ "$before" == "d6097de0bbe7cdf95b77ed3a32e6f932" ]] || { echo "FAIL live md5 $before"; exit 1; }
 echo "before md5 $before"
