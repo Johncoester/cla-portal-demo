@@ -22,8 +22,8 @@ import { sendEmailBtn, wireSendEmail, emailsCard, wireEmails } from './crm-compo
 import { searchPage } from './crm-search.js?v=202612041300';
 import { dashboardsPage } from './crm-dashboards.js?v=202612041300';
 import { reportsHome } from './crm-reports.js?v=202612041300';
-import { dealsPage } from './crm-deals.js?v=202612041300';
-import { recordShell, wireShortcuts } from './crm-shortcuts.js?v=202612022100';
+import { dealsPage } from './crm-deals.js?v=202612041400';
+import { recordShell, wireShortcuts } from './crm-shortcuts.js?v=202612041400';
 import { callPage, callModal, callsList } from './crm-calls.js?v=202612041300';
 import { viewPage, viewsBar, wireViewsBar } from './crm-views.js?v=202612041300';
 

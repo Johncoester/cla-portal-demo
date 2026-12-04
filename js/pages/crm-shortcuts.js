@@ -3,8 +3,9 @@
 // This panel keeps only the record's own shortcuts, and only when that section is already on the page.
 // Order: Notes, Deals, Open Activities, Closed Activities, Emails, Attachments.
 // Deals stays when the record already lists its orders (a client or a company). A deal record has no Deals shortcut.
-// Feedback 33: no counts on these shortcuts except Attachments. An empty list shows no number. More than 10 shows 10+.
-// No extra reads: the count is the attachment rows the record page already drew.
+// JN-CRM-DEAL-SHORTCUT-COUNTS (tracker row 558): every shortcut shows the count already in that section, including (0).
+// Open Activities is the one number on that section (tasks, meetings, and calls together).
+// Nothing is loaded here. The number is read from the section the record page already drew, and it updates when that section changes.
 // On a wide screen the panel stays put while the record scrolls. On a narrow screen the shortcuts wrap across the top.
 import { html, raw, toText } from '../ui.js?v=202611161500';
 
@@ -17,13 +18,23 @@ export const SHORTCUTS = [
   ['attachments', 'Attachments', '[data-attachments]'],
 ];
 
+const ROW_OF = {
+  notes: '[data-note]',
+  deals: '[data-order]',
+  open: '[data-act]',
+  closed: '[data-act]',
+  emails: '[data-email-row]',
+  attachments: '[data-att]',
+};
+
 const CSS = `
-.crm-record.has-shortcuts { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: var(--s4); align-items: start; }
+.crm-record.has-shortcuts { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: var(--s4); align-items: start; }
 .crm-record-main { min-width: 0; }
 .crm-shortcuts { position: sticky; top: calc(var(--topbar-h) + 8px); z-index: 4; display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--sh-1); }
-.crm-shortcut { display: block; width: 100%; text-align: left; text-decoration: none; background: transparent; border: 0; border-radius: var(--r); padding: 8px 10px; color: var(--ink-2); font-weight: 600; font-size: var(--fs-sm); cursor: pointer; }
+.crm-shortcut { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; width: 100%; max-width: 100%; text-align: left; text-decoration: none; background: transparent; border: 0; border-radius: var(--r); padding: 8px 10px; color: var(--ink-2); font-weight: 600; font-size: var(--fs-sm); cursor: pointer; }
+.crm-shortcut-name { min-width: 0; }
 .crm-shortcut:hover { background: var(--surface-2); color: var(--ink); }
-.crm-shortcut-count { margin-left: 6px; color: var(--ink-3); font-weight: 700; }
+.crm-shortcut-count { flex: none; white-space: nowrap; color: var(--ink-3); font-weight: 700; }
 .crm-shortcut[aria-current="true"] { background: var(--navy-100); color: var(--navy-800); }
 .crm-record-main [data-crm-orders],
 .crm-record-main [data-notes],
@@ -45,11 +56,26 @@ export function recordShell(inner) {
   </div><style id="crm-shortcut-css">${raw(CSS)}</style>`;
 }
 
-// The rows already drawn. Nothing is loaded. Empty stays blank. A long list shows 10+.
-function attachmentCount(section) {
-  const n = section ? section.querySelectorAll('[data-att]').length : 0;
-  if (!n) return '';
-  return n > 10 ? '10+' : String(n);
+// Digits only. A header that is not a plain number is ignored so a name cannot land in the shortcut.
+function digits(value) {
+  const s = String(value == null ? '' : value).trim();
+  return /^\d+$/.test(s) ? s : '';
+}
+
+// The number already written on that section. Notes, activities, emails, and files put it in the heading.
+// Orders put it in the totals line ("N order(s)"). An empty section is 0.
+function sectionCount(section, key) {
+  const head = section && section.querySelector('h3');
+  const heading = head ? String(head.textContent || '').match(/\((\d+)\)/) : null;
+  if (heading) return heading[1];
+  if (key === 'deals') {
+    const strong = section && section.querySelector('[data-order-totals] strong');
+    const fromTotals = digits(strong && strong.textContent);
+    if (fromTotals !== '') return fromTotals;
+  }
+  const sel = ROW_OF[key];
+  const rows = section && sel ? section.querySelectorAll(sel).length : 0;
+  return String(rows);
 }
 
 function jump(nav, main, btn) {
@@ -71,14 +97,39 @@ function jump(nav, main, btn) {
 
 function panelItems(main) {
   return SHORTCUTS.filter(([, , sel]) => main.querySelector(sel)).map(([key, label, sel]) => {
-    const section = main.querySelector(sel);
-    return [key, label, key === 'attachments' ? attachmentCount(section) : ''];
+    return [key, label, sectionCount(main.querySelector(sel), key)];
   });
 }
 
 function shortcutHtml([key, label, count]) {
-  const num = count ? html` <span class="crm-shortcut-count" data-crm-count="${count}">${count}</span>` : '';
-  return html`<button type="button" class="crm-shortcut" data-crm-jump="${key}">${label}${num}</button>`;
+  const n = digits(count) || '0';
+  return html`<button type="button" class="crm-shortcut" data-crm-jump="${key}"><span class="crm-shortcut-name">${label}</span> <span class="crm-shortcut-count" data-crm-count="${n}">(${n})</span></button>`;
+}
+
+function fill(nav, shell, main) {
+  const current = nav.querySelector('[aria-current="true"]');
+  const currentKey = current ? current.getAttribute('data-crm-jump') : '';
+  const found = panelItems(main);
+  shell.classList.toggle('has-shortcuts', found.length > 0);
+  if (!found.length) { nav.hidden = true; nav.innerHTML = ''; return []; }
+  nav.hidden = false;
+  nav.innerHTML = toText(found.map(shortcutHtml));
+  if (currentKey) {
+    const again = [...nav.querySelectorAll('[data-crm-jump]')].find((b) => b.getAttribute('data-crm-jump') === currentKey);
+    if (again) again.setAttribute('aria-current', 'true');
+  }
+  return found.map(([key]) => key);
+}
+
+// The sections redraw themselves (a note, a task). Read the new headings. No request.
+function watch(main, nav, shell) {
+  const Obs = typeof window !== 'undefined' && typeof window.MutationObserver === 'function' ? window.MutationObserver : null;
+  if (!Obs || main.dataset.crmCountsWatch === '1') return;
+  main.dataset.crmCountsWatch = '1';
+  try {
+    const obs = new Obs(() => { fill(nav, shell, main); });
+    obs.observe(main, { childList: true, subtree: true });
+  } catch { /* the first counts still show when a page has no observer */ }
 }
 
 // Fills the panel. Returns the shortcut keys that were shown, in panel order.
@@ -89,11 +140,7 @@ export function wireShortcuts(root) {
   const nav = scope.querySelector('[data-crm-shortcuts]');
   const main = scope.querySelector('[data-crm-record-main]') || scope;
   if (!nav || !shell) return [];
-  const found = panelItems(main);
-  shell.classList.toggle('has-shortcuts', found.length > 0);
-  if (!found.length) { nav.hidden = true; nav.innerHTML = ''; return []; }
-  nav.hidden = false;
-  nav.innerHTML = toText(found.map(shortcutHtml));
+  const keys = fill(nav, shell, main);
   if (nav.dataset.wired !== '1') {
     nav.dataset.wired = '1';
     nav.addEventListener('click', (e) => {
@@ -103,5 +150,6 @@ export function wireShortcuts(root) {
       jump(nav, main, btn);
     });
   }
-  return found.map(([key]) => key);
+  watch(main, nav, shell);
+  return keys;
 }

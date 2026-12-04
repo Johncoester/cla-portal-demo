@@ -66,8 +66,8 @@ function keys(host) {
 function item(host, key) {
   return host.querySelector('[data-crm-shortcuts] [data-crm-jump="' + key + '"]');
 }
-const RECORD = 'notes:Notes|open:Open Activities|closed:Closed Activities|emails:Emails|attachments:Attachments';
-const WITH_DEALS = 'notes:Notes|deals:Deals|open:Open Activities|closed:Closed Activities|emails:Emails|attachments:Attachments';
+const RECORD = 'notes:Notes (0)|open:Open Activities (0)|closed:Closed Activities (0)|emails:Emails (0)|attachments:Attachments (0)';
+const WITH_DEALS = 'notes:Notes (0)|deals:Deals (1)|open:Open Activities (0)|closed:Closed Activities (0)|emails:Emails (0)|attachments:Attachments (0)';
 const TAB_ORDER = ['home', 'leads', 'contacts', 'accounts', 'deals', 'tasks', 'meetings', 'calls', 'pipeline', 'dashboards', 'reports', 'templates', 'settings'];
 const MODULE_JUMPS = ['clients', 'leads', 'task', 'meeting', 'call'];
 function tabKeys(host) {
@@ -122,8 +122,8 @@ ok(noModuleJumps(client.host) && item(client.host, 'deals').tagName === 'BUTTON'
 scrolls.length = 0;
 client.host.querySelector('[data-crm-jump="deals"]').click();
 ok(scrolls.length === 1 && client.host.querySelector('[data-crm-orders]').id === 'crm-section-deals' && client.host.querySelector('[data-crm-orders] h3').textContent.includes('Orders in the portal'), 'Deals jumps to the orders already listed on the client');
-ok(!item(client.host, 'attachments').querySelector('[data-crm-count]') && item(client.host, 'attachments').textContent.trim() === 'Attachments', 'an empty Attachments list shows no number');
-ok(!item(client.host, 'notes').querySelector('[data-crm-count]') && !item(client.host, 'open').querySelector('[data-crm-count]'), 'Notes and Open Activities do not show a count');
+ok(item(client.host, 'attachments').querySelector('[data-crm-count]').textContent === '(0)' && item(client.host, 'attachments').textContent.trim() === 'Attachments (0)', 'an empty Attachments list shows (0)');
+ok(item(client.host, 'notes').querySelector('[data-crm-count]').getAttribute('data-crm-count') === '0' && item(client.host, 'open').querySelector('[data-crm-count]').textContent === '(0)', 'Notes and Open Activities show (0)');
 
 const company = await open('accounts', 'co-1');
 ok(keys(company.host).join('|') === WITH_DEALS, 'a company lists Notes, Deals, then the other record shortcuts');
@@ -169,12 +169,12 @@ function attachmentsHost(n) {
   return host;
 }
 const none = attachmentsHost(0);
-ok(item(none, 'attachments').textContent.trim() === 'Attachments' && !item(none, 'attachments').querySelector('[data-crm-count]'), 'zero attachments shows no number');
+ok(item(none, 'attachments').textContent.trim() === 'Attachments (0)' && item(none, 'attachments').querySelector('[data-crm-count]').getAttribute('data-crm-count') === '0', 'zero attachments shows (0)');
 const few = attachmentsHost(3);
-ok(item(few, 'attachments').querySelector('[data-crm-count]').textContent === '3' && item(few, 'attachments').querySelector('[data-crm-count]').getAttribute('data-crm-count') === '3', 'three attachments shows 3');
-ok(!item(few, 'notes').querySelector('[data-crm-count]') && !item(few, 'open').querySelector('[data-crm-count]'), 'only Attachments gets a count');
+ok(item(few, 'attachments').querySelector('[data-crm-count]').textContent === '(3)' && item(few, 'attachments').querySelector('[data-crm-count]').getAttribute('data-crm-count') === '3', 'three attachments shows (3)');
+ok(item(few, 'notes').querySelector('[data-crm-count]').textContent === '(0)' && item(few, 'open').querySelector('[data-crm-count]').textContent === '(0)', 'Notes and Open Activities show (0) beside Attachments');
 const many = attachmentsHost(11);
-ok(item(many, 'attachments').querySelector('[data-crm-count]').textContent === '10+' && !item(many, 'attachments').textContent.includes('11'), 'more than 10 attachments shows 10+');
+ok(item(many, 'attachments').querySelector('[data-crm-count]').textContent === '(11)' && item(many, 'attachments').querySelector('[data-crm-count]').getAttribute('data-crm-count') === '11', 'more than 10 attachments shows the real number');
 
 const pages = [lead.host, client.host, company.host, deal.host];
 ok(pages.every((host) => !host.querySelector('[data-crm-shortcuts] a')), 'no record panel links out to a module');
@@ -225,10 +225,10 @@ for (const file of walk(path.join(root, 'js')).concat(readdirSync(root).filter((
 const dual = [...hits.entries()].filter(([, stamps]) => stamps.size > 1);
 ok(dual.length === 0, 'dual-stamp scan ' + dual.length + (dual.length ? ': ' + dual.map(([t, s]) => t + ' ' + [...s].join(',')).join('; ') : ''));
 const chain = [
-  ['js/pages/crm-shortcuts.js', '202612022100'],
-  ['js/pages/crm-deals.js', '202612041300'],
-  ['js/pages/crm.js', '202612041300'],
-  ['js/app.js', '202612041300'],
+  ['js/pages/crm-shortcuts.js', '202612041400'],
+  ['js/pages/crm-deals.js', '202612041400'],
+  ['js/pages/crm.js', '202612041400'],
+  ['js/app.js', '202612041400'],
 ];
 const issues = [];
 for (const [target, stamp] of chain) {
@@ -237,7 +237,7 @@ for (const [target, stamp] of chain) {
 }
 ok(issues.length === 0, 'cache stamps agree' + (issues.length ? ': ' + issues.join('; ') : ''));
 const appFrom = [...(hits.get('js/app.js') || [])];
-ok(read('index.html').includes('js/app.js?v=202612041300') && appFrom.length === 1 && appFrom[0] === '202612041300', 'index.html loads the shell at 202612041300');
+ok(read('index.html').includes('js/app.js?v=202612041400') && appFrom.length === 1 && appFrom[0] === '202612041400', 'index.html loads the shell at 202612041400');
 ok(read('js/app.js').includes('adapter.js?v=202612041200'), 'the shell loads the adapter at 202611315800 so Home reads company and deal names');
 
 console.log('cache-stamp issues', issues.length);
