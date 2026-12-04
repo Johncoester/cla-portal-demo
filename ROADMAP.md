@@ -3813,6 +3813,28 @@ Rollback: `supabase/rollbacks/20261131420000_mf079_email_message_reads.sql`.
 
 ---
 
+## CRM row guard and list fixes
+
+**How it should work.** A signed-in person can save a lead, company, or opportunity. Last Activity on a long client list still fills in. Mass update of Relationship status offers the list for that module, with the name shown on the record.
+
+**Status: In progress.** The lead, from TEST after PR 524. Database file `20261204100000_crm_row_guard_system_field.sql` is not applied. Not Live.
+
+**What's built**
+
+- The row guard only looks at the system flag on an activity. Saving a lead, company, or opportunity no longer fails because that flag is missing.
+- Leads and clients use their own status lists. The box shows the configured name and saves the stored value. Retired choices are hidden.
+- Last Activity is read in groups of 150. A failed group blanks only its own rows.
+
+**What's still missing**
+
+- Apply the database file on TEST, then a person checks a lead save. Do not mark Live before that.
+
+**Links**
+
+- Spec: [docs/specs/crm-mass-fields.md](docs/specs/crm-mass-fields.md)
+
+---
+
 ## Custom view checkboxes and mass actions (F37)
 
 **How it should work.** A custom view on Leads, Clients, Companies, or Deals has the same row checkboxes as that module's All list: one in the header for the page, and one on each row. The selection bar and the mass actions are the same ones (Update a field, Email, Change owner or Change salesperson, Create task, and Select all matching when the page is not the whole list). They act on the rows in that view, including the search on the view. A salesperson still changes only records they own, and the result says how many were saved and how many were skipped. The checkbox is not a column they can choose or drag.

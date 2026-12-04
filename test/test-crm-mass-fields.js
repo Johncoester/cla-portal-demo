@@ -1,6 +1,7 @@
 /* Mass update offers every editable field, and Create a task assigns a CRM user. */
 import { readFileSync } from 'node:fs';
-import { BULK_FIELDS, fieldPatch } from '../js/data/crm-bulk.js';
+import { BULK_FIELDS, bulkFieldsFor, fieldPatch } from '../js/data/crm-bulk.js';
+import { defaultSettings } from '../js/data/crm-config.js';
 
 let fail = 0;
 const ok = (c, m) => { if (c) console.log('ok', m); else { fail += 1; console.log('FAIL', m); } };
@@ -14,6 +15,11 @@ const orderOwned = ['street', 'city', 'state', 'zip', 'closingDate', 'purchasePr
 ok(keys('deal').includes('notes') && keys('deal').includes('lenderName') && orderOwned.every((k) => !keys('deal').includes(k)), 'a deal mass update keeps notes and lender name, and leaves the order fields off');
 ok(spec('lead', 'closingDate') == null && spec('opportunity', 'expectedClose').type === 'date', 'a closing date stays off a lead, and an expected close is a date');
 ok(spec('lead', 'agentSplit').type === 'number' && spec('lead', 'relationshipStatus').type === 'picklist', 'a number and a picklist use their own inputs');
+const leadStatus = spec('lead', 'relationshipStatus').options.map((o) => o.value);
+const clientStatus = spec('contact', 'relationshipStatus').options.map((o) => o.value);
+ok(leadStatus.includes('Hot Prospect') && !leadStatus.includes('Potential/Warm') && !leadStatus.includes('Unresponsive') && !leadStatus.includes('Churn'), 'leads offer only the lead status list');
+ok(clientStatus.includes('Potential/Warm') && !clientStatus.includes('Hot Prospect'), 'clients offer only the client status list');
+ok(spec('contact', 'relationshipStatus').options.find((o) => o.value === 'Prospecting').label === 'Prospecting', 'a status option shows its label and keeps its value');
 ok(spec('account', 'kind').options.includes('brokerage'), 'company type is the existing list');
 
 let threw = '';
@@ -27,8 +33,19 @@ ok(fieldPatch('opportunity', 'expectedClose', '2026-12-04').expectedClose === '2
 try { fieldPatch('deal', 'closingDate', '2026-12-04'); } catch (e) { threw = e.message; }
 ok(/cannot be changed/.test(threw), 'a deal closing date is not a bulk field');
 ok(fieldPatch('lead', 'notes', 'Called').notes === 'Called', 'notes is still an allowed bulk field');
+const retired = defaultSettings();
+retired.picklists.leadRelationshipStatus = retired.picklists.leadRelationshipStatus.map((o) => o.value === 'Hot Prospect' ? { ...o, retired: true } : o);
+retired.picklists.relationshipStatus = retired.picklists.relationshipStatus.map((o) => o.value === 'Prospecting' ? { ...o, label: 'New Client - 2nd Deal' } : o);
+const leadRetired = bulkFieldsFor('lead', retired).find((f) => f.key === 'relationshipStatus').options;
+const clientLabel = bulkFieldsFor('contact', retired).find((f) => f.key === 'relationshipStatus').options.find((o) => o.value === 'Prospecting');
+ok(!leadRetired.some((o) => o.value === 'Hot Prospect'), 'a retired lead status is not offered');
+ok(clientLabel.label === 'New Client - 2nd Deal' && clientLabel.value === 'Prospecting', 'the dialog shows the configured label and sends the stored value');
+let retiredThrow = '';
+try { fieldPatch('lead', 'relationshipStatus', 'Hot Prospect', retired); } catch (e) { retiredThrow = e.message; }
+ok(/list/.test(retiredThrow), 'a retired lead status is refused');
 
 const page = readFileSync(new URL('../js/pages/crm-bulk.js', import.meta.url), 'utf8');
+ok(page.includes('o.label') && page.includes('value="${value}"'), 'the value box shows the label and sends the stored value');
 ok(page.includes('data-bulk-assignee') && page.includes('Assign to') && page.includes('ownerId'), 'Create a task offers a CRM user lookup');
 ok(page.includes("Assigned to the file's Processor") && page.includes("assignedRole: 'Processor'"), 'a deal task does not ask who to assign; it goes to the file Processor');
 ok(page.includes("type: 'date'") || page.includes('type="date"') && page.includes('inputmode="decimal"'), 'the value box matches the field type');

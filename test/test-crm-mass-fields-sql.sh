@@ -138,6 +138,64 @@ SQL
 skipped=$("${PSQL[@]}" -d "$DB" -tAc "set request.jwt.claim.sub to 'a3333333-3333-4333-8333-333333333333'; select (public.crm_mass_update('lead', null, 'phone', '4105550100', array['b1111111-1111-4111-8111-111111111111']::uuid[]))->>'skipped'")
 [[ "$skipped" == "1" ]] || { echo "FAIL a sales person updated someone else's lead (skipped=$skipped)"; exit 1; }
 echo "owner skip ok"
+echo "picklists through the row guard"
+python3 - << PY
+from pathlib import Path
+text = Path("$ROOT/supabase/baseline/test_schema.sql").read_text()
+start = text.index("CREATE OR REPLACE FUNCTION private.crm_row_guard()")
+end = text.index("CREATE OR REPLACE FUNCTION private.crm_sales_profile", start)
+src = text[start:end]
+needle = "if private.effective_uid() is not null and not private.crm_editor() then raise exception 'You cannot change CRM records.' using errcode = '42501'; end if;"
+repl = "if private.effective_uid() is not null then if tg_table_name in ('crm_leads', 'crm_accounts', 'crm_opportunities', 'crm_activities') then if tg_op = 'UPDATE' and coalesce(private.is_admin(), false) is not true and old.owner_id is distinct from auth.uid() then raise exception 'Only the owner or an admin can change this record.' using errcode = '42501'; end if; if tg_op = 'INSERT' and tg_table_name = 'crm_activities' and coalesce(new.system, false) is not true and coalesce(private.is_admin(), false) is not true and not private.crm_editor() and new.owner_id is not null and new.owner_id is distinct from auth.uid() then raise exception 'Only the owner or an admin can change this record.' using errcode = '42501'; end if; if tg_op = 'INSERT' and tg_table_name <> 'crm_activities' and coalesce(private.is_admin(), false) is not true and not private.crm_editor() and new.owner_id is not null and new.owner_id is distinct from auth.uid() then raise exception 'Only the owner or an admin can change this record.' using errcode = '42501'; end if; elsif not private.crm_editor() then raise exception 'You cannot change CRM records.' using errcode = '42501'; end if; end if;"
+Path("/tmp/crm-row-guard-live.sql").write_text(src.replace(needle, repl, 1))
+PY
+"${PSQL[@]}" -d "$DB" <<'SQL'
+create schema if not exists private;
+create function private.effective_uid() returns uuid language sql stable as $$ select auth.uid() $$;
+create function private.is_admin() returns boolean language sql stable as $$ select coalesce((select is_admin from public.profiles where id = auth.uid()), false) $$;
+create function private.crm_editor() returns boolean language sql stable as $$ select false $$;
+create function private.crm_required(text) returns boolean language sql stable as $$ select false $$;
+create function private.crm_owner_check(p_new uuid, p_old uuid, p_insert boolean) returns uuid language sql stable as $$ select coalesce(p_new, p_old, auth.uid()) $$;
+alter table public.crm_leads add column if not exists converted_at timestamptz, add column if not exists archived_at timestamptz, add column if not exists modified_by uuid;
+alter table public.crm_accounts add column if not exists created_by uuid, add column if not exists modified_by uuid;
+alter table public.crm_opportunities add column if not exists created_by uuid, add column if not exists modified_by uuid;
+alter table public.contacts add column if not exists crm_state text default '';
+create table if not exists public.crm_activities (id uuid primary key default gen_random_uuid(), entity text, entity_id uuid, kind text, system boolean default false, owner_id uuid);
+SQL
+"${PSQL[@]}" -d "$DB" -v ON_ERROR_STOP=1 -f /tmp/crm-row-guard-live.sql
+"${PSQL[@]}" -d "$DB" -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/20261204100000_crm_row_guard_system_field.sql"
+"${PSQL[@]}" -d "$DB" <<'SQL'
+drop trigger if exists crm_leads_guard on public.crm_leads;
+drop trigger if exists crm_accounts_guard on public.crm_accounts;
+drop trigger if exists crm_opportunities_guard on public.crm_opportunities;
+drop trigger if exists crm_activities_guard on public.crm_activities;
+create trigger crm_leads_guard before insert or update or delete on public.crm_leads for each row execute function private.crm_row_guard();
+create trigger crm_accounts_guard before insert or update or delete on public.crm_accounts for each row execute function private.crm_row_guard();
+create trigger crm_opportunities_guard before insert or update or delete on public.crm_opportunities for each row execute function private.crm_row_guard();
+create trigger crm_activities_guard before insert or update or delete on public.crm_activities for each row execute function private.crm_row_guard();
+SQL
+node --input-type=module -e "
+import { bulkFieldsFor } from './js/data/crm-bulk.js';
+import { defaultSettings } from './js/data/crm-config.js';
+for (const m of ['lead', 'contact', 'account', 'opportunity']) {
+  for (const f of bulkFieldsFor(m, defaultSettings())) {
+    if (f.type !== 'picklist') continue;
+    for (const o of f.options) {
+      const v = o && typeof o === 'object' ? o.value : o;
+      console.log([m, f.key, v].join('\t'));
+    }
+  }
+}
+" | while IFS=$'\t' read -r mod field value; do
+  case "$mod" in
+    lead) id='b1111111-1111-4111-8111-111111111111' ;;
+    contact) id='c1111111-1111-4111-8111-111111111111' ;;
+    account) id='e3333333-3333-4333-8333-333333333333' ;;
+    opportunity) id='d2222222-2222-4222-8222-222222222222' ;;
+  esac
+  "${PSQL[@]}" -d "$DB" -c "set request.jwt.claim.sub to 'a1111111-1111-4111-8111-111111111111'; select public.crm_mass_update('$mod', null, '$field', '$value', array['$id']::uuid[]);" >/dev/null
+done
+echo "picklists ok"
 echo "rollback"
 "${PSQL[@]}" -d "$DB" -f "$ROOT/supabase/rollbacks/20261204030000_crm_mass_update_fields.sql"
 back=$("${PSQL[@]}" -d "$DB" -tAc "select md5(pg_get_functiondef('public.crm_mass_update(text,jsonb,text,text,uuid[])'::regprocedure))")

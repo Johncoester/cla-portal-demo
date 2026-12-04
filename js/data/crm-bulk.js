@@ -1,7 +1,8 @@
 /* crm-bulk.js : mass actions on the rows currently shown. Nothing is deleted. Email is a draft only.
  * Each write still goes through the existing record method, so a refused row is reported and the rest continue. */
-import { ACCOUNT_KINDS, LEAD_RELATIONSHIP_STATUSES, LEAD_SOURCES, OPP_STAGES, RELATIONSHIP_STATUSES, ROLES_IN_COMPANY } from './crm.js?v=202612022100';
+import { ACCOUNT_KINDS, LEAD_SOURCES, OPP_STAGES, ROLES_IN_COMPANY } from './crm.js?v=202612022100';
 import { US_STATES } from './constants.js?v=202611302300';
+import { activeOptions, defaultSettings } from './crm-config.js?v=202612022100';
 export const PAGE_SIZE_OPTIONS = [10, 20, 30, 40, 50, 100];
 export const DEFAULT_PAGE_SIZE = 100;
 export const BULK_PAGE_SIZE = DEFAULT_PAGE_SIZE;
@@ -31,6 +32,7 @@ const text = (key, label) => ({ key, label, type: 'text' });
 const num = (key, label) => ({ key, label, type: 'number' });
 const date = (key, label) => ({ key, label, type: 'date' });
 const pick = (key, label, options) => ({ key, label, type: 'picklist', options });
+const choice = (cfg, key) => activeOptions(cfg || defaultSettings(), key).map((o) => ({ value: o.value, label: o.label }));
 const NOTES = { key: 'notes', label: 'Notes', type: 'text', append: true };
 const PERSON = [
   text('firstName', 'First name'), text('lastName', 'Last name'), text('company', 'Company'),
@@ -41,14 +43,25 @@ const PERSON = [
   pick('state', 'State', US_STATES), text('zip', 'ZIP'), text('county', 'County'),
 ];
 export const BULK_FIELDS = {
-  lead: [NOTES, pick('relationshipStatus', 'Relationship status', [...new Set([...RELATIONSHIP_STATUSES, ...LEAD_RELATIONSHIP_STATUSES])]), pick('leadSource', 'Lead source', LEAD_SOURCES), ...PERSON],
-  contact: [NOTES, pick('relationshipStatus', 'Relationship status', RELATIONSHIP_STATUSES), ...PERSON],
+  lead: [NOTES, pick('relationshipStatus', 'Relationship status', choice(null, 'leadRelationshipStatus')), pick('leadSource', 'Lead source', LEAD_SOURCES), ...PERSON],
+  contact: [NOTES, pick('relationshipStatus', 'Relationship status', choice(null, 'relationshipStatus')), ...PERSON],
   account: [NOTES, text('name', 'Company name'), pick('kind', 'Company type', ACCOUNT_KINDS.map(([, label]) => label).length ? ACCOUNT_KINDS.map(([value, label]) => value) : []), text('phone', 'Phone'), text('website', 'Website'), text('city', 'City'), pick('state', 'State', US_STATES)],
   opportunity: [NOTES, text('name', 'Name'), pick('stage', 'Stage', OPP_STAGES), num('estVolume', 'Estimated volume'), date('expectedClose', 'Expected close')],
   deal: [NOTES, text('lenderName', 'Lender')],
 };
 // Company type options are [code, label]. Rebuild that entry so the value saved is the code.
 BULK_FIELDS.account[2] = pick('kind', 'Company type', ACCOUNT_KINDS.map(([value]) => value));
+
+/* Leads and clients each use their own configured list. Retired options are left off. */
+export function bulkFieldsFor(module, cfg) {
+  const rows = (BULK_FIELDS[module] || []).map((f) => ({ ...f, options: f.options ? f.options.slice() : f.options }));
+  if (module !== 'lead' && module !== 'contact') return rows;
+  const key = module === 'lead' ? 'leadRelationshipStatus' : 'relationshipStatus';
+  const i = rows.findIndex((f) => f.key === 'relationshipStatus');
+  if (i >= 0) rows[i] = pick('relationshipStatus', 'Relationship status', choice(cfg, key));
+  return rows;
+}
+const optionValue = (o) => (o && typeof o === 'object' ? String(o.value) : String(o));
 
 export const BULK_TASK_ENTITIES = ['lead', 'contact', 'account', 'opportunity', 'deal'];
 export const EMAIL_DRAFT_ENTITIES = ['lead', 'contact', 'account', 'deal'];
@@ -135,16 +148,16 @@ export async function updateSelectedNotes(api, { module, rows, value } = {}) {
   return api.crmMassUpdate({ module, ids, field: 'notes', value });
 }
 
-export function bulkField(module, key) {
-  return (BULK_FIELDS[module] || []).find((f) => f.key === key) || null;
+export function bulkField(module, key, cfg) {
+  return bulkFieldsFor(module, cfg).find((f) => f.key === key) || null;
 }
 
-export function fieldPatch(module, field, value) {
-  const spec = bulkField(module, field);
+export function fieldPatch(module, field, value, cfg) {
+  const spec = bulkField(module, field, cfg);
   if (!spec) throw new Error('That field cannot be changed for every selected record.');
   const v = String(value == null ? '' : value).trim();
   if (spec.type === 'picklist') {
-    if (!spec.options.includes(v)) throw new Error('Choose a value from the list.');
+    if (!(spec.options || []).map(optionValue).includes(v)) throw new Error('Choose a value from the list.');
   } else if (spec.type === 'number') {
     if (!v || Number.isNaN(Number(v.replace(/[$,\s%]/g, '')))) throw new Error('Enter a number.');
   } else if (spec.type === 'date') {
