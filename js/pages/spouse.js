@@ -57,17 +57,24 @@ export function spouseSectionHidden(status) {
   return String(status || '') === 'Single';
 }
 
+/* MF-119 (Matt Landsberg, Dec 4 2026, Gmail 1a2426c754e20f51): a seller's Spouse information no longer asks "Marital status".
+ * Buyers still do (Matt has not answered for buyers yet). A value already saved for a seller's spouse stays in the record: it rides along
+ * in a hidden box so saving the form never blanks it. */
+export const spouseAsksMaritalStatus = (role) => role !== 'Client-Seller';
+const hiddenMarital = (name, value) => html`<input type="hidden" name="${name}" value="${value || ''}">`;
+
 export function spouseSectionHtml(row, staff, opts = {}) {
   if (!row) return '';
   const ssn = row.ssn || '';
   const hidden = !!(opts && opts.hidden);
+  const sellerSpouse = !spouseAsksMaritalStatus(row.role);
   const choice = (name, value, options) => html`<label>${name === 'spouseGender' ? 'Gender' : name === 'spouseMaritalStatus' ? 'Marital status' : 'POA given'}<select name="${name}"><option value="">Choose&hellip;</option>${options.map((o) => html`<option ${o === value ? raw('selected') : ''}>${o}</option>`)}</select></label>`;
   return html`<fieldset class="span2" data-spouse-section ${hidden ? raw('hidden') : ''} data-spouse="${row.participantId}" data-spouse-task="${row.taskId || ''}">
     <legend>Spouse information</legend>
     <p class="span2 muted">This is separate from the primary person's information. The same record is saved for this person.</p>
     ${SPOUSE_FIELDS.map(([name, key, label]) => (name === 'spouseCitizenship' ? citizenshipSelect(name, row[key], label) : /Phone$/.test(name) ? html`<label>${label}<input name="${name}" value="${row[key] || ''}" ${raw(PHONE_ATTRS)}></label>` : html`<label>${label}<input name="${name}" value="${row[key] || ''}" maxlength="${name === 'spouseEmail' || name === 'spouseFullName' ? 200 : 40}"></label>`))}
     ${choice('spouseGender', row.gender, ['Female', 'Male', 'Nonbinary', 'Prefer not to say'])}
-    ${choice('spouseMaritalStatus', row.maritalStatus, ['Single', 'Married', 'Divorced', 'Widowed'])}
+    ${sellerSpouse ? hiddenMarital('spouseMaritalStatus', row.maritalStatus) : choice('spouseMaritalStatus', row.maritalStatus, ['Single', 'Married', 'Divorced', 'Widowed'])}
     <label>Date of birth<input type="date" name="spouseDateOfBirth" value="${row.dateOfBirth || ''}"></label>
     ${choice('spousePoaGiven', row.poaGiven, ['Yes', 'No'])}
     <div class="span2" data-spouse-ssn><span>Social Security number</span>
@@ -93,7 +100,7 @@ function card(row, staff) {
     <label>Full name<input name="fullName" value="${row.fullName || ''}" maxlength="200"></label>
     ${citizenshipSelect('citizenship', row.citizenship)}
     <label>Gender<select name="gender"><option value="">Choose&hellip;</option>${['Female', 'Male', 'Nonbinary', 'Prefer not to say'].map((o) => html`<option ${o === row.gender ? raw('selected') : ''}>${o}</option>`)}</select></label>
-    <label>Marital status<select name="maritalStatus"><option value="">Choose&hellip;</option>${['Single', 'Married', 'Divorced', 'Widowed'].map((o) => html`<option ${o === row.maritalStatus ? raw('selected') : ''}>${o}</option>`)}</select></label>
+    ${spouseAsksMaritalStatus(row.role) ? html`<label>Marital status<select name="maritalStatus"><option value="">Choose&hellip;</option>${['Single', 'Married', 'Divorced', 'Widowed'].map((o) => html`<option ${o === row.maritalStatus ? raw('selected') : ''}>${o}</option>`)}</select></label>` : hiddenMarital('maritalStatus', row.maritalStatus)}
     <label>Cell phone<input name="cellPhone" value="${row.cellPhone || ''}" ${raw(PHONE_ATTRS)}></label>
     <label>Home phone<input name="homePhone" value="${row.homePhone || ''}" ${raw(PHONE_ATTRS)}></label>
     <label>Work phone<input name="workPhone" value="${row.workPhone || ''}" ${raw(PHONE_ATTRS)}></label>
