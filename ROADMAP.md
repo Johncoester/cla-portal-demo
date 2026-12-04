@@ -47,6 +47,21 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Seller spouse: remove "Marital status" (MF-119)
+
+**How it should work.** A seller's Spouse information no longer asks "Marital status". Buyers still do until Matt answers whether buyers should lose it too.
+
+**Status: In progress.** Tracker row MF-119. Matt Landsberg, Dec 4 2026, 1:58 PM ET (Gmail 1a2426c754e20f51, reply to confirm-back 1a23c7e8b18f43a0). Front end only, no database file. Not Live until someone checks it signed in as a seller on TEST.
+
+**What's built**
+
+- `spouseAsksMaritalStatus(role)` in `js/pages/spouse.js`: false for Client-Seller. The Personal information Spouse section and the Spouse tab both skip the question for sellers. An answer already saved for a seller's spouse rides along in a hidden box so saving does not erase it.
+- Spec: [docs/specs/mf-119-seller-spouse-no-marital-status.md](docs/specs/mf-119-seller-spouse-no-marital-status.md)
+
+**What's still missing**
+
+- Signed-in check on TEST. Buyers are unchanged: waiting on Matt.
+
 ## Seller spouse: "Is a Power of Attorney needed?" (MF-117)
 
 **How it should work.** On a seller's Spouse information, the question "POA given" reads "Is a Power of Attorney needed?" (Yes/No). Buyers keep "POA given" until Matt asks for the same.
