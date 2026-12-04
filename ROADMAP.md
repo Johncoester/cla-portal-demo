@@ -5152,3 +5152,19 @@ Matt Landsberg, Portal Feedback Nov 25 2026. Tracker item MF-068.
 
 - CRM Home and Leads read rounds (CRM Bot area). The second sign-in/profile chain seen on TEST reloads. Preflights (infrastructure). A signed-in TEST check after merge.
 
+## Tab import retry (TAB-IMPORT-RETRY-1)
+
+**How it should work.** Opening a file tab (including landing directly on Documents) retries a failed module load the same way route scripts already do: three tries, waiting 200 ms then 600 ms. A quiet background warm of another tab stays silent if it fails, and the next real open tries again instead of reusing that failure.
+
+**Status: In progress.** Leader, for John Coester. TEST only. No database file, RLS unchanged.
+
+**What's built**
+
+- File tab loads (`prefetchDealTab`, including the current-tab wait) go through `importWithRetry`.
+- The older buyer file page does the same for its tab import. CRM header search and create use the same helper. CRM and Library routes already went through the route retry.
+- Spec: [docs/specs/tab-import-retry.md](docs/specs/tab-import-retry.md).
+
+**What's still missing**
+
+- A signed-in TEST check after merge (a transient 503 on `file-open.js` during a Documents open should recover, or a later open should).
+

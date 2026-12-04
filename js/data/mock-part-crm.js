@@ -13,7 +13,7 @@ import { RELATIONSHIP_STATUSES, CONVERTED_STATUS, LEAD_SOURCES, ROLES_IN_COMPANY
   TASK_STATUSES, TASK_CLOSED, TASK_PRIORITIES, MEETING_TYPES, LINK_KEYS, LINK_FIELDS, cleanUrl, nextDue, addDaysTo, taskOpen, meetingOpen, localStamp,
   canUseCrm, crmReadOnly, CRM_OWNER_ROLES, normTags, orderTotals, REPEAT_CODES, LEAD_STATUS_DEFAULT, companyKey } from './crm.js?v=202612022100';
 import { crmOwnerOption } from './crm-owner.js?v=202611289960';
-import { crmJaninePart, janineLazyUpgrade } from './mock-part-crm-janine.js?v=202612040100';
+import { crmJaninePart, janineLazyUpgrade } from './mock-part-crm-janine.js?v=202612040300';
 import { ensureSettings, findOption, defaultOption, optionsOf, optLabel, activeFields, cleanCustomValue, isBlankValue, builtinRequired, gatherCustom } from './crm-config.js?v=202612022100';
 import { crmSettingsPart } from './mock-part-crm-settings.js?v=202612022100';
 import { fieldCan, COMPUTED_TYPES, FILE_TYPES, IMAGE_EXT, dupKey, autoNumberText, parseFormula, evalFormula, FORMULA_BUILTINS } from './crm-fields.js?v=202611070139';
