@@ -13,6 +13,40 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Client page neighbours (CRM-CONTACT-LIST-TIMEOUT)
+
+**How it should work.** Opening one client shows the previous and next client without loading every client. If that short read is missing or fails, the client still opens and the arrows are left off. The full client list still returns the same information, built in one pass, so today's list does not hit the 8 second limit. The Clients list itself still loads every client until a later change.
+
+**Status: In progress.** The lead approved the design on Dec 4 2026. Pull request: [PR 541](https://github.com/Johncoester/cla-portal-demo/pull/541). Not Live. The database file is not applied on TEST. This pull request does not apply it.
+
+**What's built**
+
+- One set-based read builds the same client JSON the list already returned. The list keeps its arguments and its JSON.
+- The client page asks for the previous and next client only. A missing or failed call does not block the page.
+- A paged read is added for the later Clients list. This change does not switch the list page over to it.
+- Spec: [docs/specs/crm-contact-list-timeout.md](docs/specs/crm-contact-list-timeout.md).
+
+**What's still missing**
+
+- Not applied on TEST. Do not mark Live until the database file is applied on TEST and someone checks a client there.
+- The Clients list, pickers, pipeline, templates, saved views, and reports still load every client.
+- About 110,000 clients is still too many to return in one list.
+
+**Links**
+
+- Spec: [docs/specs/crm-contact-list-timeout.md](docs/specs/crm-contact-list-timeout.md)
+- Pull request: [PR 541](https://github.com/Johncoester/cla-portal-demo/pull/541)
+- Database file: `supabase/migrations/20261204120000_crm_contact_list_fast.sql`
+- Rollback: `supabase/rollbacks/20261204120000_crm_contact_list_fast.sql`
+
+**Decisions**
+
+- No new table, index, trigger, or permission rule. The row builder is not callable from the browser.
+- Neighbours are ordered by lower-case name, then id. A name with an accent can sit beside a different client than the old on-screen sort.
+- Cache stamp 202612041600 on the client page and the CRM readers that changed. The shell loads that page.
+
+---
+
 ## Seller spouse: remove "Marital status" (MF-119)
 
 **How it should work.** A seller's Spouse information no longer asks "Marital status". Buyers still do until Matt answers whether buyers should lose it too.
