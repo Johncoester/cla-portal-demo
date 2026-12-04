@@ -28,12 +28,13 @@ Evidence: `/workspace/perf-tabs/findings.md` and `test-logs/edge-0157-timeline.t
 ## Safety
 
 - No identity check was removed: the sign-in check, my profile and View-as status still run on every navigation, and every carried read keeps its owner and View-as key (PRs 522/523/525 rules).
-- A shared Gmail call is keyed by the confirmed person and file and only while in flight. The server (RLS) still decides what every read returns.
+- A shared Gmail call is keyed by the carry owner (the confirmed person plus View-as / demo state), the file, and the write count, and only while in flight. The map is also cleared on View-as changes, sign-out and writes, so a send that finishes during an older read cannot be reused, and a demo start or stop cannot share a list with the other view. The server (RLS) still decides what every read returns.
+- Role access is one in-flight read per person and View-as state. A later person, or a View-as change, never waits on or keeps the earlier rows; sign-out and View-as drop the kept rows too.
 - Reads started early are only used after the check they used to wait for (the file found, the HR role, the role).
 
 ## Tests
 
-- `test/test-reload-speed.js` (new): the Gmail list and count share one call; not shared after it answered, across people or with no confirmed person; an empty list does not read the staff table, a failed call still does; role access is one read in flight, kept rows used, forced read reads again, empty answer not kept; source checks for the voice gate, role access start, agreements, HR row, agent fees and the fee fill-in.
+- `test/test-reload-speed.js` (new): the Gmail list and count share one call; not shared after it answered, across people, with no confirmed person, across a View-as change, or after a write or a cleared map; an empty list does not read the staff table, a failed call still does; role access is one read in flight, kept rows used, forced read reads again, empty answer not kept, a later person does not reuse or keep the first person's rows, and a dropped cache reads again; source checks for the voice gate, role access start, the View-as/write share keys, agreements, HR row, agent fees and the fee fill-in.
 - Stamp-pin tests moved to 202612032300 for the changed modules and their importers only, above PR 528 (202612032200).
 
 ## Measured (rig, fake Supabase at TEST latency: 100 ms per request, preflights 100 ms, 8–15 ms extra per read in flight)

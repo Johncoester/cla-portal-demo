@@ -96,7 +96,7 @@ async function e2eCall(sb, body) {
   return res.data || {};
 }
 
-export function gmailSupabase({ sb, ok, camel, confirmedId = null }) {
+export function gmailSupabase({ sb, ok, camel, confirmedId = null, ownerKey = null, writeSerial = null }) {
   const call = async (name, body) => {
     const res = await sb.functions.invoke(name, { body });
     if (res.error) {
@@ -116,14 +116,21 @@ export function gmailSupabase({ sb, ok, camel, confirmedId = null }) {
   // and every other read waited. With no confirmed id it is asked as before. Marking mail read still asks the server who this is.
   // Reload speed (Dec 3 2026): the file's Gmail list and the Email unread count asked list_deal_emails for the same file at the same moment.
   // A call made while the same person's same read is still in flight now shares it. Nothing is kept once it answers.
+  // The share key is the carry owner (signed-in person plus View-as / demo state) and the write count, so a demo start or stop, or a
+  // send that finishes while the first read is still in flight, never hands the other view or a stale list to the next caller.
+  // The adapter also clears this map on View-as changes, sign-out and writes.
   const listFlight = new Map();
+  const dropDealEmailListFlight = () => { listFlight.clear(); };
   const listDealEmailsRpc = (dealId) => {
     const who = typeof confirmedId === 'function' ? confirmedId() || '' : '';
     if (!who) return Promise.resolve().then(() => sb.rpc('list_deal_emails', { p_deal: dealId }));   // no confirmed person: never shared
-    const key = who + '|' + dealId;
+    const owner = typeof ownerKey === 'function' ? (ownerKey() || '') : who;
+    if (!owner) return Promise.resolve().then(() => sb.rpc('list_deal_emails', { p_deal: dealId }));
+    const wr = typeof writeSerial === 'function' ? String(writeSerial() || 0) : '0';
+    const key = owner + '|' + dealId + '|' + wr;
     let f = listFlight.get(key);
     if (!f) {
-      f = Promise.resolve().then(() => sb.rpc('list_deal_emails', { p_deal: dealId }));
+      f = Promise.resolve(sb.rpc('list_deal_emails', { p_deal: dealId }));
       listFlight.set(key, f);
       const drop = () => { if (listFlight.get(key) === f) listFlight.delete(key); };
       f.then(drop, drop);
@@ -141,6 +148,7 @@ export function gmailSupabase({ sb, ok, camel, confirmedId = null }) {
     return { readAt: laterIso(server, readLocalCursor(browserStorage(), userId, dealId)), persisted };
   };
   return {
+    dropDealEmailListFlight,
     // GMAIL-ONLY-D: this file's automatic emails with their status and reason (outbox_select RLS: admins, and processors / preprocessors / TCs on their files)
     async listDealOutbox(dealId) {
       return camel(ok(await sb.from('outbox').select('id, status, status_reason, send_blocked, to_email, to_name, subject, task_id, kind, template_key, created_at, processed_at, sent_at')

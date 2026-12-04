@@ -15,9 +15,10 @@ function gmailClient(state) {
   return {
     auth: { async getUser() { return { data: { user: { id: state.who } } }; } },
     async rpc(name, args) {
+      const listed = state.emails; const err = state.listError;
       state.calls.push(name + ':' + (args && args.p_deal) + ':' + state.who);
       await tick(10);
-      if (name === 'list_deal_emails') return state.listError ? { data: null, error: { message: state.listError } } : { data: state.emails, error: null };
+      if (name === 'list_deal_emails') return err ? { data: null, error: { message: err } } : { data: listed, error: null };
       return { data: [], error: null };
     },
     from(table) {
@@ -65,6 +66,38 @@ const camel = (x) => x; const ok = (r) => { if (r.error) throw r.error; return r
   check(state.calls.includes('table:deal_emails'), 'the staff table is still read when list_deal_emails itself failed');
 }
 
+
+{
+  const state = { who: 'A', calls: [], emails: [{ id: 'm1' }] };
+  let view = '';
+  const g = gmailSupabase({ sb: gmailClient(state), ok, camel, confirmedId: () => 'A', ownerKey: () => 'A' + (view ? '|' + view : '') });
+  const p1 = g.listDealEmails('f1');
+  view = 'as:demo:Buyer:t';
+  const p2 = g.listDealEmails('f1');
+  await Promise.all([p1, p2]);
+  check(state.calls.filter((c) => c.startsWith('list_deal_emails')).length === 2, 'a View-as or demo change does not reuse the earlier list_deal_emails read');
+  view = 'as:demo:Buyer:t';
+  state.calls = [];
+  await Promise.all([g.listDealEmails('f1'), g.fileEmailUnreadCount('f1')]);
+  check(state.calls.filter((c) => c.startsWith('list_deal_emails')).length === 1, 'the same person and View-as still share one in-flight list read');
+}
+{
+  const state = { who: 'A', calls: [], emails: [{ id: 'old' }] };
+  let wr = 0;
+  const g = gmailSupabase({ sb: gmailClient(state), ok, camel, confirmedId: () => 'A', writeSerial: () => wr });
+  const p1 = g.listDealEmails('f1');
+  wr = 1;   // a send (or any write) finished while that read was still in flight
+  state.emails = [{ id: 'new' }];
+  const p2 = g.listDealEmails('f1');
+  const [first, second] = await Promise.all([p1, p2]);
+  check(state.calls.filter((c) => c.startsWith('list_deal_emails')).length === 2 && first[0].id === 'old' && second[0].id === 'new', 'a write that finishes during an earlier list read does not hand that stale list to the next caller');
+  state.calls = [];
+  const p3 = g.listDealEmails('f1');
+  g.dropDealEmailListFlight();
+  const p4 = g.listDealEmails('f1');
+  await Promise.all([p3, p4]);
+  check(state.calls.filter((c) => c.startsWith('list_deal_emails')).length === 2, 'clearing the in-flight map (sign-out or View-as) starts a new list read');
+}
 // ---- Role access: one read in flight, reused by the module map ----
 {
   const state = { reads: 0 };
@@ -85,6 +118,37 @@ const camel = (x) => x; const ok = (r) => { if (r.error) throw r.error; return r
   check(state.reads === 2, 'an empty answer (signed out, outside user) is still not kept');
 }
 
+
+{
+  const state = { reads: 0, label: 'A' };
+  let who = 'A';
+  const sb = { from() { const q = { select() { const tag = who; state.reads += 1; return tick(10).then(() => ({ data: [{ role: 'Processor', module: 'crm', allowed: true, updated_by: tag }], error: null })); } }; return q; } };
+  const ra = roleAccessSupabase({ sb, ok, me: async () => ({ id: who, role: 'Super admin' }), ownerKey: () => who });
+  const p1 = ra.loadRoleAccess();
+  who = 'B';   // sign-out then B, while A's read is still in flight
+  const p2 = ra.loadRoleAccess();
+  const [aRows, bRows] = await Promise.all([p1, p2]);
+  check(state.reads === 2, 'sign-out then another person does not reuse the first role-access read');
+  check(bRows[0].updatedBy === 'B' && aRows[0].updatedBy === 'A', "the second person gets their own rows, not the first person's");
+  const kept = await ra.loadRoleAccess();
+  check(state.reads === 2 && kept[0].updatedBy === 'B', "after that, the kept rows are the second person's");
+  ra.dropRoleAccessFlight();
+  await ra.loadRoleAccess();
+  check(state.reads === 3, 'dropping the kept rows (sign-out or View-as) reads again');
+}
+{
+  const state = { reads: 0 };
+  let who = 'A';
+  const sb = { from() { return { select() { const tag = who; state.reads += 1; return tick(15).then(() => ({ data: [{ role: 'Processor', module: 'crm', allowed: true, updated_by: tag }], error: null })); } }; } };
+  const ra = roleAccessSupabase({ sb, ok, me: async () => ({ id: who }), ownerKey: () => who });
+  const p1 = ra.loadRoleAccess();
+  who = 'B';
+  ra.dropRoleAccessFlight();
+  const bRows = await ra.loadRoleAccess();
+  await p1;
+  const kept = await ra.loadRoleAccess();
+  check(state.reads === 2 && bRows[0].updatedBy === 'B' && kept[0].updatedBy === 'B', "a late answer for the first person is not kept after a View-as or person change");
+}
 // ---- source checks for the order changes ----
 const app = read('js/app.js');
 check(/const extra = await hrP;/.test(app) && !/await Promise\.all\(\[hrP, voiceP\]\)/.test(app), 'the page no longer waits for the voice check before it reads and draws');
@@ -92,6 +156,8 @@ check(/const layoutReady = \(\.\.\.args\) => voiceP\.then\(\(\) => layout\(\.\.\
 check(/if \(voiceCheckedFor === vid\) VOICE_OK/.test(app), 'a late voice answer only counts for the person it was asked for');
 const adapter = read('js/data/supabase-adapter.js');
 check(/a\.readModuleSettings = function \(\.\.\.args\) \{ a\.loadRoleAccess\(\)/.test(adapter), 'role access starts with the module switches');
+check(/roleAccessSupabase\(\{ sb, ok, me, ownerKey: \(\) => ownerOf\(nav\.userId/.test(adapter) && /gmailSupabase\(\{ sb, ok, camel, confirmedId, ownerKey: \(\) => ownerOf\(confirmedId\(\)\), writeSerial: \(\) => writes \}/.test(adapter), 'the Gmail list and role-access share keys include the person, View-as and (for Gmail) the write count');
+check(/dropEmailListFlight\(\); dropRoleAccessState\(\)/.test(adapter) && /wrote = \(\) => \{ writes \+= 1; carry\.clear\(\); dropEmailListFlight\(\)/.test(adapter), 'the in-flight Gmail list and role-access rows are dropped on View-as, sign-out and (for Gmail) writes');
 check(/await Promise\.all\(\[\s*agsP,/.test(adapter), 'agreements, my acknowledgements and the staff status are read together');
 const hr = read('js/data/supabase-hr.js');
 check(/const mineP = forId \? mine\(forId\)/.test(hr) && /const e = r \?/.test(hr), 'the HR employee row is read with the role and used only when the role says HR');

@@ -159,10 +159,14 @@ export async function createSupabaseAdapter(cfg) {
   const VIEW_AS_SIGNAL = 'cla-portal-view-as';
   let viewAsKey = ''; let viewAsEnds = 0; let viewAsGen = 0; let navViewAsGen = 0;   // a navigation that saw a View-as change keeps nothing
   const viewAsKeyOf = (d) => (d && d.active ? ['as', d.targetId || d.target_id || '?', d.portalRole || d.portal_role || '', d.expiresAt || d.expires_at || ''].join(':') : '');
+  let writes = 0;                          // bumped by the write wrapper; the Gmail list share key includes it
+  let dropEmailListFlight = () => {};      // filled in after Gmail is attached; also dropped on View-as and sign-out
+  let dropRoleAccessState = () => {};
   const setViewAs = (key, ends, reason) => {
     if (key === viewAsKey) { viewAsEnds = ends; return false; }
     viewAsKey = key; viewAsEnds = ends; viewAsGen += 1;
     carry.clear(); dropFileReads();
+    dropEmailListFlight(); dropRoleAccessState();
     if (reason) identityMoved(reason);
     return true;
   };
@@ -336,6 +340,7 @@ export async function createSupabaseAdapter(cfg) {
   }
   function dropAuth() {
     dropHeld();
+    dropEmailListFlight(); dropRoleAccessState();
     ident.invalidate();
     clearSessionCache();
     procNames = null;
@@ -1256,7 +1261,7 @@ export async function createSupabaseAdapter(cfg) {
   Object.assign(a, wiresSupabase({ sb, ok, flags: a.features, me }));
   // MODULE SWITCHES (John, Nov 3; migration 35): Admin-only Live switch per module; off = beta (Admins only)
   Object.assign(a, modulesSupabase({ sb, ok, me, flags: a.features }));
-  Object.assign(a, roleAccessSupabase({ sb, ok, me }));   // John, Nov 9: role_module_access, read once (cached) in parallel with the module switches
+  Object.assign(a, roleAccessSupabase({ sb, ok, me, ownerKey: () => ownerOf(nav.userId() || pendingAuthId || '') }));   // John, Nov 9: role_module_access, read once (cached) in parallel with the module switches
   { const gma = a.getModuleAccess; a.getModuleAccess = async function (...args) { const ra = a.loadRoleAccess().catch(() => []); const m = await gma.apply(this, args); await ra; return m; }; }
   { const rms = a.readModuleSettings; if (rms) a.readModuleSettings = function (...args) { a.loadRoleAccess().catch(() => []); return rms.apply(this, args); }; }   // reload speed: role access starts with the early module switches read
   Object.assign(a, taskSwitchesSupabase({ sb, ok, me }));   // John, Nov 4 (migration 49): Task Templates > Task switches (Admin only)
@@ -1387,7 +1392,10 @@ export async function createSupabaseAdapter(cfg) {
   Object.assign(a, automationPart(a, { runsOrders: runsOrdersCI, me }));   // Email sellers and agents: preview only, nothing sent
   Object.assign(a, tcSupabase({ sb, ok, camel, api: a }));   // John, Nov 5 (migration 71): TC contract / EMD / ALTA / all-parties thread
   Object.assign(a, emailSendersSupabase({ sb, ok, me }));
-  Object.assign(a, gmailSupabase({ sb, ok, camel, confirmedId }));   // John, Nov 9: Gmail phase 1 (own @clatitle.com mailbox, TEST only)
+  Object.assign(a, gmailSupabase({ sb, ok, camel, confirmedId, ownerKey: () => ownerOf(confirmedId()), writeSerial: () => writes }));   // John, Nov 9: Gmail phase 1 (own @clatitle.com mailbox, TEST only)
+  dropEmailListFlight = a.dropDealEmailListFlight || dropEmailListFlight;
+  dropRoleAccessState = a.dropRoleAccessFlight || dropRoleAccessState;
+  delete a.dropDealEmailListFlight; delete a.dropRoleAccessFlight;
   // MF-058: the reminder list comes from the file's parties. Gmail sends it. The outbox row stays queued because TEST does not store a sent time.
   a.previewSchedulingReminder = async (dealId, side) => camel(ok(await sb.rpc('preview_scheduling_reminder', { p_deal: dealId, p_side: side === 'seller' ? 'seller' : 'buyer' }))) || { side, recipients: [], missing: [] };
   a.sendSchedulingReminder = async (dealId, side) => {
@@ -1529,7 +1537,7 @@ export async function createSupabaseAdapter(cfg) {
   // CARRY: every method that is not a read is treated as a write. It drops the carried order reads before it runs and again when it
   // settles, so the refresh after a save reads fresh. A read named like a write only costs a re-read; never the other way round.
   const READ_ONLY = /^(list|get|read|preview|search|find)[A-Z]|^(demoViewStatus|notificationCount|unreadCount|authGeneration|beginNavigation|sessionUser|crmMe|crmMergeFields|crmRelatedEmails|crmReport|hrMe|closingLocationFlags|closingLocationPrompt|writeSerial|watchIdentity|loadRoleAccess|fileEmailUnreadCount|gmailSendProblem|subscribeNotifications|requestVoicePass)$/;
-  let writes = 0; const wrote = () => { writes += 1; carry.clear(); };
+  const wrote = () => { writes += 1; carry.clear(); dropEmailListFlight(); };
   // Tab speed (Dec 3 2026): a check that usually changes nothing counts as a write only when it did change something (or failed).
   // autoFillFees runs on every file tab; before this, each run dropped the carried file reads and the sidebar file list, so every tab switch read them all again.
   // A refusal from the accounting access check (off, staff only, read-only) also changed nothing: it comes before any fee is written.
