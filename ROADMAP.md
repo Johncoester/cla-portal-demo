@@ -3829,7 +3829,7 @@ Rollback: `supabase/rollbacks/20261131420000_mf079_email_message_reads.sql`.
 **What's still missing**
 
 - Apply the database file on TEST, then a person checks a lead save. Do not mark Live before that.
-- A role or lead source added in Settings past the original list is offered, and the save says to choose a value from the list. The already-applied bulk update still checks that original list.
+- Role in company and lead source are checked against the configured lists, once per save.
 
 **Links**
 

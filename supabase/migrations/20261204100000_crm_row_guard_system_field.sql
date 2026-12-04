@@ -1,9 +1,16 @@
--- Forward: scope the new.system check to crm_activities.
+-- Forward: scope the new.system check to crm_activities, and check role and lead source
+-- against the configured lists.
 -- private.crm_row_guard(): the crm_activities INSERT owner rule read new.system inside one IF that
 -- also runs for crm_leads, crm_accounts and crm_opportunities. PL/pgSQL resolves every record field
 -- in an IF expression before evaluating it, so any signed-in INSERT/UPDATE on those tables raised
 -- 42703 record "new" has no field "system" (since 20261125330000_crm_visibility_edit_own).
--- The rule now sits in a nested IF that only runs for crm_activities. Nothing else changes.
+-- The rule now sits in a nested IF that only runs for crm_activities.
+-- public.crm_mass_update(): role in company and lead source were a fixed list of 6 roles and 17 sources.
+-- They are now checked once per save with private.crm_list_check, against the lists in CRM settings.
+-- State, company type, and stage stay on their fixed lists. The sign-in and staff checks are unchanged.
+-- Not applied by this pull request. TEST only, after merge. Never production.
+begin;
+
 do $mig$
 declare src text; got text; n int;
   needle text := 'if tg_op = ''INSERT'' and tg_table_name = ''crm_activities'' and coalesce(new.system, false) is not true and coalesce(private.is_admin(), false) is not true and not private.crm_editor() and new.owner_id is not null and new.owner_id is distinct from auth.uid() then raise exception ''Only the owner or an admin can change this record.'' using errcode = ''42501''; end if;';
@@ -19,3 +26,146 @@ begin
   if got is distinct from 'bf376cb3c0c3a7dba142aa9539ad774b' then raise exception 'result md5 % (expected bf376cb3c0c3a7dba142aa9539ad774b)', got; end if;
 end
 $mig$;
+
+do $mass$
+declare got text;
+begin
+  select md5(pg_get_functiondef('public.crm_mass_update(text,jsonb,text,text,uuid[])'::regprocedure)) into got;
+  if got is distinct from '33942056a9e7ddfa7fc76e2c0a679e04' then
+    raise exception 'drift: crm_mass_update is not the live body (md5 %)', got;
+  end if;
+end
+$mass$;
+
+create or replace function public.crm_mass_update(p_module text, p_filter jsonb, p_field text, p_value text, p_ids uuid[] default null)
+returns jsonb
+language plpgsql
+volatile
+set search_path = pg_catalog, public, extensions
+as $$
+declare
+  m text := case lower(btrim(coalesce(p_module, '')))
+    when 'leads' then 'lead' when 'contacts' then 'contact' when 'clients' then 'contact'
+    when 'accounts' then 'account' when 'companies' then 'account'
+    when 'opportunities' then 'opportunity' when 'deals' then 'deal' else lower(btrim(coalesce(p_module, ''))) end;
+  field text := btrim(coalesce(p_field, ''));
+  val text := btrim(coalesce(p_value, ''));
+  author text;
+  stamp text;
+  n int;
+  matched int := 0;
+  skipped int := 0;
+  v_admin boolean := false;
+  v_uid uuid;
+  col text;
+  kind text;
+  tbl text;
+  owner_col text;
+  set_sql text;
+begin
+  if auth.uid() is null then raise exception 'Sign in required.' using errcode = '42501'; end if;
+  if p_ids is not null and cardinality(p_ids) > 100 then raise exception 'Select at most one page of records.' using errcode = '22023'; end if;
+  if m = 'deal' and exists (select 1 from public.profiles p where p.id = auth.uid() and p.role in ('Processor', 'Preprocessor')) then
+    raise exception 'The Processor has read-only access to the CRM.' using errcode = '42501';
+  end if;
+  select map.col_name, map.kind into col, kind from (values
+    ('lead','notes','notes','notes'), ('lead','firstName','first_name','text'), ('lead','lastName','last_name','text'), ('lead','company','company','text'),
+    ('lead','phone','phone','text'), ('lead','mobile','mobile','text'), ('lead','title','title','text'), ('lead','roleInCompany','role_in_company','pick'),
+    ('lead','assistant','assistant','text'), ('lead','asstPhone','asst_phone','text'), ('lead','licenseNo','license_no','text'),
+    ('lead','agentSplit','agent_split','num'), ('lead','salesVolumeLastYear','sales_volume_last_year','num'), ('lead','dealsClosedLastYear','deals_closed_last_year','int'),
+    ('lead','street','crm_street','text'), ('lead','city','crm_city','text'), ('lead','state','crm_state','pick'), ('lead','zip','crm_zip','text'), ('lead','county','crm_county','text'),
+    ('lead','relationshipStatus','status','text'), ('lead','leadSource','source','pick'),
+    ('contact','notes','crm_notes','notes'), ('contact','firstName','first_name','text'), ('contact','lastName','last_name','text'), ('contact','company','company','text'),
+    ('contact','phone','phone','text'), ('contact','mobile','mobile','text'), ('contact','title','title','text'), ('contact','roleInCompany','role_in_company','pick'),
+    ('contact','assistant','assistant','text'), ('contact','asstPhone','asst_phone','text'), ('contact','licenseNo','license_no','text'),
+    ('contact','street','crm_street','text'), ('contact','city','crm_city','text'), ('contact','state','crm_state','pick'), ('contact','zip','crm_zip','text'), ('contact','county','crm_county','text'),
+    ('contact','agentSplit','agent_split','num'), ('contact','salesVolumeLastYear','sales_volume_last_year','num'), ('contact','dealsClosedLastYear','deals_closed_last_year','int'),
+    ('contact','relationshipStatus','relationship_status','text'),
+    ('account','notes','notes','notes'), ('account','name','name','text'), ('account','kind','kind','pick'), ('account','phone','phone','text'),
+    ('account','website','website','text'), ('account','city','city','text'), ('account','state','state','pick'),
+    ('opportunity','notes','notes','notes'), ('opportunity','name','name','text'), ('opportunity','stage','stage','pick'), ('opportunity','estVolume','est_volume','num'), ('opportunity','expectedClose','expected_close','date'),
+    ('deal','notes','notes','notes'), ('deal','lenderName','lender_name','text')
+  ) as map(mod, fld, col_name, kind) where map.mod = m and map.fld = field;
+  if col is null then raise exception 'That field cannot be changed for every selected record.' using errcode = '22023'; end if;
+  if val = '' then raise exception 'Enter the new value.' using errcode = '22023'; end if;
+  if kind = 'num' and val !~ '^[0-9]+(\.[0-9]+)?$' then raise exception 'Enter a number.' using errcode = '22023'; end if;
+  if kind = 'int' and val !~ '^[0-9]+$' then raise exception 'Enter a number.' using errcode = '22023'; end if;
+  if kind = 'date' and val !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' then raise exception 'Enter a date.' using errcode = '22023'; end if;
+  -- Role and lead source follow the configured lists. One check for this value, not one per row.
+  if field = 'roleInCompany' then
+    perform private.crm_list_check('roleInCompany', val, null, null, false);
+  elsif field = 'leadSource' then
+    perform private.crm_list_check('leadSource', val, null, null, false);
+  elsif kind = 'pick' and not (
+    (field = 'state' and val in ('AL','AK','AZ','AR','CA','CO','CT','DE','DC','FL','GA','HI','ID','IL','IN','IA','KS','KY','LA','ME','MD','MA','MI','MN','MS','MO','MT','NE','NV','NH','NJ','NM','NY','NC','ND','OH','OK','OR','PA','RI','SC','SD','TN','TX','UT','VT','VA','WA','WV','WI','WY'))
+    or (field = 'kind' and val in ('brokerage', 'lender', 'payoff_lender', 'hoa', 'utility', 'other'))
+    or (field = 'stage' and val in ('New', 'Meeting set', 'Proposal', 'Won', 'Lost'))
+  ) then raise exception 'Choose a value from the list.' using errcode = '22023'; end if;
+  if kind = 'int' and val::numeric > 2147483647 then raise exception 'Enter a number up to 2147483647.' using errcode = '22023'; end if;
+  if kind = 'num' and col = 'agent_split' and val::numeric > 999.99 then raise exception 'Enter a number up to 999.99.' using errcode = '22023'; end if;
+  if kind = 'num' and col = 'sales_volume_last_year' and val::numeric > 99999999999999.99 then raise exception 'Enter a smaller number.' using errcode = '22023'; end if;
+  if kind = 'num' and col = 'est_volume' and val::numeric > 999999999999.99 then raise exception 'Enter a smaller number.' using errcode = '22023'; end if;
+  if kind = 'date' then
+    begin
+      perform val::date;
+    exception
+      when datetime_field_overflow or invalid_datetime_format then
+        raise exception 'Enter a real date.' using errcode = '22023';
+    end;
+  end if;
+  select coalesce(p.is_admin, false) into v_admin from public.profiles p where p.id = auth.uid() and p.status = 'active';
+  v_admin := coalesce(v_admin, false);
+  v_uid := auth.uid();
+  if kind = 'notes' then
+    select case when btrim(coalesce(p.first_name, '') || ' ' || coalesce(p.last_name, '')) <> ''
+      then btrim(coalesce(p.first_name, '') || ' ' || coalesce(p.last_name, ''))
+      else coalesce(nullif(btrim(p.email), ''), 'CLA Title') end into author
+    from public.profiles p where p.id = auth.uid();
+    stamp := to_char(timezone('America/New_York', clock_timestamp()), 'FMMon FMDD, YYYY') || ' — ' || coalesce(author, 'CLA Title');
+    set_sql := format('%I = case when btrim(coalesce(%I, '''')) = '''' then $6 || E''\n'' || $7 else btrim(%I) || E''\n\n---\n'' || $6 || E''\n'' || $7 end', col, col, col);
+  elsif kind = 'num' then set_sql := format('%I = $7::numeric', col);
+  elsif kind = 'int' then set_sql := format('%I = $7::integer', col);
+  elsif kind = 'date' then set_sql := format('%I = $7::date', col);
+  else set_sql := format('%I = $7', col); -- text and picklist
+  end if;
+  tbl := case m when 'lead' then 'public.crm_leads' when 'contact' then 'public.contacts' when 'account' then 'public.crm_accounts' when 'opportunity' then 'public.crm_opportunities' else 'public.deals' end;
+  owner_col := case when m = 'contact' then 'crm_owner_id' when m = 'deal' then '' else 'owner_id' end;
+  if m <> 'deal' then set_sql := set_sql || ', modified_at = now()'; end if;
+  if m = 'contact' then set_sql := set_sql || ', modified_by = $3'; end if;
+  execute format(
+    'select count(*) from %s where (case when $1::uuid[] is null then id in (select public.crm_match_ids($2, coalesce($4, ''{}''::jsonb))) else id = any($1) end)',
+    tbl) into matched using p_ids, m, v_uid, p_filter, v_admin, stamp, val;
+  begin
+    execute format(
+      'update %s set %s where (case when $1::uuid[] is null then id in (select public.crm_match_ids($2, coalesce($4, ''{}''::jsonb))) else id = any($1) end)%s',
+      tbl, set_sql, case when owner_col = '' then '' else format(' and ($5 or %I = $3)', owner_col) end)
+      using p_ids, m, v_uid, p_filter, v_admin, stamp, val;
+    get diagnostics n = row_count;
+  exception
+    when numeric_value_out_of_range then
+      raise exception 'That number is too large for this field.' using errcode = '22023';
+    when datetime_field_overflow then
+      raise exception 'Enter a real date.' using errcode = '22023';
+  end;
+  if m <> 'deal' then skipped := greatest(matched - n, 0); end if;
+  return jsonb_build_object('count', n, 'updated', n, 'failed', 0, 'skipped', skipped);
+end
+$$;
+
+revoke all on function public.crm_mass_update(text, jsonb, text, text, uuid[]) from public, anon;
+grant execute on function public.crm_mass_update(text, jsonb, text, text, uuid[]) to authenticated;
+
+do $massread$
+declare src text; n int;
+begin
+  src := pg_get_functiondef('public.crm_mass_update(text,jsonb,text,text,uuid[])'::regprocedure);
+  if md5(src) is distinct from 'fd5a7c04d7750bf06671558ec1c6f947' then raise exception 'result md5 % (expected fd5a7c04d7750bf06671558ec1c6f947)', md5(src); end if;
+  n := (length(src) - length(replace(src, 'private.crm_list_check', ''))) / length('private.crm_list_check');
+  if n <> 2 then raise exception 'mass update checks the configured list % times', n; end if;
+  if position('for r in' in lower(src)) > 0 then raise exception 'mass update walks one row at a time'; end if;
+  if position('auth.uid()' in src) = 0 or position('Preprocessor' in src) = 0 then raise exception 'mass update lost a staff check'; end if;
+  if position('owner_id' in src) = 0 or position('crm_owner_id' in src) = 0 then raise exception 'mass update lost the owner skip'; end if;
+end
+$massread$;
+
+commit;

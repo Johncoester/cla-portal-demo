@@ -86,7 +86,10 @@ echo "broken guard refuses a lead"
 "${PSQL[@]}" -d "$DB" -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/20261204100000_crm_row_guard_system_field.sql"
 after=$("${PSQL[@]}" -d "$DB" -tAc "select md5(pg_get_functiondef('private.crm_row_guard()'::regprocedure))")
 [[ "$after" == "bf376cb3c0c3a7dba142aa9539ad774b" ]] || { echo "FAIL fixed md5 $after"; exit 1; }
+massafter=$("${PSQL[@]}" -d "$DB" -tAc "select md5(pg_get_functiondef('public.crm_mass_update(text,jsonb,text,text,uuid[])'::regprocedure))")
+[[ "$massafter" == "fd5a7c04d7750bf06671558ec1c6f947" ]] || { echo "FAIL configured-list mass update md5 $massafter"; exit 1; }
 echo "after md5 $after"
+echo "configured-list mass update $massafter"
 "${PSQL[@]}" -d "$DB" <<'SQL'
 set request.jwt.claim.sub to 'a1111111-1111-4111-8111-111111111111';
 update public.crm_leads set crm_city = 'Baltimore' where id = 'b1111111-1111-4111-8111-111111111111';
@@ -130,9 +133,13 @@ echo "activity rules unchanged"
 "${PSQL[@]}" -d "$DB" -v ON_ERROR_STOP=1 -f "$ROOT/supabase/rollbacks/20261204100000_crm_row_guard_system_field.sql"
 rolled=$("${PSQL[@]}" -d "$DB" -tAc "select md5(pg_get_functiondef('private.crm_row_guard()'::regprocedure))")
 [[ "$rolled" == "d6097de0bbe7cdf95b77ed3a32e6f932" ]] || { echo "FAIL rollback md5 $rolled"; exit 1; }
+massrolled=$("${PSQL[@]}" -d "$DB" -tAc "select md5(pg_get_functiondef('public.crm_mass_update(text,jsonb,text,text,uuid[])'::regprocedure))")
+[[ "$massrolled" == "33942056a9e7ddfa7fc76e2c0a679e04" ]] || { echo "FAIL mass update rollback md5 $massrolled"; exit 1; }
 "${PSQL[@]}" -d "$DB" -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/20261204100000_crm_row_guard_system_field.sql"
 again=$("${PSQL[@]}" -d "$DB" -tAc "select md5(pg_get_functiondef('private.crm_row_guard()'::regprocedure))")
 [[ "$again" == "bf376cb3c0c3a7dba142aa9539ad774b" ]] || { echo "FAIL re-apply md5 $again"; exit 1; }
+massagain=$("${PSQL[@]}" -d "$DB" -tAc "select md5(pg_get_functiondef('public.crm_mass_update(text,jsonb,text,text,uuid[])'::regprocedure))")
+[[ "$massagain" == "fd5a7c04d7750bf06671558ec1c6f947" ]] || { echo "FAIL mass update re-apply md5 $massagain"; exit 1; }
 echo "sha256 migration $(sha256sum "$ROOT/supabase/migrations/20261204100000_crm_row_guard_system_field.sql" | awk '{print $1}')"
 echo "sha256 rollback $(sha256sum "$ROOT/supabase/rollbacks/20261204100000_crm_row_guard_system_field.sql" | awk '{print $1}')"
 echo "crm row guard live sql passed"
