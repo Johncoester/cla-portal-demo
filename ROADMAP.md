@@ -5191,6 +5191,22 @@ Matt Landsberg, Portal Feedback Nov 25 2026. Tracker item MF-068.
 - Apply once on TEST after merge, md5 check, API timing.
 - Clients and agents still pay the full walk (about 330 ms at TEST volume); separate change.
 
+## Outside users' document read, scoped to their files (DOCS-READABLE-IDS-TIMEOUT)
+
+**How it should work.** A client, agent or other person who is not staff reads exactly the same documents as before, but the database no longer works out the access rules for every document in the portal first. It looks only at documents on files the person is on (and documents with no file), and works out their role on a file once per file instead of once per document.
+
+**Status: In progress (PR open, not merged).** Leader investigation Dec 4 2026, tracker row 579. Database file plus rollback; the CRM Bot's rule 27 review is required before merge. TEST only, applied once after merge.
+
+**What's built**
+
+- `private.readable_document_ids()` rewritten inside (same signature, same result): scope the first step to the reader's files, per-file roles, per-file-and-uploader side. Migration `20261204201500_document_read_scope_walk.sql`, rollback beside it (both drift-guarded by the function body's md5).
+- Test `test/test-doc-read-scope-walk.js` (scratch Postgres at TEST volume plus a 5,000-document file): 28 viewer cases identical before and after through the documents rule and through the function; rollback identical; a Client-Buyer reading one file about 480 ms → 34 ms (336,000 → 7,700 page reads).
+
+**What's still missing**
+
+- Review, merge, apply once on TEST, md5 check, then re-time through the API.
+- A person who is on a file with thousands of documents still checks each of that file's documents (about 8x cheaper than before, not free).
+
 ## Portal tab-switch speed (PORTAL-TAB-SPEED-1)
 
 **How it should work.** Every tab switch and action takes under 1 s for every role. Moving between a file's tabs reuses what was already read for that file and person (for 30 s, dropped by any save), reads that do not depend on each other run together, the bell count no longer holds the page, and the code of the common file tabs loads while the browser is idle.
