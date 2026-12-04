@@ -34,7 +34,7 @@ Evidence: `/workspace/perf-tabs/findings.md` and `test-logs/edge-0157-timeline.t
 ## Tests
 
 - `test/test-reload-speed.js` (new): the Gmail list and count share one call; not shared after it answered, across people or with no confirmed person; an empty list does not read the staff table, a failed call still does; role access is one read in flight, kept rows used, forced read reads again, empty answer not kept; source checks for the voice gate, role access start, agreements, HR row, agent fees and the fee fill-in.
-- Stamp-pin tests moved to 202612032100 for the changed modules and their importers only, above PR 525 (202612032000).
+- Stamp-pin tests moved to 202612032300 for the changed modules and their importers only, above PR 528 (202612032200).
 
 ## Measured (rig, fake Supabase at TEST latency: 100 ms per request, preflights 100 ms, 8–15 ms extra per read in flight)
 

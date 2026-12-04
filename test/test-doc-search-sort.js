@@ -46,7 +46,10 @@ ok(['type', 'name', 'folder', 'date', 'from'].every((k) => src.includes(`sortHea
 ok(src.includes('sortDocs(shown, view.sort, view.dir)') && src.includes('data-doc-nomatch'), 'sort and search act on the rows shown for the tab, with a no-match line');
 ok(src.includes("['all', 'All files']") && src.includes("['received', 'Received']") && src.includes("['sent', 'Sent']") && src.includes('keptView'), 'the same search and sort apply on All files, Received and Sent');
 const mountPart = src.slice(src.indexOf('// Matt, Nov 11: search and sort run in the browser'), src.indexOf("const ub = $('#upbtn', root)"));
-ok(mountPart.length > 0 && !mountPart.includes('api.'), 'search and sort make no request');
+// Documents speed (PORTAL-DOCS-PAGE-1): the file tabs read about 100 rows at a time. Search and sort still run in the browser; the only
+// request in this part reads the rest of the same list (listDocumentsPage) when not every row was read yet, so the search covers them all.
+ok(mountPart.length > 0 && (mountPart.match(/api\.[A-Za-z]+/g) || []).every((x) => x === 'api.listDocumentsPage' || x === 'api.getDocumentContent' || x === 'api.shareDocumentWithClient' || x === 'api.shareDocumentWithSeller'), 'search and sort make no request beyond reading the rest of the same list');
+ok(/readCount < total/.test(mountPart) && /await readAll\(\)/.test(mountPart), 'they read the rest only when the tab was not fully read');
 
 console.log(fail ? fail + ' failed' : 'doc search and sort passed');
 if (fail) process.exit(1);

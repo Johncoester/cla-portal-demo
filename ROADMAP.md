@@ -5095,6 +5095,22 @@ Matt Landsberg, Portal Feedback Nov 25 2026. Tracker item MF-068.
 
 - A signed-in TEST browser check after merge (Demo mode > Sam Demo, reload, a tab switch, Back to my account).
 
+## Documents tab speed (PORTAL-DOCS-PAGE-1)
+
+**How it should work.** A file's Documents tab reads 100 documents at a time and draws them in small slices, with Show more for the next 100. Folder numbers and the overview's document number are count queries, so they are right on files with more than 1,000 documents.
+
+**Status: In progress.** Leader, for John Coester (TEST: MD-26-99001 has 5,145 documents; the tab took 670–760 ms with one 570–590 ms drawing task, and the documents read on a reload took 1,072 ms). TEST only. No database file, RLS unchanged.
+
+**What's built**
+
+- Paged All files, Received and Sent (server filters), first 20 rows with the page and the rest in slices of about 20 ms or less, Show more, and search/sort that read the rest first.
+- List columns only. Count queries for the folders and the overview. One click handler per table.
+- Spec: [docs/specs/portal-docs-page.md](docs/specs/portal-docs-page.md).
+
+**What's still missing**
+
+- The Folders tab and its Move form still read the full list. A signed-in TEST check after merge.
+
 ## Portal reload speed (PORTAL-RELOAD-SPEED-1)
 
 **How it should work.** A reload (F5) of a file page reads in fewer rounds: the voice check no longer holds the page, reads that do not depend on each other run together, the same read is not sent twice, and the fee fill-in check runs after the page is drawn.
