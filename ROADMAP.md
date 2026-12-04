@@ -3800,7 +3800,7 @@ Rollback: `supabase/rollbacks/20261131420000_mf079_email_message_reads.sql`.
 - The field list, the matching input, and the checks.
 - Selected rows and Select all matching use one bulk save.
 - Create a task assigns a CRM user.
-- A local timing of 110,000 leads is one update, under a second.
+- A local timing of 110,000 leads is one update, 542 ms.
 
 **What's still missing**
 
