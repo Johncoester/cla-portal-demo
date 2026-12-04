@@ -6,7 +6,8 @@ import { boardForm, boardResults, mountBoard, BOARD_DEFAULTS } from './taskboard
 import { themeOn } from '../theme.js?v=202611070139';
 import { pendingMine } from '../data/task-actions.js?v=202612022700';
 import { unassignedOpen } from '../data/processor-assign.js?v=202611091600';
-import { workQueueFrom, DASHBOARD_PAGE } from '../data/dashboard-load.js?v=202611291400';
+import { workQueueFrom, DASHBOARD_PAGE } from '../data/dashboard-load.js?v=202612040400';
+import { adminOverviewFrom } from '../data/admin-overview.js?v=202612040400';
 import { emdHolderDisplay } from '../data/emd-holder.js?v=202611312000';
 
 const dealLink = (d, tab = '') => html`<a href="#/deals/${d.id}/${tab}">${d.fileNumber}</a>${d.fileTitle ? html` <span class="muted small" data-file-title>${d.fileTitle}</span>` : ''}`;
@@ -28,9 +29,13 @@ export async function render(ctx) {
   const view = viewOf(user);
   const state = { openOffset: 0, otherOffset: 0, showOther: false };
   const unreadP = view === 'processor' && api.unreadCount ? api.unreadCount() : Promise.resolve(0);
-  const adminP = view === 'admin' ? Promise.all([api.adminListUsers(), api.listTeams(), api.listActivity(null, { type: 'user' })]) : Promise.resolve(null);
+  // Dashboard reload speed (Dec 4 2026): the Admin overview reads only what it draws (counts, teams, the eight newest user changes), all at once, and
+  // app.js starts it with the page script. An adapter without that read (mock mode) answers from the full Users, Teams and Activity lists as before.
+  const adminP = view === 'admin' ? (api.readAdminOverview ? api.readAdminOverview()
+    : Promise.all([api.adminListUsers(), api.listTeams(), api.listActivity(null, { type: 'user', itemsOnly: true })]).then(([users, teams, log]) => adminOverviewFrom({ users, teams, items: log.items }))) : Promise.resolve(null);
+  const slim = view === 'admin';   // the Admin overview does not draw the closed count, the viewer's role per file, or processor names
   const [dash, unread, adminBits] = await Promise.all([
-    api.loadDashboard({ openOffset: 0, openLimit: DASHBOARD_PAGE, includeTasks: view !== 'admin', includeOther: false }),
+    slim && api.readAdminDashboard ? api.readAdminDashboard() : api.loadDashboard({ openOffset: 0, openLimit: DASHBOARD_PAGE, includeTasks: view !== 'admin', includeOther: false, slim }),
     unreadP, adminP,
   ]);
   state.openRows = dash.openRows; state.openTotal = dash.openTotal; state.otherRows = dash.otherRows || []; state.otherTotal = dash.otherTotal; state.closedTotal = dash.closedTotal; state.tasks = dash.tasks || []; state.taskTotal = dash.taskTotal;
@@ -48,11 +53,11 @@ export async function render(ctx) {
       viewMount && viewMount(root);
       const more = $('[data-show-more-open]', root); const other = $('[data-show-other]', root);
       if (more) more.addEventListener('click', guard(async () => {
-        const next = await api.loadDashboard({ openOffset: state.openRows.length, openLimit: DASHBOARD_PAGE, includeTasks: false, includeOther: false });
+        const next = await api.loadDashboard({ openOffset: state.openRows.length, openLimit: DASHBOARD_PAGE, includeTasks: false, includeOther: false, slim });
         state.openRows = state.openRows.concat(next.openRows); state.openTotal = next.openTotal; await redraw();
       }));
       if (other) other.addEventListener('click', guard(async () => {
-        const next = await api.loadDashboard({ openOffset: 0, openLimit: DASHBOARD_PAGE, includeTasks: false, includeOther: true, otherOffset: 0 });
+        const next = await api.loadDashboard({ openOffset: 0, openLimit: DASHBOARD_PAGE, includeTasks: false, includeOther: true, otherOffset: 0, slim });
         state.otherRows = next.otherRows; state.otherTotal = next.otherTotal; state.showOther = true; await redraw();
       }));
     };
@@ -146,14 +151,13 @@ async function client({ user, deals, all }) {
 }
 
 async function admin({ user, deals, open, openTotal, otherTotal, adminBits }) {
-  const [users, teams, log] = adminBits;
-  const count = (st) => users.filter((u) => u.status === st).length;
-  const rows = log.items.slice(0, 8).map((a) => html`<tr><td class="nowrap">${fmtDateTime(a.createdAt)}</td><td>${a.actorName}</td><td>${a.detail}</td></tr>`);
+  const { counts, teams, items } = adminBits;
+  const rows = items.slice(0, 8).map((a) => html`<tr><td class="nowrap">${fmtDateTime(a.createdAt)}</td><td>${a.actorName}</td><td>${a.detail}</td></tr>`);
   return { title: 'Admin', body: html`
     <div class="page-head"><div><div class="eyebrow">${user.role === 'Admin' ? 'ADMIN' : html`ADMIN &middot; ${user.role.toUpperCase()}`}</div><h2 class="page-title">Admin overview</h2><div class="muted">Admins (role Admin, or the Admin flag on another role) manage users and teams and can see every order and file.</div></div>
       <div><a class="ghost" href="#/teams">Teams</a> <a class="m-btn" href="#/users/new">+ Create user</a></div></div>
-    <div class="stat-row">${stat('Active users', count('active'), users.length + ' accounts')}${stat('Disabled', count('disabled'), 'cannot sign in', count('disabled') ? 'warn' : '')}
-      ${stat('Removed', count('removed'), 'history kept')}${stat('Teams', teams.length, 'coordinator access')}${stat('Orders', (openTotal == null ? deals.length : openTotal + (otherTotal || 0)), 'visible to Admin')}${stat('Unassigned', unassignedOpen(open).length, html`<a href="${UNASSIGNED_LINK}">open files with no Processor</a>`, unassignedOpen(open).length ? 'warn' : '')}</div>
+    <div class="stat-row">${stat('Active users', counts.active, counts.total + ' accounts')}${stat('Disabled', counts.disabled, 'cannot sign in', counts.disabled ? 'warn' : '')}
+      ${stat('Removed', counts.removed, 'history kept')}${stat('Teams', teams.length, 'coordinator access')}${stat('Orders', (openTotal == null ? deals.length : openTotal + (otherTotal || 0)), 'visible to Admin')}${stat('Unassigned', unassignedOpen(open).length, html`<a href="${UNASSIGNED_LINK}">open files with no Processor</a>`, unassignedOpen(open).length ? 'warn' : '')}</div>
     ${unassignedCard(open)}
     <div class="two-col"><div class="card"><h3>Recent user changes</h3>${rows.length ? html`<table class="tbl"><tbody>${rows}</tbody></table>` : html`<p class="muted">None yet.</p>`}<a class="ghost" href="#/activity?type=user">Full log</a></div>
       <div class="card"><h3>Teams</h3><ul class="plain">${teams.map((t) => html`<li><strong>${t.name}</strong><br><span class="muted">${t.members.map((m) => `${m.name} (${m.memberRole})`).join(', ') || 'No members'}</span></li>`)}</ul></div></div>` };

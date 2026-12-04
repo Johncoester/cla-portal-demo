@@ -10,6 +10,10 @@ export const DASHBOARD_TASK_PAGE = 200;
 export const OPEN_STATUS = 'Open';
 export const OTHER_STATUSES = ['Closed', 'On Hold', 'Cancelled'];
 export const OPEN_TASK_STATUSES = ['todo', 'in_progress', 'blocked'];
+// Dashboard reload speed (Dec 4 2026): the Admin overview draws the open files, the Orders figure, the unassigned card and the four cards on top
+// (closing this week, waiting on lender, overdue tasks, pipeline). It does not draw the closed count, the viewer's role on each file, or processor
+// names, so with `slim` those three reads are not sent. Everything else (file titles, per-file task counts) is read as before.
+export const ADMIN_DASHBOARD_OPTS = Object.freeze({ openOffset: 0, openLimit: DASHBOARD_PAGE, includeTasks: false, includeOther: false, slim: true });
 
 export const DASHBOARD_DEAL_COLUMNS = 'id,file_number,status,street,city,state,zip,stage,closing_date,open_date,transaction_type,purchase_price,loan_amount,lender_name,lender_contact,lender_email,processor_id,emd_amount,emd_due_date,emd_holder,emd_received';
 export const DASHBOARD_TASK_COLUMNS = 'id,deal_id,title,status,due_date,kind,assigned_role,completed_at,participant_id,owner_profile_id,template_id,template_code,deals!inner(id,file_number,status,street,city,state,zip,closing_date)';
@@ -73,26 +77,22 @@ function taskQuery(sb, { fileStatus, taskStatus, offset, limit }) {
   return q.order('due_date', { ascending: true }).range(offset, rangeEnd(offset, limit));
 }
 
-export async function fetchDashboard(sb, { openOffset = 0, openLimit = DASHBOARD_PAGE, taskOffset = 0, taskLimit = DASHBOARD_TASK_PAGE, fileStatus = 'Open', taskStatus = 'open', includeTasks = true, includeOther = false, otherOffset = 0 } = {}) {
-  const jobs = [
-    openDeals(sb, openOffset, openLimit),
-    otherCount(sb),
-    sb.from('deals').select('id', { count: 'exact', head: true }).eq('status', 'Closed'),
-    sb.rpc('deal_file_titles', {}),
-    sb.rpc('my_file_roles_full'),
-    sb.from('profiles').select('id, first_name, last_name').in('role', PROCESSOR_PICK_ROLES),
-  ];
-  if (includeTasks) jobs.push(taskQuery(sb, { fileStatus, taskStatus, offset: taskOffset, limit: taskLimit }));
-  if (includeOther) jobs.push(otherDeals(sb, otherOffset, openLimit));
-  const results = await Promise.all(jobs);
-  const failed = results.find((r) => r && r.error);
+export async function fetchDashboard(sb, { openOffset = 0, openLimit = DASHBOARD_PAGE, taskOffset = 0, taskLimit = DASHBOARD_TASK_PAGE, fileStatus = 'Open', taskStatus = 'open', includeTasks = true, includeOther = false, otherOffset = 0, slim = false } = {}) {
+  // Named jobs, so a slim read can leave some out without moving the others.
+  const jobs = [['open', openDeals(sb, openOffset, openLimit)], ['other', otherCount(sb)]];
+  if (!slim) jobs.push(['closed', sb.from('deals').select('id', { count: 'exact', head: true }).eq('status', 'Closed')]);
+  jobs.push(['titles', sb.rpc('deal_file_titles', {})]);
+  if (!slim) jobs.push(['roles', sb.rpc('my_file_roles_full')], ['processors', sb.from('profiles').select('id, first_name, last_name').in('role', PROCESSOR_PICK_ROLES)]);
+  if (includeTasks) jobs.push(['tasks', taskQuery(sb, { fileStatus, taskStatus, offset: taskOffset, limit: taskLimit })]);
+  if (includeOther) jobs.push(['more', otherDeals(sb, otherOffset, openLimit)]);
+  const done = await Promise.all(jobs.map(([, job]) => job));
+  const got = {}; jobs.forEach(([name], i) => { got[name] = done[i]; });
+  const failed = done.find((r) => r && r.error);
   if (failed) throw new Error(failed.error.message || 'The dashboard could not be loaded.');
-  const open = results[0];
-  const other = results[1];
-  const closed = results[2];
-  let cursor = 6;
-  const tasks = includeTasks ? results[cursor++] : { data: [], count: 0 };
-  const more = includeOther ? results[cursor++] : null;
+  const open = got.open;
+  const other = got.other;
+  const tasks = includeTasks ? got.tasks : { data: [], count: 0 };
+  const more = includeOther ? got.more : null;
   const openRows = open.data || [];
   const otherRows = more ? (more.data || []) : [];
   const ids = [...new Set([...openRows, ...otherRows].map((r) => r.id || r.deal_id).filter(Boolean))];
@@ -104,10 +104,10 @@ export async function fetchDashboard(sb, { openOffset = 0, openLimit = DASHBOARD
   }
   return {
     openRows, openTotal: open.count || 0,
-    otherTotal: other.count || 0, closedTotal: closed.count || 0,
+    otherTotal: other.count || 0, closedTotal: got.closed ? (got.closed.count || 0) : null,
     otherRows,
     taskRows: tasks.data || [], taskTotal: tasks.count || 0,
-    titles: results[3].data || [], roles: results[4].data || [], processors: results[5].data || [],
+    titles: (got.titles && got.titles.data) || [], roles: (got.roles && got.roles.data) || [], processors: (got.processors && got.processors.data) || [],
     countRows,
   };
 }

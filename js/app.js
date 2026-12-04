@@ -1,6 +1,6 @@
 // app.js : hash router + role-aware layout (topbar, sidebar, welcome title, footer).
 import { openNotification } from './data/bell-open.js?v=202611162100';
-import { getAdapter } from './data/adapter.js?v=202612032300';
+import { getAdapter } from './data/adapter.js?v=202612040400';
 import { createNotificationLive, paintNotificationBadge, keepBellCount, keptBellCount } from './data/notif-live.js?v=202612031900';
 import { importWithRetry } from './data/import-retry.js?v=202611242200';
 import { prefetchDealTab } from './pages/deal-tab.js?v=202612040200';
@@ -48,7 +48,7 @@ export function useRouteLoader(next) {
 const loadRoute = (load) => importWithRetry(() => fetchRoute(load));
 const pages = {
   login: () => loadRoute(() => import('./pages/entry.js?v=202612031300')),
-  dashboard: () => loadRoute(() => import('./pages/dashboard.js?v=202612040200')),
+  dashboard: () => loadRoute(() => import('./pages/dashboard.js?v=202612040400')),
   orders: () => loadRoute(() => import('./pages/orders.js?v=202611314800')),
   'orders/new': () => loadRoute(() => import('./pages/ordernew.js?v=202612031300')),
   deal: () => loadRoute(() => import('./pages/deal.js?v=202612040200')),
@@ -624,6 +624,13 @@ export async function render() {
       api.readDeal(id).catch(() => null);
       if (tab === 'overview' && api.readOverview) api.readOverview(id).catch(() => null);
     }
+  }
+  // Dashboard reload speed (Dec 4 2026): the Admin overview's reads (counts, teams, newest user changes, open files) start now, with the page script,
+  // not after the module-switch and HR checks. Only for an Admin's own portal view of the dashboard (the same cases the page below draws). The adapter
+  // shares them with the page for this navigation only, keyed to the signed-in person and View-as state; any change of either reads again.
+  if (u && route.page === 'dashboard' && u.isAdmin && api.readAdminOverview && api.readAdminDashboard && !hrOnly(u) && !isClientOnlyUser(u)) {
+    const dashWs = currentWs(u);
+    if ((dashWs === 'everything' || dashWs === 'portal') && routeAllowed(u, route, { locked: !!lockedId, demo: DEMO_VIEW })) { api.readAdminOverview().catch(() => {}); api.readAdminDashboard().catch(() => {}); }
   }
   const mods = await modP;
   if (replaced()) return;
