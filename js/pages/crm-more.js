@@ -6,12 +6,12 @@ import { matchesDateWindow } from '../data/crm-date-filter.js?v=202611141300';
 import { pageOf, loadPageSize, selectPage, selectionState } from '../data/crm-bulk.js?v=202612041200';
 import { filterFromValues, matchBannerState } from '../data/crm-match.js?v=202612041200';
 import { schedulePageSizeSave } from '../data/crm-columns.js?v=202612041200';
-import { tabs, head, sel, pairs, ownerSel, ctype, money, downloadCsv, pageSizeControl, pageNav, dateOpControl, wireDateOps } from './crm-kit.js?v=202612041200';
+import { tabs, head, sel, pairs, ownerSel, ctype, money, downloadCsv, pageSizeControl, pageNav, dateOpControl, wireDateOps, changedFields, syncSelects } from './crm-kit.js?v=202612041300';
 import { bulkBar, wireBulk } from './crm-bulk.js?v=202612041200';
 import { canChangeCrmRecord, CRM_LOCK_NOTE } from '../data/crm-visibility.js?v=202611247100';
 import { optionsOf, defaultOption, activeFields } from '../data/crm-config.js?v=202612022100';
-import { optSel, cfInputs, cfValue } from './crm-custom.js?v=202612022100';
-import { wireCompose } from './crm-templates.js?v=202612041200';
+import { optSel, cfInputs, cfValue } from './crm-custom.js?v=202612041300';
+import { wireCompose } from './crm-templates.js?v=202612041300';
 
 const crumbs = (label) => [['CRM', '#/crm'], [label]];
 const q = () => new URLSearchParams(location.hash.split('?')[1] || '');
@@ -50,7 +50,7 @@ export async function pipelinePage({ api, me, owners, refresh, go, cfg, openCrea
   const total = (list) => (board === 'opps' ? fmtMoney(list.reduce((n, i) => n + (Number(i.estVolume) || 0), 0)) : `${list.reduce((n, i) => n + i.orders, 0)} orders`);
   const boardHtml = html`<div class="kanban" data-board="${board}">${stages.map(([v, l]) => { const list = crmSort(items.filter((i) => (i.stage || '') === v), 'name');
     return html`<section class="kanban-col" data-stage="${v}"><h4>${l} <span class="muted small">(${list.length} · ${total(list)})</span></h4>
-      ${list.map((i) => html`<div class="kanban-card" data-card="${i.id}">${title(i)}<div class="small">${sub(i)}</div><div class="muted small">${i.ownerName || 'Unassigned'}</div>${mover(i)}${board === 'opps' ? html` <button type="button" class="ghost small" data-compose-btn="opportunity:${i.id}" title="Compose email from template">Email</button>` : ''}</div>`)}</section>`; })}</div>`;
+      ${list.map((i) => html`<div class="kanban-card" data-card="${i.id}">${title(i)}<div class="small">${sub(i)}</div><div class="muted small">${i.ownerName || 'Unassigned'}</div>${mover(i)}${board === 'opps' && canChangeCrmRecord(me, i) ? html` <button type="button" class="ghost small" data-edit-opp="${i.id}">Edit</button>` : ''}${board === 'opps' ? html` <button type="button" class="ghost small" data-compose-btn="opportunity:${i.id}" title="Compose email from template">Email</button>` : ''}</div>`)}</section>`; })}</div>`;
   const pipeModule = board === 'opps' ? 'opportunities' : 'pipeline-partners';
   const canPick = board === 'opps';
   const listHtml = html`${canPick ? bulkBar('opportunity') : ''}${canPick ? html`<p class="notice" data-match-banner hidden></p>` : ''}
@@ -72,7 +72,7 @@ export async function pipelinePage({ api, me, owners, refresh, go, cfg, openCrea
       const paint = () => {
         const sorted = crmSort(items, 'name'); const pg = pageOf(sorted, page, pageSize); page = pg.page; pageRows = pg.rows;
         const tb = $('[data-pipe-rows]', root); const span = canPick ? 5 : 4;
-        if (tb) tb.innerHTML = toText(pg.rows.length ? pg.rows.map((i) => html`<tr data-card="${i.id}" data-row="${i.id}">${canPick ? html`<td><input type="checkbox" data-bulk-row value="${i.id}" aria-label="Select ${i.name || 'record'}" ${selected.has(i.id) ? raw('checked') : ''}></td>` : ''}<td>${title(i)}</td><td class="small">${sub(i)}</td><td>${i.ownerName || 'Unassigned'}</td><td>${mover(i)}</td></tr>`) : html`<tr><td colspan="${span}" class="muted">Nothing matches.</td></tr>`);
+        if (tb) tb.innerHTML = toText(pg.rows.length ? pg.rows.map((i) => html`<tr data-card="${i.id}" data-row="${i.id}">${canPick ? html`<td><input type="checkbox" data-bulk-row value="${i.id}" aria-label="Select ${i.name || 'record'}" ${selected.has(i.id) ? raw('checked') : ''}></td>` : ''}<td>${title(i)}</td><td class="small">${sub(i)}</td><td>${i.ownerName || 'Unassigned'}</td><td>${mover(i)}${board === 'opps' && canChangeCrmRecord(me, i) ? html` <button type="button" class="ghost small" data-edit-opp="${i.id}">Edit</button>` : ''}</td></tr>`) : html`<tr><td colspan="${span}" class="muted">Nothing matches.</td></tr>`);
         const count = $('[data-count]', root); if (count) count.textContent = pg.pages > 1 ? `${pg.rows.length} on this page, ${pg.total} shown` : `${pg.total} shown`;
         const nav = $('[data-bulk-pager]', root); if (nav) nav.innerHTML = toText(pageNav(pg));
         const box = $('[data-bulk-page]', root); if (box) { const st = selectionState(selected, pg.rows); box.checked = st.allOnPage; box.indeterminate = st.someOnPage; }
@@ -105,16 +105,24 @@ export async function pipelinePage({ api, me, owners, refresh, go, cfg, openCrea
         if (board === 'opps') await api.moveCrmOpportunity(s.dataset.move, s.value); else await api.updateCrmContact(s.dataset.move, { relationshipStatus: s.value });
         toast('Moved to ' + (stages.find(([v]) => v === s.value) || [, 'Not set'])[1]); refresh();
       })(); });
-    const openOpp = () => {
-      const m = modal('New opportunity', html`<form id="opp-form" class="form-grid"><label class="span2">Name *<input name="name" required maxlength="160" placeholder="e.g. Harbor Realty: monthly referrals"></label>
-        <label>Client${sel('contactId', contacts.map((c) => [c.id, c.name]), '', '(none)')}</label><label>Company${sel('accountId', accounts.map((a) => [a.id, a.name]), '', '(none)')}</label>
-        <label>Stage${optSel(cfg, 'oppStage', 'stage', defaultOption(cfg, 'oppStage', 'New'), null)}</label><label>Owner${ownerSel(owners, me.isAdmin ? '' : me.id)}</label>
-        <label>Estimated yearly volume ($)<input name="estVolume" inputmode="decimal"></label><label>Expected close<input name="expectedClose" type="date"></label>
-        ${cfInputs(cfg, 'opportunity', 'info', {})}<p class="err-text span2" data-form-err></p>
-        <div class="span2"><button class="m-btn" type="submit">Create opportunity</button> <button class="ghost" type="button" data-close>Cancel</button></div></form>`, { wide: true });
-      $('#opp-form', m).addEventListener('submit', guard(async (e) => { e.preventDefault(); const er = $('[data-form-err]', m); er.textContent = '';
-        try { await api.createCrmOpportunity(formData(e.target)); } catch (err) { er.textContent = err.message; throw err; } closeModal(); toast('Opportunity created'); refresh(); }));
+    const openOpp = (opp) => {
+      const editing = !!(opp && opp.id);
+      const v = opp || {};
+      const ownerNow = editing ? (v.ownerId || '') : (me.isAdmin ? '' : me.id);
+      const m = modal(editing ? 'Edit opportunity' : 'New opportunity', html`<form id="opp-form" class="form-grid" data-opp-edit="${editing ? v.id : ''}"><label class="span2">Name *<input name="name" required maxlength="160" value="${v.name || ''}" placeholder="e.g. Harbor Realty: monthly referrals"></label>
+        <label>Client${sel('contactId', contacts.map((c) => [c.id, c.name]), editing ? (v.contactId || '') : '', '(none)', { keepMissing: true, missingLabel: v.contactName || '' })}</label><label>Company${sel('accountId', accounts.map((a) => [a.id, a.name]), editing ? (v.accountId || v.accountName || '') : '', '(none)', { keepMissing: true, missingLabel: v.accountName || '' })}</label>
+        <label>Stage${optSel(cfg, 'oppStage', 'stage', editing ? (v.stage || '') : defaultOption(cfg, 'oppStage', 'New'), null)}</label><label>Owner${ownerSel(owners, ownerNow, 'Unassigned', 'ownerId', v.ownerName || '')}</label>
+        <label>Estimated yearly volume ($)<input name="estVolume" inputmode="decimal" value="${v.estVolume == null ? '' : v.estVolume}"></label><label>Expected close<input name="expectedClose" type="date" value="${v.expectedClose || ''}"></label>
+        ${cfInputs(cfg, 'opportunity', 'info', editing ? v : {})}<p class="err-text span2" data-form-err></p>
+        <div class="span2"><button class="m-btn" type="submit">${editing ? 'Save' : 'Create opportunity'}</button> <button class="ghost" type="button" data-close>Cancel</button></div></form>`, { wide: true });
+      const f = $('#opp-form', m); syncSelects(f);
+      f.addEventListener('submit', guard(async (e) => { e.preventDefault(); const er = $('[data-form-err]', m); er.textContent = '';
+        try { if (editing) await api.updateCrmOpportunity(v.id, changedFields(f)); else await api.createCrmOpportunity(formData(f)); } catch (err) { er.textContent = err.message; throw err; } closeModal(); toast(editing ? 'Opportunity saved' : 'Opportunity created'); refresh(); }));
     };
+    root.addEventListener('click', (e) => {
+      const t = e.target; const b = t && t.closest ? t.closest('[data-edit-opp]') : null; if (!b) return;
+      const opp = items.find((i) => i.id === b.getAttribute('data-edit-opp')); if (opp) openOpp(opp);
+    });
     if (openCreate && me.canEdit && board === 'opps') openOpp(); } };
 }
 

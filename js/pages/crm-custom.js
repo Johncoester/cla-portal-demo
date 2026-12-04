@@ -5,13 +5,22 @@ import { COMPUTED_TYPES, FILE_TYPES, ADDRESS_PARTS, IMAGE_EXT, sectionsOf } from
 import { maskValue } from '../data/crm-analytics.js?v=202612022100';
 import { safeHref } from '../data/crm.js?v=202612022100';
 import { activeFields, fieldsInSection, customDisplay, selectOptions, filterOptions, optLabel, cfKey, builtinHidden } from '../data/crm-config.js?v=202612022100';
+import { sameLookup, sel } from './crm-kit.js?v=202612041300';
 
 const v0 = (v) => (v == null ? '' : v);
 const dash = () => html`<span class="muted">&mdash;</span>`;
 // a select for a configurable list: active options + the record's current (retired / older) value
 export const optSel = (cfg, key, name, cur, blank = '-None-', filterFn = null) => {
+  const curStr = String(cur == null ? '' : cur).trim();
   const list = selectOptions(cfg, key, cur).filter(([v]) => !filterFn || filterFn(v));
-  return html`<select name="${name}">${blank != null ? html`<option value="">${blank}</option>` : ''}${list.map(([v, l]) => html`<option value="${v}" ${String(v) === String(cur ?? '') ? raw('selected') : ''}>${l}</option>`)}</select>`;
+  const canon = curStr ? list.find(([v]) => sameLookup(v, curStr)) : null;
+  const byLabel = !canon && curStr ? list.find(([, l]) => sameLookup(l, curStr)) : null;
+  const selected = canon ? String(canon[0]) : byLabel ? String(byLabel[0]) : curStr;
+  // A case-only copy of the same choice (uuid text, or the label stored in place of the value) is not a second option.
+  const chosen = canon || byLabel ? selected : '';
+  const rows = chosen ? list.filter(([v]) => String(v) === chosen || !sameLookup(v, curStr)) : list;
+  const idx = rows.findIndex(([v]) => selected !== '' && sameLookup(v, selected));
+  return html`<select name="${name}" data-original="${selected}">${blank != null ? html`<option value="">${blank}</option>` : ''}${rows.map(([v, l], i) => html`<option value="${v}" ${i === idx ? raw('selected') : ''}>${l}</option>`)}</select>`;
 };
 export const lbl = (cfg, key, v) => optLabel(cfg, key, v);
 export const lblOrDash = (cfg, key, v) => (v == null || v === '' ? dash() : optLabel(cfg, key, v));
@@ -37,8 +46,8 @@ export function cfInput(cfg, f, value) {
     case 'multiselect': { const cur = Array.isArray(value) ? value : []; const list = selectOptions(cfg, 'cf:' + f.id, null); cur.forEach((v) => { if (!list.some(([x]) => x === v)) list.push([v, customDisplay(f, [v])]); });
       return html`<fieldset class="span2" ${attrs}><legend>${L}</legend><input type="hidden" name="${n}.ms" value="" ${dis}>${list.map(([v, l]) => html`<label class="check"><input type="checkbox" name="${n}.ms.${v}" value="1" ${cur.includes(v) ? raw('checked') : ''} ${dis}> ${l}</label>`)}</fieldset>`; }
     case 'address': { const a = value && typeof value === 'object' ? value : {}; return html`<fieldset class="span2" ${attrs}><legend>${L}</legend>${ADDRESS_PARTS.map(([k, l]) => html`<label>${l}<input name="${n}.a.${k}" maxlength="120" value="${v0(a[k])}" ${dis}></label>`)}</fieldset>`; }
-    case 'user': return html`<label ${attrs}>${L}<select name="${n}" ${dis}><option value="">-None-</option>${((cfg && cfg.userOptions) || []).map(([v, l]) => html`<option value="${v}" ${v === value ? raw('selected') : ''}>${l}</option>`)}</select></label>`;
-    case 'lookup': { const t = (f.config || {}).target; const list = ((cfg && cfg.lookupOptions) || {})[t] || []; return html`<label ${attrs}>${L}<select name="${n}" ${dis}><option value="">-None-</option>${list.map(([v, l]) => html`<option value="${v}" ${v === value ? raw('selected') : ''}>${l}</option>`)}${value && !list.some(([v]) => v === value) ? html`<option value="${value}" selected>${value}</option>` : ''}</select></label>`; }
+    case 'user': return html`<label ${attrs}>${L}${sel(n, (cfg && cfg.userOptions) || [], value, '-None-', { keepMissing: true, missingLabel: value == null || value === '' ? '' : String(value), disabled: !!dis })}</label>`;
+    case 'lookup': { const t = (f.config || {}).target; const list = ((cfg && cfg.lookupOptions) || {})[t] || []; return html`<label ${attrs}>${L}${sel(n, list, value, '-None-', { keepMissing: true, missingLabel: value == null || value === '' ? '' : String(value), disabled: !!dis })}</label>`; }
     case 'email': return html`<label ${attrs}>${L}<input name="${n}" type="email" ${ml(200)} value="${v0(value)}" ${dis}></label>`;
     case 'phone': return html`<label ${attrs}>${L}<input name="${n}" type="tel" data-phone placeholder="xxx-xxx-xxxx" ${ml(30)} value="${v0(value)}" ${dis}></label>`;
     case 'url': return html`<label ${attrs}>${L}<input name="${n}" inputmode="url" ${ml(500)} placeholder="https://" value="${v0(value)}" ${dis}></label>`;

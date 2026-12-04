@@ -9,23 +9,23 @@ import { LEAD_SOURCES, RELATIONSHIP_STATUSES, ROLES_IN_COMPANY, ACCOUNT_KINDS, a
 import { canChangeCrmRecord } from '../data/crm-visibility.js?v=202611247100';
 import { display, moduleFields } from '../data/crm-analytics.js?v=202612022100';
 import { allListBuiltInKeys, allListCatalogKeys } from '../data/crm-all-columns.js?v=202612041200';
-import { tabs, head, sel, pairs, ownerSel, ctype, money, listView, ordersCard, wireArchive, setCrmAdmin, setCrmMe, editControl, archiveControl, lockNote, archiveBtn } from './crm-kit.js?v=202612041200';
-import { newActivityPage, importPage, wireCompanyDup, dupHtml } from './crm-janine.js?v=202612022100';
+import { tabs, head, sel, pairs, ownerSel, ctype, money, listView, ordersCard, wireArchive, setCrmAdmin, setCrmMe, editControl, archiveControl, lockNote, archiveBtn, changedFields, syncSelects } from './crm-kit.js?v=202612041300';
+import { newActivityPage, importPage, wireCompanyDup, dupHtml } from './crm-janine.js?v=202612041300';
 import { flattenCustom, defaultOption, fieldsInSection } from '../data/crm-config.js?v=202612022100';
-import { optSel, lbl, fopts, hiddenField, cfInputs, cfRows, cfCols, cfFilters, cfSorts, cfSearch, cfExtraSections, wireCfFiles } from './crm-custom.js?v=202612022100';
-import { settingsPage } from './crm-settings.js?v=202612041200';
-import { personModal, personView, relatedHtml, wireRelated, taskModal, meetingModal } from './crm-forms.js?v=202612041200';
-import { pipelinePage, reportsPage } from './crm-more.js?v=202612041200';
-import { homePage, taskPage, meetingPage, tasksPage, startHomeCharts } from './crm-home.js?v=202612041200';
-import { templatesPage, signaturePage, composeBtn, wireCompose } from './crm-templates.js?v=202612041200';
+import { optSel, lbl, fopts, hiddenField, cfInputs, cfRows, cfCols, cfFilters, cfSorts, cfSearch, cfExtraSections, wireCfFiles } from './crm-custom.js?v=202612041300';
+import { settingsPage } from './crm-settings.js?v=202612041300';
+import { personModal, personView, relatedHtml, wireRelated, taskModal, meetingModal } from './crm-forms.js?v=202612041300';
+import { pipelinePage, reportsPage } from './crm-more.js?v=202612041300';
+import { homePage, taskPage, meetingPage, tasksPage, startHomeCharts } from './crm-home.js?v=202612041300';
+import { templatesPage, signaturePage, composeBtn, wireCompose } from './crm-templates.js?v=202612041300';
 import { sendEmailBtn, wireSendEmail, emailsCard, wireEmails } from './crm-compose.js?v=202612022100';
-import { searchPage } from './crm-search.js?v=202612041200';
-import { dashboardsPage } from './crm-dashboards.js?v=202612041200';
-import { reportsHome } from './crm-reports.js?v=202612041200';
-import { dealsPage } from './crm-deals.js?v=202612041200';
+import { searchPage } from './crm-search.js?v=202612041300';
+import { dashboardsPage } from './crm-dashboards.js?v=202612041300';
+import { reportsHome } from './crm-reports.js?v=202612041300';
+import { dealsPage } from './crm-deals.js?v=202612041300';
 import { recordShell, wireShortcuts } from './crm-shortcuts.js?v=202612022100';
-import { callPage, callModal, callsList } from './crm-calls.js?v=202612041200';
-import { viewPage, viewsBar, wireViewsBar } from './crm-views.js?v=202612041200';
+import { callPage, callModal, callsList } from './crm-calls.js?v=202612041300';
+import { viewPage, viewsBar, wireViewsBar } from './crm-views.js?v=202612041300';
 
 const crumbs = (label, extra) => [['CRM', '#/crm'], ...(extra ? [[label, extra[0]], [extra[1]]] : [[label]])];
 const archivedOpts = [['only', 'Archived only'], ['all', 'Active + archived']];
@@ -267,13 +267,13 @@ function accountForm(api, me, owners, a, done, cfg = null) {
   const open = (vals) => { const m = modal(a ? 'Edit Company' : 'Create Company', html`<form id="acc-form" class="form-grid" novalidate><label>Company Name *<input name="name" maxlength="160" value="${vals.name || ''}"><span data-dup-warn></span></label><label>Type${optSel(cfg, 'accountKind', 'kind', vals.kind, null)}</label>
     ${H('phone') ? '' : html`<label>Phone<input name="phone" type="tel" data-phone value="${vals.phone || ''}"></label>`}${H('website') ? '' : html`<label>Website<input name="website" value="${vals.website || ''}"></label>`}
     ${H('city') ? '' : html`<label>City<input name="city" value="${vals.city || ''}"></label>`}<label>State *${sel('state', US_STATE_NAMES.map(([s, n]) => [s, `${n} (${s})`]), vals.state, '-Pick a state-')}</label>
-    <label>Company Owner${ownerSel(owners, vals.ownerId)}</label>${H('notes') ? '' : html`<label class="span2">Description<textarea name="notes" rows="2">${vals.notes || ''}</textarea></label>`}
+    <label>Company Owner${ownerSel(owners, vals.ownerId, 'Unassigned', 'ownerId', vals.ownerName || '')}</label>${H('notes') ? '' : html`<label class="span2">Description<textarea name="notes" rows="2">${vals.notes || ''}</textarea></label>`}
     ${cfInputs(cfg, 'account', 'info', vals)}${extra.length ? html`<h4 class="span2" data-additional>Additional Information</h4>${cfInputs(cfg, 'account', 'additional', vals)}` : ''}${cfExtraSections(cfg, 'account', 'form', vals)}
     <p class="err-text span2" data-form-err></p>
     <div class="span2"><button class="ghost" type="button" data-close>Cancel</button> ${a ? '' : html`<button class="ghost" type="button" data-save-new>Save and New</button> `}<button class="m-btn" type="submit">Save</button></div></form>`, { wide: true });
-    const f = $('#acc-form', m); wireCompanyDup(f, api, a ? a.id : null);   // company_lookup: active companies only; an exact normalized name warns before save
+    const f = $('#acc-form', m); syncSelects(f); wireCompanyDup(f, api, a ? a.id : null);   // company_lookup: active companies only; an exact normalized name warns before save
     const run = (andNew) => guard(async (e) => { if (e) e.preventDefault(); $('[data-form-err]', f).textContent = '';
-      try { const r = a ? await api.updateCrmAccount(a.id, formData(f)) : await api.createCrmAccount(formData(f)); toast(a ? 'Company saved' : 'Company created');
+      try { const r = a ? await api.updateCrmAccount(a.id, changedFields(f)) : await api.createCrmAccount(formData(f)); toast(a ? 'Company saved' : 'Company created');
         if (andNew) open({ kind: blankKind(), ownerId: me.isAdmin ? '' : me.id }); else { closeModal(); done(r); } } catch (err) { const box = $('[data-form-err]', f); box.textContent = err.message; if (err.duplicate) { box.innerHTML = ''; box.appendChild(document.createRange().createContextualFragment(String(dupHtml(err.duplicate)))); box.dataset.dupBlocked = err.duplicate.id; } throw err; } });
     f.addEventListener('submit', run(false)); const sn = $('[data-save-new]', f); if (sn) sn.addEventListener('click', run(true)); };
   open(v);
