@@ -468,6 +468,7 @@ This file lists the portal's major features: how each one should work, how far a
 - Agents' earlier "Confirm Your Transaction Information" submissions are kept (every version), and the file's processor gets an in-portal notice when they submit or revise it.
 - The Accounting fee ledger already has a "Commission" section that shows on the CD (section H, "Other") and on the settlement statement.
 - The portal has an in-portal notifications list, and Accounting fee changes are already logged.
+- NOTIF-COUNT-TIMEOUT (Leader investigation, Dec 4 2026; tracker row 573): the bell count reads at most 100 unread notifications and shows 99+ from 100 up, so it no longer reads every unread row (client-only, no database file). Not built: the Documents tab is also slow for outside people on a file with thousands of documents (they still walk every document); that needs its own reviewed database change.
 
 **What's still missing**
 
