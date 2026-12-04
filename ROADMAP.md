@@ -13,6 +13,26 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Restore two lead owners to Sloan Demo
+
+**How it should work.** Aaron Kowalski's lead owner goes back to Sloan Demo only while it is blank. Darius Cole's lead owner goes back to Sloan Demo only while it is Sam Demo. No other lead changes. Who can own a record does not change.
+
+**Status: In progress.** Data file only. Not applied on TEST. The live owner check refuses Sloan Demo (Sales Team, Can own CRM records off), so applying the file on TEST rolls back.
+
+**What's built**
+
+- `supabase/migrations/20261204140000_crm_lead_owner_restore.sql` and `supabase/rollbacks/20261204140000_crm_lead_owner_restore.sql`.
+- Aaron Kowalski is `b54c15f4-2d18-4f77-8c1a-387e508b508d`. Darius Cole is `050a1ce4-cb16-416c-877a-637e29d50548`. Sam Demo is `00000000-0000-4000-8d00-000000000003`. Sloan Demo is `00000000-0000-4000-8d00-000000000004`.
+- Spec: [docs/specs/crm-lead-owner-restore.md](docs/specs/crm-lead-owner-restore.md).
+
+**What's still missing**
+
+- The owner check has to allow these two historical rows, or the file cannot be applied. Do not mark Live before the owners are actually Sloan on TEST.
+
+**Decisions**
+
+- No screen change. No cache stamp. The trigger stays on. Can own CRM records is not ticked for Sloan.
+
 ## CRM edit keeps Owner and Company (CRM-LEAD-OWNER-RESET)
 
 **How it should work.** Edit on a lead, client, or company opens with the owner and the company already on the record. Saving another field, such as City, does not replace the owner with Unassigned or the company with (none). Unassigned or (none) is saved only when the person picks that choice.
