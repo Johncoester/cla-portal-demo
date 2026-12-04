@@ -12,7 +12,7 @@ import { tabs, head, money, wireRowOpen, pageSizeControl, pageNav, dateOpControl
 import { matchesDateWindow } from '../data/crm-date-filter.js?v=202611141300';
 import { sendEmailBtn, wireSendEmail, emailsCard, wireEmails } from './crm-compose.js?v=202612022100';
 import { relatedHtml, wireRelated } from './crm-forms.js?v=202612041300';
-import { recordShell, wireShortcuts } from './crm-shortcuts.js?v=202612022100';
+import { recordShell, wireShortcuts } from './crm-shortcuts.js?v=202612041400';
 import { viewsBar, wireViewsBar } from './crm-views.js?v=202612041300';
 import { savedFiltersHtml, wireSavedFilters } from './crm-saved-filters.js?v=202611161500';
 import { DISBURSEMENT_FIELDS } from '../data/crm-disbursement.js?v=202611070139';
