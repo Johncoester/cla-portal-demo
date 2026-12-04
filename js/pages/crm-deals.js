@@ -4,21 +4,21 @@ import { html, raw, toText, $, $$, fmtDate, formData, modal, closeModal, guard, 
 import { crmSort } from '../data/crm.js?v=202612022100';
 import { DEAL_COLS } from '../data/crm-deal-cols.js?v=202612021200';
 import { display, moduleFields, DEAL_STAGES, dealStageOf, statusForDealStage } from '../data/crm-analytics.js?v=202612022100';
-import { runsOrders } from '../data/constants.js?v=202611302300';
-import { crmDealName, beginColumnPrefs, schedulePageSizeSave } from '../data/crm-columns.js?v=202612041000';
-import { allListCatalogKeys, allListDefaultKeys, allListFirstPaint } from '../data/crm-all-columns.js?v=202612041000';
-import { columnChooserHtml, wireColumnChooser } from './crm-columns.js?v=202612041000';
-import { tabs, head, money, wireRowOpen, pageSizeControl, pageNav, dateOpControl, wireDateOps } from './crm-kit.js?v=202612041000';
+import { runsOrders, fmtPhone } from '../data/constants.js?v=202611302300';
+import { crmDealName, beginColumnPrefs, schedulePageSizeSave } from '../data/crm-columns.js?v=202612041200';
+import { allListCatalogKeys, allListDefaultKeys, allListFirstPaint } from '../data/crm-all-columns.js?v=202612041200';
+import { columnChooserHtml, wireColumnChooser } from './crm-columns.js?v=202612041200';
+import { tabs, head, money, wireRowOpen, pageSizeControl, pageNav, dateOpControl, wireDateOps } from './crm-kit.js?v=202612041200';
 import { matchesDateWindow } from '../data/crm-date-filter.js?v=202611141300';
 import { sendEmailBtn, wireSendEmail, emailsCard, wireEmails } from './crm-compose.js?v=202612022100';
-import { relatedHtml, wireRelated } from './crm-forms.js?v=202612041000';
+import { relatedHtml, wireRelated } from './crm-forms.js?v=202612041200';
 import { recordShell, wireShortcuts } from './crm-shortcuts.js?v=202612022100';
-import { viewsBar, wireViewsBar } from './crm-views.js?v=202612041000';
+import { viewsBar, wireViewsBar } from './crm-views.js?v=202612041200';
 import { savedFiltersHtml, wireSavedFilters } from './crm-saved-filters.js?v=202611161500';
 import { DISBURSEMENT_FIELDS } from '../data/crm-disbursement.js?v=202611070139';
-import { pageOf, selectionState, selectPage, loadPageSize } from '../data/crm-bulk.js?v=202612041000';
-import { filterFromValues, matchBannerState } from '../data/crm-match.js?v=202612041000';
-import { bulkBar, wireBulk } from './crm-bulk.js?v=202612041000';
+import { pageOf, selectionState, selectPage, loadPageSize } from '../data/crm-bulk.js?v=202612041200';
+import { filterFromValues, matchBannerState } from '../data/crm-match.js?v=202612041200';
+import { bulkBar, wireBulk } from './crm-bulk.js?v=202612041200';
 
 export async function dealsPage(c) { return c.params.id ? dealPage(c) : dealsList(c); }
 
@@ -164,7 +164,7 @@ async function dealPage(c) {
     ${recordShell(html`<div class="card" data-deal-summary><table class="tbl">${row('Deal Name', dealName)}${row('File Number', d.fileNumber)}${row('Property Address', d.propertyAddress || dealName)}${fieldRow('state', 'State', d.state)}${row('Amount', money(d.amount))}${row('Loan Amount', money(d.loanAmount))}
       ${row('Stage', stageField)}${row('Closing Date', fmtDate(d.closingDate))}${row('Open Date', fmtDate(d.openDate))}${row('Deal Owner', d.ownerName)}${row('Sales Reps', d.salesReps)}${row('Transaction Type', d.transactionType)}
       ${fieldRow('lenderName', 'Lender', d.lenderName)}${fieldRow('loanOfficerName', 'Loan Officer', d.loanOfficerName)}${fieldRow('buyerAgentTcName', 'Buyer Agent TC', d.buyerAgentTcName)}${fieldRow('listingAgentTcName', 'Listing Agent TC', d.listingAgentTcName)}${fieldRow('processorName', 'Processor', d.processorName)}</table></div>
-    <div class="card" data-deal-people><h3>People on the file</h3><table class="tbl"><thead><tr><th>Role</th><th>Name</th><th>Email</th></tr></thead><tbody>${people.map((p) => html`<tr><td>${p.role}</td><td>${p.link ? html`<a href="${p.link}">${p.name}</a>` : p.name}</td><td>${p.email}</td></tr>`)}</tbody></table></div>
+    <div class="card" data-deal-people><h3>People on the file</h3><table class="tbl"><thead><tr><th>Role</th><th>Name</th><th>Email</th><th>Phone</th><th>Company</th></tr></thead><tbody>${people.map((p) => html`<tr><td>${p.role}</td><td>${p.link ? html`<a href="${p.link}">${p.name}</a>` : p.name}</td><td>${p.email}</td><td>${fmtPhone(p.phone)}</td><td>${p.company}</td></tr>`)}</tbody></table></div>
     ${disbCard(disb)}
     ${relatedHtml(d, { entity: 'deal', entityId: d.id, me, cfg })}
     ${emailsCard(emails)}`)}`;

@@ -312,7 +312,7 @@ export function crmNov3bPart(x, h) {
       const sources = [...REFERRALS.map(([value, label]) => ({ value, label })), ...leadSources.filter((o) => !REFERRALS.some(([value]) => value === o.value))];
       return { scope, role: u.role, me: { id: u.id, name: nameOf(u.id) }, owners, clients, sources, statuses: ['Open', ...C.DEAL_STATUSES.filter((z) => z !== 'Open'), 'All'] }; },
     async getCrmDeal(id) { const u = crmUser(); const q = crmDealsFor(u).find((z) => z.id === str(id, 60)) || fail('Deal not found.'); const row = dealRow(u, q, cfgFor(u)); const d = db();
-      const people = d.participants.filter((p) => p.dealId === q.id).map((p) => { const c = d.contacts.find((z) => z.id === p.contactId) || {}; return { role: p.role, name: fullName(c), email: c.email || '', link: c.id && contactSeen(u, c) ? `#/crm/contacts/${c.id}` : '' }; });
+      const people = d.participants.filter((p) => p.dealId === q.id).map((p) => { const c = d.contacts.find((z) => z.id === p.contactId) || {}; return { role: p.role, name: fullName(c), email: c.email || '', phone: c.phone == null ? '' : String(c.phone), company: c.company == null ? '' : String(c.company), link: c.id && contactSeen(u, c) ? `#/crm/contacts/${c.id}` : '' }; });
       const pairs = [['deal', q.id]];
       return { ...row, people, notes: q.notes || '', emails: d.crmEmails.filter((m) => m.entity === 'deal' && m.entityId === q.id).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).map(emailOut), canEdit: !crmReadOnly(u),
         activities: actsFor(pairs, u), invitedMeetings: invitedTo(u, pairs), ...recordFiles(pairs) }; },
