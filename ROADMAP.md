@@ -17,7 +17,7 @@ This file lists the portal's major features: how each one should work, how far a
 
 **How it should work.** Opening one client shows the previous and next client without loading every client. If that short read is missing or fails, the client still opens and the arrows are left off. The full client list still returns the same information, built in one pass, so today's list does not hit the 8 second limit. The Clients list itself still loads every client until a later change.
 
-**Status: In progress.** The lead approved the design on Dec 4 2026. Not Live. The database file is not applied on TEST. This pull request does not apply it.
+**Status: In progress.** The lead approved the design on Dec 4 2026. Pull request: [PR 541](https://github.com/Johncoester/cla-portal-demo/pull/541). Not Live. The database file is not applied on TEST. This pull request does not apply it.
 
 **What's built**
 
@@ -35,6 +35,7 @@ This file lists the portal's major features: how each one should work, how far a
 **Links**
 
 - Spec: [docs/specs/crm-contact-list-timeout.md](docs/specs/crm-contact-list-timeout.md)
+- Pull request: [PR 541](https://github.com/Johncoester/cla-portal-demo/pull/541)
 - Database file: `supabase/migrations/20261204120000_crm_contact_list_fast.sql`
 - Rollback: `supabase/rollbacks/20261204120000_crm_contact_list_fast.sql`
 

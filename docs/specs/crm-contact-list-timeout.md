@@ -4,7 +4,7 @@
 
 **Tracker:** CRM-CONTACT-LIST-TIMEOUT.
 
-**Status:** In progress. Not merged. Not Live. The database file is not applied on TEST.
+**Status:** In progress. Pull request [541](https://github.com/Johncoester/cla-portal-demo/pull/541). Not merged. Not Live. The database file is not applied on TEST.
 
 ## What the user sees
 
