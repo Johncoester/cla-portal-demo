@@ -9,8 +9,11 @@ const fromRow = (r) => ({ state: r.state, pct: r.underwriter_pct == null ? null 
 export function callItemsSupabase({ sb, ok, me }) {
   return {
     async listUnderwriterSplits() { const u = await me(); if (!canReadSplits(u)) throw new Error('Underwriter splits are for CLA staff who work the Accounting tab.');
-      const rows = (ok(await sb.from('underwriter_splits').select('state,underwriter_pct,underwriter,updated_at,updated_by,updated_by_name').order('state')) || []).map(fromRow);
-      const log = canManageSplits(u) ? ok(await sb.from('underwriter_split_log').select('*').order('changed_at', { ascending: false })) || [] : [];
+      // Reload speed (Dec 3 2026): the change log (Admins) is read with the splits, not after them.
+      const [splitRes, logRes] = await Promise.all([sb.from('underwriter_splits').select('state,underwriter_pct,underwriter,updated_at,updated_by,updated_by_name').order('state'),
+        canManageSplits(u) ? sb.from('underwriter_split_log').select('*').order('changed_at', { ascending: false }) : null]);
+      const rows = (ok(splitRes) || []).map(fromRow);
+      const log = logRes ? ok(logRes) || [] : [];
       return { rows, canEdit: canManageSplits(u), log: log.map((l) => ({ id: l.id, state: l.state, added: l.added, oldPct: l.old_pct == null ? null : Number(l.old_pct), newPct: l.new_pct == null ? null : Number(l.new_pct),
         oldUnderwriter: l.old_underwriter, newUnderwriter: l.new_underwriter, at: l.changed_at, byId: l.changed_by, byName: l.changed_by_name })) }; },
     async setUnderwriterSplit(state, pct, underwriter) { const u = await me(); if (!canManageSplits(u)) throw new Error(SPLIT_ADMIN_ONLY);

@@ -1,9 +1,9 @@
 // app.js : hash router + role-aware layout (topbar, sidebar, welcome title, footer).
 import { openNotification } from './data/bell-open.js?v=202611162100';
-import { getAdapter } from './data/adapter.js?v=202612032200';
+import { getAdapter } from './data/adapter.js?v=202612032300';
 import { createNotificationLive, paintNotificationBadge, keepBellCount, keptBellCount } from './data/notif-live.js?v=202612031900';
 import { importWithRetry } from './data/import-retry.js?v=202611242200';
-import { prefetchDealTab } from './pages/deal-tab.js?v=202612032200';
+import { prefetchDealTab } from './pages/deal-tab.js?v=202612032300';
 import { html, raw, toText, esc, $, $$, toast, closeModal, fmtDate, fmtMoney } from './ui.js?v=202611161500';
 import { fileDatesHtml, fileDateCanEdit, mountFileDates } from './pages/file-dates.js?v=202611300430';
 import { runsOrders, isProcessor, isStaff, isClient, isAgent, isOutside, roleLabel, fileRolesLabel, accountTypeLabel, isClientOnlyUser, phoneTyping, formatMoneyInput, localDate } from './data/constants.js?v=202611302300';
@@ -48,10 +48,10 @@ export function useRouteLoader(next) {
 const loadRoute = (load) => importWithRetry(() => fetchRoute(load));
 const pages = {
   login: () => loadRoute(() => import('./pages/entry.js?v=202612031300')),
-  dashboard: () => loadRoute(() => import('./pages/dashboard.js?v=202612032200')),
+  dashboard: () => loadRoute(() => import('./pages/dashboard.js?v=202612032300')),
   orders: () => loadRoute(() => import('./pages/orders.js?v=202611314800')),
   'orders/new': () => loadRoute(() => import('./pages/ordernew.js?v=202612031300')),
-  deal: () => loadRoute(() => import('./pages/deal.js?v=202612032200')),
+  deal: () => loadRoute(() => import('./pages/deal.js?v=202612032300')),
   users: () => loadRoute(() => import('./pages/users.js?v=202611312900')),
   profile: () => loadRoute(() => import('./pages/profile.js?v=202611314000')),
   'contact-us': () => loadRoute(() => import('./pages/contact.js?v=202611161500')),
@@ -61,7 +61,7 @@ const pages = {
   library: () => loadRoute(() => import('./pages/library.js?v=202611312900')),
   activity: () => loadRoute(() => import('./pages/activity.js?v=202611161500')),
   outbox: () => loadRoute(() => import('./pages/outbox.js?v=202611310100')),
-  tasks: () => loadRoute(() => import('./pages/tasks.js?v=202612032200')),            // Matt, Nov 2: all tasks across files (filters, sort, Buyer / Seller / Agent groups)
+  tasks: () => loadRoute(() => import('./pages/tasks.js?v=202612032300')),            // Matt, Nov 2: all tasks across files (filters, sort, Buyer / Seller / Agent groups)
   'task-grid': () => loadRoute(() => import('./pages/taskgrid.js?v=202611314500')),   // Matt, Nov 2: files down the side. MF-053: File No, Property, Closing Date, then the four party columns.
   schedule: () => loadRoute(() => import('./pages/schedule.js?v=202612031300')),   // public closing-time link (no sign-in needed)
   'schedule-party': () => loadRoute(() => import('./pages/schedule-party.js?v=202611247700')),   // MF-056 buyer / seller scheduling link (no sign-in)
@@ -597,8 +597,10 @@ export async function render() {
     : ((u && api.getModuleAccess) ? api.getModuleAccess().then((m) => m || {}).catch(() => ({})) : Promise.resolve({}));
   const hrP = navStart ? navStart.then((s) => (s && s.hr) || {}).catch(() => ({})) : Promise.resolve(null);
   let voiceP = Promise.resolve();
+  // Reload speed (Dec 3 2026): this check (an edge function, two round trips) no longer holds the page reads. It only decides the
+  // voice menu in the shell, so the shell still waits for it (layoutReady below). A new person starts with no menu until their own answer.
   if (api.mode === 'supabase' && canRequestVoice(u) && !(DEMO_VIEW && DEMO_VIEW.active) && api.requestVoicePass) {
-    if (voiceCheckedFor !== u.id) { voiceCheckedFor = u.id; voiceP = api.requestVoicePass('check').then((chk) => { VOICE_OK = !!(chk.ok && chk.data && chk.data.allowed === true); }).catch(() => { VOICE_OK = false; }); }
+    if (voiceCheckedFor !== u.id) { const vid = u.id; voiceCheckedFor = vid; VOICE_OK = false; voiceP = api.requestVoicePass('check').then((chk) => { if (voiceCheckedFor === vid) VOICE_OK = !!(chk.ok && chk.data && chk.data.allowed === true); }).catch(() => { if (voiceCheckedFor === vid) VOICE_OK = false; }); }
   } else { VOICE_OK = false; if (!u) voiceCheckedFor = ''; }
   const earlyMod = u ? routeModule(route) : null;
   const earlyFile = !!(u && route.page === 'deal' && !earlyMod && routeAllowed(u, route, { locked: !!lockedId, demo: DEMO_VIEW }));
@@ -641,7 +643,8 @@ export async function render() {
     api.getTaskGrid({ fileStatus: fs }).catch(() => {});
   }
   if (u && u.isAdmin && route.page === 'tasks' && modOn('task-grid') && pages['task-grid']) pages['task-grid']().catch(() => {});
-  const [extra] = await Promise.all([hrP, voiceP]);
+  const extra = await hrP;
+  const layoutReady = (...args) => voiceP.then(() => layout(...args));   // the voice menu answer, read while the page drew
   if (replaced()) return;
   if (extra && u) u = { ...u, ...extra };
   if (!keepCurrent()) return;
@@ -670,17 +673,17 @@ export async function render() {
     if (!u) { location.hash = '#/login'; return; }
     const setup = route.page === 'templates' || route.page === 'admin/templates' || route.page === 'admin/email-templates' || route.page === 'task-grid' || route.page === 'task-builder';
     const refused = setup ? 'You are not authorized to open this page.' : route.page === 'crm' ? 'The CRM is for CLA staff only.' : route.page === 'hr' ? 'HR is not available for your account. You are still in your own portal.' : 'That section is not available for your account. You are still in your own portal.';
-    const refusedShell = await layout(u, { body: html`<div class="box-title" data-route-refused><h2>${setup ? 'Not authorized' : 'Not available'}</h2></div><p data-refused-msg>${refused}</p>` }, route, hrOnly(u) ? 'hr' : 'everything');
+    const refusedShell = await layoutReady(u, { body: html`<div class="box-title" data-route-refused><h2>${setup ? 'Not authorized' : 'Not available'}</h2></div><p data-refused-msg>${refused}</p>` }, route, hrOnly(u) ? 'hr' : 'everything');
     if (my !== rendering) return; root.innerHTML = toText(refusedShell); wireChrome(u); settle(); return; }
   let ws = u ? currentWs(u) : 'everything';
   if (u && usesWorkspaces(u)) { const rw = routeWs(route);   // deep link: auto-switch to that link's workspace
     if (rw === 'hr') { if (ws !== 'hr' && hrVisible(u)) { setWs(u, 'hr'); ws = 'hr'; } }   // HR is not part of Everything: an HR link always opens HR
     else if (rw && ws !== 'everything' && ws !== rw) { const t = u.isAdmin ? rw : 'everything'; setWs(u, t); ws = t; }   // a non-admin leaving HR goes back to their usual portal
     if (route.page === 'dashboard' && ws && ws !== 'portal' && ws !== 'everything') { location.hash = '#' + wsById(ws).home; return; }
-    if (route.page === 'dashboard' && ws === null) { const v = neutralHome(u, api); if (my !== rendering) return; const homeShell = await layout(u, v, route, ws); if (my !== rendering) return; root.innerHTML = toText(homeShell); wireChrome(u); document.title = 'Home | CLA Portal Live Test'; settle(); return; } }
+    if (route.page === 'dashboard' && ws === null) { const v = neutralHome(u, api); if (my !== rendering) return; const homeShell = await layoutReady(u, v, route, ws); if (my !== rendering) return; root.innerHTML = toText(homeShell); wireChrome(u); document.title = 'Home | CLA Portal Live Test'; settle(); return; } }
   const modId = u ? routeModule(route) : null;
   const loader = (FLAGGED[route.page] && !(api.features || {})[FLAGGED[route.page]]) || (route.page === 'deal' && route.params.tab === 'accounting' && !(api.features || {}).accounting) || (modId && !modOn(modId)) ? null : pages[route.page];   // a module that is not Live (beta): Page not found for everyone but Admins   // Accounting tab: Page not found when the flag is off
-  if (!loader) { const missingShell = await layout(u, { body: html`<div class="box-title"><h2>Page not found</h2></div><p>That page does not exist.</p>` }, route, ws); if (my !== rendering) return; root.innerHTML = toText(missingShell); wireChrome(u); settle(); return; }
+  if (!loader) { const missingShell = await layoutReady(u, { body: html`<div class="box-title"><h2>Page not found</h2></div><p>That page does not exist.</p>` }, route, ws); if (my !== rendering) return; root.innerHTML = toText(missingShell); wireChrome(u); settle(); return; }
   const mod = await (earlyPage && loader === pages[route.page] ? earlyPage : loader()); let view;
   try { view = await mod.render({ api, user: u, params: route.params, refresh: render, go }); }
   catch (e) {
@@ -695,7 +698,7 @@ export async function render() {
     return;
   }
   if (PUBLIC.has(route.page)) { stopVoiceNow(); if (!u) stopNotificationLive(); root.innerHTML = toText(view.body); syncFeedback(u); }
-  else { let shell; try { shell = await layout(u, view, route, ws, { unread: unreadP, unreadW, agents: agentsP }); } catch (e) { if (replaced()) return; if (personMoved()) return render(); if (/sign in/i.test(e.message || '')) { stopVoiceNow(); location.hash = '#/login'; return; } throw e; }   // session ended mid-render
+  else { let shell; try { shell = await layoutReady(u, view, route, ws, { unread: unreadP, unreadW, agents: agentsP }); } catch (e) { if (replaced()) return; if (personMoved()) return render(); if (/sign in/i.test(e.message || '')) { stopVoiceNow(); location.hash = '#/login'; return; } throw e; }   // session ended mid-render
     if (!keepCurrent()) return;
     root.innerHTML = toText(shell); wireChrome(u); mountFileDates(root, { api, deal: shellDeal, refresh: render }); }
   settle();

@@ -48,7 +48,8 @@ export function hrSupabase({ sb, ok, me }) {
     ...hrFeedbackSupabase({ sb, ok }),   // John, Nov 4 HR review (migration 59)
     // Boot speed (Dec 3 2026): roleRead is the same hr_role read, started early by the adapter, and forId the id its stored session
     // names. The adapter keeps the answer only if getUser then confirms that id; without forId the profile decides, as before.
-    async hrSessionExtras(roleRead = null, forId = '') { const r = await (roleRead || role()).catch(() => null); const e = r ? await mine(forId).catch(() => null) : null;
+    // Reload speed (Dec 3 2026): with forId, the employee row is read alongside the role, and still used only when the role read says HR.
+    async hrSessionExtras(roleRead = null, forId = '') { const mineP = forId ? mine(forId).catch(() => null) : null; const r = await (roleRead || role()).catch(() => null); const e = r ? await (mineP || mine(forId).catch(() => null)) : null;
       const reps = e ? (ok(await sb.rpc('hr_my_reports')) || []) : []; return { hrRole: r || null, hrEmployeeId: e ? e.id : null, hrHasReports: reps.length > 0 }; },
     async hrMe() { const r = await role(); if (!r) throw new Error('HR is being set up (Beta): only Super admins can use it for now.'); const e = await mine();
       const reps = (ok(await sb.rpc('hr_my_reports')) || []).map((x) => ({ id: x.id, employeeCode: x.employee_code, firstName: x.first_name, lastName: x.last_name, email: x.email, departmentName: x.department,

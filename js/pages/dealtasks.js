@@ -25,10 +25,12 @@ export async function render(ctx) {
   const { api, user, deal, refresh } = ctx;
   if (intakeDeal !== deal.id) { intakeDeal = deal.id; intakeOpen.clear(); }
   // Matt, Nov 3 (b): "Intake by person" = every buyer / seller / agent with all their intake sections and answers on one page (dealintake.js)
-  if (new URLSearchParams(location.hash.split('?')[1] || '').get('view') === 'people') return (await import('./dealintake.js?v=202612032200')).render(ctx);
+  if (new URLSearchParams(location.hash.split('?')[1] || '').get('view') === 'people') return (await import('./dealintake.js?v=202612032300')).render(ctx);
   const { isPureClient, isPureSeller, agreementTasks, sellerAgreementLink, tasksWithLenderOnFile } = await import('./client-overview.js?v=202612031900');
   // MF-061 (Matt, Nov 22): name the buyer / seller on each task. The tab opens on the file shell, so the parties are read on their own.
   const partiesP = (deal.participants && deal.participants.length) || !api.listTaskParties ? Promise.resolve(deal.participants || []) : api.listTaskParties(deal.id).catch(() => []);
+  // Tab speed (Dec 3 2026): the agent fee boxes (agent_fee_sides + agent_fees) are read with the task list, not after it. Same rule: none for a pure client.
+  const feesP = user.accountRole && isPureClient(user) ? null : agentFeesPanel(ctx, deal); if (feesP) feesP.catch(() => {});
   const [listed, parties] = await Promise.all([api.listTasks(deal.id), partiesP]);
   const allTasks = nameTasks(tasksWithLenderOnFile(listed, deal), parties);
   const taskQuery = new URLSearchParams(location.hash.split('?')[1] || '');
@@ -91,7 +93,7 @@ export async function render(ctx) {
   // has their own copy of a per-person form; it was showing here as "Not yours to open". Staff and TCs are unchanged.
   const shown = mineOnly ? tasksForViewer(user, mineFirst).filter((t) => manage || !fileAgent || t.mine) : mineFirst;
   // FF-101c: Agent fees under buyer-agent / listing-agent task sections (same roles that saw them on File Overview)
-  const fees = pure ? { bySide: {}, mount() {} } : await agentFeesPanel(ctx, deal);
+  const fees = pure || !feesP ? { bySide: {}, mount() {} } : await feesP;
   const feeHtmlForBox = (boxKey) => {
     const side = Object.keys(FEE_SIDE_TASK_BOX).find((k) => FEE_SIDE_TASK_BOX[k] === boxKey);
     return side && fees.bySide[side] ? fees.bySide[side] : '';
@@ -127,7 +129,7 @@ export async function render(ctx) {
     const slotOf = (id) => $(`[data-intake-slot="${(globalThis.CSS && CSS.escape ? CSS.escape(String(id)) : String(id).replace(/(["\\])/g, '\\$1'))}"]`, root);
     const showIntake = async (ids) => {
       if (!ids.length) return;
-      const { intakeFormHtml, mountIntakeForm } = await import('./dealtaskform.js?v=202612032200');
+      const { intakeFormHtml, mountIntakeForm } = await import('./dealtaskform.js?v=202612032300');
       const { loadSpouseRows, applySpouse } = await import('./spouse.js?v=202612022700');
       const wantsSpouse = ids.some((id) => { const t = tasks.find((z) => z.id === id); return t && t.templateCode === 'personal_info' && (t.assignedRole === 'Client-Buyer' || t.assignedRole === 'Client-Seller'); });
       const spouseRows = wantsSpouse ? await loadSpouseRows(api, deal.id) : [];

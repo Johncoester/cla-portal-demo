@@ -22,7 +22,7 @@ import { themeOn } from '../theme.js?v=202611070139';
 import { renderClientOverview, clientSide, isPureClient, clientTabChrome } from './client-overview.js?v=202612031900';
 import { renderTcOverview, tcTabChrome } from './tc-overview.js?v=202612031300';
 import { gatherReads } from '../data/read-batch.js?v=202611111200';
-import { prefetchDealTab, warmDealTabs } from './deal-tab.js?v=202612032200';
+import { prefetchDealTab, warmDealTabs } from './deal-tab.js?v=202612032300';
 import { placeText } from '../data/cla-offices.js?v=202612031300';
 import { CLA_REPRESENTATION, claRepresentationWritesEnabled } from '../data/cla-representation.js?v=202611090950';
 import { lenderRoleLabel } from '../data/lender-file.js?v=202611247700';
@@ -78,7 +78,16 @@ const autoFillRefused = (e) => (/^Accounting is (turned off on this portal|for C
 function autoFillChecked(api, userId, dealId, r) {
   autoFillQuiet = r && r.applied === false && typeof api.writeSerial === 'function' ? { user: userId, deal: dealId, w: api.writeSerial(), at: Date.now() } : null;
 }
+// Reload speed (Dec 3 2026): work the first screen does not show (the fee fill-in check) starts once the page is on screen, not in
+// the same burst of reads as the page itself. A page that is replaced before it is shown skips it; the next open of the file runs it.
 export async function render(ctx) {
+  const after = [];
+  const v = await renderFile(ctx, after);
+  if (!after.length || !v || typeof v !== 'object' || v.redirect) return v;
+  const own = v.mount;
+  return { ...v, mount(root, c) { if (own) own.call(v, root, c); after.splice(0).forEach((fn) => { try { fn(); } catch (e) { /* best effort */ } }); } };
+}
+async function renderFile(ctx, after) {
   const { api, params } = ctx; const tab = params.tab;
   const tabName = params.tab || 'overview';
   // Francis, Nov 9: Contacts (and Edit-order party lists) need deal.participants. readFileShell leaves participants [].
@@ -103,7 +112,7 @@ export async function render(ctx) {
   ctx = { ...ctx, user };
   // REC-CALC-9 (John, Nov 24 2026): opening a file fills in its fees from CLA rates once the order has the basics (the Accounting tab does it itself)
   if (api.autoFillFees && tab !== 'accounting' && !user.accountRole && user.role !== 'Outside user' && runsOrders(user) && autoFillDue(api, user.id, deal.id)) {
-    Promise.resolve().then(() => api.autoFillFees(deal.id)).then((r) => { autoFillChecked(api, user.id, deal.id, r); return r; }, (e) => { autoFillChecked(api, user.id, deal.id, autoFillRefused(e)); throw e; }).then((r) => { if (r && r.applied && (r.added || r.updated || r.retired)) toast(autoFillToast(r)); }).catch(() => {});
+    after.push(() => Promise.resolve().then(() => api.autoFillFees(deal.id)).then((r) => { autoFillChecked(api, user.id, deal.id, r); return r; }, (e) => { autoFillChecked(api, user.id, deal.id, autoFillRefused(e)); throw e; }).then((r) => { if (r && r.applied && (r.added || r.updated || r.retired)) toast(autoFillToast(r)); }).catch(() => {}));
   }
   const here = [['Orders', '#/orders'], [deal.fileNumber, `#/deals/${deal.id}`]];
   if (tab === 'spouse') throw new Error('That page does not exist.');
