@@ -46,6 +46,18 @@ async function recNav(list, id, base) {
   const p = rows[i - 1]; const n = rows[i + 1];
   return html`<span data-rec-nav>${p ? html`<a class="ghost" href="#/crm/${base}/${p.id}" data-rec-prev title="Previous: ${p.name}" aria-label="Previous record">&lsaquo;</a>` : html`<span class="ghost muted" aria-hidden="true">&lsaquo;</span>`} <span class="muted small">${i + 1} of ${rows.length}</span> ${n ? html`<a class="ghost" href="#/crm/${base}/${n.id}" data-rec-next title="Next: ${n.name}" aria-label="Next record">&rsaquo;</a>` : html`<span class="ghost muted" aria-hidden="true">&rsaquo;</span>`}</span>`;
 }
+// Client page only: prev/next from crm_contact_nav, so opening one client does not load every client.
+// A missing method or a failed call leaves the arrows off and the page still opens (the database file may not be applied yet).
+async function contactNav(api, id) {
+  try {
+    if (!api || typeof api.getCrmContactNav !== 'function') return '';
+    const nav = await api.getCrmContactNav(id);
+    if (!nav || nav.pos == null || nav.total == null) return '';
+    const p = nav.prev && nav.prev.id ? nav.prev : null;
+    const n = nav.next && nav.next.id ? nav.next : null;
+    return html`<span data-rec-nav>${p ? html`<a class="ghost" href="#/crm/contacts/${p.id}" data-rec-prev title="Previous: ${p.name}" aria-label="Previous record">&lsaquo;</a>` : html`<span class="ghost muted" aria-hidden="true">&lsaquo;</span>`} <span class="muted small">${nav.pos} of ${nav.total}</span> ${n ? html`<a class="ghost" href="#/crm/contacts/${n.id}" data-rec-next title="Next: ${n.name}" aria-label="Next record">&rsaquo;</a>` : html`<span class="ghost muted" aria-hidden="true">&rsaquo;</span>`}</span>`;
+  } catch { return ''; }
+}
 
 const crmBack = (params) => {
   const s = (params && params.section) || 'home';
@@ -223,7 +235,7 @@ async function contactsList({ api, me, owners, assignees, go, cfg, refresh, open
   return { title: 'CRM Clients', crumbs: crumbs('Clients'), body, mount(root) { lv.mount(root); wireViewsBar(root, api); if (openCreate) openClient(); } };
 }
 async function contactPage({ api, me, owners, assignees, params, refresh, cfg }) {
-  const c = await api.getCrmContact(params.id); const accounts = me.canEdit ? await api.listCrmAccounts() : []; const emails = await recordEmails(api, 'contact', c.id); noteRecent(api, 'contact', c.id); const nav = await recNav(api.listCrmContacts(), c.id, 'contacts');
+  const c = await api.getCrmContact(params.id); const accounts = me.canEdit ? await api.listCrmAccounts() : []; const emails = await recordEmails(api, 'contact', c.id); noteRecent(api, 'contact', c.id); const nav = await contactNav(api, c.id);
   const extra = html`<dt>Portal login</dt><dd>${c.hasLogin ? 'Yes (outside user)' : 'No'}</dd>
     <dt>Salespeople</dt><dd data-sales-reps>${c.salesReps.length ? c.salesReps.map((s) => s.name).join(', ') : muted('none linked')} <span class="muted small">(client links from Admin &gt; Users)</span></dd>
     <dt>Last contacted</dt><dd>${fmtDate(c.lastContactedOn) || muted('—')}</dd>${hiddenField(cfg, 'person', 'tags') ? '' : html`<dt>Tags</dt><dd data-f="tags">${c.tags.join(', ') || muted('—')}</dd>`}

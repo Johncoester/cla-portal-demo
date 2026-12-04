@@ -48,7 +48,7 @@
  *               removeDealSalesPerson(dealId, salesId), setDealSalesPeople(dealId, salesIds); updateDeal accepts processorId and salesIds.
  * John Nov 2 (migration 22): the CRM, behind the `crm` FEATURE FLAG (features.js; api.features.crm). Off = every method below refuses.
  *               crmMe, listCrmOwners, listCrmLeads / getCrmLead / createCrmLead / updateCrmLead / convertCrmLead(id, {accountId|newAccountName, accountKind, opportunityName, linkExisting}),
- *               listCrmContacts / getCrmContact (orders + totals + salesReps + activities) / createCrmContact / updateCrmContact (CRM fields only),
+ *               listCrmContacts / getCrmContact (orders + totals + salesReps + activities) / getCrmContactNav(id) (prev, next, and position for one client) / createCrmContact / updateCrmContact (CRM fields only),
  *               listCrmAccounts / getCrmAccount / createCrmAccount / updateCrmAccount, listCrmOpportunities / createCrmOpportunity / updateCrmOpportunity / moveCrmOpportunity,
  *               archiveCrmRecord(entity, id, archived) (no CRM deletes), listCrmActivities / logCrmActivity / updateCrmActivity, listCrmFollowUps({ownerId, status}), crmReport({from, to}).
  * Janine, Nov 10 (migration 20261112070000, public.user_ui_prefs): getUserUiPrefs(module) -> {module, prefs:{order}, updatedAt} | null.
@@ -79,7 +79,7 @@ export function getAdapter() {
 }
 async function loadAdapter() {
   const cfg = (typeof window !== 'undefined' && window.CLA_PORTAL_CONFIG) || { mode: 'mock' };
-  if (cfg.mode === 'supabase') { const m = await importWithRetry(() => import('./supabase-adapter.js?v=202612041200')); return m.createSupabaseAdapter(cfg); }
-  const m = await importWithRetry(() => import('./mock-adapter.js?v=202612041200'));
+  if (cfg.mode === 'supabase') { const m = await importWithRetry(() => import('./supabase-adapter.js?v=202612041500')); return m.createSupabaseAdapter(cfg); }
+  const m = await importWithRetry(() => import('./mock-adapter.js?v=202612041500'));
   return m.createMockAdapter();
 }

@@ -1,6 +1,7 @@
 /* JN-CRM-DEAL-SHORTCUT-COUNTS (tracker row 558). Fake records only. No network.
  * Counts on the left shortcuts match the section headings already on the page.
- * Opening a record makes the same requests as main 1bf6135b. */
+ * Opening a lead, company, or deal makes the same requests as main 1bf6135b.
+ * CRM-CONTACT-LIST-TIMEOUT: opening a client asks getCrmContactNav instead of the full client list. The shortcut counts are unchanged. */
 import { parseHTML } from '/tmp/domtest/node_modules/linkedom/worker.js';
 
 const { window, document } = parseHTML('<!doctype html><html><body><div id="app"></div></body></html>');
@@ -66,6 +67,7 @@ const api = {
   listCrmAccounts: wrap('listCrmAccounts', async () => []),
   listCrmLeads: wrap('listCrmLeads', async () => [records['lead-rich'], records['lead-empty']]),
   listCrmContacts: wrap('listCrmContacts', async () => [records['contact-rich'], records['contact-empty']]),
+  getCrmContactNav: wrap('getCrmContactNav', async () => ({ pos: 1, total: 2, prev: null, next: { id: 'contact-empty', name: 'Empty Client' } })),
   listCrmEmails: wrap('listCrmEmails', async (entity, id) => (byId(id) && byId(id).emails) || []),
   noteCrmRecent: wrap('noteCrmRecent', async () => ({ ok: true })),
   getCrmLead: wrap('getCrmLead', async (id) => byId(id)),
@@ -109,7 +111,7 @@ const api = {
 
 const OPEN_CALLS = {
   leads: ['crmMe', 'listCrmOwners', 'listCrmAssignees', 'getCrmSettings', 'getCrmLead', 'listCrmAccounts', 'listCrmEmails', 'noteCrmRecent', 'listCrmLeads'],
-  contacts: ['crmMe', 'listCrmOwners', 'listCrmAssignees', 'getCrmSettings', 'getCrmContact', 'listCrmAccounts', 'listCrmEmails', 'noteCrmRecent', 'listCrmContacts'],
+  contacts: ['crmMe', 'listCrmOwners', 'listCrmAssignees', 'getCrmSettings', 'getCrmContact', 'listCrmAccounts', 'listCrmEmails', 'noteCrmRecent', 'getCrmContactNav'],
   accounts: ['crmMe', 'listCrmOwners', 'listCrmAssignees', 'getCrmSettings', 'getCrmAccount', 'listCrmEmails', 'noteCrmRecent'],
   deals: ['crmMe', 'listCrmOwners', 'listCrmAssignees', 'getCrmSettings', 'getCrmDeal', 'getCrmDealDisbursement', 'noteCrmRecent'],
 };
