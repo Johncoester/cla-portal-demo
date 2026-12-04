@@ -406,6 +406,18 @@ export const fieldActive = (f, data) => {
   const [k, want] = f.when;
   return Array.isArray(want) ? want.includes(data[k]) : data[k] === want;
 };
+/* MF-116 (Matt Landsberg, Dec 4 2026, Gmail 1a2426c754e20f51): on a seller's "How you want your proceeds", choosing Wire transfer shows this exact line
+ * under the method question. It is a note only: it asks nothing, saves nothing, and does not change which bank fields are required.
+ * It is added when the form is drawn, for every version of the task, so copies already started show it too and no database file is needed. */
+export const WIRE_SETTLEMENT_LINE = 'We will ask you to confirm this at settlement. You may also leave this blank and provide wire information at settlement with the notary.';
+export function withWireSettlementLine(fields, code) {
+  const list = fields || [];
+  if (code !== 'seller_proceeds' || list.some((f) => f.k === 'wire_settlement_line')) return list;
+  const i = list.findIndex((f) => f.k === 'method');
+  if (i < 0) return list;
+  const note = F('wire_settlement_line', '', 'info', false, { when: ['method', 'Wire transfer'], text: WIRE_SETTLEMENT_LINE });
+  return [...list.slice(0, i + 1), note, ...list.slice(i + 1)];
+}
 /* A field with states is only on files in those states. The deal is already loaded with the page. */
 export function fieldsForFile(fields, deal) {
   const state = String((deal && deal.state) || '').trim().toUpperCase();

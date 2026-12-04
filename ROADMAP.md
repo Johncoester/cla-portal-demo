@@ -13,6 +13,24 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Seller proceeds: wire "confirm at settlement" line (MF-116)
+
+**How it should work.** On "How you want your proceeds", choosing Wire transfer shows one line under the question: "We will ask you to confirm this at settlement. You may also leave this blank and provide wire information at settlement with the notary." Nothing else about the form changes.
+
+**Status: In progress.** Tracker row MF-116. Matt Landsberg, Dec 4 2026, 1:58 PM ET (Gmail 1a2426c754e20f51, reply to confirm-back 1a23c7e8b18f43a0). Front end only, no database file. Not Live until someone checks it signed in as a seller on TEST.
+
+**What's built**
+
+- `withWireSettlementLine` in `js/data/templates.js` adds a note after the method question for every `seller_proceeds` version, shown only for Wire transfer. The note box drops its empty heading when it has none.
+- The bank address (MF-092) stays required. No address label was changed.
+- Spec: [docs/specs/mf-116-seller-wire-settlement-line.md](docs/specs/mf-116-seller-wire-settlement-line.md)
+
+**What's still missing**
+
+- Waiting on Matt: does "the corresponding account holder address" mean the account holder's address instead of the bank address? No label changes until he answers.
+- The line says the seller may leave it blank, but the boxes are still required to Mark complete. Save progress works. Raised with Matt.
+- Signed-in check on TEST.
+
 ## CRM edit keeps Owner and Company (CRM-LEAD-OWNER-RESET)
 
 **How it should work.** Edit on a lead, client, or company opens with the owner and the company already on the record. Saving another field, such as City, does not replace the owner with Unassigned or the company with (none). Unassigned or (none) is saved only when the person picks that choice.
