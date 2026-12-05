@@ -13,6 +13,23 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Seller Outstanding Mortgage Information: two more payoff sections (MF-115)
+
+**How it should work.** When the seller answers Yes to "Are there any other mortgages or HELOCs on the property?", two more payoff sections appear (Lender, Current servicer, Loan number, Type each) and one notes box. All optional. This replaces MF-106's "Yes/No is enough".
+
+**Status: In progress.** Tracker row MF-115. Matt Landsberg, Dec 4 2026, 1:58 PM ET (Gmail 1a2426c754e20f51, reply to confirm-back 1a23c7e8b18f43a0). Has a database file (mortgage_info v4) and rollback: needs the CRM Bot rule 27 review before merge, then one apply on TEST, after MF-106's file is applied. Not Live until merged, applied, deployed and checked signed in as a seller on TEST.
+
+**What's built**
+
+- `mortgage_info` v4 = v3 plus eleven optional questions shown only on Yes. Only untouched to-do copies move to v4; copies with saved answers keep their version and answers.
+- Migration `20261204193000_mf115_additional_payoffs.sql` with drift check, readback and a guarded rollback (refuses unless v4 is the one active version and v3 exists, no-op on a second run, readback); mock `applyMortgageInfoV4` (marker 135). The SQL test builds v4 on a scratch database and checks it equals the app's own v4 list.
+- Spec: [docs/specs/mf-115-additional-payoffs.md](docs/specs/mf-115-additional-payoffs.md)
+
+**What's still missing**
+
+- Rule 27 review, merge, apply on TEST, signed-in check.
+- The Payoffs page does not yet list these additional payoffs; it reads only the mortgage list.
+
 ## Client page neighbours (CRM-CONTACT-LIST-TIMEOUT)
 
 **How it should work.** Opening one client shows the previous and next client without loading every client. If that short read is missing or fails, the client still opens and the arrows are left off. The full client list still returns the same information, built in one pass, so today's list does not hit the 8 second limit. The Clients list itself still loads every client until a later change.
@@ -5016,7 +5033,7 @@ Matt Landsberg, Portal Feedback Nov 25 2026. Tracker item MF-068.
 **What's built**
 
 - `mortgage_info` v3 = v2 plus a required Yes/No select (`other_mortgages`). Only untouched to-do copies move to v3; copies with saved answers keep their version and answers.
-- Migration `20261202233000_mf106_other_mortgages.sql` with drift check, readback and rollback; mock `applyMortgageInfoV3` (marker 134).
+- Migration `20261202233000_mf106_other_mortgages.sql` with drift check, readback and a guarded rollback (refuses unless v4 is the one active version and v3 exists, no-op on a second run, readback); mock `applyMortgageInfoV3` (marker 134).
 - Spec: [docs/specs/mf-106-other-mortgages.md](docs/specs/mf-106-other-mortgages.md)
 
 **What's still missing**

@@ -4,12 +4,12 @@
 // section for editing on this page, and a green / navy / red / orange cue for done / open / settlement within 7 days / 7+ days past due (MF-078). Buyer, seller and agent lists stay the same shape.
 import { html, raw, $, $$, guard, formData, modal, closeModal, options, fmtDate, pill, toast, toText } from '../ui.js?v=202611161500';
 import { runsOrders, DEAL_ROLES as ROLES, isProcessor, isAgent, localDate, isRefi } from '../data/constants.js?v=202611302300';
-import { mortgageSummaryLines } from '../data/templates.js?v=202612022700';
+import { mortgageSummaryLines } from '../data/templates.js?v=202612041700';
 import { boxTasks, boxOfRole, tasksForViewer } from '../data/task-board.js?v=202611314800';
 import { annotatePartyTaskProgress, partyTaskStillOpen } from '../data/party-task-completion.js?v=202611314500';
 import { nameTasks, taskRoleLabel } from '../data/task-party-names.js?v=202611300600';
 import { isPortalTask, taskLaneOf } from '../data/nov5-rules.js?v=202612022100';
-import { taskOpenHref } from '../data/task-actions.js?v=202612022700';
+import { taskOpenHref } from '../data/task-actions.js?v=202612041700';
 import { ssnStaff } from '../data/buyer-ssn.js?v=202611120200';
 import { agentFeesPanel, FEE_SIDE_TASK_BOX } from './agent-fees-box.js?v=202611247700';
 import { taskUrgency, urgencyTone } from '../data/task-urgency.js?v=202611314500';

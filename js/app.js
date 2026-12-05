@@ -1,6 +1,6 @@
 // app.js : hash router + role-aware layout (topbar, sidebar, welcome title, footer).
 import { openNotification } from './data/bell-open.js?v=202611162100';
-import { getAdapter } from './data/adapter.js?v=202612041600';
+import { getAdapter } from './data/adapter.js?v=202612041700';
 import { createNotificationLive, paintNotificationBadge, bellNum, keepBellCount, keptBellCount } from './data/notif-live.js?v=202612041430';
 import { importWithRetry } from './data/import-retry.js?v=202611242200';
 import { prefetchDealTab } from './pages/deal-tab.js?v=202612041830';
@@ -50,14 +50,14 @@ const pages = {
   login: () => loadRoute(() => import('./pages/entry.js?v=202612031300')),
   dashboard: () => loadRoute(() => import('./pages/dashboard.js?v=202612041830')),
   orders: () => loadRoute(() => import('./pages/orders.js?v=202611314800')),
-  'orders/new': () => loadRoute(() => import('./pages/ordernew.js?v=202612031300')),
+  'orders/new': () => loadRoute(() => import('./pages/ordernew.js?v=202612041700')),
   deal: () => loadRoute(() => import('./pages/deal.js?v=202612041830')),
   users: () => loadRoute(() => import('./pages/users.js?v=202611312900')),
   profile: () => loadRoute(() => import('./pages/profile.js?v=202611314000')),
   'contact-us': () => loadRoute(() => import('./pages/contact.js?v=202611161500')),
   teams: () => loadRoute(() => import('./pages/teams.js?v=202611161500')),
-  templates: () => loadRoute(() => import('./pages/templates.js?v=202612022700')),
-  'admin/templates': () => loadRoute(() => import('./pages/templates.js?v=202612022700')),
+  templates: () => loadRoute(() => import('./pages/templates.js?v=202612041700')),
+  'admin/templates': () => loadRoute(() => import('./pages/templates.js?v=202612041700')),
   library: () => loadRoute(() => import('./pages/library.js?v=202611312900')),
   activity: () => loadRoute(() => import('./pages/activity.js?v=202611161500')),
   outbox: () => loadRoute(() => import('./pages/outbox.js?v=202611310100')),

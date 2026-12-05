@@ -60,7 +60,8 @@ await api.addParticipant(deal.id, 'c-lagent', 'Listing Agent');
 await api.signInDev('u-seller');
 const mort = (await api.listTasks(deal.id)).find((t) => t.templateCode === 'mortgage_info' && t.mine);
 const open = await api.getTask(mort.id);
-ok(open.templateVersion === 3 && open.fields.some((f) => f.k === 'other_mortgages' && f.req), 'a new seller copy opens on v3 with the required question');
+// MF-115 (rule 5): a new copy now opens on v4, which keeps this question unchanged and adds optional payoff sections. v3 or newer is the check.
+ok(open.templateVersion >= 3 && open.fields.some((f) => f.k === 'other_mortgages' && f.req), 'a new seller copy opens on v3 or newer with the required question');
 const html = toText(intakeFormHtml(open, { page: true, state: 'MD' }));
 const at = html.indexOf('data-k="other_mortgages"');
 const qHtml = at < 0 ? '' : html.slice(at, at + 420);
