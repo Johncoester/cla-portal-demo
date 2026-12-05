@@ -180,6 +180,20 @@ const MORTGAGE_V2 = [
  * The "No mortgage on this property" tick hides it with the other questions (the existing none rule). */
 export const OTHER_MORTGAGES_LABEL = 'Are there any other mortgages or HELOCs on the property?';
 const MORTGAGE_V3 = [...MORTGAGE_V2, F('other_mortgages', OTHER_MORTGAGES_LABEL, 'select', true, { opts: ['Yes', 'No'] })];
+/* MF-115 (Matt Landsberg, Dec 4 2026, Gmail 1a2426c754e20f51; builds on MF-106 and replaces its "Yes/No is enough"): when the seller answers Yes to
+ * "Are there any other mortgages or HELOCs on the property?", two more payoff sections appear, each with Lender, Current servicer, Loan number and Type,
+ * and one notes box. Every one of these is optional. They show only on Yes, so No (or "No mortgage on this property") never asks for them. */
+export const ADDL_PAYOFF_NOTES_LABEL = 'Notes about the additional payoffs';
+const ADDL_WHEN = ['other_mortgages', 'Yes'];
+const ADDL_PAYOFF = (n) => [
+  F(`addl_${n}_head`, `Additional payoff ${n}`, 'info', false, { when: ADDL_WHEN, text: 'Optional. Fill in what you know.' }),
+  F(`addl_${n}_lender`, `Additional payoff ${n}: Lender`, 'text', false, { when: ADDL_WHEN }),
+  F(`addl_${n}_servicer`, `Additional payoff ${n}: Current servicer`, 'text', false, { when: ADDL_WHEN }),
+  F(`addl_${n}_loan_number`, `Additional payoff ${n}: Loan number`, 'text', false, { when: ADDL_WHEN }),
+  F(`addl_${n}_type`, `Additional payoff ${n}: Type`, 'text', false, { when: ADDL_WHEN }),
+];
+export const ADDL_PAYOFF_KEYS = [1, 2].flatMap((n) => ADDL_PAYOFF(n).filter((f) => f.type !== 'info').map((f) => f.k)).concat('addl_notes');
+const MORTGAGE_V4 = [...MORTGAGE_V3, ...ADDL_PAYOFF(1), ...ADDL_PAYOFF(2), F('addl_notes', ADDL_PAYOFF_NOTES_LABEL, 'textarea', false, { when: ADDL_WHEN })];
 // Plain-English vesting explanations ("What do these mean?" button on Title vesting). General information only, not legal advice.
 export const VESTING_TYPES = [
   ['Sole owner', 'One person owns the property alone. Only that person signs to sell or borrow against it, and when they die it passes under their will (or state law if there is no will).'],
@@ -318,6 +332,10 @@ export const TEMPLATE_DEFS = [
   { code: 'mortgage_info', version: 3, title: 'Outstanding Mortgage Information', roles: ['Client-Seller'], dueDays: 7, agentRoles: ['Listing Agent'], migration: 134,
     description: 'Each mortgage to be paid off at closing. Add another mortgage if there is more than one.',
     fields: MORTGAGE_V3 },
+  // MF-115 (mock marker 135, SQL 20261204193000): two more optional payoff sections and a notes box when "other mortgages or HELOCs" is Yes.
+  { code: 'mortgage_info', version: 4, title: 'Outstanding Mortgage Information', roles: ['Client-Seller'], dueDays: 7, agentRoles: ['Listing Agent'], migration: 135,
+    description: 'Each mortgage to be paid off at closing. Add another mortgage if there is more than one. If there are other mortgages or HELOCs, add up to two more payoffs.',
+    fields: MORTGAGE_V4 },
   { code: 'home_warranty', version: 1, title: 'Home warranty', roles: ['Client-Buyer'], dueDays: 14, agentRoles: ['Buyer Agent', 'Listing Agent'], description: 'Home warranty purchased with the property, if any.',
     fields: [none('No home warranty'), F('company', 'Warranty company', 'text', true), F('price', 'Price ($)', 'money', true),
       F('paid_by', 'Paid by', 'select', true, { opts: ['Buyer', 'Seller', 'Buyer Agent', 'Listing Agent'] })] },
@@ -775,6 +793,27 @@ export function applyMortgageInfoV3(d, { at = new Date().toISOString(), by = nul
     const version = top ? Math.max(top.version + 1, def.version) : def.version;
     nt = { ...JSON.parse(JSON.stringify(def)), id: `tt-${def.code}-v${version}`, version, agentRoles: top ? [...(top.agentRoles || [])] : [...def.agentRoles], active: true, publishedBy: by, publishedAt: at };
     if (d.taskTemplates.some((t) => t.id === nt.id)) nt.id = `tt-${def.code}-v${version}-mf106`;
+    vs.forEach((t) => { t.active = false; }); d.taskTemplates.push(nt); added.push(nt.id);
+  }
+  if (nt.active) d.tasks.filter((t) => t.templateCode === def.code && t.templateId !== nt.id && t.kind === 'form' && t.status === 'todo' && !t.savedAt && !Object.keys(t.formData || {}).length
+      && (d.taskTemplates.find((z) => z.id === t.templateId) || { version: 0 }).version < nt.version)
+    .forEach((t) => { t.templateId = nt.id; t.templateVersion = nt.version; t.title = nt.title; t.description = nt.description; moved++; });
+  return { added, moved };
+}
+/* MF-115 (migration 135, mirrored in SQL 20261204193000): mortgage_info v4 adds two optional additional-payoff sections and a notes box for a "Yes" to other mortgages.
+ * Same move rule as MF-106: only untouched to-do copies with no answers move. A copy with saved answers keeps its version and answers. Idempotent.
+ * Recognised by the addl_notes field. */
+const isMortgageV4 = (t) => t.code === 'mortgage_info' && (t.fields || []).some((f) => f.k === 'addl_notes');
+export function applyMortgageInfoV4(d, { at = new Date().toISOString(), by = null } = {}) {
+  const def = TEMPLATE_DEFS.find((t) => t.code === 'mortgage_info' && t.version === 4); const added = []; let moved = 0;
+  if (!def || !d || !Array.isArray(d.taskTemplates) || !Array.isArray(d.tasks)) return { added, moved };
+  const vs = d.taskTemplates.filter((t) => t.code === def.code); let nt = vs.find(isMortgageV4);
+  if (!nt) {
+    const top = vs.slice().sort((a, b) => b.version - a.version)[0];
+    if (!top && !vs.length) return { added, moved };
+    const version = top ? Math.max(top.version + 1, def.version) : def.version;
+    nt = { ...JSON.parse(JSON.stringify(def)), id: `tt-${def.code}-v${version}`, version, agentRoles: top ? [...(top.agentRoles || [])] : [...def.agentRoles], active: true, publishedBy: by, publishedAt: at };
+    if (d.taskTemplates.some((t) => t.id === nt.id)) nt.id = `tt-${def.code}-v${version}-mf115`;
     vs.forEach((t) => { t.active = false; }); d.taskTemplates.push(nt); added.push(nt.id);
   }
   if (nt.active) d.tasks.filter((t) => t.templateCode === def.code && t.templateId !== nt.id && t.kind === 'form' && t.status === 'todo' && !t.savedAt && !Object.keys(t.formData || {}).length
