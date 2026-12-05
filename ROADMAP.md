@@ -17,7 +17,7 @@ This file lists the portal's major features: how each one should work, how far a
 
 **How it should work.** Opening a deal from the Deals list, already signed in, should come up in under a second on TEST. The deal and its disbursement details are read together. The usual Deals list reads its filters, its deals, and its views bar together. The screens look the same.
 
-**Status: In progress.** The lead approved fixes A, B, and D as one change on Dec 4 2026. No database file. Not Live until someone opens a deal on TEST and the list comes up.
+**Status: In progress.** The lead approved fixes A, B, and D as one change on Dec 4 2026. Pull request: [PR 543](https://github.com/Johncoester/cla-portal-demo/pull/543). No database file. Not Live until someone opens a deal on TEST and the list comes up.
 
 **What's built**
 
@@ -34,6 +34,7 @@ This file lists the portal's major features: how each one should work, how far a
 **Links**
 
 - Spec: [docs/specs/crm-deal-open-speed.md](docs/specs/crm-deal-open-speed.md)
+- Pull request: [PR 543](https://github.com/Johncoester/cla-portal-demo/pull/543)
 
 **Decisions**
 
