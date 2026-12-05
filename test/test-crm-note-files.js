@@ -295,10 +295,10 @@ const chain = [
   ['js/pages/crm-home.js', '202612041300'],
   ['js/pages/crm.js', '202612041600'],
   ['js/data/mock-part-crm.js', '202612041600'],
-  ['js/data/mock-adapter.js', '202612041700'],
+  ['js/data/mock-adapter.js', '202612041730'],
   ['js/data/supabase-crm.js', '202612041600'],
-  ['js/data/supabase-adapter.js', '202612041700'],
-  ['js/data/adapter.js', '202612041700'],
+  ['js/data/supabase-adapter.js', '202612041730'],
+  ['js/data/adapter.js', '202612041730'],
   ['js/app.js', '202612041830'],
 ];
 const issues = [];

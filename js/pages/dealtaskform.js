@@ -1,7 +1,7 @@
 // One intake task (form). Save partial work, validate, mark complete. ID-type fields upload a file into the order's "IDs & personal" folder.
 import { html, raw, $, $$, toast, fmtDate, fmtDateTime, pill } from '../ui.js?v=202611161500';
 import { downloadNamed } from '../data/file-open.js?v=202611091030';
-import { fieldActive, fieldsForRole, fieldsForFile, mortgageSummaryLines, totalCommissionAmount, formatCommissionMoney, moneyAmountOrZero, CITIZENSHIP_OPTS } from '../data/templates.js?v=202612041700';
+import { fieldActive, fieldsForRole, fieldsForFile, withWireSettlementLine, accountHolderMessage, mortgageSummaryLines, totalCommissionAmount, formatCommissionMoney, moneyAmountOrZero, CITIZENSHIP_OPTS } from '../data/templates.js?v=202612041730';
 import { ssnStaff } from '../data/buyer-ssn.js?v=202611120200';
 import { spouseSectionHtml, spouseSectionHidden, spousePayload, spousePhoneError, loadSpouseRows, applySpouse, bindSsnDash, showSsnMask } from './spouse.js?v=202612041830';
 import { MAX_UPLOAD_BYTES, ALLOWED_UPLOAD_EXT, isRefi } from '../data/constants.js?v=202611302300';
@@ -16,13 +16,13 @@ const readFile = (f) => new Promise((res, rej) => { const r = new FileReader(); 
 // doneReadOnly (FF-069d, Janine's video Nov 12; Francis Feedback ticket): a finished task opened by a client or an agent shows the answers
 // read-only with a Back button, no Save buttons. CLA staff keep "Save progress" / "Save and keep complete" on a finished task (unchanged).
 export function intakeFormHtml(t, { page = false, state = '', doneReadOnly = false, backHref = '' } = {}) {
-  const fields = fieldsForFile(fieldsForRole(t.fields || [], t.assignedRole), { state });   // Matt, Nov 3: role-only fields (settlement type = sellers only); Maryland questions use the file state already on the page
+  const fields = withWireSettlementLine(fieldsForFile(fieldsForRole(t.fields || [], t.assignedRole), { state }), t.templateCode);   // Matt, Nov 3: role-only fields (settlement type = sellers only); Maryland questions use the file state already on the page
   t.fields = fields;
   const v = t.formData || {};
   const docName = (id) => ((t.documents || []).find((z) => z.id === id) || {}).name || '';
   const input = (f) => {
     const val = v[f.k] == null ? '' : v[f.k]; const req = f.req ? html`<span class="req">*</span>` : '';
-    if (f.type === 'info') return html`<div class="span2 fld note-box" data-k="${f.k}"><strong>${f.label}</strong><br>${f.text || ''}</div>`;
+    if (f.type === 'info') return html`<div class="span2 fld note-box" data-k="${f.k}">${f.label ? html`<strong>${f.label}</strong><br>` : ''}${f.text || ''}</div>`;
     // Matt, Nov 3: "+ Add entity" = a checkbox shown as a + button (the box stays in the form so save / validation are unchanged)
     if (f.type === 'checkbox' && f.plus) return html`<div class="span2 fld" data-k="${f.k}"><input type="checkbox" name="${f.k}" hidden ${val ? html`checked` : ''}>
       <button type="button" class="ghost" data-plus="${f.k}" aria-pressed="${val ? 'true' : 'false'}">${val ? '\u2212 Remove entity' : '+ Add entity'}</button> <span class="muted small">${f.label.replace(/^Add entity\s*/, '')}</span><span class="ferr"></span></div>`;
@@ -133,8 +133,8 @@ export function mountIntakeForm(root, { api, t, afterSave }) {
   bindSsnDash(form);   // FF-068 #9: visible SSN with automatic dashes
   const ssnBtn = $('[data-ssn-save]', form);
   const showError = (err) => {
-    (err.fieldErrors || []).forEach((fe) => { const el = $(`.fld[data-k="${fe.k}"]`, form); if (el) { el.classList.add('has-err'); $('.ferr', el).textContent = fe.msg; } });
-    toast(err.fieldErrors ? `Please fix ${err.fieldErrors.length} field(s).` : err.message, 'err');
+    (err.fieldErrors || []).forEach((fe) => { const el = $(`.fld[data-k="${fe.k}"]`, form); if (el) { el.classList.add('has-err'); $('.ferr', el).textContent = accountHolderMessage(fe.msg); } });
+    toast(err.fieldErrors ? `Please fix ${err.fieldErrors.length} field(s).` : accountHolderMessage(err.message), 'err');
   };
   const clearErrors = () => { $$('.ferr', form).forEach((x) => { x.textContent = ''; }); $$('.fld', form).forEach((x) => x.classList.remove('has-err')); };
   /* One save for every button: the answers, the spouse section and the Social Security number go together, in that order of risk.
