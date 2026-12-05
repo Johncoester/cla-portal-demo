@@ -17,7 +17,7 @@
       if (t && /(?:^#|&)type=invite(?:&|$)/.test(h)) { var p = t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'); while (p.length % 4) p += '=';
         var c = JSON.parse(atob(p)); v = String((c && c.user_metadata && c.user_metadata.portal_invite) || ''); } }
     var m = RE.exec(v); if (m) history.replaceState(null, '', location.pathname + '#/' + (m[1] === 'hr' ? 'hr-invite' : 'agent-invite') + '/' + m[2]); } catch (e) { /* the copy link still works */ } })();</script>
-  <script type="module" src="js/app.js?v=202612041630"></script>
+  <script type="module" src="js/app.js?v=202612041730"></script>
 </head>
 <body class="theme-cards">
   <div id="app"></div>
@@ -27,6 +27,6 @@
      download. app.js gets these same copies (same address and stamp), so nothing loads twice and nothing is asked of the database here. */
     var cfg = window.CLA_PORTAL_CONFIG || {};
     if (cfg.mode === 'supabase') import('https://esm.sh/@supabase/supabase-js@2.45.4').catch(function () { /* the adapter loads it again and shows any error */ });
-    import('./js/data/adapter.js?v=202612041630').then(function (m) { return m.getAdapter(); }).catch(function () { /* app.js asks again and shows any error */ });</script>
+    import('./js/data/adapter.js?v=202612041730').then(function (m) { return m.getAdapter(); }).catch(function () { /* app.js asks again and shows any error */ });</script>
 </body>
 </html>
