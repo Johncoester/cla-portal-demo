@@ -13,6 +13,36 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## CRM deal open and Deals list speed
+
+**How it should work.** Opening a deal from the Deals list, already signed in, should come up in under a second on TEST. The deal and its disbursement details are read together. The usual Deals list reads its filters, its deals, and its views bar together. The screens look the same.
+
+**Status: In progress.** The lead approved fixes A, B, and D as one change on Dec 4 2026. Pull request: [PR 543](https://github.com/Johncoester/cla-portal-demo/pull/543). No database file. Not Live until someone opens a deal on TEST and the list comes up.
+
+**What's built**
+
+- The deal page starts the disbursement row and its change log with the deal. A failed disbursement read still opens the deal.
+- The usual Deals list starts filters, deals (and the order fields), and the views bar together. An address that already picks an owner or a client still waits to learn who can see every deal, so a salesperson is not asked for someone else's deals.
+- Spec: [docs/specs/crm-deal-open-speed.md](docs/specs/crm-deal-open-speed.md).
+
+**What's still missing**
+
+- A signed-in check on TEST. Not Live until that check passes.
+- Lead and company saves were looked at and left as they are. Each save is one write. The reload after Save still reads the record one step at a time.
+- The disbursement figures are not folded into the one-deal read. That would need a database file.
+
+**Links**
+
+- Spec: [docs/specs/crm-deal-open-speed.md](docs/specs/crm-deal-open-speed.md)
+- Pull request: [PR 543](https://github.com/Johncoester/cla-portal-demo/pull/543)
+
+**Decisions**
+
+- No SQL and no permission change. Cache stamp 202612041800 on the deal page, the disbursement reader, and the shell.
+- Owner and client filters are not sent until the scope is known. The database refuses a salesperson who asks for another owner's deals.
+
+---
+
 ## Seller proceeds: wire "confirm at settlement" line (MF-116)
 
 **How it should work.** On "How you want your proceeds", choosing Wire transfer shows one line under the question: "We will ask you to confirm this at settlement. You may also leave this blank and provide wire information at settlement with the notary." Nothing else about the form changes.
