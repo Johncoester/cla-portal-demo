@@ -2,7 +2,7 @@
  * from the signed-in profile. They do not add tasks, do not return another person's
  * answers, and do not treat Demo view-only as a missing task. */
 import { runsOrders, viewOnly, maskAccount } from './constants.js?v=202611302300';
-import { fieldsForRole, maskedFields } from './templates.js?v=202612041630';
+import { fieldsForRole, maskedFields, withAccountHolderAddress } from './templates.js?v=202612041630';
 
 export const HOSTED_TASK_COLUMNS = 'id, deal_id, title, description, assigned_role, status, due_date, completed_at, completed_by, created_by, created_at, kind, participant_id, owner_profile_id, template_id, template_code, template_version, saved_at, saved_by';
 
@@ -102,7 +102,7 @@ export function assembleHostedTask(rawRow, user, { template = null, formRpc = nu
   const t = mapHostedTaskList([rawRow], user, [], { myParticipantIds, fileRoles })[0];
   if (template && template.id) {
     t.template = { id: template.id, code: template.code, version: template.version, title: template.title };
-    t.fields = fieldsForRole(template.fields || [], t.assignedRole);
+    t.fields = withAccountHolderAddress(fieldsForRole(template.fields || [], t.assignedRole), template.code);
   } else t.fields = t.fields || [];
   if (t.kind === 'form') {
     if (!maySeeAnswers(t, user)) {

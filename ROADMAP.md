@@ -22,12 +22,11 @@ This file lists the portal's major features: how each one should work, how far a
 **What's built**
 
 - `withWireSettlementLine` in `js/data/templates.js` adds a note after the method question for every `seller_proceeds` version, shown only for Wire transfer. The note box drops its empty heading when it has none.
-- The bank address (MF-092) stays required. No address label was changed.
+- Matt's 7:16 PM answer (Dec 4 2026, Gmail 1a2438fa9dec22f2): when Wire is chosen, the required address question now asks for the **account holder's address** (same key `bank_address`, still required, Wire only). `withAccountHolderAddress` in `js/data/templates.js`; no database file, saved answers kept.
 - Spec: [docs/specs/mf-116-seller-wire-settlement-line.md](docs/specs/mf-116-seller-wire-settlement-line.md)
 
 **What's still missing**
 
-- Waiting on Matt: does "the corresponding account holder address" mean the account holder's address instead of the bank address? No label changes until he answers.
 - The line says the seller may leave it blank, but the boxes are still required to Mark complete. Save progress works. Raised with Matt.
 - Signed-in check on TEST.
 

@@ -410,8 +410,20 @@ export const fieldActive = (f, data) => {
  * under the method question. It is a note only: it asks nothing, saves nothing, and does not change which bank fields are required.
  * It is added when the form is drawn, for every version of the task, so copies already started show it too and no database file is needed. */
 export const WIRE_SETTLEMENT_LINE = 'We will ask you to confirm this at settlement. You may also leave this blank and provide wire information at settlement with the notary.';
-export function withWireSettlementLine(fields, code) {
+/* MF-116 follow-up (Matt Landsberg, Dec 4 2026, 7:16 PM ET, Gmail 1a2438fa9dec22f2): "account holders address only". On seller_proceeds the required
+ * bank-address question (MF-092, key bank_address) asks for the account holder's address instead of the bank's. Same key, same type, still required,
+ * only for Wire transfer, so every answer already saved under bank_address is kept and shown under the new wording. The wording is applied when the
+ * form is drawn or checked (for every version of the task), so no database file or new template version is needed. */
+export const ACCOUNT_HOLDER_ADDRESS_QUESTION = "What is the account holder's address?";
+export function withAccountHolderAddress(fields, code) {
   const list = fields || [];
+  if (code !== 'seller_proceeds' || !list.some((f) => f.k === 'bank_address' && f.label !== ACCOUNT_HOLDER_ADDRESS_QUESTION)) return list;
+  return list.map((f) => (f.k === 'bank_address' ? { ...f, label: ACCOUNT_HOLDER_ADDRESS_QUESTION } : f));
+}
+/* A message from the database (it names the question by its stored wording) says the new wording too. */
+export const accountHolderMessage = (msg) => String(msg == null ? '' : msg).split(BANK_ADDRESS_QUESTION).join(ACCOUNT_HOLDER_ADDRESS_QUESTION);
+export function withWireSettlementLine(fields, code) {
+  const list = withAccountHolderAddress(fields, code);
   if (code !== 'seller_proceeds' || list.some((f) => f.k === 'wire_settlement_line')) return list;
   const i = list.findIndex((f) => f.k === 'method');
   if (i < 0) return list;

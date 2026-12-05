@@ -4,7 +4,7 @@
 import { parseHTML } from '/tmp/domtest/node_modules/linkedom/worker.js';
 import { createMockAdapter } from '../js/data/mock-adapter.js';
 import { intakeFormHtml, mountIntakeForm } from '../js/pages/dealtaskform.js';
-import { WIRE_SETTLEMENT_LINE, withWireSettlementLine, TEMPLATE_DEFS } from '../js/data/templates.js';
+import { WIRE_SETTLEMENT_LINE, withWireSettlementLine, TEMPLATE_DEFS, BANK_ADDRESS_QUESTION } from '../js/data/templates.js';
 import { toText } from '../js/ui.js';
 
 const { window, document } = parseHTML('<!doctype html><html><body></body></html>');
@@ -25,7 +25,9 @@ for (const def of TEMPLATE_DEFS.filter((d) => d.code === 'seller_proceeds')) {
   const out = withWireSettlementLine(def.fields, 'seller_proceeds');
   const i = out.findIndex((f) => f.k === 'method');
   ok(out.length === def.fields.length + 1 && out[i + 1].k === 'wire_settlement_line' && out[i + 1].type === 'info' && out[i + 1].when[1] === 'Wire transfer', `seller_proceeds v${def.version}: the line sits under the method question, only for Wire transfer`);
-  ok(JSON.stringify(out.filter((f) => f.k !== 'wire_settlement_line')) === JSON.stringify(def.fields), `seller_proceeds v${def.version}: every other question is untouched`);
+  // Rule 5 (Matt, Dec 4 7:16 PM ET): the only question that differs is bank_address, whose wording is now the account holder's address. Everything else is still compared exactly.
+  const restored = out.filter((f) => f.k !== 'wire_settlement_line').map((f) => (f.k === 'bank_address' ? { ...f, label: BANK_ADDRESS_QUESTION } : f));
+  ok(JSON.stringify(restored) === JSON.stringify(def.fields), `seller_proceeds v${def.version}: every other question is untouched`);
   ok(withWireSettlementLine(out, 'seller_proceeds').length === out.length, `seller_proceeds v${def.version}: adding it twice does not repeat it`);
 }
 const bank = TEMPLATE_DEFS.find((d) => d.code === 'seller_proceeds' && d.version === 5).fields.find((f) => f.k === 'bank_address');
