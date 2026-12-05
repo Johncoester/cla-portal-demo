@@ -630,7 +630,10 @@ export async function render() {
   // shares them with the page for this navigation only, keyed to the signed-in person and View-as state; any change of either reads again.
   if (u && route.page === 'dashboard' && u.isAdmin && api.readAdminOverview && api.readAdminDashboard && !hrOnly(u) && !isClientOnlyUser(u)) {
     const dashWs = currentWs(u);
-    if ((dashWs === 'everything' || dashWs === 'portal') && routeAllowed(u, route, { locked: !!lockedId, demo: DEMO_VIEW })) { api.readAdminOverview().catch(() => {}); api.readAdminDashboard().catch(() => {}); }
+    // A saved HR workspace may send this person to HR once the role answer arrives. Starting the overview now would be a read the page never draws.
+    let hrPick = false;
+    try { hrPick = sessionStorage.getItem('cla-portal-new:ws:' + u.id) === 'hr' || (typeof window !== 'undefined' && window.CLA_WS_DEFAULT === 'hr'); } catch (e) { hrPick = false; }
+    if (!hrPick && (dashWs === 'everything' || dashWs === 'portal') && routeAllowed(u, route, { locked: !!lockedId, demo: DEMO_VIEW })) { api.readAdminOverview().catch(() => {}); api.readAdminDashboard().catch(() => {}); }
   }
   const mods = await modP;
   if (replaced()) return;
@@ -650,11 +653,22 @@ export async function render() {
     api.getTaskGrid({ fileStatus: fs }).catch(() => {});
   }
   if (u && u.isAdmin && route.page === 'tasks' && modOn('task-grid') && pages['task-grid']) pages['task-grid']().catch(() => {});
-  const extra = await hrP;
-  const layoutReady = (...args) => voiceP.then(() => layout(...args));   // the voice menu answer, read while the page drew
-  if (replaced()) return;
-  if (extra && u) u = { ...u, ...extra };
+  // HR role fields (hrRole, hrEmployeeId, hrHasReports) are for the shell, and for an HR page or an HR workspace pick.
+  // The page's own read starts while that answer is still in flight, unless the redirect or the permission check needs it.
+  // A cold load, a reload, and an expired held sign-in all take this path. A still-valid held sign-in already has the fields, so the wait is instant.
+  let hrMerged = false;
+  const applyHr = async () => {
+    if (hrMerged) return;
+    hrMerged = true;
+    const extra = await hrP;
+    if (extra && u) u = { ...u, ...extra };
+  };
+  const wsStored = () => { if (!u || !u.id) return ''; try { return sessionStorage.getItem('cla-portal-new:ws:' + u.id) || ''; } catch (e) { return ''; } };
+  const defaultWs = typeof window !== 'undefined' ? window.CLA_WS_DEFAULT : '';
+  const hrDecides = !!(u && (route.page === 'hr' || wsStored() === 'hr' || defaultWs === 'hr' || (u.isAdmin && route.page === 'dashboard' && !wsStored() && !defaultWs)));
+  if (hrDecides) { await applyHr(); if (replaced()) return; }
   if (!keepCurrent()) return;
+  const layoutReady = (person, ...rest) => applyHr().then(() => voiceP).then(() => layout((person && u && person.id === u.id) ? u : person, ...rest));   // the shell waits for the HR role fields and the voice menu; the page read does not
   const voiceBlocked = route.page === 'voice-demo' && !voiceRouteOk(u, { locked: !!lockedId, demo: DEMO_VIEW, mode: api.mode });
   const settle = () => {
     if (my !== rendering) return;
