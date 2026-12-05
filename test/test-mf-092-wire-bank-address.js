@@ -3,7 +3,7 @@
  * Other payout methods hide it. A blank address cannot be marked complete.
  * Fake data only. Does not apply SQL. */
 import { readFileSync } from 'node:fs';
-import { TEMPLATE_DEFS, validateForm, applySellerProceedsBankAddress, BANK_ADDRESS_QUESTION, ADDITIONAL_NOTES_LABEL, PROCEEDS_WIRE_NOTE } from '../js/data/templates.js';
+import { TEMPLATE_DEFS, validateForm, applySellerProceedsBankAddress, BANK_ADDRESS_QUESTION, ACCOUNT_HOLDER_ADDRESS_QUESTION, ADDITIONAL_NOTES_LABEL, PROCEEDS_WIRE_NOTE } from '../js/data/templates.js';
 import { createMockAdapter } from '../js/data/mock-adapter.js';
 import { intakeFormHtml, mountIntakeForm } from '../js/pages/dealtaskform.js';
 import { toText } from '../js/ui.js';
@@ -63,13 +63,14 @@ await api.signInDev('u-seller');
 const sellerTasks = await api.listTasks(deal.id);
 const proceeds = await api.getTask(sellerTasks.find((t) => t.templateCode === 'seller_proceeds' && t.mine).id);
 ok(proceeds.templateVersion === 5, 'a new seller proceeds task is v5');
-const html = toText(intakeFormHtml({ ...proceeds, canFill: true }, { page: true }));
-ok(html.includes(Q) && html.includes('form-grid') && html.includes('data-k="bank_address"'), 'the seller form includes the question in the existing form layout');
+const html = toText(intakeFormHtml({ ...proceeds, canFill: true }, { page: true })).replace(/&#39;/g, "'");   // the page escapes the apostrophe in "holder's"
+// Rule 5 (Matt, Dec 4 7:16 PM ET, MF-116 follow-up): the seller now sees the account holder's address wording on the same question (same key, still required).
+ok(html.includes(ACCOUNT_HOLDER_ADDRESS_QUESTION) && !html.includes(Q) && html.includes('form-grid') && html.includes('data-k="bank_address"'), 'the seller form includes the question in the existing form layout');
 ok(!html.includes(PROCEEDS_WIRE_NOTE) && html.includes(ADDITIONAL_NOTES_LABEL) && !html.includes('Anything else we should know?'), 'the new form does not show the $5,000 sentence and still has the notes question');
 
 let blocked = '';
 try { await api.saveTaskForm(proceeds.id, { ...wire, bank_address: '' }, { complete: true }); } catch (e) { blocked = e.message; }
-ok(blocked.includes(Q) && blocked.includes('required'), 'marking Wire complete with a blank address tells the seller to fill it in');
+ok(blocked.includes(ACCOUNT_HOLDER_ADDRESS_QUESTION) && blocked.includes('required'), 'marking Wire complete with a blank address tells the seller to fill it in');
 const stillOpen = await api.getTask(proceeds.id);
 ok(stillOpen.status !== 'done' && !stillOpen.formData.bank_address, 'a refused save does not wipe the task or mark it complete');
 
@@ -103,9 +104,10 @@ ok(agentSaved.formData.brokerage === 'Oak Street Realty (fake)' && agentSaved.fo
 
 await api.signInDev('u-proc');
 const staffView = await api.getTask(checkTask.id);
-ok(staffView.fields.some((f) => f.k === 'bank_address' && f.label === Q) && staffView.canFill, 'a processor can open the seller proceeds form and sees the question');
-const staffHtml = toText(intakeFormHtml({ ...staffView, canFill: true }, { page: true }));
-ok(staffHtml.includes(Q) && staffHtml.includes('Wire transfer') && staffHtml.includes('Check sent by FedEx'), 'staff see the same proceeds questions, including the other payout methods');
+// Rule 5 (Matt, Dec 4 7:16 PM ET): staff see the same question under the account holder wording.
+ok(staffView.fields.some((f) => f.k === 'bank_address' && f.label === ACCOUNT_HOLDER_ADDRESS_QUESTION) && staffView.canFill, 'a processor can open the seller proceeds form and sees the question');
+const staffHtml = toText(intakeFormHtml({ ...staffView, canFill: true }, { page: true })).replace(/&#39;/g, "'");
+ok(staffHtml.includes(ACCOUNT_HOLDER_ADDRESS_QUESTION) && staffHtml.includes('Wire transfer') && staffHtml.includes('Check sent by FedEx'), 'staff see the same proceeds questions, including the other payout methods');
 
 const { parseHTML } = await import('/tmp/domtest/node_modules/linkedom/worker.js');
 const { window, document } = parseHTML('<!doctype html><html><body><div id="root"></div></body></html>');
