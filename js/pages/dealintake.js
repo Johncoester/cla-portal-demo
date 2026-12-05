@@ -5,10 +5,10 @@
 // Same data and permissions as the task pages: listTasks + getTask / getAgentTask (answers only where the viewer may already read them, bank
 // numbers masked as before). Expand all / Collapse all; everything starts expanded.
 import { html, $, $$, fmtDate, fmtDateTime, pill } from '../ui.js?v=202611161500';
-import { fieldActive, fieldsForRole, fieldsForFile, mortgageSummaryLines } from '../data/templates.js?v=202612041700';
+import { fieldActive, fieldsForRole, fieldsForFile, withAccountHolderAddress, mortgageSummaryLines } from '../data/templates.js?v=202612041730';
 import { localDate, fmtPhone, isRefi } from '../data/constants.js?v=202611302300';
-import { CLS, LABEL } from './dealtasks.js?v=202612041700';
-import { entityLine } from './deal.js?v=202612041700';
+import { CLS, LABEL } from './dealtasks.js?v=202612041730';
+import { entityLine } from './deal.js?v=202612041730';
 
 const ORDER = ['Client-Buyer', 'Client-Seller', 'Buyer Agent', 'Listing Agent'];
 const ROLE_NAME = { 'Client-Buyer': 'Buyer', 'Client-Seller': 'Seller', 'Buyer Agent': "Buyer's agent", 'Listing Agent': 'Listing agent' };
@@ -24,7 +24,7 @@ function flat(v, prefix = '') {
 function formAnswers(t, state) {
   if (t.formHidden) return html`<p class="muted small" data-answers-hidden>Answers are visible to the person, their own agent (where allowed) and CLA Title.</p>`;
   const v = t.formData || {}; const docName = (id) => ((t.documents || []).find((z) => z.id === id) || {}).name || 'attached';
-  const fields = fieldsForFile(fieldsForRole(t.fields || [], t.assignedRole), { state }).filter((f) => f.type !== 'info' && fieldActive(f, v) && v[f.k] !== undefined && v[f.k] !== '');
+  const fields = withAccountHolderAddress(fieldsForFile(fieldsForRole(t.fields || [], t.assignedRole), { state }), t.templateCode).filter((f) => f.type !== 'info' && fieldActive(f, v) && v[f.k] !== undefined && v[f.k] !== '');
   if (!fields.length) return html`<p class="muted small" data-no-answers>No answers yet.</p>`;
   return html`${t.maskedAnswers ? html`<p class="muted small">Bank account numbers show the last 4 digits only.</p>` : ''}<dl class="answers" data-answers>${fields.map((f) => html`<dt>${f.label}</dt><dd>${f.type === 'checkbox' ? 'Yes' : f.type === 'doc' ? docName(v[f.k]) : f.type === 'phone' ? fmtPhone(v[f.k]) : f.type === 'mortgages' ? html`${mortgageSummaryLines(v[f.k]).map((l) => html`<div>${l}</div>`)}` : v[f.k]}</dd>`)}</dl>`;
 }

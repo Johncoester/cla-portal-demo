@@ -43,6 +43,23 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Seller proceeds: wire "confirm at settlement" line (MF-116)
+
+**How it should work.** On "How you want your proceeds", choosing Wire transfer shows one line under the question: "We will ask you to confirm this at settlement. You may also leave this blank and provide wire information at settlement with the notary." Nothing else about the form changes.
+
+**Status: In progress.** Tracker row MF-116. Matt Landsberg, Dec 4 2026, 1:58 PM ET (Gmail 1a2426c754e20f51, reply to confirm-back 1a23c7e8b18f43a0). Front end only, no database file. Not Live until someone checks it signed in as a seller on TEST.
+
+**What's built**
+
+- `withWireSettlementLine` in `js/data/templates.js` adds a note after the method question for every `seller_proceeds` version, shown only for Wire transfer. The note box drops its empty heading when it has none.
+- Matt's 7:16 PM answer (Dec 4 2026, Gmail 1a2438fa9dec22f2): when Wire is chosen, the required address question now asks for the **account holder's address** (same key `bank_address`, still required, Wire only). `withAccountHolderAddress` in `js/data/templates.js`; no database file, saved answers kept.
+- Spec: [docs/specs/mf-116-seller-wire-settlement-line.md](docs/specs/mf-116-seller-wire-settlement-line.md)
+
+**What's still missing**
+
+- The line says the seller may leave it blank, but the boxes are still required to Mark complete. Save progress works. Raised with Matt.
+- Signed-in check on TEST.
+
 ## Seller Outstanding Mortgage Information: two more payoff sections (MF-115)
 
 **How it should work.** When the seller answers Yes to "Are there any other mortgages or HELOCs on the property?", two more payoff sections appear (Lender, Current servicer, Loan number, Type each) and one notes box. All optional. This replaces MF-106's "Yes/No is enough".
