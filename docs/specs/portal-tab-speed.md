@@ -27,6 +27,6 @@ Owner: Leader. Requested by John Coester (every tab switch and action under 1 s)
 
 ## Not done (follow-ups)
 
-- CRM Leads and Deals read their lists one after another (crm.js, crm-deals.js; CRM Bot area).
+- CRM Leads still read the list, then the views bar, one after another (crm.js). The Deals list starts filters, deals, and the views bar together. See [crm-deal-open-speed.md](crm-deal-open-speed.md).
 - The notification count and the documents policy are slow in the database (RLS): needs SQL, reported, not changed.
 - A note save is four writes and reads one after another, then a fresh redraw; unchanged.

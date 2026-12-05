@@ -32,11 +32,30 @@ const fieldRow = (key, label, value) => html`<tr><th>${label}</th><td data-deal-
 // (Open by default) and Source, search, sort and hide columns.
 const arrows = html`<span class="sort-arrows" aria-hidden="true"><span class="up">&#9650;</span><span class="dn">&#9660;</span></span>`;
 async function dealsList(c) {
-  const { api, me, cfg = {} } = c; const fl = await api.listCrmDealFilters(); const all = fl.scope === 'all';
+  const { api, me, cfg = {} } = c;
   const canBulk = me.canEdit || me.isAdmin || ['Processor', 'Preprocessor'].includes(me.role);
   const q = new URLSearchParams(location.hash.split('?')[1] || '');
-  const cur = { status: q.get('status') || 'Open', ownerId: all ? q.get('owner') || '' : '', clientId: all ? q.get('client') || '' : '', source: q.get('source') || '' };
-  const rows = await api.listCrmDeals(cur); const bar = await viewsBar(api, 'deals');
+  const status = q.get('status') || 'Open';
+  const source = q.get('source') || '';
+  const ownerQ = q.get('owner') || '';
+  const clientQ = q.get('client') || '';
+  // Filters, the deal rows (with their order fields) and the views bar do not need each other's answers.
+  // Owner and client are sent only once we know this person sees every deal. A salesperson who asks for
+  // someone else's deals is refused by the database, and those two filters stay blank for them.
+  const swallow = (p) => { if (p && typeof p.catch === 'function') p.catch(() => {}); };
+  const filtersP = api.listCrmDealFilters();
+  swallow(filtersP);
+  const viewsP = viewsBar(api, 'deals');
+  swallow(viewsP);
+  const open = { status, ownerId: '', clientId: '', source };
+  const earlyDeals = (ownerQ || clientQ) ? null : api.listCrmDeals(open);
+  swallow(earlyDeals);
+  const fl = await filtersP; const all = fl.scope === 'all';
+  const cur = { status, ownerId: all ? ownerQ : '', clientId: all ? clientQ : '', source };
+  let rows;
+  try { rows = earlyDeals ? await earlyDeals : await api.listCrmDeals(cur); }
+  catch (e) { swallow(viewsP); throw e; }
+  const bar = await viewsP;
   const storage = typeof localStorage !== 'undefined' ? localStorage : null;
   const cell = { actualRevenue: (r) => money(r.actualRevenue), disbursementDate: (r) => fmtDate(r.disbursementDate), name: (r) => html`<a href="${r._link}" data-open="${r.id}">${crmDealName(r)}</a>`, amount: (r) => money(r.amount), loanAmount: (r) => money(r.loanAmount), closingDate: (r) => fmtDate(r.closingDate), openDate: (r) => fmtDate(r.openDate),
     clientName: (r) => (r._clientLink ? html`<a href="${r._clientLink}">${r.clientName}</a>` : r.clientName), sourceText: (r) => r.sourceText || html`<span class="muted">&mdash;</span>`, propertyAddress: (r) => crmDealName(r) };
@@ -151,7 +170,9 @@ async function loadDisb(api, id) {
   try { return disbView(await api.getCrmDealDisbursement(id)); } catch { return disbView(null); }
 }
 async function dealPage(c) {
-  const { api, me, params, refresh, cfg = null, assignees = [] } = c; const d = await api.getCrmDeal(params.id); const disb = await loadDisb(api, d.id);
+  const { api, me, params, refresh, cfg = null, assignees = [] } = c;
+  // Disbursement details only need the deal id, so they start with the deal instead of after it.
+  const [d, disb] = await Promise.all([api.getCrmDeal(params.id), loadDisb(api, params.id)]);
   if (typeof api.noteCrmRecent === 'function') { try { const p = api.noteCrmRecent('deal', d.id); if (p && typeof p.catch === 'function') p.catch(() => {}); } catch { /* recent items are optional */ } }
   const people = Array.isArray(d.people) ? d.people : []; const emails = Array.isArray(d.emails) ? d.emails : []; const portal = d._portalLink || `#/deals/${d.id}`;
   const row = (l, v) => html`<tr><th>${l}</th><td>${v}</td></tr>`;

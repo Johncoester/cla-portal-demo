@@ -136,7 +136,7 @@ const chain = [
   ['js/pages/crm-calls.js', '202612041300'],
   ['js/pages/crm-forms.js', '202612041300'],
   ['js/pages/crm-home.js', '202612041300'],
-  ['js/pages/crm.js', '202612041600'],
+  ['js/pages/crm.js', '202612041800'],
   ['js/app.js', '202612041830'],
 ];
 const issues = [];

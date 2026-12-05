@@ -293,12 +293,12 @@ ok(dual.length === 0, 'dual-stamp scan ' + dual.length + (dual.length ? ': ' + d
 const chain = [
   ['js/pages/crm-forms.js', '202612041300'],
   ['js/pages/crm-home.js', '202612041300'],
-  ['js/pages/crm.js', '202612041600'],
+  ['js/pages/crm.js', '202612041800'],
   ['js/data/mock-part-crm.js', '202612041600'],
   ['js/data/mock-adapter.js', '202612041730'],
   ['js/data/supabase-crm.js', '202612041600'],
-  ['js/data/supabase-adapter.js', '202612041730'],
-  ['js/data/adapter.js', '202612041730'],
+  ['js/data/supabase-adapter.js', '202612041800'],
+  ['js/data/adapter.js', '202612041800'],
   ['js/app.js', '202612041830'],
 ];
 const issues = [];
