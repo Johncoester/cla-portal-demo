@@ -13,6 +13,36 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## CRM Clients list speed (fix A)
+
+**How it should work.** The Clients list should not wait for every company, or for the views bar, after the clients are already in. The company picker loads when Create or Edit opens, and it is not blank. Last Activity Time still comes from the same activity rows, with more of those reads at once. Leads, Companies, and Deals look the same.
+
+**Status: In progress.** Asked Dec 7 2026 from a TEST edge log. No tracker row was named. Pull request: [PR 555](https://github.com/Johncoester/cla-portal-demo/pull/555). No database file. Not Live until someone opens Clients on TEST.
+
+**What's built**
+
+- The Clients list starts the views bar with the contact list.
+- Create and Edit load the company list when the form opens, after a Loading… line, so the picker is filled.
+- Activity reads run 12 at a time instead of 6. The chunks stay at 150 ids. The row order and the newest stamp stay the same.
+- Spec: [docs/specs/crm-clients-list-speed.md](docs/specs/crm-clients-list-speed.md).
+
+**What's still missing**
+
+- A signed-in check on TEST. Not Live until that check passes.
+- A list of about 110,000 clients is unchanged. Paging that read is fix D.
+
+**Links**
+
+- Spec: [docs/specs/crm-clients-list-speed.md](docs/specs/crm-clients-list-speed.md)
+- Pull request: [PR 555](https://github.com/Johncoester/cla-portal-demo/pull/555)
+
+**Decisions**
+
+- No SQL and no permission change. Cache stamp 202612080000 on the CRM page, the CRM reader, the adapter chain, and the shell. Stylesheet pins stay as they are on main. PR 550 is on main at cache stamp 202612072300. Main's shell is 202612072400. This change stays at 202612080000, which is still above both. The lead reserved 202612072330 through 202612072359.
+- Estimated harness, not the TEST clock: 100 ms CORS preflight plus 100 ms per request, 3,600 fake clients (24 activity chunks, the size that matches the log's about 0.8 seconds of activity) and 180 fake deals. The Clients list data, after the shared owner and settings read, went from 8 serial hops to 3. With that shared read included, the harness measured 9 hops and 1,818 ms before, and 4 hops and 812 ms after. Deals stayed at 2 hops and 403 ms. The TEST log was 1.95 seconds, 8 hops, and 0.26 seconds in the database. This change does not alter the 110,000-client read.
+
+---
+
 ## CRM mass update owners (JN-CRM-MASS-OWNER)
 
 **How it should work.** On Leads, Clients, and Companies, Update a field can set Lead Owner, Client Owner, or Company Owner. The list is the same one as Edit. It is everyone who can open the CRM, and it still includes anyone the previous rule already allowed. A salesperson can still change only a record they own, and can still assign a record only to themselves. A person who cannot open the CRM is refused unless they were already allowed by the tick.
