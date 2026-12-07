@@ -307,7 +307,15 @@ export function crmSupabase({ sb, ok, camel, me, flags }) {
     async createCrmLead(v) { on(); const row = await one(sb.from('crm_leads').insert(await withCustom('lead', leadIn(v), v))); return leadRow(row, await named(await owners(), [row.owner_id])); },
     async updateCrmLead(id, v) { on(); const row = await one(sb.from('crm_leads').update(await withCustom('lead', leadIn(v), v)).eq('id', id)); return leadRow(row, await named(await owners(), [row.owner_id])); },
     async convertCrmLead(id, opts = {}) { return camel(await rpc('crm_convert_lead', { p_lead: id, p: opts })); },
-    async listCrmContacts() { return withActivity((await rpc('crm_contact_list')).map(contactRow), 'contact'); },
+    // Rows come back as soon as the list read finishes. Last Activity is a later read.
+    // listCrmContacts still waits for that read, so a view, a saved export, or any other caller
+    // gets the same stamps it did before. The Clients page paints from `rows` and fills the column from `stamped`.
+    openCrmContactList() {
+      const rows = rpc('crm_contact_list').then((raw) => (Array.isArray(raw) ? raw : []).map(contactRow));
+      const stamped = rows.then((list) => withActivity(list, 'contact'));
+      return { rows, stamped };
+    },
+    async listCrmContacts() { return (await this.openCrmContactList()).stamped; },
     async getCrmContactNav(id) { return rpc('crm_contact_nav', { p_id: id }); },
     async getCrmContact(id) { const c = contactRow(await rpc('crm_contact_detail', { p_id: id })); const pairs = [['contact', id]]; if (c.fromLeadId) pairs.push(['lead', c.fromLeadId]);
       const account = c.accountId ? (await rpc('crm_account_list')).find((a) => a.id === c.accountId) || null : null;
@@ -522,13 +530,18 @@ export function crmSupabase({ sb, ok, camel, me, flags }) {
     // John, Nov 3 (migration 32): CRM Deals list with filters. public.crm_deals() applies the scope (a Sales Person gets only their own deals) on the server.
     // JN-CRM-FIELDS-1: one more read for every row (public.crm_deal_order_fields). Not one read per deal.
     // Until that database file is applied, the six fields stay blank. The list still opens. The error is not shown.
-    async listCrmDeals(f = {}) {
-      const [rows, extra] = await Promise.all([
-        rpc('crm_deals', { p_status: f.status || null, p_owner: f.ownerId || null, p_client: f.clientId || null, p_source: f.source || null }),
+    // The deal rows (and the order fields on them) come back before the activity stamps.
+    // listCrmDeals still waits for the stamps, so a view or any other caller sees the same rows as before.
+    openCrmDealList(f = {}) {
+      const filters = f || {};
+      const rows = Promise.all([
+        rpc('crm_deals', { p_status: filters.status || null, p_owner: filters.ownerId || null, p_client: filters.clientId || null, p_source: filters.source || null }),
         orderFieldRows(),
-      ]);
-      return withActivity(withOrderFields((rows || []).map((r) => withDealName({ ...r, stage: dealStageOf(r.stage || r.status), _link: `#/crm/deals/${r.id}`, _portalLink: `#/deals/${r.id}`, _clientLink: '' })), extra), 'deal');
+      ]).then(([raw, extra]) => withOrderFields((raw || []).map((r) => withDealName({ ...r, stage: dealStageOf(r.stage || r.status), _link: `#/crm/deals/${r.id}`, _portalLink: `#/deals/${r.id}`, _clientLink: '' })), extra));
+      const stamped = rows.then((list) => withActivity(list, 'deal'));
+      return { rows, stamped };
     },
+    async listCrmDeals(f = {}) { return (await this.openCrmDealList(f)).stamped; },
     async listCrmDealFilters() { return rpc('crm_deal_filters'); },
     // One deal, not the whole list. The list still uses crm_deals. Until the one-deal
     // functions are on the database, opening a deal falls back to that list.

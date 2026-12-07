@@ -43,6 +43,37 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## CRM list paint before Last Activity (fix B)
+
+**How it should work.** The Clients and Deals lists show their rows as soon as the list comes back. Last Activity fills in a moment later. Sorting, filtering, a custom view, the column chooser, CSV, and mass update that use Last Activity still match the finished list. The rows do not jump unless the list is sorted by Last Activity.
+
+**Status: In progress.** Asked Dec 7 2026. No tracker row was named. Builds on fix A ([PR 555](https://github.com/Johncoester/cla-portal-demo/pull/555)) and merges after it. No database file. Not Live until someone opens Clients and Deals on TEST.
+
+**What's built**
+
+- Clients and Deals paint from the list read, then fill Last Activity when the activity read finishes.
+- A sort or filter on Last Activity waits until that read finishes, then applies once. Any other sort stays put, and the rows do not reorder when the stamps arrive.
+- A view, and any other caller of the full list, still waits for the stamps, so the criteria match the same records.
+- Spec: [docs/specs/crm-list-paint-before-activity.md](docs/specs/crm-list-paint-before-activity.md).
+
+**What's still missing**
+
+- A signed-in check on TEST. Not Live until that check passes.
+- A list of about 110,000 clients is unchanged. That is fix D.
+
+**Links**
+
+- Spec: [docs/specs/crm-list-paint-before-activity.md](docs/specs/crm-list-paint-before-activity.md)
+- Pull request: not opened yet
+
+**Decisions**
+
+- No SQL and no permission change. Cache stamp 202612080100 on the CRM page, the CRM reader, the adapter chain, and the shell. Stylesheet pins stay as they are on main. Fix A is 202612080000. Open pull request 550 uses 202612072300. The lead reserved 202612072330 through 202612072359. GitHub code search and the open pull requests did not use 202612080100.
+- If someone sorts or filters by Last Activity before the stamps arrive, the list keeps the previous correct rows and says the sort or filter will apply when Last Activity arrives. It does not show a blank-stamp order and then correct it. CSV that includes Last Activity waits for the same stamps. Mass update follows the rows on screen, so an activity filter is not part of it until those stamps are in.
+- Harness numbers, not the TEST clock. 100 ms for the CORS preflight plus 100 ms per request, 3,600 fake clients and 180 fake deals, including the shared owner and settings read. Clients before (fix A): rows visible and complete at 828 ms. Clients after: rows visible at 442 ms, complete at 809 ms. Deals before: rows visible and complete at 605 ms. Deals after: rows visible at 427 ms, complete at 610 ms. The rows do not reorder when the stamps fill a name or closing-date sort. Fix A's Deals figure of 403 ms left out that shared read (about 200 ms).
+
+---
+
 ## CRM save reload
 
 **How it should work.** After Save on a lead or a company, the page should come back with the same screen, without waiting for each read to finish before it asks for the next one. A salesperson is still not asked for someone else's records. A converted lead, and a person who cannot edit, still do not load every company.
