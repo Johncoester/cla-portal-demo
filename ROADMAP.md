@@ -47,7 +47,7 @@ This file lists the portal's major features: how each one should work, how far a
 
 **How it should work.** The Clients and Deals lists show their rows as soon as the list comes back. Last Activity fills in a moment later. Sorting, filtering, a custom view, the column chooser, CSV, and mass update that use Last Activity still match the finished list. The rows do not jump unless the list is sorted by Last Activity.
 
-**Status: In progress.** Asked Dec 7 2026. No tracker row was named. Builds on fix A ([PR 555](https://github.com/Johncoester/cla-portal-demo/pull/555)) and merges after it. No database file. Not Live until someone opens Clients and Deals on TEST.
+**Status: In progress.** Asked Dec 7 2026. No tracker row was named. Builds on fix A ([PR 555](https://github.com/Johncoester/cla-portal-demo/pull/555)) and merges after it. Pull request: [PR 557](https://github.com/Johncoester/cla-portal-demo/pull/557). No database file. Not Live until someone opens Clients and Deals on TEST.
 
 **What's built**
 
@@ -64,7 +64,7 @@ This file lists the portal's major features: how each one should work, how far a
 **Links**
 
 - Spec: [docs/specs/crm-list-paint-before-activity.md](docs/specs/crm-list-paint-before-activity.md)
-- Pull request: not opened yet
+- Pull request: [PR 557](https://github.com/Johncoester/cla-portal-demo/pull/557)
 
 **Decisions**
 
