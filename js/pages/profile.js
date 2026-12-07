@@ -1,9 +1,9 @@
 // Profile Setting: edit my own name and phone. (Role and email are changed by a processor / by the auth provider.)
-import { outsideTypeLabel } from '../data/constants.js?v=202611302300';
+import { outsideTypeLabel } from '../data/constants.js?v=202612080330';
 import { html, $, guard, formData, toast } from '../ui.js?v=202611161500';
-import { cleanBirthdate, BIRTHDATE_NOTE } from '../data/agent-info.js?v=202611247700';
-import { agentFormHtml, mountAgentForm } from './agent-profile-form.js?v=202611312900';
-import { AGENT_ONBOARD_KEY, consumeAgentOnboard, photoFileChosen, photoFileAllowed, PHOTO_TYPE_MSG } from '../data/agent-profile.js?v=202611312900';
+import { cleanBirthdate, BIRTHDATE_NOTE } from '../data/agent-info.js?v=202612080330';
+import { agentFormHtml, mountAgentForm } from './agent-profile-form.js?v=202612080330';
+import { AGENT_ONBOARD_KEY, consumeAgentOnboard, photoFileChosen, photoFileAllowed, PHOTO_TYPE_MSG } from '../data/agent-profile.js?v=202612080330';
 export const ADD_COORDINATOR_QUERY = 'addCoordinator=1';
 export function addCoordinatorPath() { return '/profile?' + ADD_COORDINATOR_QUERY; }
 function hashOf(hash) {
@@ -40,10 +40,10 @@ export function scrollToAddCoordinator(root) {
   }
   return true;
 }
-import { gmailCardHtml, mountGmailCard } from './gmail-card.js?v=202611312900';
+import { gmailCardHtml, mountGmailCard } from './gmail-card.js?v=202612080330';
 import { e2eGmailSetupHtml, mountE2eGmailSetup } from './e2e-gmail-setup.js?v=202611161500';
-import { isRealEstateAgent } from '../data/agent-tc-links.js?v=202611248300';
-import { agentTcSectionHtml, mountAgentTcSection } from './agent-tc-panel.js?v=202612072100';
+import { isRealEstateAgent } from '../data/agent-tc-links.js?v=202612080330';
+import { agentTcSectionHtml, mountAgentTcSection } from './agent-tc-panel.js?v=202612080330';
 
 export async function render({ api, refresh, go }) {
   const p = await api.getMyProfile();

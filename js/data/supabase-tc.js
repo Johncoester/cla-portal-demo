@@ -2,12 +2,12 @@
  * (best effort; the mock adapter and the SQL tests are the tested parts).
  *  - public.update_tc_contract / update_tc_client_contact / update_tc_emd_alta / create_all_parties_thread
  *  - typed columns on deals (contract, EMD received, signed ALTA). Commissions are Agent fees (Nov 13 2026), not contract figures.; threads.staff_coordinated */
-import { STAGES, moneyAmount } from './constants.js?v=202611302300';
+import { STAGES, moneyAmount } from './constants.js?v=202612080330';
 export function tcSupabase({ sb, ok, camel, api }) {
   const dealRow = async (id) => camel(ok(await sb.from('deals').select('*').eq('id', id).single()));
   const milestones = (q) => STAGES.map((name, i) => ({ index: i, name,
     state: q.status === 'Closed' ? 'done' : i < (q.stage || 0) ? 'done' : i === (q.stage || 0) ? 'current' : 'upcoming',
-    date: i === 0 ? q.openDate : i === 3 ? q.closingDate : i === 9 && q.status === 'Closed' ? q.closingDate : null }));
+    date: i === 0 ? q.openDate : i === 4 ? q.closingDate : i === 10 && q.status === 'Closed' ? q.closingDate : null }));
   const emdAlta = (q) => ({ received: !!q.emdReceived, receivedDate: q.emdReceivedDate || null,
     receivedAmount: q.emdReceivedAmount == null ? q.emdAmount : q.emdReceivedAmount, holder: q.emdHolder || '',
     altaReceived: !!q.altaReceived, altaReceivedDate: q.altaReceivedDate || null, altaDocumentId: q.altaDocumentId || null });

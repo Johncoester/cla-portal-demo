@@ -3,42 +3,42 @@ import { html, raw, toText, esc, $, $$, guard, formData, modal, closeModal, opti
 import { textToHtml, hasSignature } from '../data/gmail-email.js?v=202611191000';
 import { disbursementFor } from '../data/disbursement.js?v=202611190600';
 import { occSelects, yesNo } from './occ-fields.js?v=202611242860';
-import { runsOrders, STAGES, DEAL_STATUSES, isProcessor, fmtPhone, localDate, US_STATE_NAMES, US_STATES, isRefi, moneyShow, moneyAmount, OUTSIDE_FILE_ROLES, contactTypeForRole } from '../data/constants.js?v=202611302300';
+import { runsOrders, STAGES, DEAL_STATUSES, isProcessor, fmtPhone, localDate, US_STATE_NAMES, US_STATES, isRefi, moneyShow, moneyAmount, OUTSIDE_FILE_ROLES, contactTypeForRole } from '../data/constants.js?v=202612080330';
 import { officeDate } from '../data/office-date.js?v=202611102100';
-import { modOn } from '../data/modules.js?v=202611247700';
-import { slotText } from './dealclosing.js?v=202612031300';
-import { pickerHtml, mountPicker } from './person-picker.js?v=202611247700';
-import { buyerSellerEntry, manualPartyEntry, directoryModel, directoryChoice, directoryGroups } from '../data/file-party.js?v=202611247700';
+import { modOn } from '../data/modules.js?v=202612080330';
+import { slotText } from './dealclosing.js?v=202612080330';
+import { pickerHtml, mountPicker } from './person-picker.js?v=202612080330';
+import { buyerSellerEntry, manualPartyEntry, directoryModel, directoryChoice, directoryGroups } from '../data/file-party.js?v=202612080330';
 import { cleanFileNumber } from '../data/file-number.js?v=202611222500';
-import { composeModal } from './compose.js?v=202611312900';
-import { sourceChoices, processorChoices, fileReferralState, referralContacts, referralPartyByCode, encodeReferral, applyReferralChange } from '../data/place-order.js?v=202611247700';
+import { composeModal } from './compose.js?v=202612080330';
+import { sourceChoices, processorChoices, fileReferralState, referralContacts, referralPartyByCode, encodeReferral, applyReferralChange } from '../data/place-order.js?v=202612080330';
 import { processorPickLabel, processorPickError } from '../data/processor-pick.js?v=202611222000';
-import { closerChoices, closerInputValue, resolveCloser } from '../data/closer.js?v=202611247700';
-import { preprocessorChoices, paintPreprocessorSelect, preprocessorPickLabel, preprocessorPickError, NO_PREPROCESSOR_HINT, NO_PREPROCESSOR_HOWTO } from '../data/preprocessor-pick.js?v=202611314800';
-import { canManageClosingLocations } from '../data/closing-location.js?v=202612021400';
-import { settlementSectionHtml, mountSettlement } from './settlement-section.js?v=202612021400';
-import { sampleFacts, SAMPLE } from './theme-cards.js?v=202612031300';
+import { closerChoices, closerInputValue, resolveCloser } from '../data/closer.js?v=202612080330';
+import { preprocessorChoices, paintPreprocessorSelect, preprocessorPickLabel, preprocessorPickError, NO_PREPROCESSOR_HINT, NO_PREPROCESSOR_HOWTO } from '../data/preprocessor-pick.js?v=202612080330';
+import { canManageClosingLocations } from '../data/closing-location.js?v=202612080330';
+import { settlementSectionHtml, mountSettlement } from './settlement-section.js?v=202612080330';
+import { sampleFacts, SAMPLE } from './theme-cards.js?v=202612080330';
 import { themeOn } from '../theme.js?v=202611070139';
-import { renderClientOverview, clientSide, isPureClient, clientTabChrome } from './client-overview.js?v=202612031900';
-import { renderTcOverview, tcTabChrome } from './tc-overview.js?v=202612031300';
+import { renderClientOverview, clientSide, isPureClient, clientTabChrome } from './client-overview.js?v=202612080330';
+import { renderTcOverview, tcTabChrome } from './tc-overview.js?v=202612080330';
 import { gatherReads } from '../data/read-batch.js?v=202611111200';
-import { prefetchDealTab, warmDealTabs } from './deal-tab.js?v=202612072330';
-import { placeText } from '../data/cla-offices.js?v=202612031300';
+import { prefetchDealTab, warmDealTabs } from './deal-tab.js?v=202612080330';
+import { placeText } from '../data/cla-offices.js?v=202612080330';
 import { CLA_REPRESENTATION, claRepresentationWritesEnabled } from '../data/cla-representation.js?v=202611090950';
-import { lenderRoleLabel } from '../data/lender-file.js?v=202611247700';
+import { lenderRoleLabel } from '../data/lender-file.js?v=202612080330';
 import { partyDisplayName } from '../data/party-name.js?v=202611102000';
 import { existingContactByEmail, reuseContactMessage } from '../data/contact-reuse.js?v=202611249950';
-import { myTasksHref } from '../data/task-board.js?v=202611314800';
+import { myTasksHref } from '../data/task-board.js?v=202612080330';
 import { earnestView } from '../data/earnest-commission.js?v=202611246500';
 import { emdHolderSelect, wireEmdHolderFields, applyNoEmdToForm, emdDueDisplay, emdHolderDisplay } from '../data/emd-holder.js?v=202611312000';
-import { AGENT_TC_PICK, BUYER_AGENT_TC, LISTING_AGENT_TC, agentTcLabel, coordinatorContactType, fileAgents, isAgentTcPick, isAgentTcRole, isAlreadyTcMessage, linkedAgentIdsFor, selfTcOnOrderProblem, sideAgentName, tcAgentChoices, tcRolesFromLinks, tcRolesToSave, tcSideProblem } from '../data/agent-tc.js?v=202611301500';
-import { assignedPartyRole, retargetOverviewParty, staffCoordinatorTitle } from '../data/party-role.js?v=202611314650';
-import { parcelFieldsHtml, mountParcelFields, parcelsFromForm } from './parcel-fields.js?v=202611247700';
-import { bindAddressFill } from '../data/address-fill.js?v=202611247700';
+import { AGENT_TC_PICK, BUYER_AGENT_TC, LISTING_AGENT_TC, agentTcLabel, coordinatorContactType, fileAgents, isAgentTcPick, isAgentTcRole, isAlreadyTcMessage, linkedAgentIdsFor, selfTcOnOrderProblem, sideAgentName, tcAgentChoices, tcRolesFromLinks, tcRolesToSave, tcSideProblem } from '../data/agent-tc.js?v=202612080330';
+import { assignedPartyRole, retargetOverviewParty, staffCoordinatorTitle } from '../data/party-role.js?v=202612080330';
+import { parcelFieldsHtml, mountParcelFields, parcelsFromForm } from './parcel-fields.js?v=202612080330';
+import { bindAddressFill } from '../data/address-fill.js?v=202612080330';
 import { countyFieldHtml, mountCountySelect } from './county-field.js?v=202611247900';
-import { agentFeesPointer } from './agent-fees-box.js?v=202611247700';
+import { agentFeesPointer } from './agent-fees-box.js?v=202612080330';
 import { tcOnlyMap, tcOnlyPreviewNote, canReadTcOnly } from '../data/tc-only.js?v=202611301500';
-import { parseMilestones, milestonesDoneCount } from '../data/milestones.js?v=202611312200';
+import { parseMilestones, milestonesDoneCount } from '../data/milestones.js?v=202612080330';
 // The Settlement card (with its agent dropdowns) is drawn only off the staff view, for someone who runs orders.
 export const autoFillToast = (r) => `Fees filled in from CLA rates: ${r.added} added, ${r.updated} updated${r.retired ? `, ${r.retired} retired` : ''}${r.kept ? `, ${r.kept} changed by hand kept` : ''}.`;
 const agentDropdownsShown = (user) => !!user && (!!user.accountRole || user.role === 'Outside user') && runsOrders(user);
@@ -608,7 +608,7 @@ export function closingTeamHtml(d) {
     <div class="op-team" data-closing-team>${closingTeamCards(d).map((c) => html`<div class="op-team-card" data-team-card="${c.role}"${c.id ? html` data-team-id="${c.id}"` : ''}${c.blankBecause ? html` data-team-blank="${c.blankBecause}"` : ''}><span class="op-team-av" aria-hidden="true">${nameInitials(c.name)}</span><strong data-team-name>${c.name}</strong><span class="op-box-label">${c.role}</span></div>`)}</div>`;
 }
 /* Picture words on the staff tracker only. STAGES itself stays the stored stage name. */
-const TRACKER_DISPLAY = { 4: 'Wire/Cash to Close Acknowledge', 8: 'Funding Auth' };
+const TRACKER_DISPLAY = { 5: 'Wire/Cash to Close Acknowledge', 9: 'Funding Auth' };
 export function staffTrackerLabel(i) {
   return TRACKER_DISPLAY[i] || STAGES[i] || '';
 }

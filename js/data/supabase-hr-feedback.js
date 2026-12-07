@@ -3,7 +3,7 @@
  * Nothing is ever sent: no e-sign provider is connected, signature status is recorded by hand. */
 import { HR_COMPANY_DOC_CATEGORIES, HR_EMP_DOC_TYPES, HR_SIGN_STATUSES, HR_SIGN_PROVIDERS, sessionTotals, labelOf } from './hr.js?v=202611314800';
 import { assertUploadSize, mapUploadError } from './upload-limit.js?v=202611312900';
-import { MAX_UPLOAD_BYTES } from './constants.js?v=202611302300';
+import { MAX_UPLOAD_BYTES } from './constants.js?v=202612080330';
 const uid = () => (globalThis.crypto && crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
 const safeName = (n) => String(n || 'file').replace(/[^A-Za-z0-9._-]+/g, '_').slice(0, 120);
 const dataUrlBlob = async (u) => (await fetch(u)).blob();

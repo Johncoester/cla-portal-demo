@@ -1,9 +1,9 @@
 // Task templates (definitions with versions). Each participant gets a COPY that records the version it was made from.
 // Admin and Super admin only (route guard). Each tab is the same page: Templates, Task switches, Task admin.
 import { html, raw, $, $$, guard, toast, fmtDate, fmtDateTime, pill, modal, closeModal, formData } from '../ui.js?v=202611161500';
-import { canManageTaskSwitches, REASON_MSG } from '../data/task-switches.js?v=202612041730';
-import { taskAdminView } from './task-admin.js?v=202612022100';
-import { runsOrders, isProcessor } from '../data/constants.js?v=202611302300';
+import { canManageTaskSwitches, REASON_MSG } from '../data/task-switches.js?v=202612080330';
+import { taskAdminView } from './task-admin.js?v=202612080330';
+import { runsOrders, isProcessor } from '../data/constants.js?v=202612080330';
 const DELEG = [['', 'No - client only'], ['Buyer Agent', 'Buyer Agent (for the buyer)'], ['Listing Agent', 'Listing Agent (for the seller)'], ['Buyer Agent,Listing Agent', 'Each side\'s agent for their own client']];
 
 export async function render(ctx) {

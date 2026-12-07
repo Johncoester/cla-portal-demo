@@ -17,7 +17,7 @@ export function tcPortal(x, api) {
   const num = (v, label) => { if (v === undefined || v === null || String(v).trim() === '') return null; const n = Number(String(v).replace(/[$,\s]/g, '')); if (!Number.isFinite(n) || n < 0) fail(`${label} must be a non-negative number.`); return n; };
   const dt = (v, label) => (v == null || v === '' ? null : dateOrNull(v, label));
   const milestones = (q) => C.STAGES.map((name, i) => ({ index: i, name, state: q.status === 'Closed' ? 'done' : i < q.stage ? 'done' : i === q.stage ? 'current' : 'upcoming',
-    date: (q.stageDates || {})[i] || (i === 0 ? q.openDate : i === 3 ? q.closingDate : i === 9 && q.status === 'Closed' ? q.closingDate : null) }));
+    date: (q.stageDates || {})[i] || (i === 0 ? q.openDate : i === 4 ? q.closingDate : i === 10 && q.status === 'Closed' ? q.closingDate : null) }));
   const emdAlta = (q) => ({ received: !!q.emdReceived, receivedDate: q.emdReceivedDate || null, receivedAmount: q.emdReceivedAmount == null ? q.emdAmount : q.emdReceivedAmount,
     holder: q.emdHolder || '', altaReceived: !!q.altaReceived, altaReceivedDate: q.altaReceivedDate || null, altaDocumentId: q.altaDocumentId || null });
   const part = {

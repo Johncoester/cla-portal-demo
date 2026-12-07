@@ -10,8 +10,8 @@ import { applyEarnestToDeal, earnestFromDeal, overlayEarnestFields, blankSharedE
 // CLA RATES (migration 36): calculated fees carry calc_source = 'cla-rates' + calc_key / calc_fields / rate_source / calculation / calc_inputs /
 // calc_version / calc_at; the trigger keeps `overridden` (a person changed what the calculation set). The engine loads lazily (flag off = never).
 const engine = () => import('./fee-engine.js?v=202611301700');
-const taxes = () => import('./taxes-fees.js?v=202611301300');
-const remoteRates = () => import('./supabase-tax-rates.js?v=202611247700');
+const taxes = () => import('./taxes-fees.js?v=202612080330');
+const remoteRates = () => import('./supabase-tax-rates.js?v=202612080330');
 const calcRow = (f) => (f.calc ? { calc_source: CALC_SOURCE_ID, calc_key: f.calc.key, calc_fields: f.calc.fields, rate_source: f.calc.rateSource, calculation: f.calc.calculation, calc_inputs: f.calc.inputs, calc_version: f.calc.version, calc_at: f.calc.at } : {});
 
 /* FEES-AUTOFILL-RACE: unique index accounting_fees_calc_active_key (deal_id, calc_key) where not retired.

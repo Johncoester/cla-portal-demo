@@ -4,7 +4,7 @@
  * EMAIL_DRAFT_BATCH is how many drafts one insert statement writes.
  * EMAIL_RECIPIENT_CAP is the deduplicated address limit. A longer list is refused
  * and nothing is saved. */
-import { fieldPatch } from './crm-bulk.js?v=202612041200';
+import { fieldPatch } from './crm-bulk.js?v=202612080330';
 import { matchesDateWindow } from './crm-date-filter.js?v=202611141300';
 
 export const EMAIL_DRAFT_BATCH = 500;
