@@ -1,6 +1,6 @@
 /* fillAssignedTasks must skip the seed file's Commission information task, and leftover E2E brokerage tokens
  * are recognised so the e2e fixture can clear them on MD-26-99001. No network. Fake data only. */
-import { isCommissionAssignedForm, isE2EBrokerageToken, E2E_BROKERAGE_RE } from '../tests/e2e-roles/helpers/e2e-commission-cleanup.js';
+import { isCommissionAssignedForm, isE2EBrokerageToken, E2E_BROKERAGE_RE, assignedTasksSaveOk } from '../tests/e2e-roles/helpers/e2e-commission-cleanup.js';
 import { readFileSync } from 'node:fs';
 
 let fail = 0;
@@ -21,6 +21,11 @@ ok(!isE2EBrokerageToken('Harbor Realty'), 'a real brokerage name is not a leftov
 ok(!isE2EBrokerageToken('E2E'), 'E2E alone is not a leftover token');
 ok(!isE2EBrokerageToken('E2Eloz1xlx'), 'a longer string is not the six-character run token');
 ok(E2E_BROKERAGE_RE.test('E2Eloz1xl') && !E2E_BROKERAGE_RE.test('Harbor Realty'), 'the regex matches only the run token');
+
+ok(assignedTasksSaveOk({ saved: true, sawOtherForm: true }), 'a save on another assigned form is required and passes');
+ok(assignedTasksSaveOk({ saved: false, sawOtherForm: false }), 'if the only Fill in left is Commission information, the walkthrough passes');
+ok(!assignedTasksSaveOk({ saved: false, sawOtherForm: true }), 'if another form was there and nothing was saved, the walkthrough still fails');
+ok(assignedTasksSaveOk({}), 'no other form and no save also passes (nothing to fill)');
 
 const src = readFileSync(new URL('../tests/e2e-roles/helpers/seed-tasks.js', import.meta.url), 'utf8');
 const fn = src.slice(src.indexOf('function serviceHeaders'), src.length);
