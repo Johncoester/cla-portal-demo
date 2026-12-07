@@ -1,4 +1,4 @@
-// Orders list: tabs Open / Close / On Hold / Cancelled / All, search box. Same columns as the old portal.
+// Orders list: tabs Open / Closed / On Hold / Cancelled / All, search box. Same columns as the old portal.
 import { html, fmtDate, pill, $, $$, raw, options } from '../ui.js?v=202611161500';
 import { runsOrders, isClient, isAgent, isProcessor, isOutside, isClientOnlyUser, localDate, TX_TYPES, STAGES } from '../data/constants.js?v=202611302300';
 import { clientHomeFiles, clientHomeCards } from './client-home.js?v=202611313900';
@@ -6,7 +6,7 @@ import { filterDeals, sortDeals, DEAL_SORT_DIR } from '../data/task-board.js?v=2
 import { isUnassigned } from '../data/processor-assign.js?v=202611091600';
 import { orderMailCount } from '../data/file-email-unread.js?v=202611314520';
 
-const TABS = [['Open', 'Open'], ['Closed', 'Close'], ['On Hold', 'On Hold'], ['Cancelled', 'Cancelled'], ['All', 'All Orders']];
+const TABS = [['Open', 'Open'], ['Closed', 'Closed'], ['On Hold', 'On Hold'], ['Cancelled', 'Cancelled'], ['All', 'All Orders']];
 // what each tab is called in its heading / count / empty message, so switching tabs visibly changes the page even when a tab is empty
 const NOUN = { Open: 'open', Closed: 'closed', 'On Hold': 'on-hold', Cancelled: 'cancelled', All: '' };
 const HEAD = { Open: 'Open Orders', Closed: 'Closed Orders', 'On Hold': 'On-Hold Orders', Cancelled: 'Cancelled Orders', All: 'All Orders' };
