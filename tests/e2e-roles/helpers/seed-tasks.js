@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { targetMode, TEST_PROJECT_REF } from './gate.js';
-import { PEOPLE } from './people.js';
+import { PEOPLE, FILE_STREET, SEED_MARKER } from './people.js';
 import { isE2EBrokerageToken } from './e2e-commission-cleanup.js';
 
 /* John, Nov 13 8:49 AM ET: every walkthrough run starts from clean test data. global-setup.js calls reopenSeedClientTasks
@@ -80,25 +80,41 @@ export async function reopenSeedClientTasks() {
 }
 
 /* Before the run: if a prior e2e left an E2E token in Brokerage on a Commission information task on the seeded
- * file (notes = E2E-ROLE-FILE, MD-26-99001), clear that field only. Other answers stay. TEST only. Returns { cleared }. */
+ * file (notes = E2E-ROLE-FILE, street = 100 E2E Test File, MD-26-99001), clear that field only. Other answers stay.
+ * TEST only. A Processor REST GET of tasks.form_data returns 403 (42501), so this uses the same service-role key
+ * the e2e job already holds for other fixtures (seller-agreements, file-inbox). Never prints a key. Returns { cleared }. */
+function serviceHeaders(write) {
+  if (targetMode() !== 'test') throw new Error('Clearing leftover brokerage runs on TEST only.');
+  const url = String(process.env.SUPABASE_URL || '').replace(/\/$/, '');
+  if (url !== TEST_URL) throw new Error(`Refusing. SUPABASE_URL must be the TEST project (${TEST_PROJECT_REF}).`);
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+  if (!key) throw new Error('Missing secret SUPABASE_SERVICE_ROLE_KEY.');
+  return { apikey: key, 'Content-Type': 'application/json', Accept: 'application/json', ...(write ? { Prefer: 'return=representation' } : {}), ...(key.startsWith('eyJ') ? { Authorization: `Bearer ${key}` } : {}) };
+}
+
+async function serviceRest(method, route, body) {
+  const res = await fetch(`${TEST_URL}/rest/v1/${route}`, { method, headers: serviceHeaders(method !== 'GET'), body: body === undefined ? undefined : JSON.stringify(body) });
+  const text = await res.text();
+  if (!res.ok) throw new Error(`Clearing leftover brokerage failed (${method} ${route.split('?')[0]}, HTTP ${res.status}): ${text.slice(0, 160)}`);
+  return text ? JSON.parse(text) : [];
+}
+
 export async function clearSeedE2EBrokerage() {
   if (targetMode() !== 'test') return { cleared: 0 };
-  const key = publishableKey();
-  const processor = await signInRest(key, PEOPLE.processor);
-  const deals = await call('GET', '/rest/v1/deals?notes=eq.E2E-ROLE-FILE&select=id', { key, token: processor.token });
-  if (!Array.isArray(deals) || deals.length !== 1) throw new Error(`Expected one seeded test file (E2E-ROLE-FILE), found ${Array.isArray(deals) ? deals.length : 0}.`);
-  const dealId = deals[0].id;
+  const deals = await serviceRest('GET', `deals?notes=eq.${SEED_MARKER}&street=eq.${encodeURIComponent(FILE_STREET)}&select=id,notes,street`);
+  if (!Array.isArray(deals) || deals.length !== 1) throw new Error(`Expected one seeded test file (${SEED_MARKER}), found ${Array.isArray(deals) ? deals.length : 0}.`);
+  const deal = deals[0];
+  if (deal.notes !== SEED_MARKER || deal.street !== FILE_STREET) throw new Error('Refusing. That is not the seeded E2E-ROLE-FILE fake file.');
+  const dealId = deal.id;
   if (!/^[0-9a-f-]{36}$/i.test(String(dealId))) throw new Error('Bad seed file id. Refusing to clear brokerage.');
-  const tasks = await call('GET', `/rest/v1/tasks?deal_id=eq.${dealId}&template_code=eq.commissions&select=id,form_data`, { key, token: processor.token });
+  const tasks = await serviceRest('GET', `tasks?deal_id=eq.${dealId}&template_code=eq.commissions&select=id,form_data`);
   let cleared = 0;
   for (const t of Array.isArray(tasks) ? tasks : []) {
     const fd = t && t.form_data && typeof t.form_data === 'object' ? t.form_data : {};
     if (!isE2EBrokerageToken(fd.brokerage)) continue;
     if (!/^[0-9a-f-]{36}$/i.test(String(t.id))) throw new Error('Bad task id. Refusing to clear brokerage.');
     const next = { ...fd, brokerage: '' };
-    await call('PATCH', `/rest/v1/tasks?id=eq.${t.id}&deal_id=eq.${dealId}&template_code=eq.commissions&select=id`, {
-      key, token: processor.token, body: { form_data: next },
-    });
+    await serviceRest('PATCH', `tasks?id=eq.${t.id}&deal_id=eq.${dealId}&template_code=eq.commissions&select=id`, { form_data: next });
     cleared += 1;
   }
   return { cleared };
