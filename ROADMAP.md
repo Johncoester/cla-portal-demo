@@ -93,7 +93,7 @@ This file lists the portal's major features: how each one should work, how far a
 **Links**
 
 - Spec: [docs/specs/crm-deals-list-fast.md](docs/specs/crm-deals-list-fast.md)
-- Pull request: opened with this change
+- Pull request: [PR 563](https://github.com/Johncoester/cla-portal-demo/pull/563)
 
 **Decisions**
 
