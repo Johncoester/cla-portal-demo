@@ -288,10 +288,21 @@ export function crmSupabase({ sb, ok, camel, me, flags }) {
     async listCrmLeads() { on(); const rows = ok(await sb.from('crm_leads').select('*')) || [];
       const [os, stamped] = await Promise.all([owners().then((p) => named(p, rows.map((l) => l.owner_id))), withActivity(rows, 'lead')]);
       return stamped.map((l) => leadRow(l, os)); },
-    async getCrmLead(id) { on(); const l = ok(await sb.from('crm_leads').select('*').eq('id', id).maybeSingle()); if (!l) throw new Error('Lead not found.');
+    async getCrmLead(id) { on();
+      // Files, notes, and invited meetings need only the id, so they leave with the lead row.
+      // The owner name still waits for that row. A missing lead, or an earlier failure, ignores a read that already started.
+      const swallow = (p) => { if (p && typeof p.catch === 'function') p.catch(() => {}); };
+      const leadP = sb.from('crm_leads').select('*').eq('id', id).maybeSingle();
+      const packedP = attachmentPack([['lead', id]]);
+      const actsP = acts([['lead', id]]);
+      const invitedP = invited('lead', id);
+      swallow(packedP); swallow(actsP); swallow(invitedP);
+      const l = ok(await leadP); if (!l) throw new Error('Lead not found.');
       const os = await named(await owners(), [l.owner_id]);
-      const packed = await attachmentPack([['lead', id]]);
-      return { ...leadRow(l, os), activities: await acts([['lead', id]]), invitedMeetings: await invited('lead', id), attachments: packed.attachments, noteFiles: packed.noteFiles, noteFilesReady: packed.noteFilesReady }; },
+      const packed = await packedP;
+      const activities = await actsP;
+      const invitedMeetings = await invitedP;
+      return { ...leadRow(l, os), activities, invitedMeetings, attachments: packed.attachments, noteFiles: packed.noteFiles, noteFilesReady: packed.noteFilesReady }; },
     async createCrmLead(v) { on(); const row = await one(sb.from('crm_leads').insert(await withCustom('lead', leadIn(v), v))); return leadRow(row, await named(await owners(), [row.owner_id])); },
     async updateCrmLead(id, v) { on(); const row = await one(sb.from('crm_leads').update(await withCustom('lead', leadIn(v), v)).eq('id', id)); return leadRow(row, await named(await owners(), [row.owner_id])); },
     async convertCrmLead(id, opts = {}) { return camel(await rpc('crm_convert_lead', { p_lead: id, p: opts })); },
@@ -327,10 +338,23 @@ export function crmSupabase({ sb, ok, camel, me, flags }) {
       return { id: hit.id, name: hit.name, state: hit.state || '', archived: false, canOpen: true, link: `#/crm/accounts/${hit.id}` };
     },
     async listCrmAccounts() { return withActivity(camel(await rpc('crm_account_list')), 'account'); },
-    async getCrmAccount(id) { const a = camel((await rpc('crm_account_list')).find((x) => x.id === id)); if (!a) throw new Error('Company not found.'); const d = await rpc('crm_account_detail', { p_id: id });
-      const packed = await attachmentPack([['account', id]]);
-      return { ...a, contactList: d.contactList.map(contactRow), orders: d.orders, totals: orderTotals(d.orders), activities: await acts([['account', id]]), invitedMeetings: [], attachments: packed.attachments, noteFiles: packed.noteFiles, noteFilesReady: packed.noteFilesReady,
-        opportunities: camel(ok(await sb.from('crm_opportunities').select('*').eq('account_id', id)) || []) }; },
+    async getCrmAccount(id) { on();
+      // The detail, files, notes, and pipeline need only the id, so they leave with the company list.
+      // The list is still how this company is found. If it is missing, or an earlier read fails, a later read is ignored.
+      const swallow = (p) => { if (p && typeof p.catch === 'function') p.catch(() => {}); };
+      const listP = rpc('crm_account_list');
+      const detailP = rpc('crm_account_detail', { p_id: id });
+      const packedP = attachmentPack([['account', id]]);
+      const actsP = acts([['account', id]]);
+      const oppP = Promise.resolve(sb.from('crm_opportunities').select('*').eq('account_id', id));
+      swallow(detailP); swallow(packedP); swallow(actsP); swallow(oppP);
+      const a = camel((await listP).find((x) => x.id === id)); if (!a) throw new Error('Company not found.');
+      const d = await detailP;
+      const packed = await packedP;
+      const activities = await actsP;
+      const oppRows = ok(await oppP) || [];
+      return { ...a, contactList: d.contactList.map(contactRow), orders: d.orders, totals: orderTotals(d.orders), activities, invitedMeetings: [], attachments: packed.attachments, noteFiles: packed.noteFiles, noteFilesReady: packed.noteFilesReady,
+        opportunities: camel(oppRows) }; },
     async createCrmAccount(v) { on(); return camel(await one(sb.from('crm_accounts').insert(await withCustom('account', accIn(v), v)))); },
     async updateCrmAccount(id, v) { on(); return camel(await one(sb.from('crm_accounts').update(await withCustom('account', accIn(v), v)).eq('id', id))); },
     async listCrmOpportunities() { on(); const raw = ok(await sb.from('crm_opportunities').select('*, contact:contacts(first_name, last_name), account:crm_accounts(name)')) || [];

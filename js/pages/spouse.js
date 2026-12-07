@@ -58,9 +58,11 @@ export function spouseSectionHidden(status) {
 }
 
 /* MF-119 (Matt Landsberg, Dec 4 2026, Gmail 1a2426c754e20f51): a seller's Spouse information no longer asks "Marital status".
- * Buyers still do (Matt has not answered for buyers yet). A value already saved for a seller's spouse stays in the record: it rides along
- * in a hidden box so saving the form never blanks it. */
-export const spouseAsksMaritalStatus = (role) => role !== 'Client-Seller';
+ * MF-119B (Matt, Dec 4 2026, 7:16 PM ET, Gmail 1a2438fa9dec22f2: "both buyers and sellers"): the same for buyers.
+ * A value already saved for a spouse stays in the record: it rides along in a hidden box so saving the form never blanks it.
+ * This is only the spouse's question. The person's own Marital status on Personal information is unchanged (it still decides
+ * whether Spouse information shows, MF-098). */
+export const spouseAsksMaritalStatus = (role) => !['Client-Seller', 'Client-Buyer'].includes(role);
 const hiddenMarital = (name, value) => html`<input type="hidden" name="${name}" value="${value || ''}">`;
 
 /* MF-117 (Matt Landsberg, Dec 4 2026, Gmail 1a2426c754e20f51): on a seller's Spouse information, "POA given" reads "Is a Power of Attorney needed?".
@@ -72,14 +74,14 @@ export function spouseSectionHtml(row, staff, opts = {}) {
   if (!row) return '';
   const ssn = row.ssn || '';
   const hidden = !!(opts && opts.hidden);
-  const sellerSpouse = !spouseAsksMaritalStatus(row.role);
+  const noMaritalStatus = !spouseAsksMaritalStatus(row.role);
   const choice = (name, value, options) => html`<label>${name === 'spouseGender' ? 'Gender' : name === 'spouseMaritalStatus' ? 'Marital status' : spousePoaLabel(row.role)}<select name="${name}"><option value="">Choose&hellip;</option>${options.map((o) => html`<option ${o === value ? raw('selected') : ''}>${o}</option>`)}</select></label>`;
   return html`<fieldset class="span2" data-spouse-section ${hidden ? raw('hidden') : ''} data-spouse="${row.participantId}" data-spouse-task="${row.taskId || ''}">
     <legend>Spouse information</legend>
     <p class="span2 muted">This is separate from the primary person's information. The same record is saved for this person.</p>
     ${SPOUSE_FIELDS.map(([name, key, label]) => (name === 'spouseCitizenship' ? citizenshipSelect(name, row[key], label) : /Phone$/.test(name) ? html`<label>${label}<input name="${name}" value="${row[key] || ''}" ${raw(PHONE_ATTRS)}></label>` : html`<label>${label}<input name="${name}" value="${row[key] || ''}" maxlength="${name === 'spouseEmail' || name === 'spouseFullName' ? 200 : 40}"></label>`))}
     ${choice('spouseGender', row.gender, ['Female', 'Male', 'Nonbinary', 'Prefer not to say'])}
-    ${sellerSpouse ? hiddenMarital('spouseMaritalStatus', row.maritalStatus) : choice('spouseMaritalStatus', row.maritalStatus, ['Single', 'Married', 'Divorced', 'Widowed'])}
+    ${noMaritalStatus ? hiddenMarital('spouseMaritalStatus', row.maritalStatus) : choice('spouseMaritalStatus', row.maritalStatus, ['Single', 'Married', 'Divorced', 'Widowed'])}
     <label>Date of birth<input type="date" name="spouseDateOfBirth" value="${row.dateOfBirth || ''}"></label>
     ${choice('spousePoaGiven', row.poaGiven, ['Yes', 'No'])}
     <div class="span2" data-spouse-ssn><span>Social Security number</span>

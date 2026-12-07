@@ -13,6 +13,36 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## CRM save reload
+
+**How it should work.** After Save on a lead or a company, the page should come back with the same screen, without waiting for each read to finish before it asks for the next one. A salesperson is still not asked for someone else's records. A converted lead, and a person who cannot edit, still do not load every company.
+
+**Status: In progress.** Asked Dec 5 2026 from a trace of TEST. No tracker row was named. Branch `cursor/crm-save-reload-parallel-13b8`. The pull request is not opened yet, because another pull request is open. No database file. Not Live until someone saves a lead and a company on TEST.
+
+**What's built**
+
+- Saving a lead is still one update. The reload then starts the lead, its files, notes, and meetings, its emails, and the lead list for the previous and next arrows together. The company list for Convert waits until the lead is known to be open.
+- Saving a company is still one update. The reload then starts the company list, the detail, the files, the notes, the pipeline, and the emails together.
+- The screen, the words, and the error messages stay the same. If one of those reads fails, the page still fails the way it did before, and a read that was started early is ignored.
+- Spec: [docs/specs/crm-save-reload-speed.md](docs/specs/crm-save-reload-speed.md).
+
+**What's still missing**
+
+- A signed-in check on TEST. Not Live until that check passes.
+- The full company list and the full lead list are still read. Dropping either one would change Convert or the arrows. That would need a new database read, which this change does not add.
+
+**Links**
+
+- Spec: [docs/specs/crm-save-reload-speed.md](docs/specs/crm-save-reload-speed.md)
+- Pull request: not opened yet
+
+**Decisions**
+
+- No SQL and no permission change. Cache stamp 202612041900 on the CRM page, the CRM reader, and the shell. Main had published 202612041800. Open pull request 544 uses 202612041830.
+- With a 60 ms delay on each request, a lead reload went from 9 waves and 544 ms to 3 waves and 182 ms. A company reload went from 6 waves and 363 ms to 1 wave and 60 ms. The same reads run in both cases.
+
+---
+
 ## CRM deal open and Deals list speed
 
 **How it should work.** Opening a deal from the Deals list, already signed in, should come up in under a second on TEST. The deal and its disbursement details are read together. The usual Deals list reads its filters, its deals, and its views bar together. The screens look the same.
@@ -28,7 +58,7 @@ This file lists the portal's major features: how each one should work, how far a
 **What's still missing**
 
 - A signed-in check on TEST. Not Live until that check passes.
-- Lead and company saves were looked at and left as they are. Each save is one write. The reload after Save still reads the record one step at a time.
+- The reload after a lead or company save is a separate change. See CRM save reload above. Each save is still one write.
 - The disbursement figures are not folded into the one-deal read. That would need a database file.
 
 **Links**
@@ -111,9 +141,25 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Buyer spouse: remove "Marital status" (MF-119B)
+
+**How it should work.** A buyer's Spouse information no longer asks "Marital status", the same as a seller's (MF-119 below). Matt's answer, Dec 4 2026, 7:16 PM ET (Gmail 1a2438fa9dec22f2, relayed by Matts Feed Back): "both buyers and sellers".
+
+**Status: In progress.** Tracker row MF-119B (Requests row 580). Front end only, no database file. Not Live until someone checks it signed in as a buyer on TEST.
+
+**What's built**
+
+- `spouseAsksMaritalStatus(role)` in `js/pages/spouse.js` is now false for Client-Buyer as well as Client-Seller, so the Personal information Spouse section and the Spouse tab skip the question for every client. An answer already saved for a spouse rides along in a hidden box so saving does not erase it. The person's own Marital status on Personal information is unchanged (it still decides whether Spouse information shows, MF-098).
+- Spec: [docs/specs/mf-119b-buyer-spouse-no-marital-status.md](docs/specs/mf-119b-buyer-spouse-no-marital-status.md)
+
+**What's still missing**
+
+- Signed-in check on TEST as a buyer (and a co-buyer).
+- The Contacts page's Spouse line still lists a spouse's Marital status when one was saved earlier; nothing new is saved there now.
+
 ## Seller spouse: remove "Marital status" (MF-119)
 
-**How it should work.** A seller's Spouse information no longer asks "Marital status". Buyers still do until Matt answers whether buyers should lose it too.
+**How it should work.** A seller's Spouse information no longer asks "Marital status". Buyers followed in MF-119B (above).
 
 **Status: In progress.** Tracker row MF-119. Matt Landsberg, Dec 4 2026, 1:58 PM ET (Gmail 1a2426c754e20f51, reply to confirm-back 1a23c7e8b18f43a0). Front end only, no database file. Not Live until someone checks it signed in as a seller on TEST.
 
@@ -124,7 +170,7 @@ This file lists the portal's major features: how each one should work, how far a
 
 **What's still missing**
 
-- Signed-in check on TEST. Buyers are unchanged: waiting on Matt.
+- Signed-in check on TEST.
 
 ## Seller spouse: "Is a Power of Attorney needed?" (MF-117)
 
