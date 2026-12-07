@@ -73,6 +73,36 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## CRM Deals list database speed (fix C)
+
+**How it should work.** The Deals list should come back with the same deals, in the same order, for every role. The database should read who is signed in once, then build the rows together, instead of checking each deal on its own.
+
+**Status: In progress.** Asked Dec 7 2026. No tracker row was named. A database file. Not applied on TEST. Not Live until the file is applied and someone opens Deals on TEST. This merges after pull requests 550, 555, and 557. It needs the lead's review before merge because it touches who can see a deal.
+
+**What's built**
+
+- The Deals list still shows the same columns and the same deals. A salesperson still sees only their own deals unless they have been given every deal. A demo account still does not see a real file.
+- The database reads the signed-in person once and builds every row in one pass.
+- Spec: [docs/specs/crm-deals-list-fast.md](docs/specs/crm-deals-list-fast.md).
+
+**What's still missing**
+
+- The database file is not applied on TEST. Not Live until that happens and someone checks Deals.
+- The list still returns every visible deal at once. A shorter page of deals is a later change.
+
+**Links**
+
+- Spec: [docs/specs/crm-deals-list-fast.md](docs/specs/crm-deals-list-fast.md)
+- Pull request: opened with this change
+
+**Decisions**
+
+- No change to the screen. No cache stamp. Clients are unchanged.
+- No new table, index, or permission rule. The shared checks used by other screens are unchanged.
+- On a local copy at TEST size (270 deals), the list went from about 410 ms to about 18 ms. At 22,000 deals and 110,000 contacts it went from about 16–31 s to about 1.1 s. The JSON was the same.
+
+---
+
 ## Seller proceeds: wire "confirm at settlement" line (MF-116)
 
 **How it should work.** On "How you want your proceeds", choosing Wire transfer shows one line under the question: "We will ask you to confirm this at settlement. You may also leave this blank and provide wire information at settlement with the notary." Nothing else about the form changes.
