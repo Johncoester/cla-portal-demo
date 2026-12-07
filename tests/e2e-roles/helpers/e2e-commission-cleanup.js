@@ -11,3 +11,10 @@ export function isE2EBrokerageToken(v) {
 export function isCommissionAssignedForm({ viewText = '', hasBrokerageField = false } = {}) {
   return /template commissions\b/.test(viewText || '') || !!hasBrokerageField;
 }
+
+/* fillAssignedTasks skips Commission information (and lender_info). A save is required only when another form was there to fill.
+ * If the only Fill in left is Commission information, the walkthrough should pass, not fail. */
+export function assignedTasksSaveOk({ saved = false, sawOtherForm = false } = {}) {
+  return !!saved || !sawOtherForm;
+}
+

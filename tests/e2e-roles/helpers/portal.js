@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 import { isForbiddenTab, requiredTabs, tabOf, HASH_TABS } from './people.js';
-import { isCommissionAssignedForm } from './e2e-commission-cleanup.js';
+import { isCommissionAssignedForm, assignedTasksSaveOk } from './e2e-commission-cleanup.js';
 
 export function tinyPdf(name) {
   const body = `%PDF-1.1\n1 0 obj<</Length 0>>endobj\ntrailer<<>>\n%%EOF\n% ${name}\n`;
@@ -233,6 +233,7 @@ export async function fillAssignedTasks(page, run, { requireUpload = true } = {}
   expect(hrefs.length, 'no Fill in link on an assigned task').toBeGreaterThan(0);
   let sawFile = false;
   let saved = false;
+  let sawOtherForm = false;
   const token = `E2E${run.slice(-6)}`;
   for (const href of hrefs) {
     await gotoHash(page, href);
@@ -252,16 +253,20 @@ export async function fillAssignedTasks(page, run, { requireUpload = true } = {}
       viewText,
       hasBrokerageField: (await page.locator('#tform [name="brokerage"]').count()) > 0,
     });
-    if (!saved && !lenderForm && !commissionForm) {
-      // Conditional fields (bank name on seller proceeds) stay in the form hidden until their question applies.
-      const text = page.locator('#tform textarea:visible, #tform input[type="text"]:visible').first();
-      if (await text.count()) {
-        await text.fill(token);
-        await page.locator('#tform button[data-mode="save"]').click();
-        await expect(page.locator('.toast', { hasText: 'Progress saved' })).toBeVisible();
-        await page.reload();
-        await expect(page.locator('#tform textarea:visible, #tform input[type="text"]:visible').first()).toHaveValue(token);
-        saved = true;
+    if (!lenderForm && !commissionForm) {
+      sawOtherForm = true;
+      // Fill the first other assigned form only (same as before). Do not stamp Commission information.
+      if (!saved) {
+        // Conditional fields (bank name on seller proceeds) stay in the form hidden until their question applies.
+        const text = page.locator('#tform textarea:visible, #tform input[type="text"]:visible').first();
+        if (await text.count()) {
+          await text.fill(token);
+          await page.locator('#tform button[data-mode="save"]').click();
+          await expect(page.locator('.toast', { hasText: 'Progress saved' })).toBeVisible();
+          await page.reload();
+          await expect(page.locator('#tform textarea:visible, #tform input[type="text"]:visible').first()).toHaveValue(token);
+          saved = true;
+        }
       }
     }
   }
@@ -282,7 +287,7 @@ export async function fillAssignedTasks(page, run, { requireUpload = true } = {}
     }
   }
   if (requireUpload) expect(sawFile, 'no assigned form showed an upload control').toBeTruthy();
-  expect(saved, 'Save progress did not persist').toBeTruthy();
+  expect(assignedTasksSaveOk({ saved, sawOtherForm }), 'Save progress did not persist').toBeTruthy();
 }
 
 export async function advance(page, step) {

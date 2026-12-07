@@ -43,9 +43,9 @@ const PERSON = [
   pick('state', 'State', US_STATES), text('zip', 'ZIP'), text('county', 'County'),
 ];
 export const BULK_FIELDS = {
-  lead: [NOTES, pick('relationshipStatus', 'Relationship status', choice(null, 'leadRelationshipStatus')), pick('leadSource', 'Lead source', LEAD_SOURCES), ...PERSON],
-  contact: [NOTES, pick('relationshipStatus', 'Relationship status', choice(null, 'relationshipStatus')), ...PERSON],
-  account: [NOTES, text('name', 'Company name'), pick('kind', 'Company type', ACCOUNT_KINDS.map(([, label]) => label).length ? ACCOUNT_KINDS.map(([value, label]) => value) : []), text('phone', 'Phone'), text('website', 'Website'), text('city', 'City'), pick('state', 'State', US_STATES)],
+  lead: [NOTES, pick('relationshipStatus', 'Relationship status', choice(null, 'leadRelationshipStatus')), pick('leadSource', 'Lead source', LEAD_SOURCES), ...PERSON, { key: 'ownerId', label: 'Lead Owner', type: 'owner' }],
+  contact: [NOTES, pick('relationshipStatus', 'Relationship status', choice(null, 'relationshipStatus')), ...PERSON, { key: 'ownerId', label: 'Client Owner', type: 'owner' }],
+  account: [NOTES, text('name', 'Company name'), pick('kind', 'Company type', ACCOUNT_KINDS.map(([, label]) => label).length ? ACCOUNT_KINDS.map(([value, label]) => value) : []), text('phone', 'Phone'), text('website', 'Website'), text('city', 'City'), pick('state', 'State', US_STATES), { key: 'ownerId', label: 'Company Owner', type: 'owner' }],
   opportunity: [NOTES, text('name', 'Name'), pick('stage', 'Stage', OPP_STAGES), num('estVolume', 'Estimated volume'), date('expectedClose', 'Expected close')],
   deal: [NOTES, text('lenderName', 'Lender')],
 };
@@ -169,6 +169,8 @@ export function fieldPatch(module, field, value, cfg) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) throw new Error('Enter a date.');
   } else if (spec.key === 'email') {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) throw new Error('Enter an email address.');
+  } else if (spec.type === 'owner') {
+    if (!v) throw new Error('Choose an owner from the list.');
   } else if (!v) throw new Error('Enter the new value.');
   if (field === 'leadSource') return { source: v, leadSource: v };
   if (field === 'relationshipStatus') return { status: v, relationshipStatus: v };
