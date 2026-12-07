@@ -3,7 +3,7 @@
 import { html, raw, fmtDate, fmtMoney, fmtDateTime, $$, guard, toast } from '../ui.js?v=202611161500';
 import { COMPUTED_TYPES, FILE_TYPES, ADDRESS_PARTS, IMAGE_EXT, sectionsOf } from '../data/crm-fields.js?v=202611070139';
 import { maskValue } from '../data/crm-analytics.js?v=202612022100';
-import { safeHref } from '../data/crm.js?v=202612022100';
+import { safeHref } from '../data/crm.js?v=202612080330';
 import { activeFields, fieldsInSection, customDisplay, selectOptions, filterOptions, optLabel, cfKey, builtinHidden } from '../data/crm-config.js?v=202612022100';
 import { sameLookup, sel } from './crm-kit.js?v=202612080330';
 

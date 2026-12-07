@@ -1,7 +1,7 @@
 // FAKE DATA ONLY. Fictional people, example.test addresses, 555 phone numbers. No real clients, no credentials.
 import { TEMPLATE_DEFS, applyNov3Templates, applyNov3bTemplates } from './templates.js?v=202612080330';
-import { crmZohoUpgrade } from './crm.js?v=202612022100';
-import { ensureEmailTemplates } from './crm-templates.js?v=202612022100';
+import { crmZohoUpgrade } from './crm.js?v=202612080330';
+import { ensureEmailTemplates } from './crm-templates.js?v=202612080330';
 // Sample orders already in the demo keep these five. Do not use this list for a new order.
 export const DEAL_FOLDERS = ['Contract & addenda', 'IDs & personal', 'Lender & payoff', 'HOA', 'Closing'];
 // FF-104b (Francis Santos, Nov 19 2026). A new closing order gets these eight instead.

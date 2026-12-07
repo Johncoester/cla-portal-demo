@@ -7,7 +7,7 @@ import { activeFields, cfKey } from './crm-config.js?v=202612022100';
 import { moduleFields } from './crm-analytics.js?v=202612022100';
 import { DEAL_COLS, DEFAULT_HIDDEN, loadHidden } from './crm-deal-cols.js?v=202612021200';
 import { COLUMN_CAP, columnKey, loadColumns, normalizeColumns } from './crm-columns.js?v=202612072300';
-import { placeNameColumn } from './crm-views.js?v=202612022100';
+import { placeNameColumn } from './crm-views.js?v=202612080330';
 
 const hiddenBuiltin = (cfg, scope, key) => !!(cfg && cfg.fields && cfg.fields[scope] && cfg.fields[scope][key] && cfg.fields[scope][key].hidden);
 const listedCustom = (cfg, entity) => activeFields(cfg, entity).filter((f) => f.showInList).map((f) => cfKey(f.id));

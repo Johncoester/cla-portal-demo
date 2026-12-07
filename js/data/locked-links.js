@@ -14,11 +14,11 @@ import { runsOrders, isStaff, isOutside } from './constants.js?v=202612080330';
 import { canReportStaffFeedback } from './staff-feedback.js?v=202611312900';
 import { titleCanRead } from './title.js?v=202612080330';
 import { fwpCanRead } from './funding-wire-policy.js?v=202611070139';   // John, Nov 4: order > Title route guard
-import { canUseCrm } from './crm.js?v=202612022100';
+import { canUseCrm } from './crm.js?v=202612080330';
 import { canManageRoleAccess } from './role-access.js?v=202611100100';
 import { canInviteAgents } from './agent-profile.js?v=202612080330';
 import { canManageModules } from './modules.js?v=202612080330';
-import { hrSectionAllowed } from './hr.js?v=202611314800';
+import { hrSectionAllowed } from './hr.js?v=202612080330';
 import { canManageOffices } from './offices.js?v=202612080330';
 
 export const LOCK_KEY = 'cla-portal-new:locked:v1';

@@ -1,6 +1,6 @@
 // Who may be picked as the owner of a CRM record. The tick starts off for everyone.
 // Sales Person and Sales Team still decide who can see the sales team's records. That is separate.
-import { canUseCrm } from './crm.js?v=202612022100';
+import { canUseCrm } from './crm.js?v=202612080330';
 
 export const canOwnCrmRecords = (p) => !!p && p.status === 'active' && p.canOwnCrm === true;
 

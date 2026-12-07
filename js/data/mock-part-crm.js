@@ -8,10 +8,10 @@
 import { roleAllowed } from './role-access.js?v=202611100100';
 import { uploadTooLargeMessage, isOverUploadLimit } from './upload-limit.js?v=202611312900';
 import { CRM_OFF } from './features.js?v=202611070139';
-import { dealDisplayName } from './nov5-rules.js?v=202612022100';
+import { dealDisplayName } from './nov5-rules.js?v=202612080330';
 import { RELATIONSHIP_STATUSES, CONVERTED_STATUS, LEAD_SOURCES, ROLES_IN_COMPANY, OPP_STAGES, ACCOUNT_KIND_CODES, CRM_ENTITIES, accountKindForType, entityLabel,
   TASK_STATUSES, TASK_CLOSED, TASK_PRIORITIES, MEETING_TYPES, LINK_KEYS, LINK_FIELDS, cleanUrl, nextDue, addDaysTo, taskOpen, meetingOpen, localStamp,
-  canUseCrm, crmReadOnly, CRM_OWNER_ROLES, normTags, orderTotals, REPEAT_CODES, LEAD_STATUS_DEFAULT, companyKey } from './crm.js?v=202612022100';
+  canUseCrm, crmReadOnly, CRM_OWNER_ROLES, normTags, orderTotals, REPEAT_CODES, LEAD_STATUS_DEFAULT, companyKey } from './crm.js?v=202612080330';
 import { crmOwnerOption } from './crm-owner.js?v=202612072300';
 import { crmJaninePart, janineLazyUpgrade } from './mock-part-crm-janine.js?v=202612080330';
 import { ensureSettings, findOption, defaultOption, optionsOf, optLabel, activeFields, cleanCustomValue, isBlankValue, builtinRequired, gatherCustom } from './crm-config.js?v=202612022100';
@@ -21,7 +21,7 @@ import { crmNov3bPart } from './mock-part-crm-nov3b.js?v=202612072300';
 import { feedbackNov4Part } from './mock-part-feedback-nov4.js?v=202612022100';
 import { crmTemplatesPart } from './mock-part-crm-templates.js?v=202612022100';
 import { crmCallsPart } from './mock-part-crm-calls.js?v=202612022100';
-import { callOpen, callSeconds, durationText, callStatusOf } from './crm-calls.js?v=202611247700';
+import { callOpen, callSeconds, durationText, callStatusOf } from './crm-calls.js?v=202612080330';
 
 // FF-030 company_lookup. The CRM user said everyone sees every company, so
 // ownerPrivate stays false. The true path remains for a later switch. contains

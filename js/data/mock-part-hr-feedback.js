@@ -9,7 +9,7 @@
  * No e-sign provider is connected: signature status is recorded by hand. Nothing is ever deleted (archive instead). */
 import { MAX_UPLOAD_BYTES, ALLOWED_UPLOAD_EXT } from './constants.js?v=202612080330';
 import { uploadTooLargeMessage, isOverUploadLimit } from './upload-limit.js?v=202611312900';
-import { HR_COMPANY_DOC_CATEGORIES, HR_SHARE_SCOPES, HR_EMP_DOC_TYPES, HR_SIGN_STATUSES, HR_SIGN_PROVIDERS, HR_IDLE_MS, sessionSeconds, sessionTotals, fullNameOf, labelOf } from './hr.js?v=202611314800';
+import { HR_COMPANY_DOC_CATEGORIES, HR_SHARE_SCOPES, HR_EMP_DOC_TYPES, HR_SIGN_STATUSES, HR_SIGN_PROVIDERS, HR_IDLE_MS, sessionSeconds, sessionTotals, fullNameOf, labelOf } from './hr.js?v=202612080330';
 const SEED_AT = '2026-11-04T14:00:00Z';
 const ago = (iso, min) => new Date(Date.parse(iso) - min * 60000).toISOString();
 

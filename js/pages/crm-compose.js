@@ -3,7 +3,7 @@
  * Both stay on the record's Emails list for good (never deleted). Function only (no styling work). */
 import { html, raw, $, $$, guard, toast, modal, closeModal, fmtDateTime, fmtSize, toText } from '../ui.js?v=202611161500';
 import { richEditor, readFile } from './crm-rte.js?v=202612022100';
-import { moduleLabel } from '../data/crm-templates.js?v=202612022100';
+import { moduleLabel } from '../data/crm-templates.js?v=202612080330';
 
 const EMOJI = ['🙂', '😀', '👍', '🎉', '🏠', '🔑', '📅', '✅', '📞', '✉️'];
 const TEMPLATE_ENTITIES = ['lead', 'contact', 'account', 'opportunity'];

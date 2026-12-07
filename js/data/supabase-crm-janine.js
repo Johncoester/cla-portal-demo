@@ -13,7 +13,7 @@ import { importErrorCsv } from './crm-import-skip-csv.js?v=202612080330';
 import { US_STATE_NAMES, US_STATES, fmtPhone, phoneOk } from './constants.js?v=202612080330';
 import { ensureSettings, findOption } from './crm-config.js?v=202612022100';
 import { importedStatusDecision } from './crm-import-status.js?v=202612080330';
-import { LINK_KEYS, LINK_FIELDS, cleanUrl } from './crm.js?v=202612022100';
+import { LINK_KEYS, LINK_FIELDS, cleanUrl } from './crm.js?v=202612080330';
 
 const DEFAULT_LABEL = Object.fromEntries(IMPORT_DEFAULT_FIELDS.map(([k, l]) => [k, l]));
 const clip = (v, n) => String(v == null ? '' : v).trim().slice(0, n);

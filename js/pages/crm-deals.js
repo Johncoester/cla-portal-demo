@@ -1,7 +1,7 @@
 /* crm-deals.js : DEALS in the CRM (Zoho's Deals module) = the portal's orders you can already see. #/crm/deals[/<id>]. The order itself is run
  * in the portal. A deal has the same related lists as a client (Notes, Open Activities, Closed Activities, Emails, Attachments), saved on this deal. Function only. */
 import { html, raw, toText, $, $$, fmtDate, formData, modal, closeModal, guard, toast } from '../ui.js?v=202611161500';
-import { crmSort } from '../data/crm.js?v=202612022100';
+import { crmSort } from '../data/crm.js?v=202612080330';
 import { DEAL_COLS } from '../data/crm-deal-cols.js?v=202612021200';
 import { display, moduleFields, DEAL_STAGES, dealStageOf, statusForDealStage } from '../data/crm-analytics.js?v=202612022100';
 import { runsOrders, fmtPhone } from '../data/constants.js?v=202612080330';

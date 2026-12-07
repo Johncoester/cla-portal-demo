@@ -4,7 +4,7 @@
  * With the browser flag off every method refuses before calling the database. Meetings never send invitations; nothing is emailed. */
 import { CRM_OFF } from './features.js?v=202611070139';
 import { assertUploadSize, mapUploadError } from './upload-limit.js?v=202611312900';
-import { canUseCrm, crmReadOnly, orderTotals, normTags, crmStageLabel, LINK_KEYS, taskOpen, meetingOpen, localStamp, entityLabel, TASK_CLOSED, companyKey } from './crm.js?v=202612022100';
+import { canUseCrm, crmReadOnly, orderTotals, normTags, crmStageLabel, LINK_KEYS, taskOpen, meetingOpen, localStamp, entityLabel, TASK_CLOSED, companyKey } from './crm.js?v=202612080330';
 import { localDate, runsOrders as runsOrdersCI, MAX_UPLOAD_BYTES, ALLOWED_UPLOAD_EXT } from './constants.js?v=202612080330';
 import { uploadBytes, uploadFileName } from './upload-bytes.js?v=202611141400';
 import { ensureSettings, activeFields, cleanCustomValue, cleanLabel, gatherCustom } from './crm-config.js?v=202612022100';
@@ -16,7 +16,7 @@ import { applyOrderFields } from './crm-deal-order-fields.js?v=202612021300';
 import { crmJanineSupabase } from './supabase-crm-janine.js?v=202612022100';
 import { crmSurfaceSupabase } from './supabase-crm-surface.js?v=202612080330';
 import { contactTypeSaveError } from './contact-insert.js?v=202611247700';
-import { propertyAddressOf } from './nov5-rules.js?v=202612022100';
+import { propertyAddressOf } from './nov5-rules.js?v=202612080330';
 
 export function crmSupabase({ sb, ok, camel, me, flags }) {
   const on = () => { if (!flags.crm) throw new Error(CRM_OFF); };
