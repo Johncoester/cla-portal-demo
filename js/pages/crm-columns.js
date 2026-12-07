@@ -1,7 +1,7 @@
 /* Manage columns (Janine, Nov 5; saved on the login Nov 10). Every field of the module, check to show, drag to reorder, cap 10.
  * The open list paints from this browser, then applies the login's row once. A change is saved after a short pause. */
 import { html, raw, toText, $, $$ } from '../ui.js?v=202611161500';
-import { COLUMN_CAP, loadColumns, scheduleColumnSave } from '../data/crm-columns.js?v=202612041200';
+import { COLUMN_CAP, loadColumns, scheduleColumnSave } from '../data/crm-columns.js?v=202612072300';
 
 const storageOf = (storage) => {
   if (storage) return storage;

@@ -29,7 +29,7 @@ const api = createMockAdapter({ storage: mem(), sessionStorage: mem() });
 await api.signInDev('u-admin');
 await api.adminUpdateUser('u-sp', { canOwnCrm: true });
 const owners = await api.listCrmOwners();
-ok(owners.length === 1 && owners[0].id === 'u-sp', 'the owner list in this test is the one ticked sales rep');
+ok(owners.some((o) => o.id === 'u-sp') && owners.some((o) => o.id === 'u-proc') && owners.some((o) => o.id === 'u-admin') && !owners.some((o) => o.id === 'u-tc'), 'the owner list includes the salesperson and anyone who can open the CRM');
 const me = await api.crmMe();
 const cfg = await api.getCrmSettings();
 const share = await api.listCrmShareTargets();
