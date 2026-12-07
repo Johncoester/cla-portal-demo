@@ -13,6 +13,35 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## CRM mass update owners (JN-CRM-MASS-OWNER)
+
+**How it should work.** On Leads, Clients, and Companies, Update a field can set Lead Owner, Client Owner, or Company Owner. The list is the same one as Edit. It is everyone who can open the CRM, and it still includes anyone the previous rule already allowed. A salesperson can still change only a record they own, and can still assign a record only to themselves. A person who cannot open the CRM is refused unless they were already allowed by the tick.
+
+**Status: In progress.** Janine Santos, tracker row 570. The lead approved widening the live owner rule. Database file `supabase/migrations/20261207230000_crm_owner_crm_access.sql` (rollback in `supabase/rollbacks/`). Not applied. Not Live until the lead applies it on TEST and someone checks it.
+
+**What's built**
+
+- Update a field offers Lead Owner, Client Owner, and Company Owner. The choice shows the person's name and role, the same way Edit does. Names are escaped.
+- The owner list and the save use one rule: CRM access, or the previous tick or Sales Person rule. Deal Owner is unchanged.
+- A local timing at 110,000 leads, as a non-superuser with row security and the owner check on each row, is in the pull request.
+
+**What's still missing**
+
+- Apply the database file on TEST. Do not mark Live before that. Then sign in, open CRM, and set an owner from Update a field on a lead, a client, and a company.
+
+**Links**
+
+- Spec: [docs/specs/jn-crm-mass-owner.md](docs/specs/jn-crm-mass-owner.md)
+- Before definitions: [docs/specs/jn-crm-mass-owner-before.sql](docs/specs/jn-crm-mass-owner-before.sql)
+
+**Decisions**
+
+- CRM access is the rule already used to enter the CRM: `private.crm_module_user()` (`private.crm_user()` and `private.role_can('crm')`), and the shell's `canUseCrm`. It is an admin, or a Processor, Preprocessor, Sales Person, or Sales Team whose Role access row for CRM is on. The portal-wide CRM switch is not a property of the person, so it stays on the entry check (`crm_need`) and is not repeated on each candidate.
+- The previous owners stay, so this only adds people. A ticked user, and an active Sales Person, remain valid even if Role access later turns CRM off for that role.
+- Cache stamp 202612072300, above main's 202612072100 and the open pull requests, so a saved copy of the shell is not reused.
+
+---
+
 ## CRM save reload
 
 **How it should work.** After Save on a lead or a company, the page should come back with the same screen, without waiting for each read to finish before it asks for the next one. A salesperson is still not asked for someone else's records. A converted lead, and a person who cannot edit, still do not load every company.
