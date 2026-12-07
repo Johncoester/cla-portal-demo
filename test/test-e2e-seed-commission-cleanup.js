@@ -1,6 +1,7 @@
 /* fillAssignedTasks must skip the seed file's Commission information task, and leftover E2E brokerage tokens
  * are recognised so the e2e fixture can clear them on MD-26-99001. No network. Fake data only. */
 import { isCommissionAssignedForm, isE2EBrokerageToken, E2E_BROKERAGE_RE } from '../tests/e2e-roles/helpers/e2e-commission-cleanup.js';
+import { readFileSync } from 'node:fs';
 
 let fail = 0;
 const ok = (c, m) => { if (c) console.log('ok', m); else { fail += 1; console.log('FAIL', m); } };
@@ -20,6 +21,13 @@ ok(!isE2EBrokerageToken('Harbor Realty'), 'a real brokerage name is not a leftov
 ok(!isE2EBrokerageToken('E2E'), 'E2E alone is not a leftover token');
 ok(!isE2EBrokerageToken('E2Eloz1xlx'), 'a longer string is not the six-character run token');
 ok(E2E_BROKERAGE_RE.test('E2Eloz1xl') && !E2E_BROKERAGE_RE.test('Harbor Realty'), 'the regex matches only the run token');
+
+const src = readFileSync(new URL('../tests/e2e-roles/helpers/seed-tasks.js', import.meta.url), 'utf8');
+const fn = src.slice(src.indexOf('function serviceHeaders'), src.length);
+ok(fn.includes('SUPABASE_SERVICE_ROLE_KEY') && fn.includes('SEED_MARKER') && fn.includes('FILE_STREET') && fn.includes('isE2EBrokerageToken'),
+  'the seed-file cleanup uses the e2e service-role key and only the E2E-ROLE-FILE street');
+ok(!/signInRest\([\s\S]*PEOPLE\.processor/.test(fn) && !fn.includes('token: processor.token'),
+  'it does not read form_data as the Processor (that GET returns 403)');
 
 if (fail) { console.log(fail + ' failed'); process.exit(1); }
 console.log('all passed');
