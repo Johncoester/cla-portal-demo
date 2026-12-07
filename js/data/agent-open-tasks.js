@@ -1,0 +1,146 @@
+/* MF-126 (Matt Landsberg, Portal Feedback Dec 6 2026): when an agent has open
+ * tasks, send them to the file (or the Open Tasks list) after login, and show a
+ * dismissible banner with a link to complete those tasks. Agents only. One
+ * listMyTasks read; a saved file deep link is left alone. */
+import { isAgent } from './constants.js?v=202611302300';
+
+export const FILE_RETURN_KEY = 'cla-portal-new:return';
+export const BANNER_DISMISS_KEY = 'cla-mf-126-banner-dismissed';
+export const ASK_COMPLETE_KEY = 'cla-mf-126-ask-complete';
+export const SUMMARY_CACHE_KEY = 'cla-mf-126-summary';
+const OPEN = ['todo', 'in_progress', 'blocked'];
+const FILE_RETURN = /^#\/deals\/[\w-]+(\/[\w-]+)?$/;
+
+const store = {
+  get(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } },
+  set(k, v) { try { sessionStorage.setItem(k, v); } catch (e) { /* private mode */ } },
+  del(k) { try { sessionStorage.removeItem(k); } catch (e) { /* already gone */ } },
+};
+
+export function isAgentUser(user) {
+  return !!(user && isAgent(user.role));
+}
+
+export function readSavedFileReturn({ consume = true } = {}) {
+  const back = store.get(FILE_RETURN_KEY) || '';
+  if (consume) store.del(FILE_RETURN_KEY);
+  return FILE_RETURN.test(back) ? back : '';
+}
+
+export function bannerDismissed() {
+  return store.get(BANNER_DISMISS_KEY) === '1';
+}
+
+export function dismissOpenTasksBanner() {
+  store.set(BANNER_DISMISS_KEY, '1');
+  store.del(ASK_COMPLETE_KEY);
+}
+
+export function setAskComplete(dealId) {
+  if (dealId) store.set(ASK_COMPLETE_KEY, String(dealId));
+  else store.del(ASK_COMPLETE_KEY);
+}
+
+export function askCompleteDeal() {
+  return store.get(ASK_COMPLETE_KEY) || '';
+}
+
+export function openTaskSummary(tasks) {
+  const rows = (tasks || []).filter((t) => t.mine !== false && OPEN.includes(t.status)
+    && (!t.deal || !t.deal.status || t.deal.status === 'Open'));
+  const dealIds = [];
+  const seen = new Set();
+  for (const t of rows) {
+    const id = t.dealId || (t.deal && t.deal.id);
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    dealIds.push(id);
+  }
+  return { count: rows.length, dealIds };
+}
+
+export function completeOpenTasksHref(summary) {
+  if (!summary || !summary.dealIds.length) return '';
+  if (summary.dealIds.length === 1) return `#/deals/${summary.dealIds[0]}/tasks`;
+  return '#/orders?view=tasks';
+}
+
+export function loginHashForOpenTasks(summary, { savedReturn = '' } = {}) {
+  if (savedReturn) return savedReturn;
+  if (!summary || !summary.dealIds.length) return '';
+  if (summary.dealIds.length === 1) return `#/deals/${summary.dealIds[0]}`;
+  return '#/orders?view=tasks';
+}
+
+export function cachedOpenTaskSummary() {
+  try {
+    const raw = store.get(SUMMARY_CACHE_KEY);
+    if (!raw) return null;
+    const s = JSON.parse(raw);
+    if (!s || !Array.isArray(s.dealIds)) return null;
+    return { count: Number(s.count) || 0, dealIds: s.dealIds.filter(Boolean) };
+  } catch (e) {
+    return null;
+  }
+}
+
+export function cacheOpenTaskSummary(summary) {
+  try { store.set(SUMMARY_CACHE_KEY, JSON.stringify(summary || { count: 0, dealIds: [] })); } catch (e) { /* ignore */ }
+}
+
+export async function loadAgentOpenTaskSummary(api, user) {
+  if (!isAgentUser(user) || !api || !api.listMyTasks) return { count: 0, dealIds: [] };
+  const tasks = await api.listMyTasks({ fileStatus: 'Open' });
+  const summary = openTaskSummary(tasks);
+  cacheOpenTaskSummary(summary);
+  return summary;
+}
+
+export async function agentAfterLoginHash(api, user, savedReturn = '') {
+  if (savedReturn) return savedReturn;
+  if (!isAgentUser(user)) return '';
+  const summary = await loadAgentOpenTaskSummary(api, user);
+  const hash = loginHashForOpenTasks(summary);
+  if (summary.dealIds.length === 1) setAskComplete(summary.dealIds[0]);
+  else setAskComplete('');
+  return hash;
+}
+
+export function shouldLoadOpenTasksBanner(user) {
+  return isAgentUser(user) && !bannerDismissed();
+}
+
+export function hideBannerOnThisPage(summary, { hash = '', dealId = '' } = {}) {
+  if (!summary || !summary.dealIds.length) return true;
+  const href = completeOpenTasksHref(summary);
+  if (href && (hash || '').split('?')[0] === href.split('?')[0] && (href.includes('view=tasks') ? /(?:\?|&)view=tasks(?:&|$)/.test(hash) : /\/tasks(?:$|\?)/.test(hash) || false)) {
+    if (href === '#/orders?view=tasks') return /(?:\?|&)view=tasks(?:&|$)/.test(hash);
+    if (summary.dealIds.length === 1 && dealId === summary.dealIds[0] && /\/tasks(?:$|\?)/.test(hash)) return true;
+  }
+  return false;
+}
+
+export function openTasksBannerCopy(summary, { dealId = '' } = {}) {
+  if (!summary || !summary.dealIds.length) return null;
+  const href = completeOpenTasksHref(summary);
+  const ask = dealId && askCompleteDeal() === dealId && summary.dealIds[0] === dealId;
+  if (ask) {
+    return {
+      href,
+      message: 'You have open tasks on this file.',
+      action: 'Complete open tasks?',
+    };
+  }
+  if (summary.dealIds.length === 1) {
+    return {
+      href,
+      message: summary.count === 1 ? 'You have an open task on a file.' : `You have ${summary.count} open tasks on a file.`,
+      action: 'Complete open tasks',
+    };
+  }
+  return {
+    href,
+    message: `You have ${summary.count} open task${summary.count === 1 ? '' : 's'} on ${summary.dealIds.length} files.`,
+    action: 'Complete open tasks',
+  };
+}
