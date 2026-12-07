@@ -1,6 +1,7 @@
 /* JN-CRM-DEAL-SHORTCUT-COUNTS (tracker row 558). Fake records only. No network.
  * Counts on the left shortcuts match the section headings already on the page.
  * Opening a lead, company, or deal makes the same requests as before. A lead reload starts emails and the lead list with the lead, then the company list.
+ * Opening a client no longer reads every company. That list loads when Edit opens.
  * CRM-CONTACT-LIST-TIMEOUT: opening a client asks getCrmContactNav instead of the full client list. The shortcut counts are unchanged. */
 import { parseHTML } from '/tmp/domtest/node_modules/linkedom/worker.js';
 
@@ -111,7 +112,7 @@ const api = {
 
 const OPEN_CALLS = {
   leads: ['crmMe', 'listCrmOwners', 'listCrmAssignees', 'getCrmSettings', 'getCrmLead', 'listCrmEmails', 'listCrmLeads', 'listCrmAccounts', 'noteCrmRecent'],
-  contacts: ['crmMe', 'listCrmOwners', 'listCrmAssignees', 'getCrmSettings', 'getCrmContact', 'listCrmAccounts', 'listCrmEmails', 'noteCrmRecent', 'getCrmContactNav'],
+  contacts: ['crmMe', 'listCrmOwners', 'listCrmAssignees', 'getCrmSettings', 'getCrmContact', 'listCrmEmails', 'noteCrmRecent', 'getCrmContactNav'],
   accounts: ['crmMe', 'listCrmOwners', 'listCrmAssignees', 'getCrmSettings', 'getCrmAccount', 'listCrmEmails', 'noteCrmRecent'],
   deals: ['crmMe', 'listCrmOwners', 'listCrmAssignees', 'getCrmSettings', 'getCrmDeal', 'getCrmDealDisbursement', 'noteCrmRecent'],
 };
