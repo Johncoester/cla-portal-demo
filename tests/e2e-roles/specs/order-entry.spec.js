@@ -132,11 +132,21 @@ test('Place Order, edit details, parties, referral source, and the file-number p
   await expect(page.locator('[data-op-address]')).toContainText('Miami');
   await expect(page.locator('[data-oh-purchase]')).toContainText('450,000');
 
-  await page.locator('input[data-referral-source^="buyer:"]').first().check();
+  // MF-082 (PR 477) replaced the Source of business radios with a select that is already on the
+  // File Overview for a Processor (the parties list is in edit mode when runsOrders is true).
+  const sourceSel = page.locator('select[data-referral-source-select]');
+  await expect(sourceSel).toBeVisible();
+  const buyerOpt = sourceSel.locator('option[value^="buyer:"]').first();
+  await expect(buyerOpt, 'no buyer Source of business option on the new file').toHaveCount(1);
+  const buyerVal = await buyerOpt.getAttribute('value');
+  if ((await sourceSel.inputValue()) !== buyerVal) {
+    await sourceSel.selectOption(buyerVal);
+    await expect(page.locator('.toast', { hasText: 'Source of business saved' })).toBeVisible();
+  }
   await expect(page.locator('[data-source-of-business]')).toContainText(/Buyer/i);
   await page.reload();
   await expect(page.locator('[data-source-of-business]')).toContainText(/Buyer/i);
-  await expect(page.locator('input[data-referral-source^="buyer:"]:checked')).toHaveCount(1);
+  await expect(page.locator('select[data-referral-source-select]')).toHaveValue(buyerVal);
 
   await page.locator('#statussel').selectOption('Cancelled');
   await expect(page.locator('.toast', { hasText: 'Status updated' })).toBeVisible();
