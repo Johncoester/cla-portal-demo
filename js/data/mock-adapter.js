@@ -5,7 +5,7 @@
  * Tasks are cancelled, never deleted. Users: disabled, or "removed" by an Admin (row kept so their documents, messages and history stay). */
 import { ROLES, STAGES, DEAL_STATUSES, TASK_STATUSES, TX_TYPES, DOC_VISIBILITY, PARTICIPANT_ROLES, MAX_UPLOAD_BYTES, ALLOWED_UPLOAD_EXT, DEAL_ROLES, ADMIN_ROLE, SUPER_ADMIN_ROLE, isAdminRole, isSuperAdmin, SALES_ROLES, isSalesRole, runsOrders, viewOnly, isViewOnly, localDate, localDayOf, isRealDate,
   isProcessor, isStaff, isClient, isAgent, sideOf, OUTSIDE, OUTSIDE_FILE_ROLES, STAFF_ACCOUNT_ROLES, isOutside, pairAllowed, fileRoleLabel, visibilityChoices,
-  phoneOk, fmtPhone, PHONE_MSG, COUNTY_MAX, DOC_TYPES, docTypeChoices, CLOSING_LOCATIONS, US_STATES, CONTACT_TYPE_CODES, CONTACT_TYPE_ERROR, contactTypeLabel, isWireDocName, looksLikeWireDetails, WIRE_BUYER_ONLY } from './constants.js?v=202611302300';
+  phoneOk, fmtPhone, PHONE_MSG, COUNTY_MAX, DOC_TYPES, docTypeChoices, CLOSING_LOCATIONS, US_STATES, CONTACT_TYPE_CODES, CONTACT_TYPE_ERROR, contactTypeLabel, isWireDocName, looksLikeWireDetails, WIRE_BUYER_ONLY } from './constants.js?v=202612080330';
 import { fileTitleOf, partyDisplayName } from './party-name.js?v=202611102000';
 import { staffTaskCounts } from './party-task-completion.js?v=202611314500';
 import { buildSeed, DEAL_FOLDERS, ORDER_DEFAULT_FOLDERS } from './seed.js?v=202612041730';
@@ -22,12 +22,12 @@ import { closingSchedule } from './mock-part-schedule.js?v=202612031300';
 import { notificationsPart } from './mock-part-notify.js?v=202611070139';
 import { mattP2 } from './mock-part-matt.js?v=202612031300';
 import { mattNov2 } from './mock-part-nov2.js?v=202611314800';
-import { crmPart } from './mock-part-crm.js?v=202612072300';
+import { crmPart } from './mock-part-crm.js?v=202612080330';
 import { featureFlags } from './features.js?v=202611070139';
 import { crmZohoUpgrade } from './crm.js?v=202612022100';
 import { ensureEmailTemplates } from './crm-templates.js?v=202612022100';
 import { ensureNov3b as ensureCrmNov3b } from './crm-nov3b.js?v=202611070139';
-import { ensureAgentPortal } from './agent-portal.js?v=202611247700';
+import { ensureAgentPortal } from './agent-portal.js?v=202612080330';
 import { agentPortal } from './mock-part-agent.js?v=202612031300';
 import { mattNov3b } from './mock-part-nov3b.js?v=202612041730';
 import { ensureSettings, optLabel } from './crm-config.js?v=202612022100';
@@ -51,7 +51,7 @@ import { automationPart } from './automation.js?v=202611247700';
 import { gmailMock } from './supabase-gmail.js?v=202612032300';
 import { hrPart, ensureHr } from './mock-part-hr.js?v=202611314800';
 import { titlePart, ensureTitle } from './mock-part-title.js?v=202612041730';
-import { tcPortal, ensureTc, tcMessageViews } from './mock-part-tc.js?v=202611191700';
+import { tcPortal, ensureTc, tcMessageViews } from './mock-part-tc.js?v=202612080330';
 import { emailSendersPart, ensureEmailSenders } from './email-senders.js?v=202611247700';   // John, Nov 4: the Title review module (staff only; in place, no storage bump)
 import { officesPart, officeById } from './mock-part-offices.js?v=202612031300';
 import { taskBuilderPart, watchTaskFlowEvents } from './mock-part-task-builder.js?v=202612041730';   // John, Nov 13: Admin > Task Builder (TB-1 flows, TB-2 engine)

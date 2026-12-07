@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>CLA Portal Live Test</title>
   <link rel="icon" href="assets/img/favicon-cla.png">
-  <link rel="stylesheet" href="css/portal.css?v=202612072100">
+  <link rel="stylesheet" href="css/portal.css?v=202612080330">
   <link rel="stylesheet" href="css/staff-feedback-widget.css?v=202611080400">
   <link rel="stylesheet" href="css/theme-cards.css?v=202611302300">
   <link rel="stylesheet" href="css/client-home.css?v=202611313900">
@@ -27,6 +27,6 @@
      download. app.js gets these same copies (same address and stamp), so nothing loads twice and nothing is asked of the database here. */
     var cfg = window.CLA_PORTAL_CONFIG || {};
     if (cfg.mode === 'supabase') import('https://esm.sh/@supabase/supabase-js@2.45.4').catch(function () { /* the adapter loads it again and shows any error */ });
-    import('./js/data/adapter.js?v=202612072300').then(function (m) { return m.getAdapter(); }).catch(function () { /* app.js asks again and shows any error */ });</script>
+    import('./js/data/adapter.js?v=202612080330').then(function (m) { return m.getAdapter(); }).catch(function () { /* app.js asks again and shows any error */ });</script>
 </body>
 </html>

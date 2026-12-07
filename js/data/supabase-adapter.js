@@ -2,7 +2,7 @@
  * Implemented: sign-in/out/session and a few reads/writes to show the pattern (RLS in supabase/migrations does the access control).
  * Everything else throws "not implemented yet" and is the next piece of work (see docs/PLAN.md). Method names match mock-adapter.js. */
 import { buildTaskGrid, groupOfRole, GRID_ROLES } from './task-board.js?v=202611314800';
-import { localDate, fileRoleLabel, moneyAmount, viewOnly } from './constants.js?v=202611302300';
+import { localDate, fileRoleLabel, moneyAmount, viewOnly } from './constants.js?v=202612080330';
 import { textToHtml } from './gmail-email.js?v=202611191000';
 import { agentTcAlreadyMessage, isAgentTcRole, selfTcOnOrderProblem } from './agent-tc.js?v=202611301500';
 import { cleanFileNumber, FILE_NUMBER_TAKEN } from './file-number.js?v=202611222500';
@@ -27,20 +27,20 @@ import { roleAccessSupabase } from './supabase-role-access.js?v=202612032300';  
 import { taskSwitchesSupabase } from './supabase-task-switches.js?v=202612041730';
 import { callItemsSupabase } from './supabase-callitems.js?v=202612032300';
 import { automationPart } from './automation.js?v=202611247700';
-import { runsOrders as runsOrdersCI } from './constants.js?v=202611302300';
-import { crmSupabase } from './supabase-crm.js?v=202612072300';
+import { runsOrders as runsOrdersCI } from './constants.js?v=202612080330';
+import { crmSupabase } from './supabase-crm.js?v=202612080330';
 import { hrSupabase } from './supabase-hr.js?v=202612032300';
 import { feedbackNov4Supabase } from './supabase-feedback-nov4.js?v=202612041800';
 import { officesSupabase } from './supabase-offices.js?v=202612031300';
 import { taskBuilderSupabase } from './supabase-task-builder.js?v=202611310000';   // John, Nov 13: Admin > Task Builder (TB-1)
 import { closingLocationSupabase } from './supabase-closing-location.js?v=202612031300';
-import { tcSupabase } from './supabase-tc.js?v=202611247700';
+import { tcSupabase } from './supabase-tc.js?v=202612080330';
 import { emailSendersSupabase } from './supabase-email-senders.js?v=202611247700';
 import { gmailSupabase } from './supabase-gmail.js?v=202612032300';
 import { nov5Supabase } from './supabase-nov5.js?v=202612031300';
 import { orderOverviewSupabase, profileReadAllowed } from './supabase-order-overview.js?v=202612032300';
 import { agentInviteSupabase } from './supabase-agent-invite.js?v=202611312900';
-import { staffSupabase } from './supabase-staff.js?v=202612040400';
+import { staffSupabase } from './supabase-staff.js?v=202612080330';
 import { staffFeedbackSupabase } from './supabase-staff-feedback.js?v=202611312900';
 import { subscribeNotificationsChannel } from './notif-live.js?v=202612041430';
 import { withoutHiddenProfiles, PROCESSOR_PICK_ROLES, tidyPersonName } from './place-order.js?v=202611247700';
