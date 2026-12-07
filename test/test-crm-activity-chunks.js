@@ -37,7 +37,7 @@ const sb = {
 const api = crmSupabase({ sb, ok: (r) => { if (r && r.error) throw r.error; return r && r.data; }, camel: (r) => r, me: async () => ({ id: 'u', role: 'Admin', isAdmin: true }), flags: { crm: true } });
 const rows = await api.listCrmContacts();
 ok(calls.length >= 9, '1243 contacts are read in 9 or more requests (' + calls.length + ')');
-ok(peak <= 6, 'at most 6 activity requests are in flight (' + peak + ')');
+ok(peak <= 12 && peak > 6, 'more than 6 activity requests can be in flight, and not more than 12 (' + peak + ')');
 ok(calls.every((c) => c.list.length <= 150 && c.url.length < 8192), 'each activity request stays at 150 ids and under 8 KB');
 const first = rows.find((r) => r.id === ids[0]);
 const later = rows.find((r) => r.id === ids[1]);
