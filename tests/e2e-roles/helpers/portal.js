@@ -1,5 +1,6 @@
 import { expect } from '@playwright/test';
 import { isForbiddenTab, requiredTabs, tabOf, HASH_TABS } from './people.js';
+import { isCommissionAssignedForm } from './e2e-commission-cleanup.js';
 
 export function tinyPdf(name) {
   const body = `%PDF-1.1\n1 0 obj<</Length 0>>endobj\ntrailer<<>>\n%%EOF\n% ${name}\n`;
@@ -225,6 +226,7 @@ export function dealId(page) {
   return m[1];
 }
 
+
 export async function fillAssignedTasks(page, run, { requireUpload = true } = {}) {
   await page.getByRole('link', { name: /^Fill in\b/ }).first().waitFor();
   const hrefs = await page.getByRole('link', { name: /^Fill in\b/ }).evaluateAll((els) => els.map((el) => el.getAttribute('href') || '').filter(Boolean));
@@ -243,8 +245,14 @@ export async function fillAssignedTasks(page, run, { requireUpload = true } = {}
     // Nov 13: Save progress on a filled-in Lender information form completes the task by design (intakeCompletes), and the
     // page says "Task complete" instead of "Progress saved". The seeded lender form is filled in, so it is not the form
     // this check saves; the lender test in buyer-seller.spec.js covers that form.
-    const lenderForm = /template lender_info\b/.test(await page.locator('#view, .co-cb').first().innerText());
-    if (!saved && !lenderForm) {
+    const viewText = await page.locator('#view, .co-cb').first().innerText();
+    const lenderForm = /template lender_info\b/.test(viewText);
+    // The shared seed file's Commission information task is not a scratch form. Stamping Brokerage with an E2E token left leftovers on MD-26-99001.
+    const commissionForm = isCommissionAssignedForm({
+      viewText,
+      hasBrokerageField: (await page.locator('#tform [name="brokerage"]').count()) > 0,
+    });
+    if (!saved && !lenderForm && !commissionForm) {
       // Conditional fields (bank name on seller proceeds) stay in the form hidden until their question applies.
       const text = page.locator('#tform textarea:visible, #tform input[type="text"]:visible').first();
       if (await text.count()) {
