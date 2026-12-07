@@ -141,9 +141,25 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Buyer spouse: remove "Marital status" (MF-119B)
+
+**How it should work.** A buyer's Spouse information no longer asks "Marital status", the same as a seller's (MF-119 below). Matt's answer, Dec 4 2026, 7:16 PM ET (Gmail 1a2438fa9dec22f2, relayed by Matts Feed Back): "both buyers and sellers".
+
+**Status: In progress.** Tracker row MF-119B (Requests row 580). Front end only, no database file. Not Live until someone checks it signed in as a buyer on TEST.
+
+**What's built**
+
+- `spouseAsksMaritalStatus(role)` in `js/pages/spouse.js` is now false for Client-Buyer as well as Client-Seller, so the Personal information Spouse section and the Spouse tab skip the question for every client. An answer already saved for a spouse rides along in a hidden box so saving does not erase it. The person's own Marital status on Personal information is unchanged (it still decides whether Spouse information shows, MF-098).
+- Spec: [docs/specs/mf-119b-buyer-spouse-no-marital-status.md](docs/specs/mf-119b-buyer-spouse-no-marital-status.md)
+
+**What's still missing**
+
+- Signed-in check on TEST as a buyer (and a co-buyer).
+- The Contacts page's Spouse line still lists a spouse's Marital status when one was saved earlier; nothing new is saved there now.
+
 ## Seller spouse: remove "Marital status" (MF-119)
 
-**How it should work.** A seller's Spouse information no longer asks "Marital status". Buyers still do until Matt answers whether buyers should lose it too.
+**How it should work.** A seller's Spouse information no longer asks "Marital status". Buyers followed in MF-119B (above).
 
 **Status: In progress.** Tracker row MF-119. Matt Landsberg, Dec 4 2026, 1:58 PM ET (Gmail 1a2426c754e20f51, reply to confirm-back 1a23c7e8b18f43a0). Front end only, no database file. Not Live until someone checks it signed in as a seller on TEST.
 
@@ -154,7 +170,7 @@ This file lists the portal's major features: how each one should work, how far a
 
 **What's still missing**
 
-- Signed-in check on TEST. Buyers are unchanged: waiting on Matt.
+- Signed-in check on TEST.
 
 ## Seller spouse: "Is a Power of Attorney needed?" (MF-117)
 
