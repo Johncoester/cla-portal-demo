@@ -5,7 +5,7 @@ import { html, raw, $, $$, guard, formData, toast, fmtDate, fmtDateTime, modal, 
 import { CONTACT_TYPES, contactTypeLabel, US_STATES, US_STATE_NAMES, AGENT_TC_TYPE } from '../data/constants.js?v=202611302300';
 import { tcAgentsSectionHtml, mountTcAgentsSection } from './tc-agents-panel.js?v=202611289960';
 import { agentTcSectionHtml, mountAgentTcSection } from './agent-tc-panel.js?v=202611248300';
-import { LEAD_SOURCES, RELATIONSHIP_STATUSES, ROLES_IN_COMPANY, ACCOUNT_KINDS, accountKindLabel, accountKindForType } from '../data/crm.js?v=202612022100';
+import { LEAD_SOURCES, RELATIONSHIP_STATUSES, ROLES_IN_COMPANY, ACCOUNT_KINDS, accountKindLabel, accountKindForType, canUseCrm, crmReadOnly } from '../data/crm.js?v=202612022100';
 import { canChangeCrmRecord } from '../data/crm-visibility.js?v=202611247100';
 import { display, moduleFields } from '../data/crm-analytics.js?v=202612022100';
 import { allListBuiltInKeys, allListCatalogKeys } from '../data/crm-all-columns.js?v=202612041200';
@@ -38,6 +38,21 @@ const muted = (t) => html`<span class="muted">${t}</span>`;
 // record header (Zoho, video 7): Send Email | Edit | More (Archive, Compose from template). Nothing is ever sent.
 const moreMenu = (...items) => html`<details class="more-menu" data-more style="display:inline-block"><summary class="ghost" data-more-btn>More &#9662;</summary><div data-more-items>${items}</div></details>`;
 const noteRecent = (api, entity, id) => { if (!api || typeof api.noteCrmRecent !== 'function') return; try { const p = api.noteCrmRecent(entity, id); if (p && typeof p.catch === 'function') p.catch(() => {}); } catch { /* a recent-item note never blocks the record */ } };
+// One warm-up per record while this page module stays loaded. The form is already open; this does not wait, and a failure is ignored.
+const warmedEdits = new Set();
+function warmEdit(api, me, kind, record) {
+  try {
+    if (!record || !record.id || !me || !me.canEdit || me.isDemo || me.demoViewActive) return;
+    if (!canUseCrm(me) || crmReadOnly(me)) return;
+    const key = kind + ':' + record.id;
+    if (warmedEdits.has(key)) return;
+    if (!api || typeof api.warmCrmSave !== 'function') return;
+    if (!canChangeCrmRecord(me, record)) return;
+    warmedEdits.add(key);
+    const p = api.warmCrmSave(kind, record.id);
+    if (p && typeof p.then === 'function') p.then(() => {}, () => {});
+  } catch { /* opening Edit never waits on the warm-up */ }
+}
 const recordEmails = async (api, entity, id) => { if (!api || typeof api.listCrmEmails !== 'function') return []; try { const rows = await api.listCrmEmails(entity, id); return Array.isArray(rows) ? rows : []; } catch { return []; } };
 // Zoho record header prev / next arrows (video 7): the neighbours in the list order (by name, archived left out), only records you may see
 async function recNav(list, id, base) {
@@ -207,7 +222,7 @@ async function leadPage({ api, me, owners, assignees, params, refresh, go, cfg }
   return { title: 'Lead ' + l.name, crumbs: crumbs('Leads', ['#/crm/leads', l.name]), body, mount(root) {
     wireShortcuts(root);
     wireSendEmail(root, api, me, refresh); wireEmails(root, api, emails); wireCfFiles(root, api, refresh); wireArchive(root, api, refresh); wireCompose(root, api, me, refresh); wireRelated(root, api, refresh, { entity: 'lead', entityId: l.id, parentName: l.name, me, assignees, cfg, rec: l });
-    const e = $('[data-edit-lead]', root); if (e) e.addEventListener('click', () => personModal('lead', l, { owners, accounts, me, edit: true, cfg }, (v) => api.updateCrmLead(l.id, v), () => refresh()));
+    const e = $('[data-edit-lead]', root); if (e) e.addEventListener('click', () => { personModal('lead', l, { owners, accounts, me, edit: true, cfg }, (v) => api.updateCrmLead(l.id, v), () => refresh()); warmEdit(api, me, 'lead', l); });
     const cv = $('[data-convert]', root); if (cv) cv.addEventListener('click', () => {
       const m = modal('Convert lead to client', html`<form id="convert-form" class="form-grid">
         <p class="span2">Creates a CRM client for <strong>${l.name}</strong> (${lbl(cfg, 'roleInCompany', l.roleInCompany) || 'no role'}, contact type ${contactTypeLabel(l.contactType) || 'not set'}) owned by ${l.ownerName || 'nobody yet'}, with all the lead's details. The lead is kept, marked Converted/Current Client.</p>
@@ -267,7 +282,7 @@ async function contactPage({ api, me, owners, assignees, params, refresh, cfg })
     if (c.contactType === AGENT_TC_TYPE) mountTcAgentsSection(root, { api, tcContactId: c.id, canEdit: !!me.canEdit });
     else if (c.contactType === 'realtor') mountAgentTcSection(root, { api, agentContactId: c.id, canEdit: !!me.canEdit });
     wireSendEmail(root, api, me, refresh); wireEmails(root, api, emails); wireCfFiles(root, api, refresh); wireArchive(root, api, refresh); wireCompose(root, api, me, refresh); wireRelated(root, api, refresh, { entity: 'contact', entityId: c.id, parentName: c.name, me, assignees, cfg, rec: c });
-    const e = $('[data-edit-contact]', root); if (e) e.addEventListener('click', () => personModal('contact', c, { owners, accounts, me, edit: true, cfg }, (v) => api.updateCrmContact(c.id, v), () => refresh())); } };
+    const e = $('[data-edit-contact]', root); if (e) e.addEventListener('click', () => { personModal('contact', c, { owners, accounts, me, edit: true, cfg }, (v) => api.updateCrmContact(c.id, v), () => refresh()); warmEdit(api, me, 'contact', c); }); } };
 }
 
 // ---------------- COMPANIES ----------------
@@ -301,6 +316,7 @@ function accountForm(api, me, owners, a, done, cfg = null) {
         if (andNew) open({ kind: blankKind(), ownerId: me.isAdmin ? '' : me.id }); else { closeModal(); done(r); } } catch (err) { const box = $('[data-form-err]', f); box.textContent = err.message; if (err.duplicate) { box.innerHTML = ''; box.appendChild(document.createRange().createContextualFragment(String(dupHtml(err.duplicate)))); box.dataset.dupBlocked = err.duplicate.id; } throw err; } });
     f.addEventListener('submit', run(false)); const sn = $('[data-save-new]', f); if (sn) sn.addEventListener('click', run(true)); };
   open(v);
+  if (a) warmEdit(api, me, 'account', a);
 }
 async function accountPage({ api, me, owners, assignees, params, refresh, cfg }) {
   // Emails only need the company id, so they leave with the company. A failed company read still wins.

@@ -256,6 +256,15 @@ export function crmSupabase({ sb, ok, camel, me, flags }) {
     const a = rows[i].position; let b = rows[j].position; if (a === b) b += 1;
     ok(await match(sb.from(table).update({ position: b }), rows[i])); ok(await match(sb.from(table).update({ position: a }), rows[j])); };
   const fieldRow = (f) => ({ id: f.id, entity: f.entity, label: f.label, type: f.type, required: f.required, section: f.section, position: f.position, showInList: f.show_in_list, archivedAt: f.archived_at });
+  // One warm-up per record for this adapter (one page session). A refused caller is not marked, so a later allowed edit can still warm.
+  const warmedSaves = new Set();
+  // Staff who can edit, and not a demo login or a View-as session. Processors are read-only. Clients and agents are not CRM editors.
+  const mayWarmSave = (u) => {
+    if (!u || u.isDemo || u.demoViewActive) return false;
+    if (!canUseCrm(u) || crmReadOnly(u)) return false;
+    const role = String(u.role || '');
+    return role !== 'Outside user' && role !== 'Client' && role !== 'Agent';
+  };
   const api = {
     async getCrmSettings() { return settingsRaw(); },
     async addCrmOption(key, label) { on(); dropSettings(); const l = cleanLabel(label, 'The option'); const list = await opts(key);
@@ -305,6 +314,28 @@ export function crmSupabase({ sb, ok, camel, me, flags }) {
       return { ...leadRow(l, os), activities, invitedMeetings, attachments: packed.attachments, noteFiles: packed.noteFiles, noteFilesReady: packed.noteFilesReady }; },
     async createCrmLead(v) { on(); const row = await one(sb.from('crm_leads').insert(await withCustom('lead', leadIn(v), v))); return leadRow(row, await named(await owners(), [row.owner_id])); },
     async updateCrmLead(id, v) { on(); const row = await one(sb.from('crm_leads').update(await withCustom('lead', leadIn(v), v)).eq('id', id)); return leadRow(row, await named(await owners(), [row.owner_id])); },
+    // Opens the browser's CORS preflight for this record's save without writing. Fired when Edit opens. Never awaited by the form.
+    // Lead and company saves are PATCH ...?id=eq.<id>&select=* (update().eq().select().single()). An empty object is not an UPDATE:
+    // PostgREST plans SELECT <columns> FROM <table> WHERE false, so row triggers, modified_at, and the update RLS policy do not run.
+    // A client save is POST /rpc/crm_update_contact. The same URL is used here with an id that is not a uuid, so Postgres rejects the
+    // argument cast before public.crm_update_contact runs and never reaches the UPDATE that stamps modified_at.
+    async warmCrmSave(kind, id) {
+      const key = String(kind || '') + ':' + String(id || '');
+      if (!id || warmedSaves.has(key)) return;
+      warmedSaves.add(key);
+      try {
+        if (!flags.crm) { warmedSaves.delete(key); return; }
+        const u = await me();
+        if (!mayWarmSave(u)) { warmedSaves.delete(key); return; }
+        if (kind === 'contact') {
+          await sb.rpc('crm_update_contact', { p_id: 'not-a-uuid', p: {} });
+          return;
+        }
+        const table = kind === 'lead' ? 'crm_leads' : kind === 'account' ? 'crm_accounts' : '';
+        if (!table) { warmedSaves.delete(key); return; }
+        await sb.from(table).update({}).eq('id', id).select('*').single();
+      } catch { /* a failed warm-up is not shown and is not tried again */ }
+    },
     async convertCrmLead(id, opts = {}) { return camel(await rpc('crm_convert_lead', { p_lead: id, p: opts })); },
     async listCrmContacts() { return withActivity((await rpc('crm_contact_list')).map(contactRow), 'contact'); },
     async getCrmContactNav(id) { return rpc('crm_contact_nav', { p_id: id }); },
