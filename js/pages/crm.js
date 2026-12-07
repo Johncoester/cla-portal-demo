@@ -184,7 +184,19 @@ async function leadsList({ api, me, owners, assignees, go, cfg, refresh, openCre
   return { title: 'CRM Leads', crumbs: crumbs('Leads'), body, mount(root) { lv.mount(root); wireViewsBar(root, api); if (openCreate) openLead(); } };
 }
 async function leadPage({ api, me, owners, assignees, params, refresh, go, cfg }) {
-  const l = await api.getCrmLead(params.id); const accounts = me.canEdit && !l.converted ? await api.listCrmAccounts() : []; const emails = await recordEmails(api, 'lead', l.id); noteRecent(api, 'lead', l.id); const nav = await recNav(api.listCrmLeads(), l.id, 'leads');
+  // Files, notes, and meetings start inside the lead read. Emails and the previous/next list only need the id, so they leave with it.
+  // Every company waits until the lead comes back still open, so a converted lead is not asked for that list.
+  // If the lead read fails, a read that already started is ignored, and the first failure in the old order is the one that shows.
+  const swallow = (p) => { if (p && typeof p.catch === 'function') p.catch(() => {}); };
+  const leadP = api.getCrmLead(params.id);
+  const emailsP = recordEmails(api, 'lead', params.id);
+  const navP = recNav(api.listCrmLeads(), params.id, 'leads');
+  swallow(emailsP); swallow(navP);
+  const l = await leadP;
+  const accountsP = me.canEdit && !l.converted ? api.listCrmAccounts() : null;
+  if (accountsP) swallow(accountsP);
+  const accounts = accountsP ? await accountsP : [];
+  const emails = await emailsP; noteRecent(api, 'lead', l.id); const nav = await navP;
   const body = html`${head(`Lead: ${l.name}`, me)}${tabs('leads')}
     ${recordShell(html`<div class="card" data-lead="${l.id}"><p>${l.converted ? html`${pill('Converted', 'ok')} to client <a href="#/crm/contacts/${l.convertedContactId}" data-converted-contact>${l.convertedContactName}</a> on ${fmtDate(l.convertedAt)}` : ''}${l.archived ? html` ${pill('Archived')}` : ''}</p>
       <p data-record-actions>${sendEmailBtn('lead', l.id, me)} ${l.converted ? '' : html`${editControl(me, l, 'data-edit-lead')} `}${!l.converted && canChangeCrmRecord(me, l) && !l.archived ? html`<button class="m-btn" data-convert>Convert to client</button> ` : ''}${moreMenu(archiveControl(me, l, 'lead', l.id, l.archived), ' ', composeBtn('lead', l.id))} ${lockNote(me, l)} ${nav}
@@ -291,7 +303,12 @@ function accountForm(api, me, owners, a, done, cfg = null) {
   open(v);
 }
 async function accountPage({ api, me, owners, assignees, params, refresh, cfg }) {
-  const a = await api.getCrmAccount(params.id); const H = (k) => hiddenField(cfg, 'account', k); const emails = await recordEmails(api, 'account', a.id); noteRecent(api, 'account', a.id);
+  // Emails only need the company id, so they leave with the company. A failed company read still wins.
+  const swallow = (p) => { if (p && typeof p.catch === 'function') p.catch(() => {}); };
+  const accountP = api.getCrmAccount(params.id);
+  const emailsP = recordEmails(api, 'account', params.id);
+  swallow(emailsP);
+  const a = await accountP; const H = (k) => hiddenField(cfg, 'account', k); const emails = await emailsP; noteRecent(api, 'account', a.id);
   const body = html`${head(`Company: ${a.name}`, me)}${tabs('accounts')}
     ${recordShell(html`<div class="card" data-account="${a.id}"><h3>${a.name} ${a.archived ? pill('Archived') : ''}</h3>
       <dl class="kv"><dt>Type</dt><dd data-f="kind">${lbl(cfg, 'accountKind', a.kind)}</dd>${H('phone') ? '' : html`<dt>Phone</dt><dd>${a.phone || '—'}</dd>`}${H('website') ? '' : html`<dt>Website</dt><dd>${a.website || '—'}</dd>`}${H('city') && H('state') ? '' : html`<dt>City</dt><dd>${[H('city') ? '' : a.city, H('state') ? '' : a.state].filter(Boolean).join(', ') || '—'}</dd>`}

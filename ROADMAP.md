@@ -13,6 +13,36 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## CRM save reload
+
+**How it should work.** After Save on a lead or a company, the page should come back with the same screen, without waiting for each read to finish before it asks for the next one. A salesperson is still not asked for someone else's records. A converted lead, and a person who cannot edit, still do not load every company.
+
+**Status: In progress.** Asked Dec 5 2026 from a trace of TEST. No tracker row was named. Branch `cursor/crm-save-reload-parallel-13b8`. The pull request is not opened yet, because another pull request is open. No database file. Not Live until someone saves a lead and a company on TEST.
+
+**What's built**
+
+- Saving a lead is still one update. The reload then starts the lead, its files, notes, and meetings, its emails, and the lead list for the previous and next arrows together. The company list for Convert waits until the lead is known to be open.
+- Saving a company is still one update. The reload then starts the company list, the detail, the files, the notes, the pipeline, and the emails together.
+- The screen, the words, and the error messages stay the same. If one of those reads fails, the page still fails the way it did before, and a read that was started early is ignored.
+- Spec: [docs/specs/crm-save-reload-speed.md](docs/specs/crm-save-reload-speed.md).
+
+**What's still missing**
+
+- A signed-in check on TEST. Not Live until that check passes.
+- The full company list and the full lead list are still read. Dropping either one would change Convert or the arrows. That would need a new database read, which this change does not add.
+
+**Links**
+
+- Spec: [docs/specs/crm-save-reload-speed.md](docs/specs/crm-save-reload-speed.md)
+- Pull request: not opened yet
+
+**Decisions**
+
+- No SQL and no permission change. Cache stamp 202612041900 on the CRM page, the CRM reader, and the shell. Main had published 202612041800. Open pull request 544 uses 202612041830.
+- With a 60 ms delay on each request, a lead reload went from 9 waves and 544 ms to 3 waves and 182 ms. A company reload went from 6 waves and 363 ms to 1 wave and 60 ms. The same reads run in both cases.
+
+---
+
 ## CRM deal open and Deals list speed
 
 **How it should work.** Opening a deal from the Deals list, already signed in, should come up in under a second on TEST. The deal and its disbursement details are read together. The usual Deals list reads its filters, its deals, and its views bar together. The screens look the same.
@@ -28,7 +58,7 @@ This file lists the portal's major features: how each one should work, how far a
 **What's still missing**
 
 - A signed-in check on TEST. Not Live until that check passes.
-- Lead and company saves were looked at and left as they are. Each save is one write. The reload after Save still reads the record one step at a time.
+- The reload after a lead or company save is a separate change. See CRM save reload above. Each save is still one write.
 - The disbursement figures are not folded into the one-deal read. That would need a database file.
 
 **Links**
@@ -126,6 +156,23 @@ This file lists the portal's major features: how each one should work, how far a
 
 - Signed-in check on TEST as a listing agent and a buyer's agent.
 - Matt did not name the screen that gets stuck. This covers the agent profile (the only agent screen that pushed a coordinator); asking Matt to confirm.
+
+## Agent commission: type the amount on the task (MF-127)
+
+**How it should work.** The agent can type their commission amount on the Commission information task. It is saved in Agent fees (the one place the number lives). Matt Landsberg, Dec 6 2026, 11:27 AM ET (Gmail 1a24c2ea923a7ccb), confirmed 11:39 AM ET (Gmail 1a24c3a0d255731f).
+
+**Status: In progress.** Tracker row MF-127. Front end only, no database file. Not Live until someone checks it signed in as a listing agent and a buyer's agent on TEST.
+
+**What's built**
+
+- Commission ($) on the task is a typing box for the agent on that side; saving the task saves it to Agent fees first. Staff and the TC see a plainly read-only (grey) box that points to Agent fees. `js/data/commission-task-edit.js`.
+- Spec: [docs/specs/mf-127-commission-task-amount.md](docs/specs/mf-127-commission-task-amount.md)
+
+**What's still missing**
+
+- Signed-in check on TEST as a listing agent and a buyer's agent.
+- Why there are two commission areas at all is MF-131 (on hold, Matt is asking).
+
 
 ## Buyer spouse: remove "Marital status" (MF-119B)
 

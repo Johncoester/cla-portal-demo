@@ -1,0 +1,101 @@
+/* MF-127 (Matt Landsberg, Dec 6 2026, Gmail 1a24c2ea923a7ccb, confirmed 1a24c3a0d255731f): "The commission field does not work; no amount can be entered."
+ * Root cause: Commission ($) on the agent's Commission information task is a read-only mirror of Agent fees (FF-101b) that looked like a normal box.
+ * Now the agent on that side types the amount there and it is saved in Agent fees; staff and the TC see a plainly read-only box. Demo adapter, fake data only. */
+import { parseHTML } from '/tmp/domtest/node_modules/linkedom/worker.js';
+import { createMockAdapter } from '../js/data/mock-adapter.js';
+import { prepareCommissionEdit, saveCommissionFromTask } from '../js/data/commission-task-edit.js';
+import { intakeFormHtml } from '../js/pages/dealtaskform.js';
+import { toText } from '../js/ui.js';
+
+const { window, document } = parseHTML('<!doctype html><html><body></body></html>');
+globalThis.window = window; globalThis.document = document; globalThis.HTMLElement = window.HTMLElement; globalThis.Node = window.Node; globalThis.Event = window.Event;
+let fail = 0;
+const ok = (c, m) => { if (c) console.log('ok', m); else { fail++; console.log('FAIL', m); } };
+const mem = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; };
+const api = createMockAdapter({ storage: mem(), sessionStorage: mem(), features: { accounting: true } });
+const asUser = async (id) => { await api.signInDev(id); return api.getSession(); };
+const prep = async (id, taskId, dealId = 'deal-1') => {
+  const user = await asUser(id); const deal = await api.getDeal(dealId); const t = await api.getTask(taskId);
+  await prepareCommissionEdit({ api, deal, user, t });
+  return { user, deal, t, html: toText(intakeFormHtml(t, { page: true, state: 'MD' })) };
+};
+const box = (html) => (html.match(/<input[^>]*name="commission_shown"[^>]*>/) || [''])[0];
+
+// ---- the buyer's agent (nothing entered yet): the box takes a number, saves it in Agent fees, and the task total follows ----
+const buyerTask = 't-1-commissions-bagent';
+let r = await prep('u-bagent', buyerTask);
+ok(r.t.commissionEdit && r.t.commissionEdit.side === 'buyer', 'buyer agent: the Commission ($) box can be typed in');
+ok(box(r.html) && !/readonly/.test(box(r.html)) && r.html.includes('data-commission-hint="edit"'), 'buyer agent: the box is not read-only and says where the amount is saved');
+ok(r.t.formData.commission_shown === '' , 'buyer agent: nothing entered shows an empty box, not 0');
+ok(!!(await saveCommissionFromTask(api, r.t, '$14,250.50')), 'buyer agent: typing 14,250.50 saves');
+let fees = await api.getAgentFees('deal-1');
+const c = fees.fees.buyer.commission;
+ok(c && c.amount === 14250.5 && c.percent > 2.9 && c.percent < 3, `the amount is the buyer side's Agent fees commission, with the % worked out from the sales price (${c && c.percent}%)`);
+ok(c.source === 'agent' && c.confirmedRole === 'agent', 'it is recorded as typed and confirmed by the agent, with history');
+ok((await api.getAgentFeeHistory('deal-1')).some((h) => h.side === 'buyer' && h.kind === 'commission'), 'the Agent fees change history shows it');
+await api.saveTaskForm(buyerTask, { ...r.t.formData, brokerage: 'Harbor Realty (fake)', license_id: 'FAKE-1010', broker_fee: '100', payout_method: 'At settlement', commission_shown: '14250.50' }, { complete: true });
+const done = await api.getTask(buyerTask);
+ok(done.status === 'done' && Number(done.formData.commission_shown) === 14250.5 && Number(done.formData.total_commission) === 14350.5, 'the task completes; Commission ($) and Total commission = commission + broker fee');
+ok(!!r.t.commissionEdit && (await saveCommissionFromTask(api, r.t, '14,250.50')) === false, 'saving again with the same amount changes nothing');
+
+// ---- things that go wrong: plain messages, the typed value stays, nothing is saved ----
+r = await prep('u-bagent', buyerTask);
+const failMsg = async (typed) => { try { await saveCommissionFromTask(api, r.t, typed); return null; } catch (e) { return { msg: e.message, field: (e.fieldErrors || [])[0] && e.fieldErrors[0].k }; } };
+let e1 = await failMsg('abc');
+ok(e1 && e1.field === 'commission_shown' && /dollar amount/.test(e1.msg) && !/Error|undefined/.test(e1.msg), 'letters: "Commission ($) must be a dollar amount" on that field');
+e1 = await failMsg('999999999');
+ok(e1 && /more than the sales price/.test(e1.msg), 'more than the sales price: a plain message');
+ok((await api.getAgentFees('deal-1')).fees.buyer.commission.amount === 14250.5, 'a refused amount saved nothing');
+ok((await saveCommissionFromTask(api, r.t, '')) === false && (await api.getAgentFees('deal-1')).fees.buyer.commission.amount === 14250.5, 'a blank box leaves the Agent fees amount alone');
+
+// ---- the listing agent (deal-2): an amount already in Agent fees shows in the box; changing it keeps the admin and other fees ----
+await asUser('u-lagent');
+const fst = await api.saveAgentFees('deal-2', 'listing', { commission: { basis: 'amount', amount: 10000, payer: 'seller' }, admin: { amount: 250, payer: 'seller' },
+  other: [{ description: 'Courier', amount: 40, paidTo: 'Fast Courier (fake)', payer: 'seller' }] }, '');
+const before = fst.fees.listing;
+r = await prep('u-lagent', 't-2-commissions-lagent', 'deal-2');
+ok(r.t.commissionEdit && r.t.commissionEdit.side === 'listing' && r.t.formData.commission_shown === '10000', 'listing agent: the box shows the Agent fees amount and can be changed');
+await saveCommissionFromTask(api, r.t, '15,000');
+const after = (await api.getAgentFees('deal-2')).fees.listing;
+ok(after.commission.amount === 15000 && after.admin && after.admin.amount === 250 && after.other.length === 1 && after.other[0].description === 'Courier', 'listing agent: the new amount saved; admin and other fees untouched');
+await saveCommissionFromTask(api, r.t, '16,000');
+ok((await api.getAgentFees('deal-2')).fees.listing.other.length === 1, 'a second change in the same form still keeps the other fees');
+ok((await api.getAgentFees('deal-2')).sides.buyer === undefined, "the listing agent still doesn't get the buyer side");
+// a commission with an additional amount (or split) is changed in Agent fees, not here
+await api.saveAgentFees('deal-2', 'listing', { commission: { basis: 'percent', percent: 2, amount: 10400, additional: 400, payer: 'seller' } }, '');
+r = await prep('u-lagent', 't-2-commissions-lagent', 'deal-2');
+ok(!r.t.commissionEdit && /readonly/.test(box(r.html)), 'a commission built with an additional amount stays read-only here (change it in Agent fees)');
+// a finished copy on the old version has no Commission ($) box at all
+r = await prep('u-lagent', 't-1-commissions-lagent', 'deal-1');
+ok(!r.t.commissionEdit && !/name="commission_shown"/.test(r.html), 'a finished v1 task is unchanged');
+
+// ---- every other role: a clearly read-only box, no way to save an amount from the task ----
+for (const [id, label] of [['u-proc', 'processor'], ['u-tc', 'transaction coordinator'], ['u-admin', 'super admin'], ['u-sp', 'sales person']]) {
+  const x = await prep(id, buyerTask);
+  if (!x.t.fields || !x.t.canFill && !/commission_shown/.test(x.html)) { ok(!x.t.commissionEdit, `${label}: no typing box (they cannot fill this task)`); continue; }
+  ok(!x.t.commissionEdit, `${label}: stays read-only`);
+  if (/commission_shown/.test(x.html)) ok(/readonly/.test(box(x.html)) && x.html.includes('data-commission-hint="readonly"') && x.html.includes('Agent fees'), `${label}: the box is read-only and says to use Agent fees`);
+}
+// a buyer or seller client never gets the box or an edit
+for (const id of ['u-buyer', 'u-seller']) {
+  const x = await prep(id, buyerTask).catch(() => ({ t: {}, html: '' }));
+  ok(!x.t.commissionEdit && !/name="commission_shown"[^>]*>/.test(x.html.replace(/readonly/g, 'RO')) || /readonly/.test(box(x.html)), `${id}: no commission box to type in`);
+}
+// the buyer agent cannot reach the listing agent's task copy through this
+await asUser('u-bagent');
+const other = await prep('u-bagent', 't-1-commissions-lagent').catch(() => null);
+ok(!other || !other.t.commissionEdit, "the buyer's agent cannot type into the listing agent's task");
+
+// ---- a refinance has no agent fees: nothing to type into ----
+const refi = { id: 'x', transactionType: 'Refinance', purchasePrice: 0 };
+const tt = { templateCode: 'commissions', canFill: true, assignedRole: 'Buyer Agent', fields: [{ k: 'broker_fee' }], formData: {} };
+await prepareCommissionEdit({ api, deal: refi, user: await asUser('u-bagent'), t: tt });
+ok(!tt.commissionEdit, 'refinance: stays read-only');
+
+// ---- the page code is wired in both places the form opens ----
+import { readFileSync } from 'node:fs';
+const form = readFileSync(new URL('../js/pages/dealtaskform.js', import.meta.url), 'utf8');
+const tasks = readFileSync(new URL('../js/pages/dealtasks.js', import.meta.url), 'utf8');
+ok(form.includes('await prepareCommissionEdit({ api, deal, user: c0.user, t })') && form.includes('await saveCommissionFromTask(api, t, data.commission_shown)'), 'the task page prepares the box and saves the amount before the task');
+ok(tasks.includes('prepareCommissionEdit({ api, deal, user, t: full })'), 'the Tasks tab "Expand all" form does the same');
+process.exit(fail ? 1 : 0);
