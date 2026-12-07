@@ -136,8 +136,8 @@ const chain = [
   ['js/pages/crm-calls.js', '202612072300'],
   ['js/pages/crm-forms.js', '202612072300'],
   ['js/pages/crm-home.js', '202612072300'],
-  ['js/pages/crm.js', '202612072300'],
-  ['js/app.js', '202612072400'],
+  ['js/pages/crm.js', '202612080000'],
+  ['js/app.js', '202612080200'],
 ];
 const issues = [];
 for (const [target, stamp] of chain) {
