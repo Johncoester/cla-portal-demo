@@ -6,9 +6,10 @@ import { ssnStaff } from '../data/buyer-ssn.js?v=202611120200';
 import { spouseSectionHtml, spouseSectionHidden, spousePayload, spousePhoneError, loadSpouseRows, applySpouse, bindSsnDash, showSsnMask } from './spouse.js?v=202612041830';
 import { MAX_UPLOAD_BYTES, ALLOWED_UPLOAD_EXT, isRefi } from '../data/constants.js?v=202611302300';
 import { formatUploadMax, assertUploadSize } from '../data/upload-limit.js?v=202611312900';
-import { CLS, LABEL } from './dealtasks.js?v=202612041830';
+import { CLS, LABEL } from './dealtasks.js?v=202612072000';
 import { bindAddressFill } from '../data/address-fill.js?v=202611247700';
 import { AGENT_ROLE_SIDE } from '../data/agent-fees.js?v=202611246500';
+import { prepareCommissionEdit, saveCommissionFromTask, COMMISSION_EDIT_HINT, COMMISSION_READONLY_HINT } from '../data/commission-task-edit.js?v=202612072000';
 import { nameTasks, taskRoleLabel } from '../data/task-party-names.js?v=202611300600';
 const readFile = (f) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(new Error('Could not read the file.')); r.readAsDataURL(f); });
 
@@ -54,9 +55,12 @@ export function intakeFormHtml(t, { page = false, state = '', doneReadOnly = fal
     const extra = { money: 'inputmode="decimal"', digits4: 'maxlength="4" inputmode="numeric"', phone: 'inputmode="tel" placeholder="xxx-xxx-xxxx" data-phone', routing: 'maxlength="9" inputmode="numeric" autocomplete="off"',
       account: 'maxlength="17" inputmode="numeric" autocomplete="off"', state: 'maxlength="2" placeholder="MD"', zip: 'maxlength="10" inputmode="numeric"' }[f.type];
     // FF-101b: Commission ($) and Total commission are read-only (total = Agent fees commission + broker fee).
-    const ro = f.readonly ? raw('readonly aria-readonly="true"') : '';
-    const hint = f.k === 'commission_shown' && t.commissionFromFees == null ? html`<span class="muted small">Not entered in Agent fees yet.</span>` : '';
-    return html`<label class="fld" data-k="${f.k}">${f.label} ${req}<input type="${type}" name="${f.k}" value="${val}" ${extra ? raw(extra) : ''} ${ro}>${hint}<span class="ferr"></span></label>`;
+    // MF-127: the agent on this side can type their Commission ($) here (it is saved in Agent fees). Everyone else sees a plainly read-only box.
+    const typeHere = f.k === 'commission_shown' && !!t.commissionEdit;
+    const ro = f.readonly && !typeHere ? raw('readonly aria-readonly="true"') : '';
+    const hint = f.k === 'commission_shown' ? (typeHere ? html`<span class="muted small" data-commission-hint="edit">${COMMISSION_EDIT_HINT}</span>`
+      : html`<span class="muted small" data-commission-hint="readonly">${t.commissionFromFees == null ? 'Not entered in Agent fees yet. ' : ''}${COMMISSION_READONLY_HINT}</span>`) : '';
+    return html`<label class="fld${ro ? ' fld-readonly' : ''}" data-k="${f.k}">${f.label} ${req}<input type="${type}" name="${f.k}" value="${val}" ${extra ? raw(extra) : ''} ${ro}>${hint}<span class="ferr"></span></label>`;
   };
   const tplLabel = t.template ? html`${t.template.code} v${t.template.version}` : (t.templateCode ? html`${t.templateCode} v${t.templateVersion}` : 'n/a');
   const answers = html`${t.maskedAnswers ? html`<p class="muted small" data-masked>Bank account numbers show the last 4 digits only. The client and the processor see them in full.</p>` : ''}<dl class="answers">${fields.filter((f) => f.type !== 'info' && fieldActive(f, v) && v[f.k] !== undefined).map((f) => html`<dt>${f.label}</dt><dd>${f.type === 'checkbox' ? 'Yes' : f.type === 'doc' ? docName(v[f.k]) : f.type === 'mortgages' ? html`${mortgageSummaryLines(v[f.k]).map((l) => html`<div>${l}</div>`)}` : v[f.k]}</dd>`)}</dl>`;
@@ -118,10 +122,10 @@ export function mountIntakeForm(root, { api, t, afterSave }) {
     const shown = form.querySelector('[name="commission_shown"]');
     const broker = form.querySelector('[name="broker_fee"]');
     const base = shown ? shown.value : formatCommissionMoney(moneyAmountOrZero(t.commissionFromFees));
-    if (shown && t.commissionFromFees != null) shown.value = formatCommissionMoney(moneyAmountOrZero(t.commissionFromFees));
+    if (shown && !t.commissionEdit && t.commissionFromFees != null) shown.value = formatCommissionMoney(moneyAmountOrZero(t.commissionFromFees));
     total.value = totalCommissionAmount(base, broker ? broker.value : '');
   };
-  form.addEventListener('change', sync); form.addEventListener('input', (e) => { if (e.target && e.target.name === 'broker_fee') syncTotal(); }); sync(); syncTotal();
+  form.addEventListener('change', sync); form.addEventListener('input', (e) => { if (e.target && (e.target.name === 'broker_fee' || (t.commissionEdit && e.target.name === 'commission_shown'))) syncTotal(); }); sync(); syncTotal();
   // FF-011: typing a full street line ("12 Main St, Rockville, MD 20850") fills the empty city, state and ZIP boxes on the same form
   const named = (n) => form.querySelector(`[name="${n}"]`);
   if (named('street') && named('city')) bindAddressFill(form);
@@ -164,6 +168,8 @@ export function mountIntakeForm(root, { api, t, afterSave }) {
       await api.saveBuyerSsn(t.id, ssnInput.value);
       showSsnMask(ssnInput);
     }
+    // MF-127: a commission the agent typed on this task goes to Agent fees first; if that fails, nothing else is saved and what they typed stays
+    if (t.commissionEdit) await saveCommissionFromTask(api, t, data.commission_shown);
     const complete = intakeCompletes(t, data, m);
     await api.saveTaskForm(t.id, data, { complete });
     m = complete ? 'complete' : m;
@@ -220,6 +226,7 @@ export async function render(c0) {
       }
     } catch (e) { t.commissionFromFees = null; }
   }
+  await prepareCommissionEdit({ api, deal, user: c0.user, t });   // MF-127
   const tplLabel = t.template ? html`${t.template.code} v${t.template.version}` : (t.templateCode ? html`${t.templateCode} v${t.templateVersion}` : 'n/a');
   const outside = !!(c0.user && (c0.user.accountRole || c0.user.role === 'Outside user'));   // buyers, sellers and agents (staff unchanged)
   const doneReadOnly = outside && t.status === 'done';
@@ -258,4 +265,4 @@ function signView({ api, deal, t, refresh, go }) {
 }
 
 // Francis, Nov 3: agent tasks (kind 'agent') have their own page
-async function ctx0(c) { const t = await c.api.getTask(c.params.sub).catch(() => null); if (!t || t.kind !== 'agent') return null; const m = await import('./dealagenttask.js?v=202612041830'); return m.render(c); }
+async function ctx0(c) { const t = await c.api.getTask(c.params.sub).catch(() => null); if (!t || t.kind !== 'agent') return null; const m = await import('./dealagenttask.js?v=202612072000'); return m.render(c); }
