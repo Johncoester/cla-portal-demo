@@ -226,11 +226,33 @@ async function leadPage({ api, me, owners, assignees, params, refresh, go, cfg }
     }); } };
 }
 
+// Companies are only the Create / Edit picker. The list does not wait for them.
+// The form stays on Loading… until that list is back, so the picker is not blank.
+function openContactForm(vals, { api, me, owners, cfg, edit = false, blank, save, done }) {
+  const show = (accounts) => personModal('contact', vals, { owners, accounts: Array.isArray(accounts) ? accounts : [], me, edit: !!edit, cfg, blank }, save, done);
+  if (!me.canEdit || !api || typeof api.listCrmAccounts !== 'function') { show([]); return; }
+  const m = modal(edit ? 'Edit Client' : 'Create Client', html`<p class="muted" data-accounts-loading>Loading…</p>`, { wide: true });
+  api.listCrmAccounts().then((accounts) => {
+    if (!m.parentNode) return;
+    show(accounts);
+  }).catch(() => {
+    const note = $('[data-accounts-loading]', m);
+    if (note) note.textContent = 'The company list did not load. Close this and try again.';
+  });
+}
 // ---------------- CLIENTS (Zoho list: Client Name, Company Name, Role in Company, Email, Mobile, Lead Source, Status, Client Owner) ----------------
 async function contactsList({ api, me, owners, assignees, go, cfg, refresh, openCreate = false }) {
-  const rows = (await api.listCrmContacts()).map((r) => { const row = flattenCustom(cfg, 'contact', r); return { ...row, modifiedAt: row.modifiedAt || row.createdAt || null }; }); const accounts = me.canEdit ? await api.listCrmAccounts() : [];
+  // The views bar does not need the client rows, so it leaves with the list. A failed list still wins, and a views read that already started is ignored.
+  const swallow = (p) => { if (p && typeof p.catch === 'function') p.catch(() => {}); };
+  const contactsP = api.listCrmContacts();
+  const viewsP = viewsBar(api, 'contacts');
+  swallow(viewsP);
+  let raw;
+  try { raw = await contactsP; }
+  catch (e) { swallow(viewsP); throw e; }
+  const rows = raw.map((r) => { const row = flattenCustom(cfg, 'contact', r); return { ...row, modifiedAt: row.modifiedAt || row.createdAt || null }; });
   const H = (k) => hiddenField(cfg, 'person', k);
-  const bar = await viewsBar(api, 'contacts');
+  const bar = await viewsP;
   const contactBuilt = [['name', 'Client Name', (r) => html`${link('contacts', r)}${r.archived ? html` ${pill('Archived')}` : ''}${r.hasLogin ? html` <span class="muted small">(portal login)</span>` : ''}`, (r) => r.name],
       ['companyName', 'Company Name', (r) => (r.accountId ? html`<a href="#/crm/accounts/${r.accountId}">${r.accountName}</a>` : r.company), (r) => r.companyName], ...(H('roleInCompany') ? [] : [pk(cfg, 'roleInCompany', 'roleInCompany', 'Role in Company')]), ['email', 'Email'],
       ...(H('mobile') ? [] : [['mobile', 'Mobile']]), ...(H('leadSource') ? [] : [pk(cfg, 'leadSource', 'leadSource', 'Lead Source')]), ...(H('relationshipStatus') ? [] : [pk(cfg, 'relationshipStatus', 'relationshipStatus', 'Status')]),
@@ -243,11 +265,11 @@ async function contactsList({ api, me, owners, assignees, go, cfg, refresh, open
     sorts: [['name', 'Client Name'], ['companyName', 'Company Name'], ['relationshipStatus', 'Status'], ['county', 'County'], ['lastContactedOn', 'Last contacted'], ['orders', 'Orders'], ['volume', 'Volume'], ['ownerName', 'Client Owner'], ...TIME_SORTS, ...cfSorts(cfg, 'contact')] });
   const body = html`${head('CRM: Clients', me, importBtns(me, 'contacts'))}${tabs('contacts')}
     <p class="muted small">Clients are the portal's own contacts (one person per email). CLA staff are not listed.</p>${lv.body}`;
-  const openClient = () => personModal('contact', blankPerson(me), { owners, accounts, me, cfg, blank: () => blankPerson(me) }, (v) => api.createCrmContact(v), (r) => go('/crm/contacts/' + r.id));
+  const openClient = () => openContactForm(blankPerson(me), { api, me, owners, cfg, blank: () => blankPerson(me), save: (v) => api.createCrmContact(v), done: (r) => go('/crm/contacts/' + r.id) });
   return { title: 'CRM Clients', crumbs: crumbs('Clients'), body, mount(root) { lv.mount(root); wireViewsBar(root, api); if (openCreate) openClient(); } };
 }
 async function contactPage({ api, me, owners, assignees, params, refresh, cfg }) {
-  const c = await api.getCrmContact(params.id); const accounts = me.canEdit ? await api.listCrmAccounts() : []; const emails = await recordEmails(api, 'contact', c.id); noteRecent(api, 'contact', c.id); const nav = await contactNav(api, c.id);
+  const c = await api.getCrmContact(params.id); const emails = await recordEmails(api, 'contact', c.id); noteRecent(api, 'contact', c.id); const nav = await contactNav(api, c.id);
   const extra = html`<dt>Portal login</dt><dd>${c.hasLogin ? 'Yes (outside user)' : 'No'}</dd>
     <dt>Salespeople</dt><dd data-sales-reps>${c.salesReps.length ? c.salesReps.map((s) => s.name).join(', ') : muted('none linked')} <span class="muted small">(client links from Admin &gt; Users)</span></dd>
     <dt>Last contacted</dt><dd>${fmtDate(c.lastContactedOn) || muted('—')}</dd>${hiddenField(cfg, 'person', 'tags') ? '' : html`<dt>Tags</dt><dd data-f="tags">${c.tags.join(', ') || muted('—')}</dd>`}
@@ -267,7 +289,7 @@ async function contactPage({ api, me, owners, assignees, params, refresh, cfg })
     if (c.contactType === AGENT_TC_TYPE) mountTcAgentsSection(root, { api, tcContactId: c.id, canEdit: !!me.canEdit });
     else if (c.contactType === 'realtor') mountAgentTcSection(root, { api, agentContactId: c.id, canEdit: !!me.canEdit });
     wireSendEmail(root, api, me, refresh); wireEmails(root, api, emails); wireCfFiles(root, api, refresh); wireArchive(root, api, refresh); wireCompose(root, api, me, refresh); wireRelated(root, api, refresh, { entity: 'contact', entityId: c.id, parentName: c.name, me, assignees, cfg, rec: c });
-    const e = $('[data-edit-contact]', root); if (e) e.addEventListener('click', () => personModal('contact', c, { owners, accounts, me, edit: true, cfg }, (v) => api.updateCrmContact(c.id, v), () => refresh())); } };
+    const e = $('[data-edit-contact]', root); if (e) e.addEventListener('click', () => openContactForm(c, { api, me, owners, cfg, edit: true, save: (v) => api.updateCrmContact(c.id, v), done: () => refresh() })); } };
 }
 
 // ---------------- COMPANIES ----------------

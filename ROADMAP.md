@@ -13,6 +13,36 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## CRM Clients list speed (fix A)
+
+**How it should work.** The Clients list should not wait for every company, or for the views bar, after the clients are already in. The company picker loads when Create or Edit opens, and it is not blank. Last Activity Time still comes from the same activity rows, with more of those reads at once. Leads, Companies, and Deals look the same.
+
+**Status: In progress.** Asked Dec 7 2026 from a TEST edge log. No tracker row was named. No database file. Not Live until someone opens Clients on TEST.
+
+**What's built**
+
+- The Clients list starts the views bar with the contact list.
+- Create and Edit load the company list when the form opens, after a Loading… line, so the picker is filled.
+- Activity reads run 12 at a time instead of 6. The chunks stay at 150 ids. The row order and the newest stamp stay the same.
+- Spec: [docs/specs/crm-clients-list-speed.md](docs/specs/crm-clients-list-speed.md).
+
+**What's still missing**
+
+- A signed-in check on TEST. Not Live until that check passes.
+- A list of about 110,000 clients is unchanged. Paging that read is fix D.
+
+**Links**
+
+- Spec: [docs/specs/crm-clients-list-speed.md](docs/specs/crm-clients-list-speed.md)
+- Pull request: opened with this change
+
+**Decisions**
+
+- No SQL and no permission change. Cache stamp 202612080000 on the CRM page, the CRM reader, the adapter chain, and the shell. Stylesheet pins stay as they are on main. Open pull request 550 uses 202612072300. The lead reserved 202612072330 through 202612072359.
+- Estimated harness, not the TEST clock: 100 ms CORS preflight plus 100 ms per request, 3,600 fake clients (24 activity chunks, the size that matches the log's about 0.8 seconds of activity) and 180 fake deals. The Clients list data, after the shared owner and settings read, went from 8 serial hops to 3. With that shared read included, the harness measured 9 hops and 1,818 ms before, and 4 hops and 812 ms after. Deals stayed at 2 hops and 403 ms. The TEST log was 1.95 seconds, 8 hops, and 0.26 seconds in the database. This change does not alter the 110,000-client read.
+
+---
+
 ## CRM save reload
 
 **How it should work.** After Save on a lead or a company, the page should come back with the same screen, without waiting for each read to finish before it asks for the next one. A salesperson is still not asked for someone else's records. A converted lead, and a person who cannot edit, still do not load every company.
