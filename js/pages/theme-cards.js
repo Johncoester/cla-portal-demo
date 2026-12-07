@@ -44,10 +44,10 @@ const hash = (s) => [...String(s || '')].reduce((n, c) => (n * 31 + c.charCodeAt
 const addDays = (iso, n) => (iso ? new Date(Date.parse(String(iso).slice(0, 10) + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10) : '');
 const days = (from, to) => Math.round((Date.parse(to + 'T12:00:00Z') - Date.parse(from + 'T12:00:00Z')) / 864e5);
 export function sampleFacts(d) {
-  const h = hash(d.fileNumber); const stage = Number(d.stage) || 0; const closed = d.status === 'Closed' || stage >= 9;
+  const h = hash(d.fileNumber); const stage = Number(d.stage) || 0; const closed = d.status === 'Closed' || stage >= 10;
   const price = Number(d.purchasePrice) || 0; const loan = Number(d.loanAmount) || 0; const emd = Number(d.emdAmount) || 0;
   // title: search after intake, a commitment once the closing is being scheduled, exceptions cleared during processing
-  const searched = stage >= 1 || closed; const committed = stage >= 3 || closed; const final = stage >= 5 || closed;
+  const searched = stage >= 1 || closed; const committed = stage >= 4 || closed; const final = stage >= 6 || closed;
   const exceptions = final ? 0 : committed ? 1 + (h % 2) : 0; const liens = 1 + (h % 2);
   const title = { status: !searched ? 'Search Ordered' : final ? 'Title Clear' : exceptions ? `${exceptions} Open Exception${exceptions === 1 ? '' : 's'}` : 'Search Complete',
     searchDate: searched ? addDays(d.openDate, 3) : '', commitmentDate: committed ? addDays(d.openDate, 10) : '', final,
@@ -55,8 +55,8 @@ export function sampleFacts(d) {
   // money: closing costs ~1.57% of the price (rounded to $50); cash to close = price - loan - EMD + costs
   const costs = Math.round((price || loan) * 0.0157 / 50) * 50; const emdIn = stage >= 1 || closed ? emd : 0;
   const cash = isRefi(d) ? Math.max(0, costs - 0) : Math.max(0, price - loan - emdIn + costs);
-  const wire = closed || stage >= 8 ? 'Wire received' : stage >= 4 ? 'Instructions sent' : 'Not requested yet';
-  const payoffs = closed ? 'Paid at closing' : stage >= 3 ? `${liens} payoff${liens === 1 ? '' : 's'} ordered` : 'Not ordered yet';
+  const wire = closed || stage >= 9 ? 'Wire received' : stage >= 5 ? 'Instructions sent' : 'Not requested yet';
+  const payoffs = closed ? 'Paid at closing' : stage >= 4 ? `${liens} payoff${liens === 1 ? '' : 's'} ordered` : 'Not ordered yet';
   // loan: type from the loan-to-value, rate from the file number (fake); locked once the commitment is out
   const ltv = price ? loan / price : 0.8; const rate = (5.875 + (h % 5) * 0.125).toFixed(3);
   const lender = { type: !loan ? 'Cash purchase' : ltv > 0.9 ? 'FHA 30-yr fixed' : 'Conventional 30-yr fixed', rate, locked: committed, ltv: loan && price ? Math.round(ltv * 100) + '% LTV' : '' };
@@ -137,7 +137,7 @@ export function dashCards(deals) {
   const mon = addDays(today, -dow); const sun = addDays(mon, 6);
   const open = deals.filter((d) => d.status === 'Open');
   const thisWeek = open.filter((d) => d.closingDate && d.closingDate >= mon && d.closingDate <= sun);
-  const lenderWait = open.filter((d) => Number(d.loanAmount) > 0 && (!(d.lenderName || d.lenderContact || d.lenderEmail) || d.stage === 8));
+  const lenderWait = open.filter((d) => Number(d.loanAmount) > 0 && (!(d.lenderName || d.lenderContact || d.lenderEmail) || d.stage === 9));
   const overdue = open.reduce((n, d) => n + (d.overdueTasks || 0), 0);
   const pipe = open.reduce((n, d) => n + (Number(isRefi(d) ? d.loanAmount : d.purchasePrice || d.loanAmount) || 0), 0);
   const money = pipe >= 1e6 ? `$${(pipe / 1e6).toFixed(1)}M` : pipe >= 1e3 ? `$${Math.round(pipe / 1e3)}K` : `$${pipe}`;

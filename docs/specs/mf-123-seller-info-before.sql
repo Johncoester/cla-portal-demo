@@ -1,6 +1,6 @@
 -- Before-body of public.rpc_tc_file_summaries(uuid[]), as last defined in
 -- supabase/migrations/20261131210000_independent_milestones.sql.
--- md5(prosrc) expected by 20261208033000_mf123_seller_info_milestone.sql: e296752dffa1eb1104ec6f6228f6b243
+-- md5(prosrc) expected by 20261208033000_mf123_seller_info_milestone.sql: 234a299df0e5fc85724eb86b455d2b27
 create or replace function public.rpc_tc_file_summaries(p_deal_ids uuid[])
 returns table (deal_id uuid, milestones jsonb, emd_alta jsonb, outstanding integer, tasks jsonb)
 language sql
