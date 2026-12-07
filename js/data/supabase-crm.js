@@ -191,9 +191,10 @@ export function crmSupabase({ sb, ok, camel, me, flags }) {
     const failed = new Set();
     const chunks = [];
     for (let i = 0; i < ids.length; i += 150) chunks.push(ids.slice(i, i + 150));
-    // A long list is many requests. Keep only a few in flight.
-    for (let i = 0; i < chunks.length; i += 6) {
-      await Promise.all(chunks.slice(i, i + 6).map(async (chunk) => {
+    // A long list is many requests. Twelve at a time, so those CORS preflights run together instead of in waves of six.
+    const ACTIVITY_AT_ONCE = 12;
+    for (let i = 0; i < chunks.length; i += ACTIVITY_AT_ONCE) {
+      await Promise.all(chunks.slice(i, i + ACTIVITY_AT_ONCE).map(async (chunk) => {
         try {
           // Chunks stay under 8 KB. The newest stamp's created_by is Last Activity By.
           const acts = ok(await sb.from('crm_activities').select('entity_id,occurred_on,created_at,created_by').eq('entity', entity).in('entity_id', chunk)) || [];
