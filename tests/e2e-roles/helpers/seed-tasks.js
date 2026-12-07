@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { targetMode, TEST_PROJECT_REF } from './gate.js';
 import { PEOPLE } from './people.js';
+import { isE2EBrokerageToken } from './e2e-commission-cleanup.js';
 
 /* John, Nov 13 8:49 AM ET: every walkthrough run starts from clean test data. global-setup.js calls reopenSeedClientTasks
  * before the first test, so the E2E buyer's and E2E seller's form tasks on the seeded file are To do again.
@@ -77,3 +78,29 @@ export async function reopenSeedClientTasks() {
   }
   return out;
 }
+
+/* Before the run: if a prior e2e left an E2E token in Brokerage on a Commission information task on the seeded
+ * file (notes = E2E-ROLE-FILE, MD-26-99001), clear that field only. Other answers stay. TEST only. Returns { cleared }. */
+export async function clearSeedE2EBrokerage() {
+  if (targetMode() !== 'test') return { cleared: 0 };
+  const key = publishableKey();
+  const processor = await signInRest(key, PEOPLE.processor);
+  const deals = await call('GET', '/rest/v1/deals?notes=eq.E2E-ROLE-FILE&select=id', { key, token: processor.token });
+  if (!Array.isArray(deals) || deals.length !== 1) throw new Error(`Expected one seeded test file (E2E-ROLE-FILE), found ${Array.isArray(deals) ? deals.length : 0}.`);
+  const dealId = deals[0].id;
+  if (!/^[0-9a-f-]{36}$/i.test(String(dealId))) throw new Error('Bad seed file id. Refusing to clear brokerage.');
+  const tasks = await call('GET', `/rest/v1/tasks?deal_id=eq.${dealId}&template_code=eq.commissions&select=id,form_data`, { key, token: processor.token });
+  let cleared = 0;
+  for (const t of Array.isArray(tasks) ? tasks : []) {
+    const fd = t && t.form_data && typeof t.form_data === 'object' ? t.form_data : {};
+    if (!isE2EBrokerageToken(fd.brokerage)) continue;
+    if (!/^[0-9a-f-]{36}$/i.test(String(t.id))) throw new Error('Bad task id. Refusing to clear brokerage.');
+    const next = { ...fd, brokerage: '' };
+    await call('PATCH', `/rest/v1/tasks?id=eq.${t.id}&deal_id=eq.${dealId}&template_code=eq.commissions&select=id`, {
+      key, token: processor.token, body: { form_data: next },
+    });
+    cleared += 1;
+  }
+  return { cleared };
+}
+
