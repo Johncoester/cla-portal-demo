@@ -9,7 +9,19 @@ import { formatCommissionMoney, moneyAmountOrZero } from './templates.js?v=20261
 
 export const COMMISSION_EDIT_HINT = 'Type your commission amount. It is saved in Agent fees under your agent task section on Tasks.';
 export const COMMISSION_READONLY_HINT = 'Shown from Agent fees. Change it in Agent fees under the agent task section on Tasks.';
+export const COMMISSION_AMOUNT_ERROR = 'Commission ($) must be a dollar amount, like 14,550.';
 export const isCommissionTaskV3 = (t) => !!t && t.templateCode === 'commissions' && (t.fields || []).some((f) => f.k === 'broker_fee');
+
+const amountError = (msg) => { const e = new Error(msg); e.fieldErrors = [{ k: 'commission_shown', msg }]; return e; };
+
+/* Parse the typed Commission ($) with no network. A blank box is allowed (nothing changes). A bad amount throws a field error. */
+export function parseCommissionTyped(typed) {
+  const text = String(typed == null ? '' : typed).trim();
+  if (!text) return { text, n: null };
+  let n;
+  try { n = feeNumber(text, 'Commission ($)'); } catch (e) { throw amountError(COMMISSION_AMOUNT_ERROR); }
+  return { text, n };
+}
 
 const plainFee = (f) => !!f && !(Number(f.additional) > 0) && !(Number(f.base) > 0) && (!f.payer || f.payer === 'buyer' || f.payer === 'seller');
 
@@ -37,11 +49,8 @@ export async function prepareCommissionEdit({ api, deal, user, t }) {
 /* The typed Commission ($) -> Agent fees. Returns true when something was saved. Throws a field error with a plain message. */
 export async function saveCommissionFromTask(api, t, typed) {
   const ce = t.commissionEdit; if (!ce) return false;
-  const text = String(typed == null ? '' : typed).trim();
-  const bad = (msg) => { const e = new Error(msg); e.fieldErrors = [{ k: 'commission_shown', msg }]; return e; };
-  if (!text) return false;   // left blank: nothing changes (an amount already in Agent fees stays)
-  let n; try { n = feeNumber(text, 'Commission ($)'); } catch (e) { throw bad('Commission ($) must be a dollar amount, like 14,550.'); }
-  if (n == null) return false;
+  const { n } = parseCommissionTyped(typed);
+  if (n == null) return false;   // left blank: nothing changes (an amount already in Agent fees stays)
   if (ce.amount != null && Math.round(n * 100) === Math.round(ce.amount * 100)) return false;   // same as Agent fees
   const f = ce.fees || {}; const c = f.commission || {};
   const input = { commissionBasis: 'amount', commissionAmount: String(n), commissionPayer: c.payer || '',
@@ -49,9 +58,9 @@ export async function saveCommissionFromTask(api, t, typed) {
     other: (f.other || []).map((o) => ({ description: o.description, amount: o.amount, paidTo: o.paidTo, payer: o.payer })) };
   let payload;
   try { payload = readAgentFees(input, { side: ce.side, price: ce.price }); }
-  catch (e) { throw bad(/Add the sales price/.test(e.message) ? 'Add the sales price on the order first, so CLA Title can work out the commission %.' : e.message); }
+  catch (e) { throw amountError(/Add the sales price/.test(e.message) ? 'Add the sales price on the order first, so CLA Title can work out the commission %.' : e.message); }
   try { await api.saveAgentFees(ce.dealId, ce.side, payload, ''); }
-  catch (e) { throw bad(`Your commission was not saved. ${e.message || 'Try again, or ask CLA Title for help.'}`); }
+  catch (e) { throw amountError(`Your commission was not saved. ${e.message || 'Try again, or ask CLA Title for help.'}`); }
   ce.amount = n;   // a second save in this same form with the same amount changes nothing; admin and other fees are untouched, so ce.fees stays right
   return true;
 }
