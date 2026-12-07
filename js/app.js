@@ -50,7 +50,7 @@ const pages = {
   login: () => loadRoute(() => import('./pages/entry.js?v=202612031300')),
   dashboard: () => loadRoute(() => import('./pages/dashboard.js?v=202612072330')),
   orders: () => loadRoute(() => import('./pages/orders.js?v=202612080410')),
-  'orders/new': () => loadRoute(() => import('./pages/ordernew.js?v=202612080220')),
+  'orders/new': () => loadRoute(() => import('./pages/ordernew.js?v=202612080420')),
   deal: () => loadRoute(() => import('./pages/deal.js?v=202612072330')),
   users: () => loadRoute(() => import('./pages/users.js?v=202612072100')),
   profile: () => loadRoute(() => import('./pages/profile.js?v=202612072100')),
