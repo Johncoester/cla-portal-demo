@@ -21,7 +21,7 @@ ok(!reportFields('contacts', [], null).some((f) => f.key === 'processorName') &&
 ok(reportFields('contacts', ['deals'], null).some((f) => f.key === 'deals.processorName') && reportFields('contacts', ['deals'], null).some((f) => f.key === 'deals.lenderName'), 'a Clients report that adds Deals can show the deal processor, the same way it already shows the deal lender');
 
 // ---- merging a row with its file columns ----
-const merged = withFileColumns({ id: 'd1', fileNumber: 'MD-26-1', lenderName: '' }, { id: 'd1', stageNo: 5, processorName: 'Pat Processor', lenderName: 'Test Lender Bank', contractDate: '2026-06-01', sourcePhone: '301-555-0101' }, STAGES);
+const merged = withFileColumns({ id: 'd1', fileNumber: 'MD-26-1', lenderName: '' }, { id: 'd1', stageNo: 6, processorName: 'Pat Processor', lenderName: 'Test Lender Bank', contractDate: '2026-06-01', sourcePhone: '301-555-0101' }, STAGES);
 ok(merged.fileStep === 'Processing' && merged.processorName === 'Pat Processor' && merged.lenderName === 'Test Lender Bank' && merged.contractDate === '2026-06-01' && merged.listingAgentEmail === '' && merged.fileNumber === 'MD-26-1', 'a row gets its file columns; the step number becomes the step name; a missing value is blank');
 const bare = withFileColumns({ id: 'd2', lenderName: 'Kept Bank' }, undefined, STAGES);
 ok(bare.processorName === '' && bare.fileStep === '' && bare.contractDate === null && bare.lenderName === 'Kept Bank', 'a file with no extra row still reports, with blank file columns');
