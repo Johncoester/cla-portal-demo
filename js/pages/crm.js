@@ -4,7 +4,7 @@
 import { html, raw, $, $$, guard, formData, toast, fmtDate, fmtDateTime, modal, closeModal, pill } from '../ui.js?v=202611161500';
 import { CONTACT_TYPES, contactTypeLabel, US_STATES, US_STATE_NAMES, AGENT_TC_TYPE } from '../data/constants.js?v=202611302300';
 import { tcAgentsSectionHtml, mountTcAgentsSection } from './tc-agents-panel.js?v=202611289960';
-import { agentTcSectionHtml, mountAgentTcSection } from './agent-tc-panel.js?v=202611248300';
+import { agentTcSectionHtml, mountAgentTcSection } from './agent-tc-panel.js?v=202612072100';
 import { LEAD_SOURCES, RELATIONSHIP_STATUSES, ROLES_IN_COMPANY, ACCOUNT_KINDS, accountKindLabel, accountKindForType } from '../data/crm.js?v=202612022100';
 import { canChangeCrmRecord } from '../data/crm-visibility.js?v=202611247100';
 import { display, moduleFields } from '../data/crm-analytics.js?v=202612022100';

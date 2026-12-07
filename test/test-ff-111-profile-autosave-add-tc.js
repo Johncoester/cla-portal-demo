@@ -71,7 +71,9 @@ const origStore = globalThis.sessionStorage;
 const firstBuyer = await openProfile('u-bagent', { onboard: true });
 ok(!!firstBuyer.form, 'Buyer Agent sees My Agent Profile');
 ok(!!document.querySelector('[data-agent-tcs]'), 'Buyer Agent sees the add-coordinator section on the profile');
-ok(document.querySelector('[data-agent-submit]').textContent.trim() === 'Save and add coordinator', 'the first-time Save button names the add-coordinator step');
+// MF-124 (rule 5): the button used to say 'Save and add coordinator', which read as if a coordinator was required. Matt (Dec 6 2026): no coordinator is the default.
+// Same step, same destination (asserted below); only the label changes.
+ok(document.querySelector('[data-agent-submit]').textContent.trim() === 'Save and continue', 'the first-time Save button says Save and continue (a coordinator is optional, MF-124)');
 firstBuyer.form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
 await new Promise((r) => setTimeout(r, 40));
 ok(firstBuyer.went() === '/profile?addCoordinator=1' && firstBuyer.refreshed() === 0, 'Buyer Agent first save goes to the add-coordinator step, not Open Orders');
@@ -156,7 +158,7 @@ restoreStorage(origStore);
 
 const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-ok(app.includes("pages/profile.js?v=202611314000") && html.includes('js/app.js?v=202612072130'), 'the profile page stays at stamp 202611314000 and the shell is 202611314500');
+ok(app.includes("pages/profile.js?v=202612072100") && html.includes('js/app.js?v=202612072130'), 'the profile page stays at stamp 202611314000 and the shell is 202611314500');
 
 console.log(fail ? fail + ' failed' : 'FF-111 profile auto-save and add-coordinator passed');
 if (fail) process.exit(1);

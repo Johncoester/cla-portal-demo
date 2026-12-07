@@ -1277,5 +1277,7 @@ body.theme-cards .nav-fold .nav-label { white-space: normal; overflow: visible; 
   .wf-buyer .wf-table td:last-child { background: var(--bad-bg); } .wf-buyer .wf-table td:last-child::before { color: var(--bad); }
   .wf-buyer .wf-table tbody tr:hover td { background: inherit; } .wf-buyer .wf-table tbody tr:hover td:first-child { background: var(--ok-bg); } .wf-buyer .wf-table tbody tr:hover td:last-child { background: var(--bad-bg); }
 }
+/* MF-124: the Add a transaction coordinator button row on an agent's profile (the details form opens when they choose to add one) */
+.tc-open-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 12px 0; }
 /* MF-127: a box the person cannot type in looks different from one they can (Commission ($) on the agent's Commission information task for staff and the TC) */
 .fld-readonly input[readonly] { background: #eef0f2; color: #5b6470; cursor: not-allowed; }
