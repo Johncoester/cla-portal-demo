@@ -19,3 +19,7 @@ Since FF-101b the **Commission ($)** box on an agent's Commission information ta
 ## How it is built (no SQL)
 
 `js/data/commission-task-edit.js`: `prepareCommissionEdit` (decides who may type, fills the box) and `saveCommissionFromTask` (maps the typed amount to the existing `saveAgentFees` call, keeping the side's admin and other fees). Used by the task page (`dealtaskform.js` render and save) and the Tasks tab "Expand all" form (`dealtasks.js`). Grey style for read-only boxes in `css/portal.css`. Test: `test/test-mf-127-commission-task-amount.js`.
+
+## Invalid amount (follow-up, Dec 7 2026)
+
+`parseCommissionTyped` checks the typed Commission ($) with no network. A bad value such as `abc` or `-5` throws the field error "Commission ($) must be a dollar amount, like 14,550." The form shows that message on blur and at the start of Save, before any request, and keeps what was typed. This matters in Demo view, where a later write is refused with a 403 that would otherwise hide the amount message. `tests/e2e-roles/specs/mf-127-commission-task.spec.js` covers Buyer Agent, Listing Agent and Processor on the seeded TEST file.
