@@ -38,8 +38,37 @@ This file lists the portal's major features: how each one should work, how far a
 
 **Decisions**
 
-- No SQL and no permission change. Cache stamp 202612080000 on the CRM page, the CRM reader, the adapter chain, and the shell. Stylesheet pins stay as they are on main. Open pull request 550 uses 202612072300. The lead reserved 202612072330 through 202612072359.
+- No SQL and no permission change. Cache stamp 202612080000 on the CRM page, the CRM reader, the adapter chain, and the shell. Stylesheet pins stay as they are on main. PR 550 is on main at cache stamp 202612072300. Main's shell is 202612072400. This change stays at 202612080000, which is still above both. The lead reserved 202612072330 through 202612072359.
 - Estimated harness, not the TEST clock: 100 ms CORS preflight plus 100 ms per request, 3,600 fake clients (24 activity chunks, the size that matches the log's about 0.8 seconds of activity) and 180 fake deals. The Clients list data, after the shared owner and settings read, went from 8 serial hops to 3. With that shared read included, the harness measured 9 hops and 1,818 ms before, and 4 hops and 812 ms after. Deals stayed at 2 hops and 403 ms. The TEST log was 1.95 seconds, 8 hops, and 0.26 seconds in the database. This change does not alter the 110,000-client read.
+
+---
+
+## CRM mass update owners (JN-CRM-MASS-OWNER)
+
+**How it should work.** On Leads, Clients, and Companies, Update a field can set Lead Owner, Client Owner, or Company Owner. The list is the same one as Edit. It is everyone who can open the CRM, and it still includes anyone the previous rule already allowed. A salesperson can still change only a record they own, and can still assign a record only to themselves. A person who cannot open the CRM is refused unless they were already allowed by the tick.
+
+**Status: In progress.** Janine Santos, tracker row 570. The lead approved widening the live owner rule. Database file `supabase/migrations/20261207230000_crm_owner_crm_access.sql` (rollback in `supabase/rollbacks/`). Not applied. Not Live until the lead applies it on TEST and someone checks it.
+
+**What's built**
+
+- Update a field offers Lead Owner, Client Owner, and Company Owner. The choice shows the person's name and role, the same way Edit does. Names are escaped.
+- The owner list and the save use one rule: CRM access, or the previous tick or Sales Person rule. Deal Owner is unchanged.
+- A local timing at 110,000 leads, as a non-superuser with row security and the owner check on each row, is in the pull request.
+
+**What's still missing**
+
+- Apply the database file on TEST. Do not mark Live before that. Then sign in, open CRM, and set an owner from Update a field on a lead, a client, and a company.
+
+**Links**
+
+- Spec: [docs/specs/jn-crm-mass-owner.md](docs/specs/jn-crm-mass-owner.md)
+- Before definitions: [docs/specs/jn-crm-mass-owner-before.sql](docs/specs/jn-crm-mass-owner-before.sql)
+
+**Decisions**
+
+- CRM access is the rule already used to enter the CRM: `private.crm_module_user()` (`private.crm_user()` and `private.role_can('crm')`), and the shell's `canUseCrm`. It is an admin, or a Processor, Preprocessor, Sales Person, or Sales Team whose Role access row for CRM is on. The portal-wide CRM switch is not a property of the person, so it stays on the entry check (`crm_need`) and is not repeated on each candidate.
+- The previous owners stay, so this only adds people. A ticked user, and an active Sales Person, remain valid even if Role access later turns CRM off for that role.
+- Cache stamp 202612072300, above main's 202612072100 and the open pull requests, so a saved copy of the shell is not reused.
 
 ---
 

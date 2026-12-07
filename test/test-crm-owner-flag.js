@@ -21,21 +21,22 @@ await api.signInDev('u-admin');
 const users = await api.adminListUsers();
 ok(users.length > 0 && users.every((u) => u.canOwnCrm !== true), 'every user starts unticked, including admins');
 const beforeTick = await api.listCrmOwners();
-ok(beforeTick.length === 1 && beforeTick[0].id === 'u-sp' && beforeTick[0].role === 'Sales Person', 'an active Sales Person is in the owner picker before anyone is ticked');
-ok(!beforeTick.some((o) => o.id === 'u-team' || o.id === 'u-admin' || o.id === 'u-adam'), 'Sales Team and an unticked admin are not added by role');
+ok(beforeTick.some((o) => o.id === 'u-sp' && o.role === 'Sales Person'), 'an active Sales Person is in the owner picker before anyone is ticked');
+ok(beforeTick.some((o) => o.id === 'u-team') && beforeTick.some((o) => o.id === 'u-admin') && beforeTick.some((o) => o.id === 'u-adam') && beforeTick.some((o) => o.id === 'u-proc'), 'people who can open the CRM are in the owner picker before anyone is ticked');
+ok(!beforeTick.some((o) => o.id === 'u-tc' || o.id === 'u-bagent'), 'a transaction coordinator and an outside user are not added before anyone is ticked');
 const filters = await api.listCrmDealFilters();
 ok(filters.scope === 'all' && filters.owners.length === 1 && filters.owners[0].id === 'u-sp', 'the deal owner picker lists the active Sales Person before anyone is ticked');
 const harbor = (await api.listCrmAccounts()).find((a) => a.id === 'acc-harbor');
 ok(harbor && harbor.ownerId === 'u-sp' && harbor.ownerName.includes('Sam'), 'a record keeps the name of an owner who is not ticked');
 
 const created = await api.adminCreateUser({ email: 'new.owner@example.test', firstName: 'New', lastName: 'Owner', role: 'Processor' });
-ok(created.canOwnCrm === false && !(await api.listCrmOwners()).some((o) => o.id === created.id), 'a new user starts unticked and is not in the picker');
+ok(created.canOwnCrm === false && (await api.listCrmOwners()).some((o) => o.id === created.id), 'a new processor starts unticked and is in the picker because they can open the CRM');
 
 await api.adminUpdateUser('u-proc', { canOwnCrm: true });
 await api.adminUpdateUser('u-bagent', { canOwnCrm: true });
 const owners = await api.listCrmOwners();
 ok(owners.some((o) => o.id === 'u-proc' && o.role === 'Processor') && owners.some((o) => o.id === 'u-bagent' && o.role === 'Outside user'), 'a ticked user of any role is in the picker');
-ok(owners.some((o) => o.id === 'u-sp' && o.role === 'Sales Person') && !owners.some((o) => o.id === 'u-admin' || o.id === 'u-adam'), 'the active salesperson stays in the picker and an unticked admin does not');
+ok(owners.some((o) => o.id === 'u-sp' && o.role === 'Sales Person') && owners.some((o) => o.id === 'u-admin') && owners.some((o) => o.id === 'u-adam'), 'the active salesperson stays in the picker, and an admin stays because they can open the CRM');
 const dealOwners = (await api.listCrmDealFilters()).owners.map((o) => o.id);
 ok(dealOwners.includes('u-proc') && dealOwners.includes('u-bagent') && dealOwners.includes('u-sp') && !dealOwners.includes('u-team'), 'the deal owner picker keeps the tick and the active salesperson');
 
@@ -49,7 +50,9 @@ ok(saved.ownerId === 'u-proc' && saved.ownerName.includes('Paula'), 'mass-update
 const asSam = await api.updateCrmLead(lead.id, { ownerId: 'u-sp' });
 ok(asSam.ownerId === 'u-sp' && asSam.ownerName.includes('Sam'), 'an active salesperson can be saved as the owner without the tick');
 await api.updateCrmLead(lead.id, { ownerId: 'u-proc' });
-ok(/can own CRM records/.test(await aerr(api.updateCrmLead(lead.id, { ownerId: 'u-preproc' }))), 'an unticked user who is not a Sales Person cannot be saved as the owner');
+ok((await api.updateCrmLead(lead.id, { ownerId: 'u-preproc' })).ownerId === 'u-preproc', 'a preprocessor who can open the CRM can be saved as the owner');
+await api.updateCrmLead(lead.id, { ownerId: 'u-proc' });
+ok(/can own CRM records/.test(await aerr(api.updateCrmLead(lead.id, { ownerId: 'u-tc' }))), 'an unticked transaction coordinator cannot be saved as the owner');
 ok((await api.getCrmLead(lead.id)).ownerId === 'u-proc', 'the lead still has the ticked owner');
 
 const imported = await api.runCrmImport({
@@ -72,7 +75,7 @@ ok(/staff login/.test(await aerr(api.setDealSalesPeople('deal-1', ['u-lagent']))
 
 await api.adminUpdateUser('u-proc', { canOwnCrm: false });
 const turnedOff = (await api.listActivity(null, {})).items.find((a) => a.action === 'user.crm_owner' && a.entityId === 'u-proc' && /from yes to no/.test(a.detail));
-ok(turnedOff && turnedOff.actorId === 'u-admin' && !(await api.listCrmOwners()).some((o) => o.id === 'u-proc'), 'turning the tick off is logged and removes that person from the picker');
+ok(turnedOff && turnedOff.actorId === 'u-admin' && (await api.listCrmOwners()).some((o) => o.id === 'u-proc'), 'turning the tick off is logged, and a processor stays in the picker because they can open the CRM');
 ok((await api.getCrmAccount('acc-harbor')).ownerName.includes('Sam'), 'turning other people off does not blank an existing owner name');
 
 await api.adminUpdateUser('u-proc', { isAdmin: true });
