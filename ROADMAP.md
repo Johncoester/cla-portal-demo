@@ -164,6 +164,42 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## CRM Clients and Deals lists at real scale (fix D)
+
+**How it should work.** The Clients list and the Deals list should open on one page of rows, the way the page-size control already works, even with about 110,000 clients and 22,000 deals. Search, filters, sort, and a saved view's criteria still apply to every match. Select all matching still updates every match, not only the rows on screen. Export CSV still downloads every filtered row, in batches. The Deals client box searches by name instead of loading every client. Last Activity still fills in after the names are on screen.
+
+**Status: In progress.** Asked Dec 7 2026. No tracker row was named. A database file. Not applied on TEST. Not Live. This merges after pull requests 550, 555, 557, and 563. It depends on 563 (the set-based Deals list). The branch also contains the list-paint work from 557 so the page code merges cleanly after that pull request.
+
+**What's built**
+
+- Clients asks for one page through `crm_contact_page`, with the same page sizes, sort, filters, search, and view criteria. The total is the full match count.
+- Deals asks for one page through `crm_deal_page`. Who can see a deal is the same as the set-based list. The row is the same.
+- Select all matching on the Clients list still sends the filter, so the update covers every match.
+- CSV downloads the filtered clients in batches of 200.
+- The Deals client box is a name search of at most 20 people. Order fields load for the rows on the page, after the names are up.
+- Leads and Companies still load the way they did. Paging those lists is not in this change.
+- Spec: [docs/specs/crm-list-server-page.md](docs/specs/crm-list-server-page.md).
+
+**What's still missing**
+
+- The database file is not applied on TEST. Not Live until that happens and someone opens Clients and Deals on TEST.
+- Leads and Companies are still one full read.
+
+**Links**
+
+- Spec: [docs/specs/crm-list-server-page.md](docs/specs/crm-list-server-page.md)
+- Pull request: not opened yet
+- Depends on [PR 563](https://github.com/Johncoester/cla-portal-demo/pull/563)
+
+**Decisions**
+
+- No new table and no index. A page builds the row text only for the rows on screen, which is what made the full list slow and large. The shared checks and the deal permission rules are unchanged.
+- Cache stamp 202612080300. Stylesheet pins stay on main. Fix A is 202612080000. Fix B is 202612080100. Fix C has no stamp. The lead reserved 202612072330 through 202612072359. Pull request 550 is 202612072400.
+- Scratch Postgres, signed in, row security on, two runs. Clients page at 110,000 contacts: 238 ms then 226 ms (the full list was about 10–14 s). Deals page at 22,000 deals: 35 ms then 32 ms (the full list after fix C was about 1.1 s). Deal filters: 1 ms then 0 ms, and the client list is empty. Client name search for "Scale" among 110,000 people, 40 of them clients on a deal: 1 ms then 1 ms, 20 names. Order fields for 100 deals: 3 ms then 2 ms (the full read was about 4 s). County and state list: 40 ms then 38 ms. Leads and Companies are still one full read; a local scan of 110,000 rows was about 9 ms before sending the rows to the browser. No index was added.
+- Cold-load harness, 100 ms preflight plus 100 ms per request. Clients at a TEST-sized server delay: rows visible about 339 ms, finished about 698 ms. Clients at a 110,000-client server delay (250 ms): rows visible about 464 ms, finished about 955 ms. Both are under a second to the first names.
+
+---
+
 ## Seller proceeds: wire "confirm at settlement" line (MF-116)
 
 **How it should work.** On "How you want your proceeds", choosing Wire transfer shows one line under the question: "We will ask you to confirm this at settlement. You may also leave this blank and provide wire information at settlement with the notary." Nothing else about the form changes.

@@ -299,7 +299,7 @@ const listed = await gated.listCrmContacts();
 ok(stampedContacts[0].lastActivityAt === '2026-03-03' && stampedDeals[0].lastActivityAt === '2026-03-03' && listed[0].lastActivityAt === '2026-03-03', 'the full list methods still return the stamps');
 
 ok(readFileSync('js/pages/crm-kit.js', 'utf8').includes('updateRows: (next) => sendRows(next)'), 'listView has a rows-updated hook');
-ok(!readFileSync('index.html', 'utf8').includes('css/portal.css?v=202612080100'), 'the stylesheet pin is not the CRM stamp');
+ok(!readFileSync('index.html', 'utf8').includes('css/portal.css?v=202612080300'), 'the stylesheet pin is not the CRM stamp');
 
 const HOP = 200;
 function coldApi(contacts, deals) {
@@ -307,8 +307,13 @@ function coldApi(contacts, deals) {
   const sb = {
     rpc: async (name) => {
       await hit();
+      // The Clients and Deals screens now ask for one page. The stand-in answers with one page of the same rows so the paint timing still measures the list, not a missing function. The check did not change.
       if (name === 'crm_contact_list') return { data: contacts, error: null };
+      if (name === 'crm_contact_page') return { data: { rows: contacts.slice(0, 100), total: contacts.length, limit: 100, offset: 0 }, error: null };
       if (name === 'crm_deals') return { data: deals, error: null };
+      if (name === 'crm_deal_page') return { data: { rows: deals, total: deals.length, limit: 100, offset: 0 }, error: null };
+      if (name === 'crm_contact_facets') return { data: { counties: [], states: [] }, error: null };
+      if (name === 'crm_deal_order_fields') return { data: [], error: null };
       if (name === 'crm_deal_filters') return { data: dealFilters, error: null };
       if (name === 'crm_owners' || name === 'crm_assignees') return { data: [{ id: 'u1', name: 'Ada Admin', role: 'Admin' }], error: null };
       if (name === 'crm_settings') return { data: {}, error: null };

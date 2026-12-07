@@ -208,7 +208,7 @@ const datesForList = (dates, pending) => {
   if (!pending) return list;
   return list.filter((d) => d && d.field !== 'lastActivityAt' && d.field !== 'lastActivityBy');
 };
-export function listView({ key, rows, cols, catalog = null, userId = '', filters = [], sorts = [], fields, dflt = {}, sortDefault = 'name:asc', csv = '', exporter = null, bar = '', saved = null, dates = false, bulk = null, headerSort = false, activityPending: activityPendingArg = false }) {
+export function listView({ key, rows, cols, catalog = null, userId = '', filters = [], sorts = [], fields, dflt = {}, sortDefault = 'name:asc', csv = '', exporter = null, bar = '', saved = null, dates = false, bulk = null, headerSort = false, activityPending: activityPendingArg = false, server = null }) {
   const all = catalog && catalog.length ? catalog : cols;
   const known = all.map(([k]) => k);
   const defaults = cols.map(([k]) => k).filter((k) => known.includes(k));
@@ -230,7 +230,127 @@ export function listView({ key, rows, cols, catalog = null, userId = '', filters
     <table class="tbl" id="crm-t-${key}"><thead>${headRow()}</thead><tbody></tbody></table>`;
   let queuedBefore;
   let sendRows = (next) => { queuedBefore = next; };
+  function mountPaged(root) {
+    const f = $(`#crm-f-${key}`, root); const tb = $(`#crm-t-${key} tbody`, root); const thead = $(`#crm-t-${key} thead`, root);
+    let storage = null; try { storage = typeof localStorage !== 'undefined' ? localStorage : null; } catch (e) { storage = null; }
+    let pageRows = rows.slice(); let total = Number(server.total) || pageRows.length;
+    let selected = new Set(); let page = 1; let pageSize = loadPageSize(storage, userId, key); let allMatching = false; let matchFilter = {};
+    const openedSort = String(sortDefault || 'name:asc').split(':');
+    let sort = openedSort[0] || 'name'; let dir = openedSort[1] === 'desc' ? 'desc' : 'asc';
+    let activityPending = !!activityPendingArg;
+    let token = 0;
+    const askedSort = () => {
+      const v = formData(f);
+      const askedKey = headerSort ? sort : String(v.sort || sortDefault).split(':')[0];
+      const askedDir = headerSort ? dir : (String(v.sort || sortDefault).split(':')[1] === 'desc' ? 'desc' : 'asc');
+      return { v, askedKey, askedDir };
+    };
+    const paintNote = (v, askedKey) => {
+      const note = $('[data-activity-note]', root); const table = $(`#crm-t-${key}`, root);
+      if (table) table.setAttribute('data-activity', activityPending ? 'pending' : 'ready');
+      if (!note) return;
+      if (!activityPending) { note.hidden = true; note.textContent = ''; return; }
+      note.hidden = false;
+      note.textContent = activityUses(askedKey, v).any ? 'Last Activity is still loading. Sorting and filtering by it will apply when it arrives.' : 'Last Activity is still loading.';
+    };
+    const paintHead = () => { if (thead) thead.innerHTML = toText(headRow()); if (!headerSort) return;
+      $$('th[data-sort] button', root).forEach((b) => b.addEventListener('click', () => { const k = b.closest('th').dataset.sort; dir = k === sort ? (dir === 'asc' ? 'desc' : 'asc') : 'asc'; sort = k; page = 1; load(); })); };
+    const paint = () => {
+      const { v, askedKey, askedDir } = askedSort();
+      matchFilter = filterFromValues(v);
+      if (server.criteria) { matchFilter.criteria = server.criteria; matchFilter.logic = server.logic || 'and'; }
+      const pages = Math.max(1, Math.ceil(total / pageSize));
+      if (page > pages) page = pages;
+      const view = { page, pages, rows: pageRows };
+      const use = active(); const span = use.length + (bulk ? 1 : 0);
+      paintHead();
+      tb.innerHTML = toText(pageRows.length ? pageRows.map((r) => html`<tr data-row="${r.id}">${bulk ? html`<td><input type="checkbox" data-bulk-row value="${r.id}" aria-label="Select ${r.name || 'record'}" ${selected.has(r.id) || allMatching ? raw('checked') : ''}></td>` : ''}${use.map(([c, , fn]) => html`<td data-col="${c}">${fn ? fn(r) : r[c] ?? ''}</td>`)}</tr>`) : html`<tr><td colspan="${span}" class="muted">Nothing matches.</td></tr>`);
+      if (headerSort) $$('th[data-sort]', root).forEach((th) => { const on = th.dataset.sort === askedKey; if (on) th.setAttribute('aria-sort', askedDir === 'asc' ? 'ascending' : 'descending'); else th.removeAttribute('aria-sort');
+        const up = $('.up', th); const dn = $('.dn', th); if (up) up.classList.toggle('on', on && askedDir === 'asc'); if (dn) dn.classList.toggle('on', on && askedDir === 'desc'); });
+      paintNote(v, askedKey);
+      $('[data-count]', root).textContent = pages > 1 ? `${pageRows.length} on this page, ${total} match` : `${total} shown`;
+      const box = $('[data-bulk-page]', root); if (box) { const st = selectionState(selected, pageRows); box.checked = allMatching || st.allOnPage; box.indeterminate = !allMatching && st.someOnPage; }
+      const pg = $('[data-bulk-pager]', root); if (pg) pg.innerHTML = toText(pageNav(view));
+      const sizeSel = $('[data-page-size]', root); if (sizeSel && String(sizeSel.value) !== String(pageSize)) sizeSel.value = String(pageSize);
+      const banner = $('[data-match-banner]', root);
+      if (banner) { const st = selectionState(selected, pageRows); const state = matchBannerState({ allOnPage: allMatching || st.allOnPage, pageCount: pageRows.length, matchCount: total, allMatching });
+        banner.hidden = !state; banner.innerHTML = toText(state ? (state.mode === 'all' ? html`All ${state.matchCount} matching records are selected. <button type="button" data-clear-matching>Clear selection</button>` : html`All ${state.pageCount} on this page are selected. <button type="button" data-select-all-matching>Select all ${state.matchCount} matching records</button>`) : html``); }
+      const barEl = $('[data-bulk-bar]', root); if (barEl) { const n = allMatching ? total : selected.size; barEl.hidden = n === 0; const label = $('[data-bulk-count]', barEl); if (label) label.textContent = allMatching ? `${n} matching records selected` : `${n} selected`; }
+    };
+    const load = async () => {
+      const mine = ++token;
+      const { v, askedKey, askedDir } = askedSort();
+      matchFilter = filterFromValues(v);
+      if (server.criteria) { matchFilter.criteria = server.criteria; matchFilter.logic = server.logic || 'and'; }
+      try {
+        const res = await server.load({ filter: matchFilter, sort: askedKey, dir: askedDir, page, pageSize });
+        if (mine !== token || (tb && tb.isConnected === false)) return;
+        pageRows = (res.rows || []).map((r) => ({ ...r, modifiedAt: r.modifiedAt || r.createdAt || null }));
+        total = Number(res.total) || 0;
+        rows.length = 0; pageRows.forEach((r) => rows.push(r));
+        activityPending = !!(res.stamped);
+        paint();
+        if (res.stamped && typeof res.stamped.then === 'function') {
+          res.stamped.then((stamped) => { if (mine !== token) return; mergeActivityFields(pageRows, stamped); activityPending = false; paint(); }).catch(() => { if (mine === token) { activityPending = false; paint(); } });
+        }
+      } catch (err) {
+        if (mine !== token) return;
+        tb.innerHTML = toText(html`<tr><td class="muted">${err && err.message ? err.message : 'The list did not load. Try again.'}</td></tr>`);
+      }
+    };
+    f.addEventListener('input', (e) => { if (e.target && e.target.name === 'q') { clearTimeout(f._q); f._q = setTimeout(() => { page = 1; selected = new Set(); allMatching = false; load(); }, 200); return; } page = 1; selected = new Set(); allMatching = false; load(); });
+    f.addEventListener('change', () => { page = 1; selected = new Set(); allMatching = false; load(); });
+    wireDateOps(f);
+    const prefsApi = saved && saved.api;
+    wireColumnChooser(root, { module: key, userId, fields: fieldMeta, visible, defaults, known, api: prefsApi, onChange: (next) => { visible = next; paint(); } });
+    const sizeSel = $('[data-page-size]', root);
+    if (sizeSel) sizeSel.addEventListener('change', () => { pageSize = schedulePageSizeSave({ api: prefsApi, storage, userId, module: key, pageSize: sizeSel.value }); page = 1; selected = new Set(); allMatching = false; load(); });
+    wireRowOpen(tb, (id) => `#/crm/${key}/${id}`);
+    const resetBtn = $('[data-crm-reset]', f); if (resetBtn) resetBtn.addEventListener('click', () => {
+      [...f.elements].forEach((el) => { if (!el.name) return; el.value = el.name === 'sort' ? sortDefault : (dflt[el.name] || ''); });
+      page = 1; selected = new Set(); allMatching = false; load();
+    });
+    paint();
+    if (bulk) {
+      $(`#crm-t-${key}`, root).addEventListener('change', (e) => {
+        const el = e.target; if (!el.matches) return;
+        if (el.matches('[data-bulk-page]')) { if (!el.checked) allMatching = false; selected = selectPage(selected, pageRows, el.checked); paint(); return; }
+        if (!el.matches('[data-bulk-row]')) return; if (el.checked) selected.add(el.value); else { selected.delete(el.value); allMatching = false; } paint();
+      });
+      wireBulk(root, { ...bulk, getPageRows: () => pageRows.filter((r) => selected.has(r.id)), getMatch: () => ({ all: allMatching, filter: matchFilter, count: total }), clear: () => { selected = new Set(); allMatching = false; paint(); } });
+    }
+    root.addEventListener('click', (e) => { const t = e.target; if (!(t && t.matches)) return;
+      if (t.matches('[data-select-all-matching]')) { allMatching = true; paint(); return; }
+      if (t.matches('[data-clear-matching]')) { allMatching = false; selected = new Set(); paint(); return; }
+      if (!(t.matches('[data-bulk-prev]') || t.matches('[data-bulk-next]'))) return; if (t.matches('[data-bulk-prev]')) page -= 1; else page += 1; selected = new Set(); allMatching = false; load(); });
+    const cb = $(`[data-list-csv="${key}"]`, root); if (cb) cb.addEventListener('click', guard(async () => {
+      const { v, askedKey, askedDir } = askedSort();
+      const filter = filterFromValues(v);
+      if (server.criteria) { filter.criteria = server.criteria; filter.logic = server.logic || 'and'; }
+      const all = [];
+      let offset = 0; let got = 0; let full = 1;
+      while (offset < full) {
+        const res = await server.load({ filter, sort: askedKey, dir: askedDir, page: Math.floor(offset / 200) + 1, pageSize: 200 });
+        full = Number(res.total) || 0;
+        const chunk = res.rows || [];
+        if (!chunk.length) break;
+        let ready = chunk;
+        if (res.stamped && typeof res.stamped.then === 'function') { try { ready = await res.stamped; } catch { ready = chunk; } }
+        all.push(...ready);
+        offset += chunk.length;
+        if (all.length > 200000) break;
+      }
+      const text = (c, r) => { const [k, , fn, csvFn] = c; if (csvFn) return csvFn(r); const val = r[k]; if (fn && (val == null || typeof val === 'object')) return toText(fn(r)).replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").trim(); return val; };
+      const use = active();
+      const out = all.map((r) => Object.fromEntries(use.map((c) => [c[0], text(c, r)])));
+      if (exporter) { const r = await exporter(use.map(([k2, l]) => [k2, l]), all.map((row, i) => ({ id: row.id, ...out[i] }))); downloadText(r.name || csv, r.csv); }
+      else downloadCsv(csv, use.map(([k2, l]) => [k2, l]), out);
+      toast('CSV downloaded');
+    }));
+    sendRows = (next) => { if (Array.isArray(next)) mergeActivityFields(pageRows, next); activityPending = false; paint(); };
+  }
   function mount(root) {
+    if (server && typeof server.load === 'function') { mountPaged(root); return; }
     const f = $(`#crm-f-${key}`, root); const tb = $(`#crm-t-${key} tbody`, root); const thead = $(`#crm-t-${key} thead`, root); let shown = rows;
     let storage = null; try { storage = typeof localStorage !== 'undefined' ? localStorage : null; } catch (e) { storage = null; }
     let selected = new Set(); let page = 1; let sig = ''; let pageSize = loadPageSize(storage, userId, key); let allMatching = false; let matchFilter = {};

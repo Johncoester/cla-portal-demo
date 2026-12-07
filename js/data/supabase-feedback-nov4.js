@@ -297,6 +297,25 @@ export function feedbackNov4Supabase({ sb, ok, me }) {
     async runCrmView(id) {
       const u = await need(); const v = await loadOwned(u, id);
       const { cfg, fields } = await fieldsOf.call(this, v.module);
+      const colFields0 = (v.columns || []).map((k) => fields.find((f) => f.key === k)).filter(Boolean);
+      const cellOf0 = (f, r) => ({ text: display(f, r, cfg), link: f.link && !f.encrypted ? r[f.link] || '' : '' });
+      const shapePage = (list) => (list || []).map((r) => ({ id: r.id, link: r._link || (v.module === 'contacts' ? `#/crm/contacts/${r.id}` : v.module === 'deals' ? `#/crm/deals/${r.id}` : ''), name: r.name || '', ownerId: r.ownerId || '', cells: Object.fromEntries(colFields0.map((f) => [f.key, cellOf0(f, r)])) }));
+      const pageMissing = (e) => /PGRST202|42883|could not find the function|schema cache/i.test(String(e && e.message || e || ''));
+      const pageResult = (page, load) => ({
+        view: v, paged: true, load, fields: fields.map((f) => ({ key: f.key, label: f.label, type: f.type, list: f.list || null, options: f.options || null })),
+        columns: colFields0.map((f) => ({ key: f.key, label: f.label, type: f.type })), total: page.total,
+        rows: shapePage(page.rows),
+      });
+      if (v.module === 'contacts' && typeof this.crmContactPage === 'function') {
+        const load = async (offset, limit, q) => this.crmContactPage({ limit: limit || 100, offset: offset || 0, sort: v.sortField || 'name', dir: v.sortDir || 'asc', filter: { criteria: v.criteria || [], logic: v.logic || 'and', archived: 'all', q: q || '' } });
+        try { return pageResult(await load(0, 100, ''), async (offset, limit, q) => pageResult(await load(offset, limit, q), load)); }
+        catch (e) { if (!pageMissing(e)) throw e; }
+      }
+      if (v.module === 'deals' && typeof this.crmDealPage === 'function') {
+        const load = async (offset, limit, q) => this.crmDealPage({ status: 'All' }, { limit: limit || 100, offset: offset || 0, q: q || '', sort: v.sortField || 'closingDate', dir: v.sortDir || 'desc', criteria: v.criteria || [], logic: v.logic || 'and' });
+        try { return pageResult(await load(0, 100, ''), async (offset, limit, q) => pageResult(await load(offset, limit, q), load)); }
+        catch (e) { if (!pageMissing(e)) throw e; }
+      }
       const fn = this[LIST_FN[v.module]];
       if (typeof fn !== 'function') throw new Error('That list is not available.');
       let rows = withLinks(v.module, await fn.call(this) || []);
