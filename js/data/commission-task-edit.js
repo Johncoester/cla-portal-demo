@@ -10,9 +10,11 @@ import { formatCommissionMoney, moneyAmountOrZero } from './templates.js?v=20261
 export const COMMISSION_EDIT_HINT = 'Type your commission amount. It is saved in Agent fees under your agent task section on Tasks.';
 export const COMMISSION_READONLY_HINT = 'Shown from Agent fees. Change it in Agent fees under the agent task section on Tasks.';
 export const COMMISSION_AMOUNT_ERROR = 'Commission ($) must be a dollar amount, like 14,550.';
+export const BROKER_FEE_ERROR = 'Broker fee ($) must be a dollar amount, like 14,550.';
 export const isCommissionTaskV3 = (t) => !!t && t.templateCode === 'commissions' && (t.fields || []).some((f) => f.k === 'broker_fee');
 
 const amountError = (msg) => { const e = new Error(msg); e.fieldErrors = [{ k: 'commission_shown', msg }]; return e; };
+const brokerError = (msg) => { const e = new Error(msg); e.fieldErrors = [{ k: 'broker_fee', msg }]; return e; };
 
 /* Parse the typed Commission ($) with no network. A blank box is allowed (nothing changes). A bad amount throws a field error. */
 export function parseCommissionTyped(typed) {
@@ -20,6 +22,15 @@ export function parseCommissionTyped(typed) {
   if (!text) return { text, n: null };
   let n;
   try { n = feeNumber(text, 'Commission ($)'); } catch (e) { throw amountError(COMMISSION_AMOUNT_ERROR); }
+  return { text, n };
+}
+
+/* Parse Broker fee ($) the same way, with no network. A blank box is allowed. A bad amount throws a field error. */
+export function parseBrokerFeeTyped(typed) {
+  const text = String(typed == null ? '' : typed).trim();
+  if (!text) return { text, n: null };
+  let n;
+  try { n = feeNumber(text, 'Broker fee ($)'); } catch (e) { throw brokerError(BROKER_FEE_ERROR); }
   return { text, n };
 }
 
