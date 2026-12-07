@@ -6,10 +6,10 @@ import { ssnStaff } from '../data/buyer-ssn.js?v=202611120200';
 import { spouseSectionHtml, spouseSectionHidden, spousePayload, spousePhoneError, loadSpouseRows, applySpouse, bindSsnDash, showSsnMask } from './spouse.js?v=202612041830';
 import { MAX_UPLOAD_BYTES, ALLOWED_UPLOAD_EXT, isRefi } from '../data/constants.js?v=202611302300';
 import { formatUploadMax, assertUploadSize } from '../data/upload-limit.js?v=202611312900';
-import { CLS, LABEL } from './dealtasks.js?v=202612072000';
+import { CLS, LABEL } from './dealtasks.js?v=202612072200';
 import { bindAddressFill } from '../data/address-fill.js?v=202611247700';
 import { AGENT_ROLE_SIDE } from '../data/agent-fees.js?v=202611246500';
-import { prepareCommissionEdit, saveCommissionFromTask, COMMISSION_EDIT_HINT, COMMISSION_READONLY_HINT } from '../data/commission-task-edit.js?v=202612072000';
+import { prepareCommissionEdit, saveCommissionFromTask, parseCommissionTyped, COMMISSION_EDIT_HINT, COMMISSION_READONLY_HINT } from '../data/commission-task-edit.js?v=202612072200';
 import { nameTasks, taskRoleLabel } from '../data/task-party-names.js?v=202611300600';
 const readFile = (f) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(new Error('Could not read the file.')); r.readAsDataURL(f); });
 
@@ -146,6 +146,11 @@ export function mountIntakeForm(root, { api, t, afterSave }) {
    * every answer typed since the last save. It now runs this same save, so nothing on the screen is lost. */
   const saveAll = async (saveMode) => {
     let m = saveMode;
+    // MF-127: a bad Commission ($) is refused here, on Save, before any request (Demo view blocks writes with a 403; that must not hide this message).
+    if (t.commissionEdit) {
+      const box = form.querySelector('[name="commission_shown"]');
+      parseCommissionTyped(box ? box.value : '');
+    }
     for (const fi of $$('input[data-file]', form)) { const file = fi.files[0]; if (!file) continue;
       assertUploadSize(file.size, MAX_UPLOAD_BYTES);
       const up = await api.uploadForTask(t.id, { name: file.name, mimeType: file.type, size: file.size, dataUrl: await readFile(file), field: fi.dataset.file }); form.elements[fi.dataset.file].value = up.id; fi.value = ''; }   // stored once: a retry after a form error must not upload it again
@@ -184,6 +189,22 @@ export function mountIntakeForm(root, { api, t, afterSave }) {
       await saveAll(t.status === 'done' && t.canComplete !== false ? 'complete' : 'save');
     } catch (err) { showError(err); }
   });
+  // MF-127: show the same plain amount error on blur, still with no request.
+  if (t.commissionEdit) {
+    const box = form.querySelector('[name="commission_shown"]');
+    if (box) box.addEventListener('blur', () => {
+      const el = form.querySelector('.fld[data-k="commission_shown"]');
+      const ferr = el && $('.ferr', el);
+      try {
+        parseCommissionTyped(box.value);
+        if (el) el.classList.remove('has-err');
+        if (ferr) ferr.textContent = '';
+      } catch (err) {
+        if (el) el.classList.add('has-err');
+        if (ferr) ferr.textContent = (err.fieldErrors && err.fieldErrors[0] && err.fieldErrors[0].msg) || err.message;
+      }
+    });
+  }
   form.addEventListener('submit', async (e) => {
     e.preventDefault(); clearErrors();
     try { await saveAll(mode); } catch (err) { showError(err); }
@@ -265,4 +286,4 @@ function signView({ api, deal, t, refresh, go }) {
 }
 
 // Francis, Nov 3: agent tasks (kind 'agent') have their own page
-async function ctx0(c) { const t = await c.api.getTask(c.params.sub).catch(() => null); if (!t || t.kind !== 'agent') return null; const m = await import('./dealagenttask.js?v=202612072000'); return m.render(c); }
+async function ctx0(c) { const t = await c.api.getTask(c.params.sub).catch(() => null); if (!t || t.kind !== 'agent') return null; const m = await import('./dealagenttask.js?v=202612072200'); return m.render(c); }
