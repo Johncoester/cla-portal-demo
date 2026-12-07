@@ -52,8 +52,8 @@ const pages = {
   orders: () => loadRoute(() => import('./pages/orders.js?v=202611314800')),
   'orders/new': () => loadRoute(() => import('./pages/ordernew.js?v=202612041730')),
   deal: () => loadRoute(() => import('./pages/deal.js?v=202612041830')),
-  users: () => loadRoute(() => import('./pages/users.js?v=202611312900')),
-  profile: () => loadRoute(() => import('./pages/profile.js?v=202611314000')),
+  users: () => loadRoute(() => import('./pages/users.js?v=202612072100')),
+  profile: () => loadRoute(() => import('./pages/profile.js?v=202612072100')),
   'contact-us': () => loadRoute(() => import('./pages/contact.js?v=202611161500')),
   teams: () => loadRoute(() => import('./pages/teams.js?v=202611161500')),
   templates: () => loadRoute(() => import('./pages/templates.js?v=202612041730')),
@@ -65,7 +65,7 @@ const pages = {
   'task-grid': () => loadRoute(() => import('./pages/taskgrid.js?v=202611314500')),   // Matt, Nov 2: files down the side. MF-053: File No, Property, Closing Date, then the four party columns.
   schedule: () => loadRoute(() => import('./pages/schedule.js?v=202612031300')),   // public closing-time link (no sign-in needed)
   'schedule-party': () => loadRoute(() => import('./pages/schedule-party.js?v=202611247700')),   // MF-056 buyer / seller scheduling link (no sign-in)
-  crm: () => loadRoute(() => import('./pages/crm.js?v=202612041800')),   // John, Nov 2: the CRM. Only reachable when the `crm` feature flag is on (features.js)
+  crm: () => loadRoute(() => import('./pages/crm.js?v=202612072100')),   // John, Nov 2: the CRM. Only reachable when the `crm` feature flag is on (features.js)
   modules: () => loadRoute(() => import('./pages/modules.js?v=202611247700')),
   'role-access': () => loadRoute(() => import('./pages/role-access.js?v=202611161500')),   // John, Nov 9: Admin / Settings > Role access (Super admin only)
   'agent-invites': () => loadRoute(() => import('./pages/agent-invites.js?v=202611312900')),   // John, Nov 4: invite agents; Create and Resend email from the inviter's Gmail

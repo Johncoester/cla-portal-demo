@@ -31,6 +31,9 @@ export function scrollToAddCoordinator(root) {
   if (!box) return false;
   box.setAttribute('data-add-coordinator-step', '1');
   if (typeof box.scrollIntoView === 'function') box.scrollIntoView({ block: 'start' });
+  // MF-124: on the first-time step the agent can also carry on with no coordinator
+  const carryOn = box.querySelector && box.querySelector('[data-tc-continue]');
+  if (carryOn) carryOn.hidden = false;
   if (typeof box.focus === 'function') {
     if (!box.hasAttribute('tabindex')) box.setAttribute('tabindex', '-1');
     try { box.focus({ preventScroll: false }); } catch (e) { box.focus(); }
@@ -40,7 +43,7 @@ export function scrollToAddCoordinator(root) {
 import { gmailCardHtml, mountGmailCard } from './gmail-card.js?v=202611312900';
 import { e2eGmailSetupHtml, mountE2eGmailSetup } from './e2e-gmail-setup.js?v=202611161500';
 import { isRealEstateAgent } from '../data/agent-tc-links.js?v=202611248300';
-import { agentTcSectionHtml, mountAgentTcSection } from './agent-tc-panel.js?v=202611248300';
+import { agentTcSectionHtml, mountAgentTcSection } from './agent-tc-panel.js?v=202612072100';
 
 export async function render({ api, refresh, go }) {
   const p = await api.getMyProfile();
@@ -56,7 +59,7 @@ export async function render({ api, refresh, go }) {
       const ctl = mountAgentForm(root);
       const firstVisit = isFirstProfileVisit();
       const submit = ctl.form.querySelector('[data-agent-submit]');
-      if (submit && firstVisit) submit.textContent = 'Save and add coordinator';
+      if (submit && firstVisit) submit.textContent = 'Save and continue';
       if (submit && !ctl.form.querySelector('[data-autosave-status]')) {
         const st = document.createElement('span');
         st.className = 'muted small';

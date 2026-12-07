@@ -10,7 +10,7 @@ On **My Agent Profile** (a Buyer Agent or Listing Agent):
 
 - The profile saves on its own a moment after a valid change, without clicking Save. A "Saved" note appears next to the button.
 - Clicking Save still works. A blank required field (first name, last name, email, or cell phone) stays on the page and tells the person what to fill in.
-- The first time an agent lands here after accepting an invite (`?setup=1`, or the one-time onboard flag), Save is labeled "Save and add coordinator" and goes to the add-coordinator section on the same profile (`#/profile?addCoordinator=1`), not Open Orders.
+- The first time an agent lands here after accepting an invite (`?setup=1`, or the one-time onboard flag), Save is labeled "Save and continue" (it said "Save and add coordinator" until MF-124, because a coordinator is optional) and goes to the add-coordinator section on the same profile (`#/profile?addCoordinator=1`), not Open Orders.
 - A later edit stays on the profile.
 
 A Transaction Coordinator, Processor, or other staff login still uses Profile Setting. Saving there stays on that page. This item does not change that form.
