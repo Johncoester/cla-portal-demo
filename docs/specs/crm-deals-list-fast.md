@@ -8,7 +8,7 @@
 
 The Deals list looks the same. The same deals, in the same order, with the same names, dates, amounts, clients, salespeople, and source of business.
 
-A salesperson still sees only the deals they are on, unless a super admin has given that role every deal. A processor, a preprocessor, Sales Team, an admin, and a super admin still see the deals in their own demo or real world. A transaction coordinator, an employee, an outside user, and a person whose login is turned off still cannot open the list. A demo account still does not see a real file, and a real account still does not see a demo file.
+A Sales Person still sees only the deals they are on, not every deal. The old list worked the same way. A processor, a preprocessor, Sales Team, an admin, and a super admin still see the deals in their own demo or real world. A transaction coordinator, an employee, an outside user, and a person whose login is turned off still cannot open the list. A demo account still does not see a real file, and a real account still does not see a demo file.
 
 The Clients list is unchanged.
 
@@ -16,7 +16,7 @@ The Clients list is unchanged.
 
 Nothing new is stored. No table, index, or permission rule is added or changed.
 
-`public.crm_deals` is the read the Deals list already uses. It now reads who is signed in once, then builds every row in one pass. It used to check each deal on its own and look up the clients, the salespeople, and the source again for every deal.
+`public.crm_deals` is the read the Deals list already uses. It now reads who is signed in once, then builds every row in one pass. It used to check each deal on its own and look up the clients, the salespeople, and the source again for every deal. Who can see a deal is copied from the shared checks. A later change to those checks does not change this list.
 
 The arguments, the security setting, the search path, and who may call it stay the same. The function also turns off the planner's just-in-time compile for this one read and gives the read 16 MB of working memory, so a long list is not compiled and is not spilled to disk. Those two settings do not change the rows.
 

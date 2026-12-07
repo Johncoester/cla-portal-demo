@@ -58,6 +58,8 @@ set search_path to 'pg_catalog', 'public', 'extensions'
 set jit = off
 set work_mem to '16MB'
 as $function$
+-- Visibility in this list is copied from private.can_access_deal and private.crm_deal_visible.
+-- A later change to those helpers does not reach this list.
 declare
   st text := nullif(btrim(coalesce(p_status, '')), '');
   ow text := nullif(btrim(coalesce(p_owner, '')), '');
@@ -272,12 +274,12 @@ begin
     raise exception 'readback: crm_deals arguments changed';
   end if;
   src := pg_get_functiondef('public.crm_deals(text,text,uuid,text)'::regprocedure);
-  if md5(src) is distinct from 'e293d4467041a23575fe23c48cf1d05e' then
+  if md5(src) is distinct from '1cb4379626985fccd20ddc99562349f6' then
     raise exception 'readback: crm_deals md5 %', md5(src);
   end if;
-  if position('crm_deal_row' in src) > 0 or position('crm_deal_visible' in src) > 0
-     or position('can_access_deal' in src) > 0 or position('crm_name(' in src) > 0
-     or position('business_source_label' in src) > 0 or position('linked_agent_roles' in src) > 0 then
+  if position('private.crm_deal_row(' in src) > 0 or position('private.crm_deal_visible(' in src) > 0
+     or position('private.can_access_deal(' in src) > 0 or position('private.crm_name(' in src) > 0
+     or position('private.business_source_label(' in src) > 0 or position('private.linked_agent_roles(' in src) > 0 then
     raise exception 'readback: crm_deals still calls a per-row helper';
   end if;
   foreach src in array array['private.effective_uid()', 'private.me_role()', 'private.is_admin()',

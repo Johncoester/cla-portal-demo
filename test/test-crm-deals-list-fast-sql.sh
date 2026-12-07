@@ -244,7 +244,7 @@ clock old-test-2 22222222-2222-4222-8222-222222222222
 echo "apply"
 "${PSQL[@]}" -d "$DB" -f "$MIG"
 newmd5=$("${PSQL[@]}" -d "$DB" -tAc "select md5(pg_get_functiondef('public.crm_deals(text,text,uuid,text)'::regprocedure))")
-[[ "$newmd5" == "e293d4467041a23575fe23c48cf1d05e" ]] || { echo "FAIL new md5 $newmd5"; exit 1; }
+[[ "$newmd5" == "1cb4379626985fccd20ddc99562349f6" ]] || { echo "FAIL new md5 $newmd5"; exit 1; }
 echo "new list md5 $newmd5"
 
 echo "parity"

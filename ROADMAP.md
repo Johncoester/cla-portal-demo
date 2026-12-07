@@ -81,7 +81,7 @@ This file lists the portal's major features: how each one should work, how far a
 
 **What's built**
 
-- The Deals list still shows the same columns and the same deals. A salesperson still sees only their own deals unless they have been given every deal. A demo account still does not see a real file.
+- The Deals list still shows the same columns and the same deals. A Sales Person still sees only the deals they are on, not every deal. The old list worked the same way. A demo account still does not see a real file.
 - The database reads the signed-in person once and builds every row in one pass.
 - Spec: [docs/specs/crm-deals-list-fast.md](docs/specs/crm-deals-list-fast.md).
 
