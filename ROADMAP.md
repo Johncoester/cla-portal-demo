@@ -17,7 +17,7 @@ This file lists the portal's major features: how each one should work, how far a
 
 **How it should work.** The Clients list should not wait for every company, or for the views bar, after the clients are already in. The company picker loads when Create or Edit opens, and it is not blank. Last Activity Time still comes from the same activity rows, with more of those reads at once. Leads, Companies, and Deals look the same.
 
-**Status: In progress.** Asked Dec 7 2026 from a TEST edge log. No tracker row was named. No database file. Not Live until someone opens Clients on TEST.
+**Status: In progress.** Asked Dec 7 2026 from a TEST edge log. No tracker row was named. Pull request: [PR 555](https://github.com/Johncoester/cla-portal-demo/pull/555). No database file. Not Live until someone opens Clients on TEST.
 
 **What's built**
 
@@ -34,7 +34,7 @@ This file lists the portal's major features: how each one should work, how far a
 **Links**
 
 - Spec: [docs/specs/crm-clients-list-speed.md](docs/specs/crm-clients-list-speed.md)
-- Pull request: opened with this change
+- Pull request: [PR 555](https://github.com/Johncoester/cla-portal-demo/pull/555)
 
 **Decisions**
 
