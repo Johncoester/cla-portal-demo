@@ -16,8 +16,9 @@ const aerr = async (p) => { try { await p; return ''; } catch (e) { return e.mes
 ok(canOwnCrmRecords({ status: 'active', role: 'Sales Person', canOwnCrm: false }) === false, 'the tick stays off for an unticked salesperson');
 ok(crmOwnerOption({ status: 'active', role: 'Sales Person', canOwnCrm: false }) === true, 'an active Sales Person is an owner choice');
 ok(crmOwnerOption({ status: 'disabled', role: 'Sales Person', canOwnCrm: true }) === false, 'a disabled Sales Person is not an owner choice');
-ok(crmOwnerOption({ status: 'active', role: 'Sales Team', canOwnCrm: false }) === false, 'Sales Team is not added by role');
-ok(crmOwnerOption({ status: 'active', role: 'Super admin', canOwnCrm: true }) === true, 'a ticked admin is still an owner choice');
+ok(crmOwnerOption({ status: 'active', role: 'Sales Team', canOwnCrm: false, isAdmin: false }) === true, 'an active Sales Team user can open the CRM, so they are an owner choice');
+ok(crmOwnerOption({ status: 'active', role: 'Transaction Coordinator', canOwnCrm: false, isAdmin: false }) === false, 'a transaction coordinator without the tick is not an owner choice');
+ok(crmOwnerOption({ status: 'active', role: 'Super admin', canOwnCrm: true, isAdmin: true }) === true, 'a ticked admin is still an owner choice');
 ok(canChangeCrmRecord({ id: 'u-sp', isAdmin: false }, { ownerId: 'u-admin' }) === false, 'a salesperson still cannot change a record they do not own');
 ok(canChangeCrmRecord({ id: 'u-sp', isAdmin: false }, { ownerId: 'u-sp' }) === true, 'a salesperson can still change a record they own');
 ok(canChangeCrmRecord({ id: 'u-admin', isAdmin: true }, { ownerId: 'u-sp' }) === true, 'an admin can still change any record');
@@ -55,16 +56,19 @@ await api.adminUpdateUser('u-admin', { canOwnCrm: true });
 const owners = await api.listCrmOwners();
 const ids = owners.map((o) => o.id);
 ok(ids.includes('u-sp') && ids.includes(idle.id) && ids.includes('u-admin'), 'active sales people and a ticked super admin are in the owner list');
-ok(!ids.includes('u-team') && !ids.includes('u-adam') && !ids.includes('u-proc'), 'Sales Team, an unticked admin, and an unticked processor are not in the list');
+ok(ids.includes('u-team') && ids.includes('u-adam') && ids.includes('u-proc') && ids.includes('u-preproc'), 'Sales Team, an admin, a processor, and a preprocessor can open the CRM, so they are in the list');
+ok(!ids.includes('u-tc') && !ids.includes('u-bagent'), 'a transaction coordinator and an outside user are not in the list');
 await api.adminUpdateUser(idle.id, { status: 'disabled' });
 ok(!(await api.listCrmOwners()).some((o) => o.id === idle.id), 'turning a salesperson inactive removes them from the list');
 const dealIds = (await api.listCrmDealFilters()).owners.map((o) => o.id);
-ok(dealIds.includes('u-sp') && dealIds.includes('u-admin') && !dealIds.includes(idle.id) && !dealIds.includes('u-team'), 'Deal Owner uses the same people');
+ok(dealIds.includes('u-sp') && dealIds.includes('u-admin') && !dealIds.includes(idle.id) && !dealIds.includes('u-team'), 'Deal Owner stays the salesperson and the ticked admin');
 
 const lead = (await api.listCrmLeads()).find((l) => !l.archived && !l.converted);
 const saved = await api.updateCrmLead(lead.id, { ownerId: 'u-sp' });
 ok(saved.ownerId === 'u-sp' && saved.ownerName.includes('Sam'), 'Client and lead save accepts an active salesperson');
-ok(/can own CRM records/.test(await aerr(api.updateCrmLead(lead.id, { ownerId: 'u-team' }))), 'an unticked Sales Team user is still refused');
+ok((await api.updateCrmLead(lead.id, { ownerId: 'u-team' })).ownerId === 'u-team', 'a Sales Team user who can open the CRM can be saved as the owner');
+await api.updateCrmLead(lead.id, { ownerId: 'u-sp' });
+ok(/can own CRM records/.test(await aerr(api.updateCrmLead(lead.id, { ownerId: 'u-tc' }))), 'a transaction coordinator is still refused');
 ok(/only assign records to themselves/i.test(await (async () => {
   await api.signInDev('u-sp');
   return aerr(api.updateCrmLead(lead.id, { ownerId: 'u-admin' }));
@@ -76,8 +80,8 @@ const me = await api.crmMe();
 const cfg = await api.getCrmSettings();
 const choiceOwners = await api.listCrmOwners();
 const form = toText(personFormHtml('contact', { ownerId: '', firstName: '', lastName: 'Sample' }, { owners: choiceOwners, me, edit: true, cfg }));
-ok(form.includes('Client Owner') && form.includes('Unassigned') && form.includes('Sam Salesperson (Sales Person)') && form.includes('King John Admin (Super admin)'), 'the client edit form lists Unassigned, the salesperson, and the ticked admin');
-ok(!form.includes('Tina Salesteam') && !form.includes('Idle Sales'), 'the client edit form leaves out Sales Team and the inactive salesperson');
+ok(form.includes('Client Owner') && form.includes('Unassigned') && form.includes('Sam Salesperson (Sales Person)') && form.includes('King John Admin (Super admin)') && form.includes('Tina Salesteam (Sales Team)'), 'the client edit form lists Unassigned, the salesperson, the admin, and Sales Team');
+ok(!form.includes('Idle Sales') && !form.includes('Terry Coordinator'), 'the client edit form leaves out the inactive salesperson and a transaction coordinator');
 const leadForm = toText(personFormHtml('lead', { ownerId: 'u-sp', firstName: 'Ada', lastName: 'Sample' }, { owners: choiceOwners, me, cfg }));
 ok(leadForm.includes('Lead Owner') && leadForm.includes('value="u-sp"') && leadForm.includes('Sam Salesperson (Sales Person)'), 'the lead form offers the salesperson');
 
@@ -99,8 +103,8 @@ async function paint(section, id) {
 }
 const clients = await paint('contacts');
 const clientOwners = optionText(clients, 'ownerId');
-ok(clientOwners.includes('Unassigned') && clientOwners.includes('Sam Salesperson') && clientOwners.includes('King John Admin'), 'the Clients Owner filter lists Unassigned, the salesperson, and the ticked admin');
-ok(!clientOwners.includes('Tina Salesteam') && !clientOwners.some((t) => t.includes('Idle')), 'the Clients Owner filter leaves out Sales Team and the inactive salesperson');
+ok(clientOwners.includes('Unassigned') && clientOwners.includes('Sam Salesperson') && clientOwners.includes('King John Admin') && clientOwners.includes('Tina Salesteam'), 'the Clients Owner filter lists Unassigned, the salesperson, the admin, and Sales Team');
+ok(!clientOwners.some((t) => t.includes('Idle')) && !clientOwners.includes('Terry Coordinator'), 'the Clients Owner filter leaves out the inactive salesperson and a transaction coordinator');
 const leads = await paint('leads');
 ok(optionText(leads, 'ownerId').includes('Sam Salesperson') && optionText(leads, 'ownerId').includes('Unassigned'), 'the Leads Owner filter lists the salesperson and Unassigned');
 const companies = await paint('accounts');
@@ -117,7 +121,7 @@ box.dispatchEvent(new window.Event('change', { bubbles: true }));
 clients.querySelector('[data-bulk-owner]').click();
 const change = document.getElementById('modal');
 const changeNames = change ? optionText(change, 'ownerId') : [];
-ok(changeNames.includes('Sam Salesperson') && changeNames.includes('King John Admin') && !changeNames.includes('Tina Salesteam'), 'Change owner lists the salesperson and the ticked admin');
+ok(changeNames.includes('Sam Salesperson') && changeNames.includes('King John Admin') && !changeNames.includes('Tina Salesteam'), 'Change salesperson on Deals stays the salesperson and the ticked admin');
 
 const opened = await render({ api, me, params: { section: 'new', id: 'contact' }, refresh() {}, go() {} });
 const host = document.getElementById('app');
@@ -125,7 +129,7 @@ host.innerHTML = toText(opened.body);
 if (opened.mount) opened.mount(host);
 const create = document.getElementById('modal');
 const createNames = create ? optionText(create, 'ownerId') : [];
-ok(createNames.includes('Unassigned') && createNames.includes('Sam Salesperson (Sales Person)') && !createNames.some((t) => t.includes('Tina')), 'Add client lists Unassigned and the salesperson');
+ok(createNames.includes('Unassigned') && createNames.includes('Sam Salesperson (Sales Person)') && createNames.some((t) => t.includes('Tina Salesteam (Sales Team)')), 'Add client lists Unassigned, the salesperson, and Sales Team');
 
 const owned = (await api.listCrmLeads()).find((l) => l.ownerId === 'u-sp' && !l.archived && !l.converted);
 await api.signInDev('u-sp');
