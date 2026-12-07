@@ -18,6 +18,6 @@ The Deals list asked for filters, then the deals, then the views bar, one after 
 
 ## Not in this change
 
-- Lead save and company save. Each save is one write. The name lookup after a lead save uses the owner list already loaded with the page. A company save does not read anything else before it finishes. After Save, the page loads the record again, and that reload still walks its reads one after another (the lead, then its files, notes, and meetings, then every company when the person can edit; a company loads every company, then the detail, then files, notes, and pipeline). Those reloads were not changed.
+- Lead save and company save. Each save is one write. The name lookup after a lead save uses the owner list already loaded with the page. A company save does not read anything else before it finishes. The reload after Save is a separate change, specified in crm-save-reload-speed.md.
 - No new database function. The disbursement values are not folded into the one-deal read.
 - The hidden-tab pause before the first request is unchanged. That lives in the shared page shell.
