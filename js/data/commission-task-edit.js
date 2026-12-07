@@ -1,0 +1,57 @@
+/* MF-127 (Matt, Dec 6 2026, Gmail 1a24c2ea923a7ccb; confirmed 1a24c3a0d255731f): "The commission field does not work; no amount can be entered."
+ * Since FF-101b the Commission ($) box on the agent's Commission information task is a read-only mirror of Agent fees (one place keeps the
+ * number). It looked like a normal empty box showing 0, so an agent typed into it and nothing happened. Now the agent can type the amount there:
+ * saving the task saves that amount as their side's Agent fees commission first (the same save, the same checks and the same history as
+ * the Agent fees box), then saves the task. CLA staff and the TC still see a clearly read-only box (they change it in Agent fees).
+ * No database change: the task guard still rewrites Commission ($) from Agent fees. */
+import { AGENT_ROLE_SIDE, readAgentFees, feeNumber } from './agent-fees.js?v=202611246500';
+import { formatCommissionMoney, moneyAmountOrZero } from './templates.js?v=202612041730';
+
+export const COMMISSION_EDIT_HINT = 'Type your commission amount. It is saved in Agent fees under your agent task section on Tasks.';
+export const COMMISSION_READONLY_HINT = 'Shown from Agent fees. Change it in Agent fees under the agent task section on Tasks.';
+export const isCommissionTaskV3 = (t) => !!t && t.templateCode === 'commissions' && (t.fields || []).some((f) => f.k === 'broker_fee');
+
+const plainFee = (f) => !!f && !(Number(f.additional) > 0) && !(Number(f.base) > 0) && (!f.payer || f.payer === 'buyer' || f.payer === 'seller');
+
+/* Sets t.commissionEdit when this person is the agent on the task's side and may type the amount here. Never throws; on any doubt the box stays read-only. */
+export async function prepareCommissionEdit({ api, deal, user, t }) {
+  try {
+    if (!isCommissionTaskV3(t) || !t.canFill || t.formHidden || !api.getAgentFees || !api.saveAgentFees || !user || !deal) return t;
+    const side = AGENT_ROLE_SIDE[t.assignedRole];
+    const mySides = (user.roles || [user.role]).map((r) => AGENT_ROLE_SIDE[r]).filter(Boolean);
+    const outside = !!(user.accountRole || user.role === 'Outside user');   // an agent signs in as an outside user; staff and the TC never do
+    if (!side || !(mySides.includes(side) || outside) || deal.transactionType === 'Refinance') return t;
+    const view = await api.getAgentFees(deal.id);
+    if (!view || !view.sides || view.sides[side] !== 'edit') return t;
+    const fees = (view.fees && view.fees[side]) || null;
+    if (fees && fees.commission && !plainFee(fees.commission)) return t;   // base / additional amount / split: change it in Agent fees
+    const amount = fees && fees.commission && fees.commission.amount != null ? Number(fees.commission.amount) : null;
+    t.commissionFromFees = amount;
+    t.commissionEdit = { side, dealId: deal.id, price: Number(deal.purchasePrice) || 0, fees, amount };
+    t.formData = { ...(t.formData || {}), commission_shown: amount == null ? '' : formatCommissionMoney(amount) };
+    t.formData.total_commission = formatCommissionMoney(moneyAmountOrZero(amount) + moneyAmountOrZero(t.formData.broker_fee));
+  } catch (e) { delete t.commissionEdit; }
+  return t;
+}
+
+/* The typed Commission ($) -> Agent fees. Returns true when something was saved. Throws a field error with a plain message. */
+export async function saveCommissionFromTask(api, t, typed) {
+  const ce = t.commissionEdit; if (!ce) return false;
+  const text = String(typed == null ? '' : typed).trim();
+  const bad = (msg) => { const e = new Error(msg); e.fieldErrors = [{ k: 'commission_shown', msg }]; return e; };
+  if (!text) return false;   // left blank: nothing changes (an amount already in Agent fees stays)
+  let n; try { n = feeNumber(text, 'Commission ($)'); } catch (e) { throw bad('Commission ($) must be a dollar amount, like 14,550.'); }
+  if (n == null) return false;
+  if (ce.amount != null && Math.round(n * 100) === Math.round(ce.amount * 100)) return false;   // same as Agent fees
+  const f = ce.fees || {}; const c = f.commission || {};
+  const input = { commissionBasis: 'amount', commissionAmount: String(n), commissionPayer: c.payer || '',
+    adminAmount: f.admin ? f.admin.amount : '', adminPayer: f.admin ? f.admin.payer : '',
+    other: (f.other || []).map((o) => ({ description: o.description, amount: o.amount, paidTo: o.paidTo, payer: o.payer })) };
+  let payload;
+  try { payload = readAgentFees(input, { side: ce.side, price: ce.price }); }
+  catch (e) { throw bad(/Add the sales price/.test(e.message) ? 'Add the sales price on the order first, so CLA Title can work out the commission %.' : e.message); }
+  try { await api.saveAgentFees(ce.dealId, ce.side, payload, ''); }
+  catch (e) { throw bad(`Your commission was not saved. ${e.message || 'Try again, or ask CLA Title for help.'}`); }
+  ce.amount = n;   // a second save in this same form with the same amount changes nothing; admin and other fees are untouched, so ce.fees stays right
+  return true;
+}

@@ -141,6 +141,22 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Agent commission: type the amount on the task (MF-127)
+
+**How it should work.** The agent can type their commission amount on the Commission information task. It is saved in Agent fees (the one place the number lives). Matt Landsberg, Dec 6 2026, 11:27 AM ET (Gmail 1a24c2ea923a7ccb), confirmed 11:39 AM ET (Gmail 1a24c3a0d255731f).
+
+**Status: In progress.** Tracker row MF-127. Front end only, no database file. Not Live until someone checks it signed in as a listing agent and a buyer's agent on TEST.
+
+**What's built**
+
+- Commission ($) on the task is a typing box for the agent on that side; saving the task saves it to Agent fees first. Staff and the TC see a plainly read-only (grey) box that points to Agent fees. `js/data/commission-task-edit.js`.
+- Spec: [docs/specs/mf-127-commission-task-amount.md](docs/specs/mf-127-commission-task-amount.md)
+
+**What's still missing**
+
+- Signed-in check on TEST as a listing agent and a buyer's agent.
+- Why there are two commission areas at all is MF-131 (on hold, Matt is asking).
+
 ## Buyer spouse: remove "Marital status" (MF-119B)
 
 **How it should work.** A buyer's Spouse information no longer asks "Marital status", the same as a seller's (MF-119 below). Matt's answer, Dec 4 2026, 7:16 PM ET (Gmail 1a2438fa9dec22f2, relayed by Matts Feed Back): "both buyers and sellers".
