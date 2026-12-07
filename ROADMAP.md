@@ -188,7 +188,7 @@ This file lists the portal's major features: how each one should work, how far a
 **Links**
 
 - Spec: [docs/specs/crm-list-server-page.md](docs/specs/crm-list-server-page.md)
-- Pull request: not opened yet
+- Pull request: [567](https://github.com/Johncoester/cla-portal-demo/pull/567)
 - Depends on [PR 563](https://github.com/Johncoester/cla-portal-demo/pull/563)
 
 **Decisions**

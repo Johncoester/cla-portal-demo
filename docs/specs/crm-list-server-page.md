@@ -2,7 +2,7 @@
 
 **Requested by:** the lead, Dec 7 2026. No tracker row was named. This is the follow-up the lead called the real risk: the lists at about 110,000 clients and 22,000 deals.
 
-**Status:** In progress. Not applied on TEST. Not Live. This merges after pull requests 550, 555, 557, and 563. It depends on 563. The branch also includes the list-paint work from 557 so the page code does not have to be rewritten after that pull request merges.
+**Status:** In progress. Pull request 567. Not applied on TEST. Not Live. This merges after pull requests 550, 555, 557, and 563. It depends on 563. The branch also includes the list-paint work from 557 so the page code does not have to be rewritten after that pull request merges.
 
 ## What the user sees
 
