@@ -152,7 +152,7 @@ const camel = (x) => x; const ok = (r) => { if (r.error) throw r.error; return r
 // ---- source checks for the order changes ----
 const app = read('js/app.js');
 check(/const extra = await hrP;/.test(app) && !/await Promise\.all\(\[hrP, voiceP\]\)/.test(app), 'the page no longer waits for the voice check before it reads and draws');
-check(/const layoutReady = \(\.\.\.args\) => voiceP\.then\(\(\) => layout\(\.\.\.args\)\)/.test(app) && !/await layout\(/.test(app.slice(app.indexOf('const layoutReady'), app.indexOf('const layoutReady') + 20000)), 'the shell (voice menu) still waits for the voice check');
+check(/const layoutReady = \(person, \.\.\.rest\) => applyHr\(\)\.then\(\(\) => voiceP\)\.then\(\(\) => layout\(/.test(app) && !/await layout\(/.test(app.slice(app.indexOf('const layoutReady'), app.indexOf('const layoutReady') + 20000)), 'the shell still waits for the voice check (and the HR role fields); the page read does not');
 check(/if \(voiceCheckedFor === vid\) VOICE_OK/.test(app), 'a late voice answer only counts for the person it was asked for');
 const adapter = read('js/data/supabase-adapter.js');
 check(/a\.readModuleSettings = function \(\.\.\.args\) \{ a\.loadRoleAccess\(\)/.test(adapter), 'role access starts with the module switches');
