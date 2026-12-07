@@ -299,7 +299,7 @@ const chain = [
   ['js/data/supabase-crm.js', '202612072300'],
   ['js/data/supabase-adapter.js', '202612072300'],
   ['js/data/adapter.js', '202612072300'],
-  ['js/app.js', '202612072400'],
+  ['js/app.js', '202612080340'],
 ];
 const issues = [];
 for (const [target, stamp] of chain) {
@@ -307,7 +307,7 @@ for (const [target, stamp] of chain) {
   if (stamps.length !== 1 || stamps[0] !== stamp) issues.push(target + ' ' + (stamps.join(',') || 'none'));
 }
 ok(issues.length === 0, 'cache stamps agree' + (issues.length ? ': ' + issues.join('; ') : ''));
-ok(read('index.html').includes('js/app.js?v=202612072400'), 'index.html loads the shell at 202612041300');
+ok(read('index.html').includes('js/app.js?v=202612080340'), 'index.html loads the shell at 202612041300');
 console.log('cache-stamp issues', issues.length);
 console.log('dual-stamp', dual.length);
 console.log(fail ? fail + ' failed' : 'crm note files passed');
