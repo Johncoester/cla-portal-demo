@@ -2,7 +2,7 @@
 -- Puts public.crm_deals back to the exact body read from TEST on 2026-12-07
 -- (md5 of pg_get_functiondef 1ffe716e62a933e92d29ad42361f5fd2).
 -- Refuses to run if the list has been changed since this speed fix
--- (md5 1cb4379626985fccd20ddc99562349f6).
+-- (md5 e293d4467041a23575fe23c48cf1d05e).
 -- Not applied here. The lead applies it, TEST only. Never production.
 begin;
 set local lock_timeout = '3s';
@@ -11,8 +11,8 @@ do $guard$
 declare got text;
 begin
   got := md5(pg_get_functiondef('public.crm_deals(text,text,uuid,text)'::regprocedure));
-  if got is distinct from '1cb4379626985fccd20ddc99562349f6' then
-    raise exception 'drift: public.crm_deals(text,text,uuid,text) md5 %, expected 1cb4379626985fccd20ddc99562349f6 (the fast Deals list from 20261208020000)', got;
+  if got is distinct from 'e293d4467041a23575fe23c48cf1d05e' then
+    raise exception 'drift: public.crm_deals(text,text,uuid,text) md5 %, expected e293d4467041a23575fe23c48cf1d05e (the fast Deals list from 20261208020000)', got;
   end if;
 end
 $guard$;
