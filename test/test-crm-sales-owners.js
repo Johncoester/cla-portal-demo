@@ -127,6 +127,7 @@ const opened = await render({ api, me, params: { section: 'new', id: 'contact' }
 const host = document.getElementById('app');
 host.innerHTML = toText(opened.body);
 if (opened.mount) opened.mount(host);
+for (let i = 0; i < 20 && !document.getElementById('person-form'); i++) await new Promise((r) => setTimeout(r, 0));
 const create = document.getElementById('modal');
 const createNames = create ? optionText(create, 'ownerId') : [];
 ok(createNames.includes('Unassigned') && createNames.includes('Sam Salesperson (Sales Person)') && createNames.some((t) => t.includes('Tina Salesteam (Sales Team)')), 'Add client lists Unassigned, the salesperson, and Sales Team');

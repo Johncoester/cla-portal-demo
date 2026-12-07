@@ -139,6 +139,7 @@ ok(saved && saved.patch.city === 'Baltimore' && kept(saved.patch, 'ownerId', SLO
 
 const contactHost = await openPage('contacts', contact.id, contact, { listCrmContacts: async () => [contact] });
 contactHost.querySelector('[data-edit-contact]').click();
+await settle();
 form = document.getElementById('person-form');
 owner = selected(form, 'ownerId');
 companySel = selected(form, 'accountId');
