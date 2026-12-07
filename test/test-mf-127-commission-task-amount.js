@@ -3,12 +3,23 @@
  * Now the agent on that side types the amount there and it is saved in Agent fees; staff and the TC see a plainly read-only box. Demo adapter, fake data only. */
 import { parseHTML } from '/tmp/domtest/node_modules/linkedom/worker.js';
 import { createMockAdapter } from '../js/data/mock-adapter.js';
-import { prepareCommissionEdit, saveCommissionFromTask } from '../js/data/commission-task-edit.js';
-import { intakeFormHtml } from '../js/pages/dealtaskform.js';
+import { prepareCommissionEdit, saveCommissionFromTask, parseCommissionTyped, COMMISSION_AMOUNT_ERROR } from '../js/data/commission-task-edit.js';
+import { intakeFormHtml, mountIntakeForm } from '../js/pages/dealtaskform.js';
 import { toText } from '../js/ui.js';
 
 const { window, document } = parseHTML('<!doctype html><html><body></body></html>');
 globalThis.window = window; globalThis.document = document; globalThis.HTMLElement = window.HTMLElement; globalThis.Node = window.Node; globalThis.Event = window.Event;
+// linkedom's form is not a browser FormData source; read the fields from the form the way a browser would
+globalThis.FormData = class FormData {
+  constructor(form) {
+    this.pairs = [...((form && form.querySelectorAll) ? form.querySelectorAll('input,select,textarea') : [])]
+      .filter((el) => el.name && el.type !== 'file' && el.type !== 'submit' && el.type !== 'button')
+      .map((el) => [el.name, el.value == null ? '' : String(el.value)]);
+  }
+  *entries() { yield* this.pairs; }
+  forEach(fn) { this.pairs.forEach(([k, v]) => fn(v, k)); }
+  get(k) { const hit = this.pairs.find((x) => x[0] === k); return hit ? hit[1] : null; }
+};
 let fail = 0;
 const ok = (c, m) => { if (c) console.log('ok', m); else { fail++; console.log('FAIL', m); } };
 const mem = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; };
@@ -42,7 +53,9 @@ ok(!!r.t.commissionEdit && (await saveCommissionFromTask(api, r.t, '14,250.50'))
 r = await prep('u-bagent', buyerTask);
 const failMsg = async (typed) => { try { await saveCommissionFromTask(api, r.t, typed); return null; } catch (e) { return { msg: e.message, field: (e.fieldErrors || [])[0] && e.fieldErrors[0].k }; } };
 let e1 = await failMsg('abc');
-ok(e1 && e1.field === 'commission_shown' && /dollar amount/.test(e1.msg) && !/Error|undefined/.test(e1.msg), 'letters: "Commission ($) must be a dollar amount" on that field');
+ok(e1 && e1.field === 'commission_shown' && e1.msg === COMMISSION_AMOUNT_ERROR && !/Error|undefined/.test(e1.msg), 'letters: "Commission ($) must be a dollar amount" on that field');
+e1 = await failMsg('-5');
+ok(e1 && e1.field === 'commission_shown' && e1.msg === COMMISSION_AMOUNT_ERROR, 'a negative amount: the same plain message, nothing is saved');
 e1 = await failMsg('999999999');
 ok(e1 && /more than the sales price/.test(e1.msg), 'more than the sales price: a plain message');
 ok((await api.getAgentFees('deal-1')).fees.buyer.commission.amount === 14250.5, 'a refused amount saved nothing');
@@ -97,5 +110,44 @@ import { readFileSync } from 'node:fs';
 const form = readFileSync(new URL('../js/pages/dealtaskform.js', import.meta.url), 'utf8');
 const tasks = readFileSync(new URL('../js/pages/dealtasks.js', import.meta.url), 'utf8');
 ok(form.includes('await prepareCommissionEdit({ api, deal, user: c0.user, t })') && form.includes('await saveCommissionFromTask(api, t, data.commission_shown)'), 'the task page prepares the box and saves the amount before the task');
+ok(form.includes('parseCommissionTyped(box ? box.value') && form.includes("addEventListener('blur'"), 'Save checks the amount before any request, and blur shows the same message');
 ok(tasks.includes('prepareCommissionEdit({ api, deal, user, t: full })'), 'the Tasks tab "Expand all" form does the same');
+
+// ---- parse and the form: the message shows on blur and Save, before any request (Demo view 403 must not hide it) ----
+const expectAmtErr = (fn, label) => {
+  try { fn(); ok(false, label); } catch (e) {
+    ok(e.message === COMMISSION_AMOUNT_ERROR && e.fieldErrors && e.fieldErrors[0].k === 'commission_shown', label);
+  }
+};
+expectAmtErr(() => parseCommissionTyped('abc'), 'parseCommissionTyped("abc") is the exact field error, with no save');
+expectAmtErr(() => parseCommissionTyped('-5'), 'parseCommissionTyped("-5") is the same exact field error, with no save');
+ok(parseCommissionTyped('').n == null && parseCommissionTyped('   ').n == null, 'a blank box is allowed (nothing changes)');
+ok(parseCommissionTyped('1,234.56').n === 1234.56, 'a dollar amount parses');
+
+r = await prep('u-bagent', buyerTask);
+let writes = 0;
+const watch = (name) => { const orig = api[name]; if (typeof orig === 'function') api[name] = (...args) => { writes += 1; return orig.apply(api, args); }; };
+['saveAgentFees', 'saveTaskForm', 'uploadForTask', 'saveSpouse', 'savePartySsn', 'saveBuyerSsn'].forEach(watch);
+document.body.innerHTML = r.html;
+const root = document.body;
+const formEl = document.querySelector('#tform');
+ok(!!formEl && !!r.t.commissionEdit, 'the agent form is on the page and can be typed into');
+mountIntakeForm(root, { api, t: r.t, afterSave() { writes += 100; } });
+const amtBox = document.querySelector('#tform [name="commission_shown"]');
+const ferr = document.querySelector('#tform .fld[data-k="commission_shown"] .ferr');
+amtBox.value = 'abc';
+amtBox.dispatchEvent(new Event('blur', { bubbles: true }));
+ok(writes === 0 && ferr && ferr.textContent === COMMISSION_AMOUNT_ERROR && amtBox.value === 'abc', 'blur on "abc" shows the exact message, keeps what was typed, and makes no request');
+amtBox.value = '-5';
+amtBox.dispatchEvent(new Event('blur', { bubbles: true }));
+ok(writes === 0 && ferr.textContent === COMMISSION_AMOUNT_ERROR && amtBox.value === '-5', 'blur on -5 shows the exact message, keeps what was typed, and makes no request');
+amtBox.value = '12.00';
+amtBox.dispatchEvent(new Event('blur', { bubbles: true }));
+ok(writes === 0 && ferr.textContent === '', 'blur on a good amount clears the message and still makes no request');
+amtBox.value = 'abc';
+formEl.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+await new Promise((res) => setTimeout(res, 0));
+await new Promise((res) => setTimeout(res, 0));
+ok(writes === 0 && ferr.textContent === COMMISSION_AMOUNT_ERROR && amtBox.value === 'abc', 'Save on "abc" shows the exact message, keeps what was typed, and makes no request');
+
 process.exit(fail ? 1 : 0);
