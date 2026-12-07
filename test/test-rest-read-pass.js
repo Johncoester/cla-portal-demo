@@ -82,10 +82,15 @@ try {
     select 'activity|' || coalesce(string_agg(id::text, ',' order by id::text), '') from public.activity_log;
   `);
   const before = new Map(viewers.map((v) => [v.label, shot(v.id)]));
+  // One discarded warm-up, then the median of 5 timed runs. Before, this took the fastest of 3 runs with no warm-up,
+  // so one lucky or unlucky run decided the result (for example "notifications is at least twice as fast").
+  // The pass/fail rules below are unchanged.
   const timeAs = (id, sql) => {
-    const samples = [span(id, sql), span(id, sql), span(id, sql)];
+    span(id, sql);
+    const samples = [];
+    for (let i = 0; i < 5; i += 1) samples.push(span(id, sql));
     samples.sort((a, b) => a - b);
-    return samples[0];
+    return samples[2];
   };
   const oldMs = {
     documents: timeAs(sales, `select count(*) from public.documents where deal_id = '${deal}';`),
