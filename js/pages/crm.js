@@ -9,7 +9,7 @@ import { LEAD_SOURCES, RELATIONSHIP_STATUSES, ROLES_IN_COMPANY, ACCOUNT_KINDS, a
 import { canChangeCrmRecord } from '../data/crm-visibility.js?v=202611247100';
 import { display, moduleFields } from '../data/crm-analytics.js?v=202612022100';
 import { allListBuiltInKeys, allListCatalogKeys } from '../data/crm-all-columns.js?v=202612072300';
-import { tabs, head, sel, pairs, ownerSel, ctype, money, listView, ordersCard, wireArchive, setCrmAdmin, setCrmMe, editControl, archiveControl, lockNote, archiveBtn, changedFields, syncSelects, mergeActivityFields, takeList } from './crm-kit.js?v=202612080100';
+import { tabs, head, sel, pairs, ownerSel, ctype, money, listView, ordersCard, wireArchive, setCrmAdmin, setCrmMe, editControl, archiveControl, lockNote, archiveBtn, changedFields, syncSelects, mergeActivityFields, takeList } from './crm-kit.js?v=202612080400';
 import { newActivityPage, importPage, wireCompanyDup, dupHtml } from './crm-janine.js?v=202612072300';
 import { flattenCustom, defaultOption, fieldsInSection } from '../data/crm-config.js?v=202612022100';
 import { optSel, lbl, fopts, hiddenField, cfInputs, cfRows, cfCols, cfFilters, cfSorts, cfSearch, cfExtraSections, wireCfFiles } from './crm-custom.js?v=202612072300';
@@ -22,7 +22,7 @@ import { sendEmailBtn, wireSendEmail, emailsCard, wireEmails } from './crm-compo
 import { searchPage } from './crm-search.js?v=202612072300';
 import { dashboardsPage } from './crm-dashboards.js?v=202612072300';
 import { reportsHome } from './crm-reports.js?v=202612072300';
-import { dealsPage } from './crm-deals.js?v=202612080100';
+import { dealsPage } from './crm-deals.js?v=202612080400';
 import { recordShell, wireShortcuts } from './crm-shortcuts.js?v=202612041400';
 import { callPage, callModal, callsList } from './crm-calls.js?v=202612072300';
 import { viewPage, viewsBar, wireViewsBar } from './crm-views.js?v=202612072300';
