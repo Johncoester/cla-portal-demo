@@ -9,9 +9,11 @@ const nameOf = (c) => personName(c);
 export function agentTcSectionHtml({ canEdit = false } = {}) {
   return html`<section class="card" data-agent-tcs>
     <h3>Transaction coordinators</h3>
-    <p class="muted">Outside assistants for this agent. One coordinator can help more than one agent. On a file, they work on the same side as that agent.</p>
+    <p class="muted">Outside assistants for this agent. You do not need one: with none added, nothing is asked of you. One coordinator can help more than one agent. On a file, they work on the same side as that agent.</p>
     <div class="side-scroll" data-tc-list><p class="muted">Loading…</p></div>
-    ${canEdit ? html`<form class="form-grid" data-tc-add novalidate>
+    ${canEdit ? html`<p class="tc-open-row"><button type="button" class="m-btn" data-tc-open aria-expanded="false" aria-controls="tc-add-form">Add a transaction coordinator</button>
+      <a class="ghost" href="#/orders" data-tc-continue hidden>Continue without a coordinator</a></p>
+    <form class="form-grid" data-tc-add id="tc-add-form" hidden novalidate>
       <h4 class="span2">Add a transaction coordinator</h4>
       <label class="span2">Pick someone already saved
         <select name="tcContactId" data-tc-pick aria-label="Pick a transaction coordinator"><option value="">Someone new — type them below</option></select>
@@ -22,7 +24,7 @@ export function agentTcSectionHtml({ canEdit = false } = {}) {
       <label>Phone<input name="phone" type="tel" inputmode="tel" placeholder="xxx-xxx-xxxx" data-phone maxlength="40"></label>
       <label class="span2">Company / brokerage<input name="company" maxlength="120"></label>
       <p class="err-text span2" data-tc-err role="alert" hidden></p>
-      <div class="span2"><button class="m-btn" type="submit" data-tc-save>Add coordinator</button></div>
+      <div class="span2"><button class="m-btn" type="submit" data-tc-save>Add coordinator</button> <button type="button" class="ghost" data-tc-cancel>Cancel</button></div>
     </form>` : html`<p class="muted small" data-tc-readonly>A processor, or this agent, can add or remove a coordinator.</p>`}
   </section>`;
 }
@@ -33,9 +35,21 @@ export function mountAgentTcSection(root, { api, agentContactId, canEdit }) {
   const listEl = $('[data-tc-list]', box);
   const err = $('[data-tc-err]', box);
   const showErr = (m) => { if (!err) return; err.textContent = m || ''; err.hidden = !m; };
+  const openBtn = $('[data-tc-open]', box);
+  const addForm = $('[data-tc-add]', box);
+  // MF-124 (Matt, Dec 6 2026): the default is no coordinator. The details form stays closed until the agent chooses to add one.
+  const setOpen = (on) => {
+    if (addForm) addForm.hidden = !on;
+    if (openBtn) { openBtn.setAttribute('aria-expanded', String(on)); openBtn.hidden = on; }
+    if (on) { const first = $('[data-tc-first]', box); if (first && typeof first.focus === 'function') first.focus(); }
+  };
+  if (openBtn) openBtn.addEventListener('click', () => setOpen(true));
+  const cancelBtn = $('[data-tc-cancel]', box);
+  if (cancelBtn) cancelBtn.addEventListener('click', () => { if (addForm) addForm.reset(); showErr(''); setOpen(false); });
   const paint = (rows) => {
+    if (openBtn) openBtn.textContent = rows.length ? 'Add another transaction coordinator' : 'Add a transaction coordinator';
     if (!rows.length) {
-      listEl.innerHTML = html`<p class="muted" data-tc-empty>No transaction coordinator is linked to this agent yet.</p>`.toString();
+      listEl.innerHTML = html`<p class="muted" data-tc-empty>No transaction coordinator is linked to this agent. That is fine; add one only if you work with one.</p>`.toString();
       return;
     }
     listEl.innerHTML = html`<table class="tbl striped" data-tc-table><thead><tr><th>Name</th><th>Phone</th><th>Email</th><th>Company</th><th></th></tr></thead><tbody>
@@ -87,6 +101,7 @@ export function mountAgentTcSection(root, { api, agentContactId, canEdit }) {
       form.reset();
       if (pick) pick.value = '';
       toast('Transaction coordinator added');
+      setOpen(false);
       await load();
     }));
   }

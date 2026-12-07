@@ -141,6 +141,22 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Agent profile: no Transaction Coordinator by default (MF-124)
+
+**How it should work.** An agent has no coordinator by default and presses a button to add one and their details. Nothing is required. Matt Landsberg, Dec 6 2026, 11:27 AM ET (Gmail 1a24c2ea923a7ccb), confirmed 11:39 AM ET (Gmail 1a24c3a0d255731f).
+
+**Status: In progress.** Tracker row MF-124. Front end only, no database file. Not Live until someone checks it signed in as a listing agent and a buyer's agent on TEST.
+
+**What's built**
+
+- The coordinator list starts empty with an Add a transaction coordinator button; the details form opens on that button. The first-time Save says Save and continue, and the step has Continue without a coordinator. `js/pages/agent-tc-panel.js`, `js/pages/profile.js`.
+- Spec: [docs/specs/mf-124-no-tc-default.md](docs/specs/mf-124-no-tc-default.md)
+
+**What's still missing**
+
+- Signed-in check on TEST as a listing agent and a buyer's agent.
+- Matt did not name the screen that gets stuck. This covers the agent profile (the only agent screen that pushed a coordinator); asking Matt to confirm.
+
 ## Agent commission: type the amount on the task (MF-127)
 
 **How it should work.** The agent can type their commission amount on the Commission information task. It is saved in Agent fees (the one place the number lives). Matt Landsberg, Dec 6 2026, 11:27 AM ET (Gmail 1a24c2ea923a7ccb), confirmed 11:39 AM ET (Gmail 1a24c3a0d255731f).
@@ -156,6 +172,7 @@ This file lists the portal's major features: how each one should work, how far a
 
 - Signed-in check on TEST as a listing agent and a buyer's agent.
 - Why there are two commission areas at all is MF-131 (on hold, Matt is asking).
+
 
 ## Buyer spouse: remove "Marital status" (MF-119B)
 
