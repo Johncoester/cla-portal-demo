@@ -1,7 +1,7 @@
 /* Mass actions on the current page of a CRM list. Drafts are not sent. Each row uses the existing save. */
 import { html, toText, $, $$, guard, toast, modal, closeModal } from '../ui.js?v=202611161500';
-import { BULK_FIELDS, bulkFieldsFor, BULK_TASK_ENTITIES, fieldPatch, updateSelectedNotes, ownerAllowed, runEach } from '../data/crm-bulk.js?v=202612080330';
-import { EMAIL_RECIPIENT_CAP, emailConfirm } from '../data/crm-match.js?v=202612080330';
+import { BULK_FIELDS, bulkFieldsFor, BULK_TASK_ENTITIES, fieldPatch, updateSelectedNotes, ownerAllowed, runEach } from '../data/crm-bulk.js?v=202612072300';
+import { EMAIL_RECIPIENT_CAP, emailConfirm } from '../data/crm-match.js?v=202612072300';
 import { splitOwnedRecords, skippedLine, CRM_LOCK_NOTE } from '../data/crm-visibility.js?v=202611247100';
 
 const UPDATERS = { lead: 'updateCrmLead', contact: 'updateCrmContact', account: 'updateCrmAccount', opportunity: 'updateCrmOpportunity', deal: 'updateDeal' };
@@ -92,6 +92,10 @@ export function wireBulk(root, { module, api, me, owners, assignees, cfg, getPag
     if (spec.type === 'picklist') return html`<select name="value" required data-bulk-value><option value="">Choose</option>${(spec.options || []).map((o) => { const value = o && typeof o === 'object' ? o.value : o; const label = o && typeof o === 'object' ? o.label : o; return html`<option value="${value}">${label}</option>`; })}</select>`;
     if (spec.type === 'number') return html`<input name="value" inputmode="decimal" required data-bulk-value>`;
     if (spec.type === 'date') return html`<input name="value" type="date" required data-bulk-value>`;
+    if (spec.type === 'owner') {
+      const list = owners || [];
+      return html`<select name="value" required data-bulk-value>${list.length ? list.map((o) => html`<option value="${o.id}">${o.name} (${o.role})</option>`) : html`<option value="">No one with CRM access</option>`}</select>`;
+    }
     return html`<input name="value" type="text" maxlength="2000" required data-bulk-value>`;
   };
   const fieldForm = (intro, submitLabel) => {
@@ -117,6 +121,8 @@ export function wireBulk(root, { module, api, me, owners, assignees, cfg, getPag
     $('#bulk-field', m).addEventListener('submit', guard(async (e) => { e.preventDefault(); await onSubmit(e); }));
   };
   const saveField = async ({ field, value, ids, filter }) => {
+    const spec = bulkFieldsFor(module, cfg).find((f) => f.key === field);
+    if (spec && spec.type === 'owner' && !ownerAllowed(value, owners)) throw new Error('Choose an owner from the list.');
     fieldPatch(module, field, value, cfg);
     if (typeof api.crmMassUpdate !== 'function') throw new Error('This list cannot be updated in bulk.');
     return api.crmMassUpdate({ module, field, value, ids, filter: filter || {} });

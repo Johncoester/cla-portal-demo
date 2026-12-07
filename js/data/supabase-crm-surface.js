@@ -1,7 +1,7 @@
 /* Hosted methods the CRM screens call that were not on the Supabase adapter.
  * Tables only: dashboards, reports, layout sections, dup rules, search columns, activities.
  * Recent items have no table, so they last for this page session only. */
-import { localDate, STAGES } from './constants.js?v=202612080330';
+import { localDate, STAGES } from './constants.js?v=202611302300';
 import { canUseCrm, crmReadOnly } from './crm.js?v=202612022100';
 import { isPersonalFolder, personalFolderId } from './crm-templates.js?v=202612022100';
 import {
@@ -10,8 +10,8 @@ import {
   calendarBucket, groupingWithCalendar, presetKey, withPresetKeys, withFileColumns, withTaskColumns, taskTitlesInUse, reportKeys, reportUsesTasks, isTaskKey, reportEditable, dealStageOf,
 } from './crm-analytics.js?v=202612022100';
 import { cleanHomeTitle, homeChartsMissing, homeChartMessage } from './crm-home-charts.js?v=202611247000';
-import { withDealName } from './crm-columns.js?v=202612080330';
-import { propertyAddressOf } from './nov5-rules.js?v=202612080330';
+import { withDealName } from './crm-columns.js?v=202612072300';
+import { propertyAddressOf } from './nov5-rules.js?v=202612022100';
 
 const RECENT = new Map();
 const row = (o) => o || {};

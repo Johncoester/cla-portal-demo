@@ -1,16 +1,16 @@
 // crm-kit.js : shared CRM screen pieces (John, Nov 2): section tabs, list views (search / filters / sort), selects, activities panel, CSV download.
 // Function first, minimal styling. Every rule is enforced by the adapter (and RLS in migration 22), not by these screens.
 import { html, raw, toText, $, $$, guard, formData, toast, fmtDate, fmtMoney, pill } from '../ui.js?v=202611161500';
-import { CONTACT_TYPES, contactTypeLabel, AGENT_TC_TYPE_NOTE } from '../data/constants.js?v=202612080330';
+import { CONTACT_TYPES, contactTypeLabel, AGENT_TC_TYPE_NOTE } from '../data/constants.js?v=202611302300';
 import { crmFilter, crmSort, toCsv } from '../data/crm.js?v=202612022100';
-import { modOn, modBeta, BETA_LABEL } from '../data/modules.js?v=202612080330';   // module switches: Deals hidden when not Live (beta badge for Admins)
-import { columnChooserHtml, columnState, wireColumnChooser } from './crm-columns.js?v=202612080330';
-import { beginColumnPrefs, schedulePageSizeSave } from '../data/crm-columns.js?v=202612080330';
+import { modOn, modBeta, BETA_LABEL } from '../data/modules.js?v=202611247700';   // module switches: Deals hidden when not Live (beta badge for Admins)
+import { columnChooserHtml, columnState, wireColumnChooser } from './crm-columns.js?v=202612072300';
+import { beginColumnPrefs, schedulePageSizeSave } from '../data/crm-columns.js?v=202612072300';
 import { savedFiltersHtml, wireSavedFilters } from './crm-saved-filters.js?v=202611161500';
-import { pageOf, selectionState, selectPage, loadPageSize, normalizePageSize, PAGE_SIZE_OPTIONS } from '../data/crm-bulk.js?v=202612080330';
-import { filterFromValues, matchBannerState } from '../data/crm-match.js?v=202612080330';
+import { pageOf, selectionState, selectPage, loadPageSize, normalizePageSize, PAGE_SIZE_OPTIONS } from '../data/crm-bulk.js?v=202612072300';
+import { filterFromValues, matchBannerState } from '../data/crm-match.js?v=202612072300';
 import { DATE_OPS, DATE_UNITS, matchesDateWindow } from '../data/crm-date-filter.js?v=202611141300';
-import { bulkBar, wireBulk } from './crm-bulk.js?v=202612080330';
+import { bulkBar, wireBulk } from './crm-bulk.js?v=202612072300';
 import { canChangeCrmRecord, CRM_LOCK_NOTE } from '../data/crm-visibility.js?v=202611247100';
 
 // A click on the row (not on a link, button, or checkbox) opens the record. The name link still navigates on its own.

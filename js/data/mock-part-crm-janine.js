@@ -6,16 +6,16 @@
  *     No email is sent, no calendar is touched.
  *   - Company duplicate lookup for the Company form (live warning with a link to the existing record).
  *   - janineLazyUpgrade: Zillow URL -> Zillow Profile, leads linked to their company. No storage-key bump: lazy, idempotent, lossless. */
-import { parseCsv, guessMapping, applyMapping, PERSON_IMPORT_FIELDS, NOTE_IMPORT_FIELDS, IMPORT_MAX_ROWS, IMPORT_MAX_BYTES, loadZipTable, countiesFor, buildIcs, INVITE_NOTE, IMPORT_DEFAULT_FIELDS, IMPORT_DEFAULT_KEYS } from './crm-janine.js?v=202612080330';
+import { parseCsv, guessMapping, applyMapping, PERSON_IMPORT_FIELDS, NOTE_IMPORT_FIELDS, IMPORT_MAX_ROWS, IMPORT_MAX_BYTES, loadZipTable, countiesFor, buildIcs, INVITE_NOTE, IMPORT_DEFAULT_FIELDS, IMPORT_DEFAULT_KEYS } from './crm-janine.js?v=202611247700';
 import { uploadTooLargeMessage } from './upload-limit.js?v=202611312900';
-import { importedStatusDecision } from './crm-import-status.js?v=202612080330';
-import { cleanUiModule, cleanUiPrefs } from './crm-columns.js?v=202612080330';
-import { rowMatches, applyFieldPatch, emailPlan, EMAIL_DRAFT_BATCH, EMAIL_RECIPIENT_CAP } from './crm-match.js?v=202612080330';
-import { appendCrmNote, noteStamp } from './crm-bulk.js?v=202612080330';
+import { importedStatusDecision } from './crm-import-status.js?v=202612022100';
+import { cleanUiModule, cleanUiPrefs } from './crm-columns.js?v=202612072300';
+import { rowMatches, applyFieldPatch, emailPlan, EMAIL_DRAFT_BATCH, EMAIL_RECIPIENT_CAP } from './crm-match.js?v=202612072300';
+import { appendCrmNote, noteStamp } from './crm-bulk.js?v=202612072300';
 import { ensureSettings } from './crm-config.js?v=202612022100';
 import { companyKey } from './crm.js?v=202612022100';
-import { canOwnCrmRecords } from './crm-owner.js?v=202611289960';
-import { US_STATE_NAMES } from './constants.js?v=202612080330';
+import { canOwnCrmRecords } from './crm-owner.js?v=202612072300';
+import { US_STATE_NAMES } from './constants.js?v=202611302300';
 
 const seenData = new WeakSet();
 // runs on every CRM read (cheap after the first time for one in-memory copy); changes are saved with the next save. Never removes a value.
