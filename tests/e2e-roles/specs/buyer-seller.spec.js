@@ -83,7 +83,10 @@ test('buyer Share Files lists the buyer-side coordinator and not the other side'
   const rules = recipientRules(PEOPLE.buyer);
   assertRecipients(labels, rules);
   await gotoHash(page, `#/deals/${id}/inbox`);
-  assertRecipients(await messageRecipientLabels(page), rules);
+  // MF-087 (Nov 28): a buyer starts a conversation with the file Processor only, so the message To is that one name.
+  const msgTo = (await messageRecipientLabels(page)).join('\n');
+  expect(msgTo, 'the buyer message goes to the Processor or CLA Title').toMatch(/Processor|CLA Title/);
+  expect(msgTo, 'the buyer message does not offer the other side').not.toMatch(/Listing Agent|Client-Seller/);
   expect(freshIssues(issues)).toEqual([]);
 });
 

@@ -29,9 +29,9 @@ import { taskSwitchesSupabase } from './supabase-task-switches.js?v=202612080470
 import { callItemsSupabase } from './supabase-callitems.js?v=202612080470';
 import { automationPart } from './automation.js?v=202612080470';
 import { runsOrders as runsOrdersCI } from './constants.js?v=202612080470';
-import { crmSupabase } from './supabase-crm.js?v=202612080520';
+import { crmSupabase } from './supabase-crm.js?v=202612080560';
 import { hrSupabase } from './supabase-hr.js?v=202612080470';
-import { feedbackNov4Supabase } from './supabase-feedback-nov4.js?v=202612080520';
+import { feedbackNov4Supabase } from './supabase-feedback-nov4.js?v=202612080560';
 import { officesSupabase } from './supabase-offices.js?v=202612080470';
 import { taskBuilderSupabase } from './supabase-task-builder.js?v=202611310000';   // John, Nov 13: Admin > Task Builder (TB-1)
 import { closingLocationSupabase } from './supabase-closing-location.js?v=202612080470';
@@ -40,7 +40,7 @@ import { emailSendersSupabase } from './supabase-email-senders.js?v=202612080470
 import { gmailSupabase } from './supabase-gmail.js?v=202612032300';
 import { nov5Supabase } from './supabase-nov5.js?v=202612080470';
 import { orderOverviewSupabase, profileReadAllowed } from './supabase-order-overview.js?v=202612080470';
-import { agentInviteSupabase } from './supabase-agent-invite.js?v=202612080470';
+import { agentInviteSupabase } from './supabase-agent-invite.js?v=202612080540';
 import { staffSupabase } from './supabase-staff.js?v=202612080470';
 import { staffFeedbackSupabase } from './supabase-staff-feedback.js?v=202611312900';
 import { subscribeNotificationsChannel } from './notif-live.js?v=202612041430';
@@ -1581,7 +1581,7 @@ export async function createSupabaseAdapter(cfg) {
   const ACCOUNTING_REFUSED = new Set([ACCOUNTING_OFF, ACCOUNTING_STAFF_ONLY, ACCOUNTING_READ_ONLY]);
   const SOFT_WRITE = { autoFillFees: (r, err) => (err ? !ACCOUNTING_REFUSED.has(err && err.message) : !(r && r.applied === false)) };
   // These change who is signed in, their profile, demo view, role or module switches: the next navigation does the full check.
-  const IDENTITY_WRITE = /^(signIn|signInDev|signOut|updatePassword|provisionPortalUser|updateMyProfile|updateMyAgentProfile|startDemoView|stopDemoView|resetDemoData|admin(Create|Update|Delete)User|setModuleLive|setRoleAccess|accept\w*Invite|(create|update|archive)HrEmployee|setHrManager)$/;
+  const IDENTITY_WRITE = /^(signIn|signInDev|signOut|updatePassword|provisionPortalUser|updateMyProfile|updateMyAgentProfile|saveMyWireDefault|clearMyWireDefault|startDemoView|stopDemoView|resetDemoData|admin(Create|Update|Delete)User|setModuleLive|setRoleAccess|accept\w*Invite|(create|update|archive)HrEmployee|setHrManager)$/;
   a.watchIdentity = (fn) => { if (typeof fn !== 'function') return () => {}; identityWatchers.add(fn); return () => identityWatchers.delete(fn); };
   Object.keys(a).forEach((name) => {
     const fn = a[name]; if (typeof fn !== 'function' || READ_ONLY.test(name)) return;
