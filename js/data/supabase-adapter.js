@@ -423,6 +423,9 @@ export async function createSupabaseAdapter(cfg) {
     const entry = { scope, at: Date.now(), ttl, p }; warmed.set(key, entry); return entry;
   };
   const warmTake = (key) => { const e = warmed.get(key); warmed.delete(key); return e && e.scope === warmScope() && Date.now() - e.at < e.ttl ? e.p : null; };
+  // Speed (Dec 8 2026, round four): the Place Order people list is NOT handed over once. It is kept for 90 s for the same person, View-as state and write count, and every
+  // caller (Orders page idle start, Place Order button hover, the route, Place Order itself, a second render) shares that one read. A save, sign-out or View-as change drops it.
+  const warmPeek = (key) => { const e = warmed.get(key); return e && e.scope && e.scope === warmScope() && Date.now() - e.at < e.ttl ? e.p : null; };
   const rawReads = {};   // the real Agent fees / agent note / wire default reads, filled in at the end of this file
   // A task of this kind will ask for these reads right after it opens; they start as soon as the task row says so, not after the page has drawn.
   const primeTaskExtras = (h) => {
@@ -963,15 +966,34 @@ export async function createSupabaseAdapter(cfg) {
     },
     // opts.warm: Place Order takes the whole list that was started early (Orders page, the Place Order button, or the route itself), once. opts.early: that early start.
     async listContacts(search = '', opts = {}) {
-      const wantWarm = !search && !!opts && !!(opts.warm || opts.early);
-      if (wantWarm && opts.warm) { const started = warmTake('people'); if (started) { try { return await started; } catch (e) { /* read again below */ } } }
+      // Round four: the whole-list read (no search) is shared and kept (warmPeek): an early start, the route and the page all use one read.
+      if (!search && !(opts && opts.inner)) {
+        const started = warmPeek('people');
+        if (started) { try { return await started; } catch (e) { /* read again below */ } }
+        const e = warmPut('people', () => a.listContacts('', { inner: true }), PEOPLE_TTL_MS);
+        if (e) { try { return await e.p; } catch (err) { /* read again below */ } }
+      }
       // Speed (Dec 8 2026): the directory and the staff logins are read at the same time (two round trips became one).
-      const primedDirectory = wantWarm ? warmTake('dir') : null;   // started by the route (warmFile) before sign-in was confirmed
+      // Round four: the follow-up reads (the "who can I see" profiles and the contact types) are started from the directory answer as soon as it lands,
+      // while the signed-in person is still being confirmed, so on a reload they overlap that check instead of waiting behind it.
+      let primedFollow = null;
+      const startFollow = (rowsP) => rowsP.then((res) => {
+        const rows = res && !res.error && Array.isArray(res.data) ? camel(res.data) : null;
+        if (!rows) return null;
+        const wanted = [...new Set(rows.map((c) => c.profileId).filter(Boolean))];
+        const visibleP = wanted.length ? Promise.resolve(sb.from('profiles').select('id').in('id', wanted)) : Promise.resolve([]);
+        const typesP = Promise.resolve(types(rows.map((c) => c.id).filter((id) => id && !String(id).startsWith('staff:'))));
+        visibleP.catch(() => {}); typesP.catch(() => {});
+        return { visibleP, typesP };
+      }, () => null);
+      const dirP = Promise.resolve().then(() => sb.rpc('contact_directory', { p_search: search }));
+      dirP.catch(() => {});
+      if (!search) primedFollow = startFollow(dirP);
       const u = await me();
       const staffRead = !!(u && (runsOrdersCI(u) || u.isAdmin));
       const staffQ = staffRead ? Promise.resolve(sharedStaffRows(() => true).then((shared) => shared || sb.from('profiles').select('id, first_name, last_name, email, phone, role, status, is_demo').in('role', PROCESSOR_PICK_ROLES).eq('status', 'active'))) : null;
       if (staffQ) staffQ.catch(() => {});   // if the directory read fails, that error is the one reported; this read must not leave an unhandled rejection
-      const cs = camel(ok(await (primedDirectory || sb.rpc('contact_directory', { p_search: search })))) || [];
+      const cs = camel(ok(await dirP)) || [];
       if (staffRead) {
         const staff = camel(ok(await staffQ)) || [];
         const have = new Set(cs.map((c) => c.profileId).filter(Boolean));
@@ -986,7 +1008,8 @@ export async function createSupabaseAdapter(cfg) {
       const wanted = [...new Set(cs.map((c) => c.profileId).filter(Boolean))];
       // Speed (Dec 8 2026, round two): the "who can I see" read and the contact types are asked together. Types are read for every directory row,
       // then only the rows that stay on the list use theirs, so the list is the same as before and one round trip is gone.
-      const [visibleRows, t] = await Promise.all([
+      const follow = (primedFollow && (await primedFollow)) || null;
+      const [visibleRows, t] = await Promise.all(follow ? [follow.visibleP, follow.typesP] : [
         wanted.length ? sb.from('profiles').select('id').in('id', wanted) : [],
         types(cs.map((c) => c.id).filter((id) => id && !String(id).startsWith('staff:'))),
       ]);
@@ -1607,7 +1630,7 @@ export async function createSupabaseAdapter(cfg) {
   };
   ['listThreads', 'listDealFolders', 'listDealFolderNames', 'listSignatureRequests', 'listEntityDocRequests'].forEach(shareRead);
   function warmFile(hint) {
-    if (hint && hint.warm === 'place-order') { warmPut('dir', () => sb.rpc('contact_directory', { p_search: '' }), PEOPLE_TTL_MS); return; }   // Place Order is the next page: start the directory now
+    if (hint && hint.warm === 'place-order') { if (a.readPlaceOrderPeopleEarly) a.readPlaceOrderPeopleEarly(); return; }   // Place Order is the next page: start its whole people list now (the same read the page uses)
     if (!hint || !hint.dealId || hint.gated) return;
     const id = hint.dealId;
     const tab = hint.tab || 'overview';
@@ -1620,9 +1643,11 @@ export async function createSupabaseAdapter(cfg) {
       if (a.readOverview) a.readOverview(id).catch(() => null);
       return;
     }
-    fileRead('shell:' + id, () => fetchFileShell(id));
+    // Round four: one task page needs the task (warmTaskRead) and, for staff, nothing from the file header before the task row; the page reads the
+    // header and the task's parties itself, and they are shared. Starting the whole task list and the parties here read tasks twice.
+    if (!(tab === 'tasks' && hint.sub)) fileRead('shell:' + id, () => fetchFileShell(id));
     if (tab === 'activity' && a.listActivity) a.listActivity(id).catch(() => null);
-    if (tab === 'tasks') { fileRead('taskrows:' + id, () => fetchHostedTaskRows(sb, id)); a.listTaskParties(id).catch(() => null); }
+    if (tab === 'tasks' && !hint.sub) { fileRead('taskrows:' + id, () => fetchHostedTaskRows(sb, id)); a.listTaskParties(id).catch(() => null); }
     if (tab === 'documents') {
       const who = nav.userId() || '';
       a.listDocumentsPage(id, { userId: who, limit: 100 }).catch(() => null);   // the All files tab's first page
@@ -1660,12 +1685,12 @@ export async function createSupabaseAdapter(cfg) {
   // The name starts with "read" so the write wrapper below leaves it alone. Place Order takes it once (listContacts opts.warm), for 90 seconds.
   a.readPlaceOrderPeopleEarly = function () {
     if (!a.listContacts) return null;
-    const e = warmPut('people', () => a.listContacts('', { early: true }), PEOPLE_TTL_MS);
+    const e = warmPut('people', () => a.listContacts('', { inner: true }), PEOPLE_TTL_MS);
     return e ? e.p : null;
   };
   // CARRY: every method that is not a read is treated as a write. It drops the carried order reads before it runs and again when it
   // settles, so the refresh after a save reads fresh. A read named like a write only costs a re-read; never the other way round.
-  const READ_ONLY = /^(list|get|read|preview|search|find)[A-Z]|^(demoViewStatus|notificationCount|unreadCount|authGeneration|beginNavigation|sessionUser|crmMe|crmMergeFields|crmRelatedEmails|crmReport|hrMe|closingLocationFlags|closingLocationPrompt|writeSerial|watchIdentity|loadRoleAccess|fileEmailUnreadCount|gmailSendProblem|subscribeNotifications|requestVoicePass)$/;
+  const READ_ONLY = /^(list|get|read|preview|search|find)[A-Z]|^(demoViewStatus|notificationCount|unreadCount|authGeneration|beginNavigation|sessionUser|crmMe|crmMergeFields|crmRelatedEmails|crmReport|hrMe|closingLocationFlags|closingLocationPrompt|writeSerial|watchIdentity|loadRoleAccess|fileEmailUnreadCount|orderMailUnread|filePortalUnread|emailReadCursor|emailReadIds|tcOnlyStatus|tcOnlyLoginEmails|gmailSendProblem|subscribeNotifications|requestVoicePass)$/;
   const wrote = () => { writes += 1; carry.clear(); dropEmailListFlight(); dropWarm(); };
   // Tab speed (Dec 3 2026): a check that usually changes nothing counts as a write only when it did change something (or failed).
   // autoFillFees runs on every file tab; before this, each run dropped the carried file reads and the sidebar file list, so every tab switch read them all again.

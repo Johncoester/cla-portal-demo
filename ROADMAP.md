@@ -13,6 +13,36 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Place Order contact list speed
+
+**How it should work.** On Place Order, the list of people already saved (buyers, sellers, agents, lenders, and their companies) should open with the rest of the page, not after a long wait. A Super admin, a Processor, and an outside agent still see the same people, the same email and phone, and the same hidden-contact flag as they do today. Nobody gains a person they could not see before.
+
+**Status: In progress.** Asked Dec 8 2026. The contact list on Place Order was the slowest read on that page (about 2 seconds for a Super admin on TEST). No tracker row was named. Pull request: [PR 585](https://github.com/Johncoester/cla-portal-demo/pull/585). Not Live until the database file is applied on TEST. Do not apply it to production.
+
+**What's built**
+
+- The contact list reads who is signed in once, then reads the people in one pass. It no longer looks up the caller's role again for every person.
+- The list still returns the same columns Place Order uses: name, company, email, phone, whether the contact is hidden, and the login link.
+- A scratch copy of the database, with about ten times as many contacts as TEST, checks that every role still gets the same rows.
+- Spec: [docs/specs/contact-directory-fast.md](docs/specs/contact-directory-fast.md).
+
+**What's still missing**
+
+- The database file is not applied on TEST. Not Live until that, and until someone opens Place Order there.
+- A direct read of the contacts table (not the list Place Order uses) still checks visibility one person at a time. Place Order does not use that read.
+
+**Links**
+
+- Spec: [docs/specs/contact-directory-fast.md](docs/specs/contact-directory-fast.md)
+- Pull request: [PR 585](https://github.com/Johncoester/cla-portal-demo/pull/585)
+
+**Decisions**
+
+- The list keeps the same people and the same email and phone rules. It does not add a column, drop a column, or open the list to a role that could not see it.
+- Test data in the scratch database is fake. Production is not touched.
+
+---
+
 ## CRM Clients list speed (fix A)
 
 **How it should work.** The Clients list should not wait for every company, or for the views bar, after the clients are already in. The company picker loads when Create or Edit opens, and it is not blank. Last Activity Time still comes from the same activity rows, with more of those reads at once. Leads, Companies, and Deals look the same.
@@ -5626,3 +5656,12 @@ Matt Landsberg, Portal Feedback Nov 25 2026. Tracker item MF-068.
 
 - A signed-in TEST re-measure after merge. `contact_directory` itself (about 1.95 s on TEST) is not changed here; a server-side speed-up is a database change (rule 27) and is a follow-up.
 - Decisions not taken: whether Cancel clears the saved Place Order draft (deliberate since a0a14368, Matt's call) and whether the file sidebar counts load later.
+
+## Place Order and Commission task speed, round four (stamp 0720)
+- Test Bot at 0670: Place Order click 1.93 s (contact_directory 1.27 s is the whole wait); hover did not warm; Orders called contact_directory twice; the Listing Commission task read the file twice and ran file-wide background loads next to the form.
+- Place Order: the whole people list is one kept read (90 s, same person, View-as state and write count). The Orders idle start, the button hover, the route and Place Order itself share it. The route no longer starts a separate raw directory read.
+- Cause of the Orders double read: the Orders unread-mail badges (`orderMailUnread`, and other badge/TC-only reads) were treated as writes by the write wrapper, which dropped the early people list. They are read-only now.
+- Place Order reload: the "who can I see" profiles read and contact_types start as soon as the directory answers, overlapping the sign-in check. They need the directory rows, so they cannot start before it without a database change (PR 585).
+- One task page (tasks/<id>), every role: the route and app.js no longer start the whole task list or the file header ahead of the task; an outside user opens on the file header like staff (the task page reads its own parties). File-wide background loads (tab-count overview, fee fill-in check) wait until the form is painted.
+- Test: `test/test-speed-0720.js`. `test/test-speed-0670.js` expectations changed for the kept (shared) people list (rule 5, explained in the PR). No SQL.
+- Follow-up before merge (Dec 8 2026): a buyer or seller on one task page now gets the file's parties for the client tab header's lender check when the header has none, so a lender that is only a contact on the file is detected and the To-do count matches main. Test in `test/test-speed-0720.js` (fails without the fix: To-do 1 vs 0). Also checks that the kept people list is read fresh after a contact edit, add, View-as start/stop and sign-out with another person.
