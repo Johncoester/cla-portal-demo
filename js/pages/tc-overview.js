@@ -24,7 +24,7 @@ export async function renderTcOverview(ctx, d) {
     api.listClosingLocations ? api.listClosingLocations(d.id).catch(() => []) : [],
   ]);
   const open = tasks.filter((t) => OPEN.includes(t.status)).sort((a, b) => (a.dueDate || '9999').localeCompare(b.dueDate || '9999'));
-  const cur = d.status === 'Closed' ? 10 : Math.max(0, Math.min(9, Number(d.stage) || 0)); const pct = cur * 10;
+  const total = STAGES.length; const cur = d.status === 'Closed' ? total : Math.max(0, Math.min(total - 1, Number(d.stage) || 0)); const pct = Math.round(cur * 100 / total);   // MF-123: the ring counts the real steps (11 with Seller Info Received), not a fixed 10
   const chips = html`${emd.received ? pill('EMD received ' + long(emd.receivedDate), 'ok') : pill('EMD not received', 'warn')} ${emd.altaReceived ? pill('Signed ALTA received ' + long(emd.altaReceivedDate), 'ok') : pill('Signed ALTA pending', 'warn')}`;
   const body = html`<div class="co-page tc-page" data-tc-overview>
     <h1 class="co-greet" data-co-greet>Hi ${user.firstName}, here’s your coordination file</h1><p class="co-sub">${d.street}, ${d.city}, ${d.state} ${d.zip} · Order ${d.fileNumber}</p>
@@ -35,7 +35,7 @@ export async function renderTcOverview(ctx, d) {
       <button type="button" class="co-btn g" data-tc-action="contract">Contract info</button><button type="button" class="co-btn g" data-tc-action="milestones">Milestones</button><button type="button" class="co-btn g" data-tc-action="emd">EMD &amp; ALTA</button>
       <button type="button" class="co-btn g" data-tc-action="upload">Documents / Upload</button><button type="button" class="co-btn p" data-tc-action="messages">Messages (all parties)</button></div>
     <section class="co-card" data-co-progress data-tc-section="milestones"><div class="co-ch">Closing progress<span class="r"><span class="co-chip cla">TC view</span></span></div><div class="co-cb">
-      <div class="co-status"><div class="co-ring" style="background:conic-gradient(var(--co-bi) 0 ${pct}%, var(--co-bs) ${pct}% 100%)" data-co-ring="${cur}"><div><span><b>${cur}/10</b>steps done</span></div></div>
+      <div class="co-status"><div class="co-ring" style="background:conic-gradient(var(--co-bi) 0 ${pct}%, var(--co-bs) ${pct}% 100%)" data-co-ring="${cur}"><div><span><b>${cur}/${total}</b>steps done</span></div></div>
         <div><div class="co-l1" data-co-step>${d.status === 'Closed' ? `All ${STAGES.length} steps are done: file closed` : `You’re on step ${cur + 1} of ${STAGES.length}: ${STAGES[cur]}`}</div><div class="co-l2">Milestone dates are visible here for you and your clients.</div>
           <div class="co-pills" data-co-pills>${ms.map((m) => html`<span class="co-pill ${m.state === 'done' ? 'done' : m.state === 'current' ? 'now' : ''}" data-tc-stage="${m.index}" data-co-state="${m.state}"><i>${m.state === 'done' ? raw('&#10003;') : m.index + 1}</i>${m.name}<small>${m.date ? long(m.date) : 'Not dated'}</small></span>`)}</div></div></div>
     </div></section>
