@@ -2,7 +2,7 @@
  * tasks, send them to the file (or the Open Tasks list) after login, and show a
  * dismissible banner with a link to complete those tasks. Agents only. One
  * listMyTasks read; a saved file deep link is left alone. */
-import { isAgent } from './constants.js?v=202612080470';
+import { holdsAgentRole } from './agent-user.js?v=202612080600';
 
 export const FILE_RETURN_KEY = 'cla-portal-new:return';
 export const BANNER_DISMISS_KEY = 'cla-mf-126-banner-dismissed';
@@ -18,7 +18,7 @@ const store = {
 };
 
 export function isAgentUser(user) {
-  return !!(user && isAgent(user.role));
+  return holdsAgentRole(user);   // a real agent signs in as 'Outside user'; the agent role is on their files (MF-126)
 }
 
 export function readSavedFileReturn({ consume = true } = {}) {
@@ -27,22 +27,38 @@ export function readSavedFileReturn({ consume = true } = {}) {
   return FILE_RETURN.test(back) ? back : '';
 }
 
-export function bannerDismissed() {
-  return store.get(BANNER_DISMISS_KEY) === '1';
+// Rule 27 (CRM Bot, Dec 8 2026): the three MF-126 session keys belong to one person. Each stored value carries the owner id (the signed-in profile, or the
+// demo user being viewed), and a value from another owner is ignored. So agent B, signing in after agent A in the same tab, or an admin using View as on B,
+// never sees A's count, A's deal link or A's dismiss. A stored value in the old plain format (no owner) is ignored too.
+const ownerOf = (user) => String((user && typeof user === 'object' ? user.id : user) || '');
+const packOwned = (user, value) => JSON.stringify({ owner: ownerOf(user), value: String(value) });
+function readOwned(key, user) {
+  const raw = store.get(key);
+  if (!raw) return null;
+  try {
+    const o = JSON.parse(raw);
+    if (!o || typeof o !== 'object' || typeof o.owner !== 'string' || !ownerOf(user) || o.owner !== ownerOf(user)) return null;
+    return String(o.value);
+  } catch (e) { return null; }
 }
 
-export function dismissOpenTasksBanner() {
-  store.set(BANNER_DISMISS_KEY, '1');
+export function bannerDismissed(user) {
+  return readOwned(BANNER_DISMISS_KEY, user) === '1';
+}
+
+export function dismissOpenTasksBanner(user) {
+  if (!ownerOf(user)) return;
+  store.set(BANNER_DISMISS_KEY, packOwned(user, '1'));
   store.del(ASK_COMPLETE_KEY);
 }
 
-export function setAskComplete(dealId) {
-  if (dealId) store.set(ASK_COMPLETE_KEY, String(dealId));
+export function setAskComplete(dealId, user) {
+  if (dealId && ownerOf(user)) store.set(ASK_COMPLETE_KEY, packOwned(user, dealId));
   else store.del(ASK_COMPLETE_KEY);
 }
 
-export function askCompleteDeal() {
-  return store.get(ASK_COMPLETE_KEY) || '';
+export function askCompleteDeal(user) {
+  return readOwned(ASK_COMPLETE_KEY, user) || '';
 }
 
 export function openTaskSummary(tasks) {
@@ -72,9 +88,9 @@ export function loginHashForOpenTasks(summary, { savedReturn = '' } = {}) {
   return '#/orders?view=tasks';
 }
 
-export function cachedOpenTaskSummary() {
+export function cachedOpenTaskSummary(user) {
   try {
-    const raw = store.get(SUMMARY_CACHE_KEY);
+    const raw = readOwned(SUMMARY_CACHE_KEY, user);
     if (!raw) return null;
     const s = JSON.parse(raw);
     if (!s || !Array.isArray(s.dealIds)) return null;
@@ -84,15 +100,21 @@ export function cachedOpenTaskSummary() {
   }
 }
 
-export function cacheOpenTaskSummary(summary) {
-  try { store.set(SUMMARY_CACHE_KEY, JSON.stringify(summary || { count: 0, dealIds: [] })); } catch (e) { /* ignore */ }
+export function cacheOpenTaskSummary(summary, user) {
+  if (!ownerOf(user)) { store.del(SUMMARY_CACHE_KEY); return; }
+  try { store.set(SUMMARY_CACHE_KEY, packOwned(user, JSON.stringify(summary || { count: 0, dealIds: [] }))); } catch (e) { /* ignore */ }
+}
+
+/* Logout, and demo View as start and stop: forget all three keys, whoever they belonged to. */
+export function clearOpenTasksState() {
+  store.del(SUMMARY_CACHE_KEY); store.del(BANNER_DISMISS_KEY); store.del(ASK_COMPLETE_KEY);
 }
 
 export async function loadAgentOpenTaskSummary(api, user) {
   if (!isAgentUser(user) || !api || !api.listMyTasks) return { count: 0, dealIds: [] };
   const tasks = await api.listMyTasks({ fileStatus: 'Open' });
   const summary = openTaskSummary(tasks);
-  cacheOpenTaskSummary(summary);
+  cacheOpenTaskSummary(summary, user);
   return summary;
 }
 
@@ -101,13 +123,13 @@ export async function agentAfterLoginHash(api, user, savedReturn = '') {
   if (!isAgentUser(user)) return '';
   const summary = await loadAgentOpenTaskSummary(api, user);
   const hash = loginHashForOpenTasks(summary);
-  if (summary.dealIds.length === 1) setAskComplete(summary.dealIds[0]);
-  else setAskComplete('');
+  if (summary.dealIds.length === 1) setAskComplete(summary.dealIds[0], user);
+  else setAskComplete('', user);
   return hash;
 }
 
 export function shouldLoadOpenTasksBanner(user) {
-  return isAgentUser(user) && !bannerDismissed();
+  return isAgentUser(user) && !bannerDismissed(user);
 }
 
 export function hideBannerOnThisPage(summary, { hash = '', dealId = '' } = {}) {
@@ -120,10 +142,10 @@ export function hideBannerOnThisPage(summary, { hash = '', dealId = '' } = {}) {
   return false;
 }
 
-export function openTasksBannerCopy(summary, { dealId = '' } = {}) {
+export function openTasksBannerCopy(summary, { dealId = '', user = null } = {}) {
   if (!summary || !summary.dealIds.length) return null;
   const href = completeOpenTasksHref(summary);
-  const ask = dealId && askCompleteDeal() === dealId && summary.dealIds[0] === dealId;
+  const ask = dealId && askCompleteDeal(user) === dealId && summary.dealIds[0] === dealId;
   if (ask) {
     return {
       href,

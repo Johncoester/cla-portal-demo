@@ -1,4 +1,5 @@
 import { html, $, guard } from '../ui.js?v=202611161500';
+import { clearOpenTasksState } from '../data/agent-open-tasks.js?v=202612080650';
 
 // Super admin only. The list and the session come from the database. Mock identity links are not used here.
 export async function render({ api, go }) {
@@ -19,6 +20,7 @@ export async function render({ api, go }) {
 function wire(root, api, go) {
   root.querySelectorAll('[data-demo-pick]').forEach((btn) => btn.addEventListener('click', guard(async () => {
     const err = $('[data-form-err]', root); if (err) err.textContent = '';
+    clearOpenTasksState();   // MF-126: the demo user must not see the admin's open-tasks banner
     await api.startDemoView(btn.getAttribute('data-demo-pick'));
     go('/dashboard');
   })));
