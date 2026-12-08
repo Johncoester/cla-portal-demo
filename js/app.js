@@ -12,6 +12,7 @@ import { canManageRoleAccess } from './data/role-access.js?v=202611100100';
 import { canUseGmail } from './data/gmail-email.js?v=202611191000';
 import { canSeeGmailStatus } from './data/gmail-status.js?v=202611314630';
 import { gmailAlertApplies, loadGmailProblem, gmailAlertBanner } from './data/gmail-alert.js?v=202611314620';
+import { readSavedFileReturn, dismissOpenTasksBanner, shouldLoadOpenTasksBanner, cachedOpenTaskSummary, loadAgentOpenTaskSummary, agentAfterLoginHash, hideBannerOnThisPage, openTasksBannerCopy } from './data/agent-open-tasks.js?v=202612080450';
 import { acctCanRead } from './data/accounting.js?v=202611247900';
 import { setModuleMap, modOn, modBeta, moduleById, canManageModules, BETA_LABEL } from './data/modules.js?v=202611247700';
 import { phaseOf } from './data/agent-portal.js?v=202611247700';
@@ -47,7 +48,7 @@ export function useRouteLoader(next) {
 }
 const loadRoute = (load) => importWithRetry(() => fetchRoute(load));
 const pages = {
-  login: () => loadRoute(() => import('./pages/entry.js?v=202612031300')),
+  login: () => loadRoute(() => import('./pages/entry.js?v=202612080450')),
   dashboard: () => loadRoute(() => import('./pages/dashboard.js?v=202612080430')),
   orders: () => loadRoute(() => import('./pages/orders.js?v=202612080410')),
   'orders/new': () => loadRoute(() => import('./pages/ordernew.js?v=202612080420')),
@@ -117,10 +118,7 @@ export const go = (path) => { if (location.hash === '#' + path) render(); else l
 export const homeFor = (u) => (u && u.role === 'Employee' ? '/hr' : isClientOnlyUser(u) ? '/orders' : '/dashboard');   // live40: clients land on Open Orders   // an HR-only login lives in HR
 const RETURN_KEY = 'cla-portal-new:return';
 export function savedFileReturn() {
-  let back = '';
-  try { back = sessionStorage.getItem(RETURN_KEY) || ''; } catch (e) { back = ''; }
-  try { sessionStorage.removeItem(RETURN_KEY); } catch (e) { /* already gone */ }
-  return /^#\/deals\/[\w-]+(\/[\w-]+)?$/.test(back) ? back : '';
+  return readSavedFileReturn({ consume: true });
 }
 export const dashLabel = (u) => isClientOnlyUser(u) ? 'Open Orders' : u.isAdmin ? 'Admin' : ({ 'Processor': 'Work Queue', 'Preprocessor': 'Work Queue', 'Sales Person': 'Team Dashboard', 'Sales Team': 'Team Dashboard', 'Transaction Coordinator': 'Dashboard', 'Buyer Agent': 'Transactions', 'Listing Agent': 'Transactions', 'Client-Buyer': 'My Closing', 'Client-Seller': 'My Closing', 'Outside user': 'Dashboard' }[u.role]);
 
@@ -192,12 +190,16 @@ async function layout(u, view, route, ws = 'everything', prep = {}) {
     const paint = () => { if (token === layoutToken && $('#app') && $('#app').getAttribute('data-route-user') === u.id) paintNotificationBadge(document, v); };
     paint(); setTimeout(paint, 0);
   }, () => {});
-  const [unreadAtDraw, deal, agentsLoaded, gmailProblem] = await Promise.all([
+  const openTasksP = shouldLoadOpenTasksBanner(u)
+    ? (cachedOpenTaskSummary() || loadAgentOpenTaskSummary(api, u).catch(() => null))
+    : null;
+  const [unreadAtDraw, deal, agentsLoaded, gmailProblem, openTasksSummary] = await Promise.all([
     known === null ? unreadSrc : known,
     dealRead,
     prep.agents !== undefined && isOutside(u.role) ? prep.agents : (isOutside(u.role) && api.listMyAgents ? api.listMyAgents(dealId ? { dealId } : {}).catch(() => []) : []),
     // GMAIL-ONLY-A: one cached call (2 min) for staff, in parallel with the bell count
     PORTAL_MODE === 'supabase' && gmailAlertApplies(u, { outside: isOutside(u.role), demo: !!(DEMO_VIEW && DEMO_VIEW.active) }) ? loadGmailProblem(api, u, { force: route.page === 'profile' }) : null,
+    openTasksP,
   ]);
   const unread = freshUnread !== null ? freshUnread : unreadAtDraw;
   if (token === layoutToken) shellDeal = deal;   // voice panel: the order header already on screen
@@ -277,7 +279,7 @@ async function layout(u, view, route, ws = 'everything', prep = {}) {
     <div class="right-bar">
       <h1 class="welcome-title" data-site-name="CLA Portal Live Test">Welcome ${u.firstName} ${u.lastName} to CLA Portal Live Test</h1>
       ${view.crumbs ? html`<ol class="breadcrumb"><li><a href="#${homeFor(u)}"><img src="assets/img/bread-home.png" alt="">Home</a></li>${view.crumbs.map(([label, href], i) => html`<li class="${i === view.crumbs.length - 1 ? 'active' : ''}">${href ? html`<a href="${href}">${label}</a>` : label}</li>`)}</ol>` : ''}
-      ${demoBanner()}${gmailAlertBanner(gmailProblem, route)}
+      ${demoBanner()}${gmailAlertBanner(gmailProblem, route)}${openTasksBanner(openTasksSummary, route, deal)}
       ${deal && !view.noOrderHeader ? orderHeader(deal, u) : ''}${sideSearchOn && route.page === 'dashboard' ? homeSearch() : ''}
       ${betaBanner(route)}
       ${agentCard ? (deal ? html`<div class="with-agent" data-with-agent><div id="view">${view.body}</div>${agentCard}</div>` : html`<div class="with-agent agent-inline" data-with-agent data-agent-inline>${agentCard}<div id="view">${view.body}</div></div>`) : html`<div id="view">${view.body}</div>`}
@@ -369,6 +371,13 @@ let rendering = 0; let VIEW_AS = null; let DEMO_VIEW = null; let PORTAL_MODE = '
 let shellDeal = null; let layoutToken = 0;
 function voiceMenuOn() { return VOICE_OK && PORTAL_MODE === 'supabase' && !(DEMO_VIEW && DEMO_VIEW.active); }
 function voiceDeal(deal) { return deal ? { ...deal, phase: phaseOf(deal).badge } : null; }   // header fields only; voice-file.js picks the allowed ones
+function openTasksBanner(summary, route, deal) {
+  if (!summary || hideBannerOnThisPage(summary, { hash: location.hash || '', dealId: (deal && deal.id) || (route && route.page === 'deal' && route.params.id) || '' })) return '';
+  const copy = openTasksBannerCopy(summary, { dealId: (deal && deal.id) || '' });
+  if (!copy) return '';
+  return html`<div class="notice warn" data-open-tasks-banner role="status"><span>${copy.message} <a href="${copy.href}" data-open-tasks-complete>${copy.action}</a></span> <button type="button" class="linkish" data-open-tasks-dismiss>Dismiss</button></div>`;
+}
+
 function demoBanner() {
   if (!DEMO_VIEW || !DEMO_VIEW.active) return '';
   const who = DEMO_VIEW.targetName || 'a demo user'; const role = DEMO_VIEW.portalRole || DEMO_VIEW.role || '';
@@ -586,7 +595,7 @@ export async function render() {
   if (!u && !PUBLIC.has(route.page)) { syncFeedback(null); stopVoiceNow(); stopNotificationLive(); if (route.page === 'deal') { try { sessionStorage.setItem(RETURN_KEY, location.hash); } catch (e) { /* the next signed-in render stays on home */ } } location.hash = '#/login'; return; }   // invite deep link: back to the order after sign-in
   const recovery = api.mode === 'supabase' && sessionStorage.getItem('cla-portal-recovery') === '1';
   if (recovery && route.page !== 'login') { location.hash = '#/login'; return; }
-  if (u && route.page === 'login' && !recovery) { const back = savedFileReturn(); location.hash = back || ('#' + homeFor(u)); return; }
+  if (u && route.page === 'login' && !recovery) { const back = savedFileReturn(); const dest = back || (await agentAfterLoginHash(api, u, '')) || ('#' + homeFor(u)); location.hash = dest; return; }
   if (u && hrOnly(u) && route.page === 'dashboard') { location.hash = '#/hr'; return; }   // HR-only login: HR is home
   if (u && isClientOnlyUser(u) && route.page === 'dashboard') { location.replace('#/orders'); return; }   // live40 (John, Nov 5): clients land on Open Orders, no My files page   // HR-only login: HR is home
   if (route.page === 'templates') { const moved = legacyTemplatesHash(location.hash); if (moved) { location.replace(moved); return; } }   // old Task Templates links, including ?tab=switches and ?tab=admin
@@ -777,6 +786,8 @@ function syncFeedback(person) {
   syncStaffFeedbackWidget({ user: person || null, demoActive: !!(DEMO_VIEW && DEMO_VIEW.active), viewingAs: !!(VIEW_AS && VIEW_AS.viewing), getApi: getAdapter });
 }
 function wireChrome(u) {
+  const dismissBanner = $('[data-open-tasks-dismiss]');
+  if (dismissBanner) dismissBanner.addEventListener('click', () => { dismissOpenTasksBanner(); const bar = $('[data-open-tasks-banner]'); if (bar) bar.remove(); });
   syncFeedback(u);
   wireBots();
   prepareVoiceShell({ userId: u && u.id, dealId: shellDeal && shellDeal.id });   // another file, person or role stops the microphone
