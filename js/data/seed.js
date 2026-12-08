@@ -1,5 +1,5 @@
 // FAKE DATA ONLY. Fictional people, example.test addresses, 555 phone numbers. No real clients, no credentials.
-import { TEMPLATE_DEFS, applyNov3Templates, applyNov3bTemplates } from './templates.js?v=202612041730';
+import { TEMPLATE_DEFS, applyNov3Templates, applyNov3bTemplates } from './templates.js?v=202612080470';
 import { crmZohoUpgrade } from './crm.js?v=202612022100';
 import { ensureEmailTemplates } from './crm-templates.js?v=202612022100';
 // Sample orders already in the demo keep these five. Do not use this list for a new order.

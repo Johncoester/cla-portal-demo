@@ -10,7 +10,7 @@ const { render } = await import('../js/pages/orders.js');
 let fail = 0;
 const ok = (c, m) => { if (c) console.log('ok', m); else { fail++; console.log('FAIL', m); } };
 const row = (id, extra) => ({ id, fileNumber: 'MD-26-0000' + id.slice(-1), street: '1 Fake St', city: 'Rockville', state: 'MD', zip: '20850', address: '1 Fake St, Rockville, MD 20850',
-  openDate: '2026-11-01', closingDate: '2026-12-01', status: 'Open', stage: 3, transactionType: 'Purchase', ...extra });
+  openDate: '2026-11-01', closingDate: '2026-12-01', status: 'Open', stage: 4, transactionType: 'Purchase', ...extra });
 // hosted shape: stage number only, no stageName, no myOpenTasks
 const hosted = [row('d1', { myRole: 'Buyer Agent', myRoleLabel: 'Transaction Coordinator' }), row('d2', { myRole: 'Listing Agent', myRoleLabel: 'Listing Agent', stage: 0 }),
   row('d3', { myRole: 'Client-Buyer', myRoleLabel: 'Client-Buyer' })];

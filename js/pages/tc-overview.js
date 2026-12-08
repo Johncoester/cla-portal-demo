@@ -1,14 +1,14 @@
 // TC FILE OVERVIEW (John, Nov 5): light, mirrors buyer/seller overview. Order: progress, address/key info, outstanding tasks, contacts.
 // Quick jumps: Contract info, Milestones, EMD & ALTA, Documents/Upload, Messages (all parties). FAKE DATA ONLY.
 import { html, raw, $, $$, guard, formData, modal, closeModal, options, fmtDate, fmtMoney, pill, toast } from '../ui.js?v=202611161500';
-import { STAGES, DOC_TYPES, MAX_UPLOAD_BYTES, ALLOWED_UPLOAD_EXT, moneyShow, moneyAmount } from '../data/constants.js?v=202611302300';
+import { STAGES, DOC_TYPES, MAX_UPLOAD_BYTES, ALLOWED_UPLOAD_EXT, moneyShow, moneyAmount } from '../data/constants.js?v=202612080470';
 import { assertUploadSize } from '../data/upload-limit.js?v=202611312900';
-import { settlementSectionHtml, mountSettlement } from './settlement-section.js?v=202612021400';
-import { composeModal } from './compose.js?v=202611312900';
-import { sameUploadId } from '../data/supabase-nov5.js?v=202612031300';
+import { settlementSectionHtml, mountSettlement } from './settlement-section.js?v=202612080470';
+import { composeModal } from './compose.js?v=202612080470';
+import { sameUploadId } from '../data/supabase-nov5.js?v=202612080470';
 import { partyDisplayName } from '../data/party-name.js?v=202611102000';
-import { assignedPartyRole, staffCoordinatorTitle } from '../data/party-role.js?v=202611314650';
-import { agentFeesPointer } from './agent-fees-box.js?v=202611247700';
+import { assignedPartyRole, staffCoordinatorTitle } from '../data/party-role.js?v=202612080470';
+import { agentFeesPointer } from './agent-fees-box.js?v=202612080470';
 import { emdHolderSelect, wireEmdHolderFields, applyNoEmdToForm, emdHolderDisplay } from '../data/emd-holder.js?v=202611312000';
 const OPEN = ['todo', 'in_progress', 'blocked'];
 const long = (d) => { if (!d) return '—'; const [y, m, dd] = String(d).slice(0, 10).split('-').map(Number); return new Date(y, m - 1, dd).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }); };
@@ -36,7 +36,7 @@ export async function renderTcOverview(ctx, d) {
       <button type="button" class="co-btn g" data-tc-action="upload">Documents / Upload</button><button type="button" class="co-btn p" data-tc-action="messages">Messages (all parties)</button></div>
     <section class="co-card" data-co-progress data-tc-section="milestones"><div class="co-ch">Closing progress<span class="r"><span class="co-chip cla">TC view</span></span></div><div class="co-cb">
       <div class="co-status"><div class="co-ring" style="background:conic-gradient(var(--co-bi) 0 ${pct}%, var(--co-bs) ${pct}% 100%)" data-co-ring="${cur}"><div><span><b>${cur}/10</b>steps done</span></div></div>
-        <div><div class="co-l1" data-co-step>${d.status === 'Closed' ? 'All 10 steps are done: file closed' : `You’re on step ${cur + 1} of 10: ${STAGES[cur]}`}</div><div class="co-l2">Milestone dates are visible here for you and your clients.</div>
+        <div><div class="co-l1" data-co-step>${d.status === 'Closed' ? `All ${STAGES.length} steps are done: file closed` : `You’re on step ${cur + 1} of ${STAGES.length}: ${STAGES[cur]}`}</div><div class="co-l2">Milestone dates are visible here for you and your clients.</div>
           <div class="co-pills" data-co-pills>${ms.map((m) => html`<span class="co-pill ${m.state === 'done' ? 'done' : m.state === 'current' ? 'now' : ''}" data-tc-stage="${m.index}" data-co-state="${m.state}"><i>${m.state === 'done' ? raw('&#10003;') : m.index + 1}</i>${m.name}<small>${m.date ? long(m.date) : 'Not dated'}</small></span>`)}</div></div></div>
     </div></section>
     <section class="co-card" data-co-property><div class="co-ch">${d.street}<span class="r"><button type="button" class="co-btn g" data-tc-action="contract">Edit contract info</button></span></div><div class="co-cb">
