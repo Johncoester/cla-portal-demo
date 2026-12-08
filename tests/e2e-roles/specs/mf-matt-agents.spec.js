@@ -288,6 +288,11 @@ test.describe('MF-130: saved commission wire instructions', () => {
       await expect(card()).toBeVisible();
       await expect(card().locator('[data-wire-default-state]')).not.toHaveText('Loading…');
     };
+    const wireCalls = [];
+    page.on('response', async (r) => {
+      const m = r.url().match(/rpc\/(get_my_wire_default(?:_masked)?)(?:\?|$)/);
+      if (m) wireCalls.push(`${m[1]}:${r.status()}:${(await r.text().catch(() => '')).includes('bankName') ? 'has-bank' : 'no-bank'}`);
+    });
     try {
       await signIn(page, 'buyerAgent');
       await openCard();
@@ -313,7 +318,7 @@ test.describe('MF-130: saved commission wire instructions', () => {
       await page.locator('#tform select[name="payout_method"]').selectOption('Wire');
       const prompt = page.locator('#tform [data-wire-default-prompt]');
       await page.waitForTimeout(2000);
-      note(`Buyer Agent: after choosing Wire the task has ${await prompt.count()} wire question box(es), payout reads "${await page.locator('#tform select[name="payout_method"]').inputValue()}", page errors: ${JSON.stringify(freshIssues(issues)).slice(0, 300)}`);
+      note(`Buyer Agent: after choosing Wire the task has ${await prompt.count()} wire question box(es), payout reads "${await page.locator('#tform select[name="payout_method"]').inputValue()}", page errors: ${JSON.stringify(freshIssues(issues)).slice(0, 300)}; wire reads: ${wireCalls.join(', ')}`);
       await shot(page, 'mf-130-commission-task-after-wire-choice');
       await expect(prompt).toBeVisible();
       await expect(prompt).toContainText('Send to the wire instructions previously provided?');
