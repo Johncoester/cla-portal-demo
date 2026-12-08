@@ -5,7 +5,7 @@
 // that are the client's to do, each linking straight to its form. On a phone the eight-column table is hidden (css/client-home.css).
 // Staff, agents and coordinators do not get this; their Open Orders page is unchanged.
 import { html, fmtDate } from '../ui.js?v=202611161500';
-import { STAGES } from '../data/constants.js?v=202612080330';
+import { STAGES } from '../data/constants.js?v=202612080470';
 
 const OPEN = ['todo', 'in_progress', 'blocked'];
 const FORM_KINDS = ['form', 'sign', 'agent'];

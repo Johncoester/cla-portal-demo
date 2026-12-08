@@ -1,17 +1,17 @@
 /* Hosted methods the CRM screens call that were not on the Supabase adapter.
  * Tables only: dashboards, reports, layout sections, dup rules, search columns, activities.
  * Recent items have no table, so they last for this page session only. */
-import { localDate, STAGES } from './constants.js?v=202612080330';
-import { canUseCrm, crmReadOnly } from './crm.js?v=202612080330';
-import { isPersonalFolder, personalFolderId } from './crm-templates.js?v=202612080330';
+import { localDate, STAGES } from './constants.js?v=202612080470';
+import { canUseCrm, crmReadOnly } from './crm.js?v=202612022100';
+import { isPersonalFolder, personalFolderId } from './crm-templates.js?v=202612022100';
 import {
   MODULE_CODES, COMPONENT_CODES, CHART_CODES, SEARCH_MODULES, SEARCH_COLUMNS, SEARCH_KEYS, SEARCH_MAX, moduleName, moduleFields, reportFields,
   parseQuery, searchMatch, chartData, measureOf, applyCriteria, runReport, reportCsv, dashboardVisible, dashboardEditable, reportVisible,
   calendarBucket, groupingWithCalendar, presetKey, withPresetKeys, withFileColumns, withTaskColumns, taskTitlesInUse, reportKeys, reportUsesTasks, isTaskKey, reportEditable, dealStageOf,
 } from './crm-analytics.js?v=202612022100';
 import { cleanHomeTitle, homeChartsMissing, homeChartMessage } from './crm-home-charts.js?v=202611247000';
-import { withDealName } from './crm-columns.js?v=202612072300';
-import { propertyAddressOf } from './nov5-rules.js?v=202612080330';
+import { withDealName } from './crm-columns.js?v=202612080470';
+import { propertyAddressOf } from './nov5-rules.js?v=202612080470';
 
 const RECENT = new Map();
 const row = (o) => o || {};

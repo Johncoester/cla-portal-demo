@@ -3,7 +3,7 @@
  * choice: Buyer's Agent TC or Listing Agent TC. The choice is always shown for that role/type,
  * even when the person already has an agent_tc_links row (that side is pre-selected and can be changed).
  * Place Order and Parties still use the older "Which agent are they linked to?" follow-up. */
-import { BUYER_AGENT_TC, LISTING_AGENT_TC, isAgentTcRole, isAlreadyTcMessage, selfTcOnOrderProblem } from './agent-tc.js?v=202612080330';
+import { BUYER_AGENT_TC, LISTING_AGENT_TC, isAgentTcRole, isAlreadyTcMessage, selfTcOnOrderProblem } from './agent-tc.js?v=202612080470';
 
 export const ASSIGNED_TO_LABEL = 'Assigned to';
 export const BUYER_AGENT_TC_ASSIGN_LABEL = "Buyer's Agent TC";

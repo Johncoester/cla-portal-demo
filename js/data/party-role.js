@@ -5,8 +5,8 @@
  * as Selling Agent. The assigned role is the stored order role, except when
  * the contact type is Transaction coordinator and that row is Buyer Agent or
  * Listing Agent while another person already holds that agent role. */
-import { AGENT_TC_TYPE } from './constants.js?v=202612080330';
-import { BUYER_AGENT_TC, LISTING_AGENT_TC, AGENT_TC_PICK, agentTcLabel, isAgentTcRole, sideAgentName } from './agent-tc.js?v=202612080330';
+import { AGENT_TC_TYPE } from './constants.js?v=202612080470';
+import { BUYER_AGENT_TC, LISTING_AGENT_TC, AGENT_TC_PICK, agentTcLabel, isAgentTcRole, sideAgentName } from './agent-tc.js?v=202612080470';
 
 export const SELLING_AGENT_TC_TITLE = 'Selling Agent Transaction Coordinator';
 export const LISTING_AGENT_TC_TITLE = 'Listing Agent Transaction Coordinator';
