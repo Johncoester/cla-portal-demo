@@ -12,8 +12,6 @@ export const KNOWN_FAILURES = [
   // MF-126 (MF-132 was fixed the same way and its row is gone): it looks at user.role === 'Buyer Agent' / 'Listing Agent'. A real agent signs in as 'Outside user' (the
   // E2E agents too), so the Type and Closing to filters still show and there is no after-sign-in redirect and no open-tasks banner.
   { id: 'MF-126', targets: ['test'] },
-  // MF-123: the Transaction Coordinator ring on the file overview still reads "0/10 steps done" (tc-overview.js hard-codes 10 and 9).
-  { id: 'MF-123-ring', targets: ['test'] },
   // MF-130: the profile saves and masks the wire default, but the Commission task never asks for it (the page does not even read it).
   { id: 'MF-130', targets: ['test'] },
 ];

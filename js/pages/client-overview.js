@@ -93,7 +93,7 @@ export async function renderClientOverview(ctx, d, here) {
   const [ov, ur, tasks, recips, myAgents, ag, shares] = await Promise.all([api.readOverview ? api.readOverview(d.id) : api.getOrderOverview(d.id), api.listUpdateRequests(d.id).catch(() => []), api.listTasks(d.id).catch(() => []),
     api.listMessageRecipients(d.id).catch(() => []), api.listMyAgents ? api.listMyAgents({ dealId: d.id }).catch(() => []) : [], api.listAgreements(d.id).then((a) => agreementsForViewer(user, a)).catch(() => ({ pending: 0 })), api.listSharedAccess ? api.listSharedAccess(d.id).catch(() => []) : []]);
   const canMsg = new Set(recips.map((r) => r.id)); const canWire = side === 'buyer';   // SAME rule as before: the buyer (and staff) only
-  const closed = d.status === 'Closed'; const cur = Math.max(0, Math.min(9, Number(d.stage) || 0)); const done = closed ? 10 : cur; const pct = done * 10;
+  const closed = d.status === 'Closed'; const total = STAGES.length; const cur = Math.max(0, Math.min(total - 1, Number(d.stage) || 0)); const done = closed ? total : cur; const pct = Math.round(done * 100 / total);   // MF-123: real step count (11), not a fixed 10
   const what = refi ? 'refinance' : side === 'buyer' ? 'home purchase' : 'home sale';
   // NEXT STEP: the earliest-due open task that is the viewer's own
   const shownTasks = tasksWithLenderOnFile(tasks, d);
@@ -154,7 +154,7 @@ export async function renderClientOverview(ctx, d, here) {
     ${!pure && ag && ag.pending ? html`<div class="notice warn" data-agreements-pending>You have <strong>${ag.pending}</strong> agreement(s) to read and acknowledge (including the Wire Fraud Warning). <a href="#/deals/${d.id}/agreements">Open Agreements</a></div>` : ''}
     ${pure && side === 'buyer' && ov.emdPending ? html`<div class="co-emd" role="status" data-co-emd><span class="co-emd-ic" aria-hidden="true">&#36;</span><span><strong>CLA Title hasn\u2019t received your earnest money deposit yet.</strong>${!refi && d.emdDueDate ? html` It was due ${longDate(d.emdDueDate)}.` : ''} Once it arrives, CLA Title sends you the receipt and this note goes away.</span></div>` : ''}
     <section class="co-card" data-co-progress><div class="co-ch">Your closing progress<span class="r">${ov.canRequestUpdate ? html`<button type="button" class="co-btn g" data-co-ask>Ask for an update</button>` : ''}</span></div><div class="co-cb">
-      <div class="co-status"><div class="co-ring" style="background:conic-gradient(var(--co-bi) 0 ${pct}%, var(--co-bs) ${pct}% 100%)" data-co-ring="${done}"><div><span><b>${done}/10</b>steps done</span></div></div>
+      <div class="co-status"><div class="co-ring" style="background:conic-gradient(var(--co-bi) 0 ${pct}%, var(--co-bs) ${pct}% 100%)" data-co-ring="${done}"><div><span><b>${done}/${total}</b>steps done</span></div></div>
         <div><div class="co-l1" data-co-step>${closed ? `All ${STAGES.length} steps are done: your file is closed` : `You\u2019re on step ${cur + 1} of ${STAGES.length}: ${clientStageName(cur, side)}`}</div><div class="co-l2">${d.status !== 'Open' && !closed ? `File status: ${d.status}. ` : ''}CLA Title &amp; Escrow keeps this up to date as your file moves along.</div>
           <div class="co-pills" data-co-pills>${pills}</div></div></div>
       <div class="co-acc">${groups}</div>
