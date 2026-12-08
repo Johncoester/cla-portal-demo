@@ -9,7 +9,7 @@ import { ssnStaff } from '../data/buyer-ssn.js?v=202611120200';
 import { spouseSectionHtml, spouseSectionHidden, spousePayload, spousePhoneError, loadSpouseRows, applySpouse, bindSsnDash, showSsnMask } from './spouse.js?v=202612080470';
 import { MAX_UPLOAD_BYTES, ALLOWED_UPLOAD_EXT, isRefi } from '../data/constants.js?v=202612080470';
 import { formatUploadMax, assertUploadSize } from '../data/upload-limit.js?v=202611312900';
-import { CLS, LABEL } from './dealtasks.js?v=202612080540';
+import { CLS, LABEL } from './dealtasks.js?v=202612080550';
 import { bindAddressFill } from '../data/address-fill.js?v=202612080470';
 import { brokerMailPrompt, fillMailFromBroker, isFedExOvernightPayout } from '../data/broker-mail-address.js?v=202612080460';
 import { AGENT_ROLE_SIDE } from '../data/agent-fees.js?v=202611246500';
@@ -38,7 +38,8 @@ export async function prepareWireDefault({ api, user, t }) {
     if (t.templateCode !== 'commissions' || !AGENT_ROLES.includes(t.assignedRole) || !t.canFill || t.formHidden || !api.getMyWireDefault || !user || user.role !== 'Outside user') return t;
     if (!(t.fields || []).some((f) => f.k === 'payout_method')) return t;
     const d = await api.getMyWireDefault();
-    if (d && d.bankName) t.wireDefault = d;
+    // MF-130 follow-up: during View as the database returns masked numbers (d.masked). Do not offer them, so no bullets land in the boxes.
+    if (d && d.bankName && !d.masked) t.wireDefault = d;
   } catch (e) { /* no saved default: the form works as before */ }
   return t;
 }
@@ -353,7 +354,7 @@ function signView({ api, deal, t, refresh, go }) {
 }
 
 // Francis, Nov 3: agent tasks (kind 'agent') have their own page
-async function ctx0(c) { const t = await c.api.getTask(c.params.sub).catch(() => null); if (!t || t.kind !== 'agent') return null; const m = await import('./dealagenttask.js?v=202612080540'); return m.render(c); }
+async function ctx0(c) { const t = await c.api.getTask(c.params.sub).catch(() => null); if (!t || t.kind !== 'agent') return null; const m = await import('./dealagenttask.js?v=202612080550'); return m.render(c); }
 
 /* MF-129: when FedEx overnight is selected, offer the Broker address from the agent profile. */
 async function bindBrokerMailAddress(form, { api } = {}) {
