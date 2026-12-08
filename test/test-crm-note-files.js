@@ -291,8 +291,8 @@ for (const file of walk(path.join(root, 'js')).concat(readdirSync(root).filter((
 const dual = [...hits.entries()].filter(([, stamps]) => stamps.size > 1);
 ok(dual.length === 0, 'dual-stamp scan ' + dual.length + (dual.length ? ': ' + dual.map(([t, s]) => t + ' ' + [...s].join(',')).join('; ') : ''));
 const chain = [
-  ['js/pages/crm-forms.js', '202612080470'],
-  ['js/pages/crm-home.js', '202612080470'],
+  ['js/pages/crm-forms.js', '202612080740'],
+  ['js/pages/crm-home.js', '202612080740'],
   ['js/pages/crm.js', '202612080750'],
   ['js/data/mock-part-crm.js', '202612080470'],
   ['js/data/mock-adapter.js', '202612080540'],

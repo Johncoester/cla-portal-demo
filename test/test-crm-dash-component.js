@@ -259,7 +259,7 @@ const want = new Map([
   ['js/data/supabase-crm.js', '202612080750'],
   ['js/data/supabase-adapter.js', '202612080750'],
   ['js/data/adapter.js', '202612080750'],
-  ['js/pages/crm-dashboards.js', '202612080470'],
+  ['js/pages/crm-dashboards.js', '202612080740'],
   ['js/pages/crm.js', '202612080750'],
   ['js/app.js', '202612080750'],
 ]);
