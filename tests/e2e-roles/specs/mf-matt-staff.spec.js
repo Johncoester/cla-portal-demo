@@ -13,7 +13,7 @@ const PHASES = ['Title Processing', 'Closing Prep', 'Scheduled Closing Date', 'C
 
 test.describe('MF-132: staff keep the Orders filters', () => {
   for (const [key, label] of [['processor', 'Processor'], ['coordinator', 'Transaction Coordinator'], ['salesTeam', 'Sales Team']]) {
-    test(`MF-132: ${label} still sees Type, Closing from and Closing to`, async ({ page }) => {
+    test(`MF-132: ${label} still sees Type, Closing from and Closing to`, async ({ page, issues }) => {
       await signIn(page, key);
       await goTo(page, '#/orders?s=Open', 'input[name="closingFrom"]');
       await expect(page.locator('select[name="txType"]')).toBeVisible();
@@ -26,7 +26,7 @@ test.describe('MF-132: staff keep the Orders filters', () => {
 });
 
 test.describe('MF-123: Seller Info Received on the milestone bar', () => {
-  test('MF-123: the Transaction Coordinator view shows 11 steps, Seller Info Received after Buyer Info, and "step N of 11"', async ({ page }) => {
+  test('MF-123: the Transaction Coordinator view shows 11 steps, Seller Info Received after Buyer Info, and "step N of 11"', async ({ page, issues }) => {
     await signIn(page, 'coordinator');
     await openMockFile(page);
     await page.locator('[data-tc-overview]').waitFor();
@@ -42,7 +42,7 @@ test.describe('MF-123: Seller Info Received on the milestone bar', () => {
     await shot(page, 'mf-123-coordinator-11-steps');
   });
 
-  test('MF-123: the Transaction Coordinator progress ring counts out of 11', async ({ page }) => {
+  test('MF-123: the Transaction Coordinator progress ring counts out of 11', async ({ page, issues }) => {
     await signIn(page, 'coordinator');
     await openMockFile(page);
     await page.locator('[data-tc-overview]').waitFor();
@@ -52,7 +52,7 @@ test.describe('MF-123: Seller Info Received on the milestone bar', () => {
     await shot(page, 'mf-123-coordinator-ring');
   });
 
-  test('MF-123: the Processor bar has 11 steps, no connector lines, and "N of 11 complete"', async ({ page }) => {
+  test('MF-123: the Processor bar has 11 steps, no connector lines, and "N of 11 complete"', async ({ page, issues }) => {
     await signIn(page, 'processor');
     await openMockFile(page);
     await page.locator('[data-status-bar]').waitFor();
@@ -69,7 +69,7 @@ test.describe('MF-123: Seller Info Received on the milestone bar', () => {
   });
 
   for (const [key, label] of [['buyerAgent', 'Buyer Agent'], ['listingAgent', 'Listing Agent']]) {
-    test(`MF-123: the ${label} bar has 11 steps and a phase label`, async ({ page }) => {
+    test(`MF-123: the ${label} bar has 11 steps and a phase label`, async ({ page, issues }) => {
       await signIn(page, key);
       await openMockFile(page);
       await page.locator('[data-status-bar]').waitFor();
@@ -109,7 +109,7 @@ async function toAgentsStep(page, run) {
 }
 
 test.describe('MF-121: Transaction coordinator on each agent card', () => {
-  test('MF-121: a Listing Agent coordinator placed on a new order is saved on the Listing Agent side, and the order is cancelled', async ({ page }) => {
+  test('MF-121: a Listing Agent coordinator placed on a new order is saved on the Listing Agent side, and the order is cancelled', async ({ page, issues }) => {
     test.setTimeout(180000);
     const run = runId();
     const tag = run.slice(-4);
@@ -162,7 +162,7 @@ test.describe('MF-121: Transaction coordinator on each agent card', () => {
     }
   });
 
-  test('MF-121: re-picking a coordinator replaces every box and the same-person refusal clears', async ({ page }) => {
+  test('MF-121: re-picking a coordinator replaces every box and the same-person refusal clears', async ({ page, issues }) => {
     test.setTimeout(150000);
     const run = runId();
     await toAgentsStep(page, run);

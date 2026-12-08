@@ -17,15 +17,14 @@ export async function waitSettled(page) {
 
 /* Sign out and sign in as someone else on the same page. A shell with no sign out button gets its stored session cleared instead. */
 export async function switchTo(page, key) {
-  const out = page.locator('[data-signout]');
-  if (await out.count()) {
+  if (await page.locator('[data-signout]').count()) {
     await page.evaluate(() => { const b = document.querySelector('[data-signout]'); if (b) b.click(); });
+    await page.waitForFunction(() => location.hash.includes('/login'));
   } else {
     await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
+    await page.goto('/#/login');
+    await page.reload();
   }
-  await page.goto('/#/login');
-  await page.reload();
-  await page.locator('#login-form').waitFor();
   return signIn(page, key);
 }
 

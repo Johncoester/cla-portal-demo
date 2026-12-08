@@ -13,7 +13,7 @@ const run = runId();
 
 test.describe('MF-132: Orders filters', () => {
   for (const [key, label] of AGENTS) {
-    test(`MF-132: ${label} sees no Type or Closing to filter, and keeps Closing from`, async ({ page }) => {
+    test(`MF-132: ${label} sees no Type or Closing to filter, and keeps Closing from`, async ({ page, issues }) => {
       await signIn(page, key);
       await goTo(page, '#/orders?s=Open', 'input[name="closingFrom"]');
       await expect(page.locator('input[name="closingFrom"]')).toBeVisible();
@@ -27,7 +27,7 @@ test.describe('MF-132: Orders filters', () => {
 
 test.describe('MF-125: a change that does not save says why', () => {
   for (const [key, label] of AGENTS) {
-    test(`MF-125: ${label} My Agent Profile names the missing field and then saves`, async ({ page }) => {
+    test(`MF-125: ${label} My Agent Profile names the missing field and then saves`, async ({ page, issues }) => {
       test.setTimeout(120000);
       await signIn(page, key);
       const form = await openAgentProfile(page);
@@ -70,7 +70,7 @@ test.describe('MF-125: a change that does not save says why', () => {
 
 test.describe('MF-126: landing page and open-tasks banner', () => {
   for (const [key, label] of AGENTS) {
-    test(`MF-126: ${label} lands on their open tasks after sign-in; the banner links and dismisses`, async ({ page }) => {
+    test(`MF-126: ${label} lands on their open tasks after sign-in; the banner links and dismisses`, async ({ page, issues }) => {
       test.setTimeout(120000);
       await signIn(page, key);
       await expect.poll(() => page.evaluate(() => location.hash), { timeout: 30000, message: 'the agent was not sent to a file or to Open Tasks after sign-in' })
@@ -108,7 +108,7 @@ test.describe('MF-126: landing page and open-tasks banner', () => {
     });
   }
 
-  test('MF-126: staff get no banner and no redirect after sign-in', async ({ page }) => {
+  test('MF-126: staff get no banner and no redirect after sign-in', async ({ page, issues }) => {
     await signIn(page, 'processor');
     await page.waitForTimeout(3000);
     expect(await page.evaluate(() => location.hash)).not.toMatch(/view=tasks/);
@@ -119,7 +119,7 @@ test.describe('MF-126: landing page and open-tasks banner', () => {
 
 test.describe('MF-128 and MF-129: the commission task', () => {
   for (const [key, label] of AGENTS) {
-    test(`MF-128: ${label} sees Notes directly under Total commission, above the payout choice`, async ({ page }) => {
+    test(`MF-128: ${label} sees Notes directly under Total commission, above the payout choice`, async ({ page, issues }) => {
       await signIn(page, key);
       await openMockFile(page);
       await openCommissionTask(page);
@@ -138,7 +138,7 @@ test.describe('MF-128 and MF-129: the commission task', () => {
       await shot(page, `mf-128-${key}-notes-under-total`);
     });
 
-    test(`MF-129: ${label} picks FedEx overnight and is offered the Broker address (or told where to add it)`, async ({ page }) => {
+    test(`MF-129: ${label} picks FedEx overnight and is offered the Broker address (or told where to add it)`, async ({ page, issues }) => {
       test.setTimeout(180000);
       await signIn(page, key);
       const form = await openAgentProfile(page);
@@ -193,7 +193,7 @@ test.describe('MF-128 and MF-129: the commission task', () => {
 });
 
 test.describe('MF-122: My notes on the agent task', () => {
-  test('MF-122: the agent keeps a private note; staff read it as Agent\'s notes; the other agent and the clients do not see it', async ({ page }) => {
+  test('MF-122: the agent keeps a private note; staff read it as Agent\'s notes; the other agent and the clients do not see it', async ({ page, issues }) => {
     test.setTimeout(300000);
     const text = `E2E-RUN-${run} MF-122 private note from the buyer agent`;
     const noteBox = 'textarea[name="agent_task_note"]';
