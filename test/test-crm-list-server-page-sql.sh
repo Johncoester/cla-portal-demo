@@ -132,6 +132,12 @@ if "${PSQL[@]}" -d "$DB" -f "$MIGD" >/tmp/reapply.err 2>&1; then echo "FAIL re-a
 grep -q "drift:" /tmp/reapply.err || { echo "FAIL re-apply did not stop"; cat /tmp/reapply.err; exit 1; }
 echo "re-apply refused"
 
+echo "blank names sort last"
+"${PSQL[@]}" -d "$DB" -f "$ROOT/supabase/migrations/20261208230000_crm_list_blank_name.sql"
+if "${PSQL[@]}" -d "$DB" -f "$ROOT/supabase/migrations/20261208230000_crm_list_blank_name.sql" >/tmp/blank-reapply.err 2>&1; then echo "FAIL blank-name re-apply succeeded"; exit 1; fi
+grep -q "drift:" /tmp/blank-reapply.err || { echo "FAIL blank-name re-apply did not stop"; cat /tmp/blank-reapply.err; exit 1; }
+echo "blank-name re-apply refused"
+
 # Named deals and clients from the fix C fixture, enough for every role.
 "${PSQL[@]}" -d "$DB" <<'SQL'
 insert into public.profiles (id, first_name, last_name, role, status, is_admin, is_demo) values
@@ -366,6 +372,57 @@ echo "criteria parity ok"
 echo "fuzz against the list"
 TZ=America/New_York PGDATABASE="$DB" node "$ROOT/test/test-crm-page-fuzz.js"
 
+echo "clients page time at about TEST size and ten times that"
+"${PSQL[@]}" -d "$DB" <<'SQL'
+insert into public.contacts (id, first_name, last_name, email, crm_county, crm_state, relationship_status)
+select (substr(md5('t'||g::text),1,8)||'-'||substr(md5('t'||g::text),9,4)||'-4'||substr(md5('t'||g::text),13,3)||'-8'||substr(md5('t'||g::text),17,3)||'-'||substr(md5('t'||g::text),20,12))::uuid,
+       case when g % 17 = 0 then '' else 'Scale' end, case when g % 17 = 0 then '' else g::text end,
+       't'||g||'@example.test', case when g % 2 = 0 then 'Montgomery' else '' end, 'MD', 'Prospecting'
+from generate_series(1, (select greatest(0, 1617 - count(*)::int) from public.contacts)) g;
+select set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222', false);
+set role authenticated;
+do $t$
+declare t0 timestamptz; ms numeric; j jsonb; n int;
+begin
+  for n in 1..2 loop
+    t0 := clock_timestamp();
+    j := public.crm_contact_page(100, 0, '{"sort":"name","dir":"asc"}'::jsonb);
+    ms := round(extract(epoch from clock_timestamp()-t0)*1000);
+    raise notice 'TEST-size contact page run % % ms total %', n, ms, j->>'total';
+  end loop;
+  t0 := clock_timestamp();
+  j := public.crm_deal_page('{"status":"Open","limit":100,"sort":"closingDate","dir":"desc"}'::jsonb);
+  ms := round(extract(epoch from clock_timestamp()-t0)*1000);
+  raise notice 'TEST-size deal page % ms total %', ms, j->>'total';
+end $t$;
+reset role;
+explain (analyze, buffers)
+select c.id
+  from public.contacts c
+ where not exists (select 1 from public.profiles p where p.id = c.profile_id and p.role <> 'Outside user' and p.status <> 'removed')
+ order by nullif(lower(btrim(coalesce(c.first_name,'') || ' ' || coalesce(c.last_name,''))), '') asc nulls last, c.id
+ limit 100;
+SQL
+"${PSQL[@]}" -d "$DB" <<'SQL'
+insert into public.contacts (id, first_name, last_name, email, crm_county, crm_state, relationship_status)
+select (substr(md5('x'||g::text),1,8)||'-'||substr(md5('x'||g::text),9,4)||'-4'||substr(md5('x'||g::text),13,3)||'-8'||substr(md5('x'||g::text),17,3)||'-'||substr(md5('x'||g::text),20,12))::uuid,
+       'Wide', g::text, 'x'||g||'@example.test', 'Howard', 'MD', 'Prospecting'
+from generate_series(1, (select greatest(0, 16170 - count(*)::int) from public.contacts)) g;
+select set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222', false);
+set role authenticated;
+do $t$
+declare t0 timestamptz; ms numeric; j jsonb; n int;
+begin
+  for n in 1..2 loop
+    t0 := clock_timestamp();
+    j := public.crm_contact_page(100, 0, '{"sort":"name","dir":"asc"}'::jsonb);
+    ms := round(extract(epoch from clock_timestamp()-t0)*1000);
+    raise notice '10x contact page run % % ms total %', n, ms, j->>'total';
+  end loop;
+end $t$;
+reset role;
+SQL
+
 echo "scale 110000 contacts and 22000 deals"
 "${PSQL[@]}" -d "$DB" <<'SQL'
 insert into public.contacts (id, first_name, last_name, email, crm_county, crm_state, relationship_status)
@@ -456,6 +513,7 @@ echo "leads and companies at 110000 (still the full read; paging them is out of 
 echo "fingerprints"
 "${PSQL[@]}" -d "$DB" -c "select n.nspname || '.' || p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')' as f, md5(pg_get_functiondef(p.oid)) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where p.proname in ('rpc_crm_contact_page','crm_contact_page','crm_contact_criteria','crm_deal_criteria','crm_deal_page','crm_deal_client_search','crm_deal_order_fields','crm_contact_facets','crm_preset_span','crm_deal_filters') and n.nspname in ('public','private') order by 1;"
 echo "rollback"
+"${PSQL[@]}" -d "$DB" -f "$ROOT/supabase/rollbacks/20261208230000_crm_list_blank_name.sql" >/dev/null
 "${PSQL[@]}" -d "$DB" -f "$RBD" >/dev/null
 got=$("${PSQL[@]}" -d "$DB" -tAc "select md5(pg_get_functiondef('public.crm_deal_filters()'::regprocedure))")
 [[ "$got" == "270259c7a57f347ab09ae0d64dba04eb" ]] || { echo "FAIL filters restored $got"; exit 1; }

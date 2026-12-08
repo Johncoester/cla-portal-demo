@@ -154,6 +154,51 @@ await sleep(250);
 const pick = dealHost.querySelector('[data-client-pick]');
 ok(pick && pick.textContent.includes('Casey Buyer'), 'typing a name offers at most the matching clients');
 
+const proc = { id: 'p1', role: 'Processor', isAdmin: false, canEdit: false, canConfigure: false, name: 'Pat Proc' };
+const two = [
+  { id: 'd1', name: '1 Main', fileNumber: 'MD-1', status: 'Open', stage: 'Opened', closingDate: '2026-12-20', clientName: 'Casey Buyer', _link: '#/crm/deals/d1' },
+  { id: 'd2', name: '2 Main', fileNumber: 'MD-2', status: 'Open', stage: 'Opened', closingDate: '2026-12-21', clientName: 'Sydney Seller', _link: '#/crm/deals/d2' },
+];
+const procApi = {
+  listCrmViews: async () => [],
+  listCrmSavedFilters: async () => [],
+  saveCrmSavedFilter: async () => ({ id: 'sf1' }),
+  listCrmDealFilters: async () => ({ scope: 'all', me: { id: 'p1' }, owners: [], clients: [], sources: [], statuses: ['Open', 'All'] }),
+  getUserUiPrefs: async () => null,
+  openCrmDealPage() {
+    const pack = Promise.resolve({ rows: two, total: 2 });
+    return { rows: pack.then((p) => p.rows), total: pack.then((p) => p.total), pack, stamped: pack.then((p) => p.rows), fields: Promise.resolve([]), paged: true };
+  },
+  crmDealOrderFields: async () => [],
+};
+const procView = await dealsPage({ api: procApi, me: proc, cfg, params: {}, owners: [], refresh() {} });
+const procHost = await show(procView);
+await sleep(30);
+const procBox = procHost.querySelector('[data-bulk-page]');
+ok(!!procBox, 'a processor can select the deals on the page');
+if (procBox) {
+  procBox.checked = true;
+  procBox.dispatchEvent(new window.Event('change', { bubbles: true }));
+  await sleep(20);
+  ok(/2 selected/.test((procHost.querySelector('[data-bulk-count]') || {}).textContent || ''), 'select all names both deals');
+  const clear = procHost.querySelector('[data-bulk-clear]');
+  ok(!!clear, 'Clear is on the selection bar');
+  if (clear) clear.click();
+  await sleep(20);
+  const count = (procHost.querySelector('[data-bulk-count]') || {}).textContent || '';
+  const bar = procHost.querySelector('[data-bulk-bar]');
+  ok(bar && bar.hidden && !/2 selected/.test(count), 'Clear drops the selected count (' + count + ', hidden ' + (bar && bar.hidden) + ')');
+}
+const save = procHost.querySelector('[data-sf-save]');
+ok(save && /Save filter/.test(save.textContent), 'Save filter is on the Deals list');
+if (save) {
+  save.click();
+  const name = document.querySelector('[data-sf-name]');
+  ok(!!name, 'Save filter opens the name box');
+  const closer = document.querySelector('#modal [data-close]');
+  if (closer) closer.click();
+}
+
 async function cold(label, serverMs) {
   const slow = {
     ...api,
