@@ -72,6 +72,33 @@ const proc = await open('u-proc');
 }
 ok(!proc.t.wireDefault && !toText(intakeFormHtml(proc.t, { page: true, state: 'MD' })).includes('data-wire-default-prompt'), 'the processor gets no question');
 
+// MF-130 fix 2: on a file the deal shell rewrites an outside user's role to their role on that file and keeps accountRole 'Outside user'.
+// The buyer agent must still get the question there. Buyers only: the Listing Agent's Commission task never asks it.
+{
+  const base = { id: taskId, templateCode: 'commissions', assignedRole: 'Buyer Agent', canFill: true, fields: [{ k: 'payout_method' }] };
+  let calls = 0;
+  const fullApi = { getMyWireDefault: async () => { calls++; return { ...GOOD }; } };
+  const onFile = { id: 'u-bagent', role: 'Buyer Agent', accountRole: 'Outside user' };
+  const tb = await prepareWireDefault({ api: fullApi, user: onFile, t: { ...base } });
+  ok(calls === 1 && !!tb.wireDefault && toText(intakeFormHtml(tb, { page: true, state: 'MD' })).includes('data-wire-default-prompt'), 'on a file, the buyer agent (role Buyer Agent, account Outside user) gets the wire question');
+  calls = 0;
+  const lFile = { id: 'u-lagent', role: 'Listing Agent', accountRole: 'Outside user' };
+  const tl = await prepareWireDefault({ api: fullApi, user: lFile, t: { ...base, assignedRole: 'Listing Agent' } });
+  ok(calls === 0 && !tl.wireDefault && !toText(intakeFormHtml(tl, { page: true, state: 'MD' })).includes('data-wire-default-prompt'), 'the Listing Agent\'s Commission task never asks the wire question (buyers only)');
+  calls = 0;
+  const staff = { id: 'u-proc', role: 'Processor' };
+  const ts = await prepareWireDefault({ api: fullApi, user: staff, t: { ...base } });
+  ok(calls === 0 && !ts.wireDefault, 'staff get no wire question on the Commission task');
+  calls = 0;
+  const maskedApi2 = { getMyWireDefault: async () => { calls++; return { ...GOOD, routing: '\u2022\u2022\u2022\u20220021', account: '\u2022\u2022\u2022\u20226789', masked: true }; } };
+  const tv = await prepareWireDefault({ api: maskedApi2, user: onFile, t: { ...base } });
+  ok(!tv.wireDefault && !toText(intakeFormHtml(tv, { page: true, state: 'MD' })).includes('data-wire-default-prompt'), 'staff View as the buyer agent on a file: a masked default is not offered');
+  const stale = ' How you want to be paid can later be saved on your agent profile as a default; that profile default is not built yet.';
+  const noteTask = { ...base, fields: [{ k: 'agent_fees_note', label: 'Your commission', type: 'info', text: 'Your commission amount is kept in the Agent fees box.' + stale }, { k: 'payout_method' }] };
+  const noteHtml = toText(intakeFormHtml(noteTask, { page: true, state: 'MD' }));
+  ok(noteHtml.includes('Your commission amount is kept in the Agent fees box.') && !noteHtml.includes('not built yet'), 'the Commission task no longer says the profile default is not built yet');
+}
+
 await asUser('u-bagent');
 const saves = [];
 const origSave = api.saveTaskForm; api.saveTaskForm = (id, data, o) => { saves.push(data); return origSave.call(api, id, data, o); };

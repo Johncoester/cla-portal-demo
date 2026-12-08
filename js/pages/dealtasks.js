@@ -4,7 +4,7 @@
 // section for editing on this page, and a green / navy / red / orange cue for done / open / settlement within 7 days / 7+ days past due (MF-078). Buyer, seller and agent lists stay the same shape.
 import { html, raw, $, $$, guard, formData, modal, closeModal, options, fmtDate, pill, toast, toText } from '../ui.js?v=202611161500';
 import { runsOrders, DEAL_ROLES as ROLES, isProcessor, isAgent, localDate, isRefi } from '../data/constants.js?v=202612080470';
-import { mortgageSummaryLines } from '../data/templates.js?v=202612080470';
+import { mortgageSummaryLines } from '../data/templates.js?v=202612080690';
 import { boxTasks, boxOfRole, tasksForViewer } from '../data/task-board.js?v=202612080470';
 import { annotatePartyTaskProgress, partyTaskStillOpen } from '../data/party-task-completion.js?v=202611314500';
 import { nameTasks, taskRoleLabel } from '../data/task-party-names.js?v=202611300600';
@@ -129,7 +129,7 @@ export async function render(ctx) {
     const slotOf = (id) => $(`[data-intake-slot="${(globalThis.CSS && CSS.escape ? CSS.escape(String(id)) : String(id).replace(/(["\\])/g, '\\$1'))}"]`, root);
     const showIntake = async (ids) => {
       if (!ids.length) return;
-      const { intakeFormHtml, mountIntakeForm, prepareWireDefault } = await import('./dealtaskform.js?v=202612080660');
+      const { intakeFormHtml, mountIntakeForm, prepareWireDefault } = await import('./dealtaskform.js?v=202612080690');
       const { loadSpouseRows, applySpouse } = await import('./spouse.js?v=202612080470');
       const { prepareCommissionEdit } = await import('../data/commission-task-edit.js?v=202612080470');
       const { prepareAgentNote } = await import('../data/agent-task-note.js?v=202612080490');
