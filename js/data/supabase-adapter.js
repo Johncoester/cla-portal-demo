@@ -40,7 +40,7 @@ import { emailSendersSupabase } from './supabase-email-senders.js?v=202612080470
 import { gmailSupabase } from './supabase-gmail.js?v=202612032300';
 import { nov5Supabase } from './supabase-nov5.js?v=202612080470';
 import { orderOverviewSupabase, profileReadAllowed } from './supabase-order-overview.js?v=202612080470';
-import { agentInviteSupabase } from './supabase-agent-invite.js?v=202612080550';
+import { agentInviteSupabase } from './supabase-agent-invite.js?v=202612080560';
 import { staffSupabase } from './supabase-staff.js?v=202612080470';
 import { staffFeedbackSupabase } from './supabase-staff-feedback.js?v=202611312900';
 import { subscribeNotificationsChannel } from './notif-live.js?v=202612041430';
@@ -906,10 +906,14 @@ export async function createSupabaseAdapter(cfg) {
       return camel(ok(await sb.rpc('tc_agents', { p_tc: tcContactId }))) || [];
     },
     async listContacts(search = '') {
-      const cs = camel(ok(await sb.rpc('contact_directory', { p_search: search }))) || [];
+      // Speed (Dec 8 2026): the directory and the staff logins are read at the same time (two round trips became one).
       const u = await me();
-      if (u && (runsOrdersCI(u) || u.isAdmin)) {
-        const staff = camel(ok(await sb.from('profiles').select('id, first_name, last_name, email, phone, role, status, is_demo').in('role', PROCESSOR_PICK_ROLES).eq('status', 'active'))) || [];
+      const staffRead = !!(u && (runsOrdersCI(u) || u.isAdmin));
+      const staffQ = staffRead ? Promise.resolve(sb.from('profiles').select('id, first_name, last_name, email, phone, role, status, is_demo').in('role', PROCESSOR_PICK_ROLES).eq('status', 'active')) : null;
+      if (staffQ) staffQ.catch(() => {});   // if the directory read fails, that error is the one reported; this read must not leave an unhandled rejection
+      const cs = camel(ok(await sb.rpc('contact_directory', { p_search: search }))) || [];
+      if (staffRead) {
+        const staff = camel(ok(await staffQ)) || [];
         const have = new Set(cs.map((c) => c.profileId).filter(Boolean));
         const q = String(search || '').trim().toLowerCase();
         staff.filter((p) => !!p.isDemo === !!u.isDemo && !have.has(p.id)).forEach((p) => {
