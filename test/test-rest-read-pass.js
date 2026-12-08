@@ -131,8 +131,9 @@ try {
   };
   for (const key of Object.keys(oldMs)) {
     console.log('timing', key + ':', oldMs[key] + 'ms before,', newMs[key] + 'ms after');
-    if (oldMs[key] >= 40) ok(newMs[key] * 2 < oldMs[key], key + ' is at least twice as fast');
-    else ok(newMs[key] <= oldMs[key] + 15, key + ' stays at least as fast');
+    // The measured times are in the message so a CI failure shows them in the test log (the runner prints only the FAIL line).
+    if (oldMs[key] >= 40) ok(newMs[key] * 2 < oldMs[key], key + ' is at least twice as fast (' + oldMs[key] + 'ms before, ' + newMs[key] + 'ms after)');
+    else ok(newMs[key] <= oldMs[key] + 15, key + ' stays at least as fast (' + oldMs[key] + 'ms before, ' + newMs[key] + 'ms after)');
   }
 
   const again = psqlFile(join(root, 'supabase/migrations/20261111160000_rest_read_one_pass.sql'), { allowFail: true });
