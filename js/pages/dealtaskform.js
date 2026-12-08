@@ -1,14 +1,15 @@
 // One intake task (form). Save partial work, validate, mark complete. ID-type fields upload a file into the order's "IDs & personal" folder.
 import { html, raw, $, $$, toast, fmtDate, fmtDateTime, pill } from '../ui.js?v=202611161500';
 import { downloadNamed } from '../data/file-open.js?v=202611091030';
-import { fieldActive, fieldsForRole, fieldsForFile, withWireSettlementLine, accountHolderMessage, mortgageSummaryLines, totalCommissionAmount, formatCommissionMoney, moneyAmountOrZero, CITIZENSHIP_OPTS } from '../data/templates.js?v=202612080470';
+import { AGENT_ROLES, fieldActive, fieldsForRole, fieldsForFile, withWireSettlementLine, accountHolderMessage, mortgageSummaryLines, totalCommissionAmount, formatCommissionMoney, moneyAmountOrZero, CITIZENSHIP_OPTS } from '../data/templates.js?v=202612080470';
 import { AGENT_NOTE_LABEL, AGENT_NOTE_STAFF_LABEL, AGENT_NOTE_HINT, AGENT_NOTE_MAX, AGENT_NOTE_FIELD, prepareAgentNote, cleanAgentNote } from '../data/agent-task-note.js?v=202612080490';
+import { WIRE_DEFAULT_QUESTION, WIRE_DEFAULT_YES, WIRE_DEFAULT_NO, WIRE_DEFAULT_FIELDS, wireDefaultSummary, wireDefaultAnswers } from '../data/wire-default.js?v=202612080540';
 import { withCommissionNotesUnderAmounts } from '../data/commission-notes-order.js?v=202612080430';
 import { ssnStaff } from '../data/buyer-ssn.js?v=202611120200';
 import { spouseSectionHtml, spouseSectionHidden, spousePayload, spousePhoneError, loadSpouseRows, applySpouse, bindSsnDash, showSsnMask } from './spouse.js?v=202612080470';
 import { MAX_UPLOAD_BYTES, ALLOWED_UPLOAD_EXT, isRefi } from '../data/constants.js?v=202612080470';
 import { formatUploadMax, assertUploadSize } from '../data/upload-limit.js?v=202611312900';
-import { CLS, LABEL } from './dealtasks.js?v=202612080490';
+import { CLS, LABEL } from './dealtasks.js?v=202612080540';
 import { bindAddressFill } from '../data/address-fill.js?v=202612080470';
 import { brokerMailPrompt, fillMailFromBroker, isFedExOvernightPayout } from '../data/broker-mail-address.js?v=202612080460';
 import { AGENT_ROLE_SIDE } from '../data/agent-fees.js?v=202611246500';
@@ -26,6 +27,21 @@ const agentNoteBlock = (n) => {
     <textarea name="${AGENT_NOTE_FIELD}" rows="3" maxlength="${AGENT_NOTE_MAX}" aria-label="${AGENT_NOTE_LABEL}">${n.note}</textarea><span class="ferr"></span></label>`;
   return n.note ? html`<div class="span2 note-box" data-agent-note="read"><strong>${AGENT_NOTE_STAFF_LABEL}</strong><p class="small" style="white-space:pre-wrap">${n.note}</p></div>` : '';
 };
+
+// MF-130: the agent's saved commission wire instructions. The question shows when they choose Wire. Yes fills the four bank fields; No clears them.
+// The two radios are named wd_choice, which is never saved with the answers.
+const wireDefaultPrompt = (d) => html`<fieldset class="span2 note-box" data-wire-default-prompt hidden><legend><strong>${WIRE_DEFAULT_QUESTION}</strong></legend>
+  <p class="small" data-wire-default-summary>${wireDefaultSummary(d)}</p>
+  <label><input type="radio" name="wd_choice" value="yes"> ${WIRE_DEFAULT_YES}</label><br><label><input type="radio" name="wd_choice" value="no"> ${WIRE_DEFAULT_NO}</label></fieldset>`;
+export async function prepareWireDefault({ api, user, t }) {
+  try {
+    if (t.templateCode !== 'commissions' || !AGENT_ROLES.includes(t.assignedRole) || !t.canFill || t.formHidden || !api.getMyWireDefault || !user || user.role !== 'Outside user') return t;
+    if (!(t.fields || []).some((f) => f.k === 'payout_method')) return t;
+    const d = await api.getMyWireDefault();
+    if (d && d.bankName) t.wireDefault = d;
+  } catch (e) { /* no saved default: the form works as before */ }
+  return t;
+}
 export function intakeFormHtml(t, { page = false, state = '', doneReadOnly = false, backHref = '' } = {}) {
   const fields = withCommissionNotesUnderAmounts(withWireSettlementLine(fieldsForFile(fieldsForRole(t.fields || [], t.assignedRole), { state }), t.templateCode));   // Matt, Nov 3: role-only fields (settlement type = sellers only); Maryland questions use the file state already on the page
   t.fields = fields;
@@ -83,7 +99,7 @@ export function intakeFormHtml(t, { page = false, state = '', doneReadOnly = fal
   const ssn = askSsn ? buyerSsnHtml(t.ssnShown || '', !!t.ssnStaff) : '';
   // Buyer and seller share this form. Single hides Spouse information for both (MF-098).
   const spouse = askSsn ? spouseSectionHtml(t.spouseRow, !!t.spouseStaff, { hidden: spouseSectionHidden(v.marital_status) }) : '';
-  return html`<form ${page ? raw('id="tform"') : ''} class="form-grid" data-intake-form="${t.id}" novalidate>${!(fields || []).length ? html`<p class="notice warn span2" data-task-no-fields>This task has no form fields yet (template ${tplLabel}). Tell CLA Title — nothing was marked complete.</p>` : ''}${fields.map(input)}
+  return html`<form ${page ? raw('id="tform"') : ''} class="form-grid" data-intake-form="${t.id}" novalidate>${!(fields || []).length ? html`<p class="notice warn span2" data-task-no-fields>This task has no form fields yet (template ${tplLabel}). Tell CLA Title — nothing was marked complete.</p>` : ''}${fields.flatMap((f) => (f.k === 'payout_method' && t.wireDefault ? [input(f), wireDefaultPrompt(t.wireDefault)] : [input(f)]))}
     ${agentNoteBlock(t.agentNote)}${ssn}${spouse}
     <div class="span2"><button class="ghost" type="submit" data-mode="save">Save progress</button> ${completeBtn}</div>
     <p class="muted small span2">Fields marked * are needed to mark the task complete. You can save partial work any time.${askSsn ? ' The Social Security number is saved separately and is not emailed.' : ''}</p></form>`;
@@ -144,6 +160,20 @@ export function mountIntakeForm(root, { api, t, afterSave }) {
   $$('[data-plus]', form).forEach((b) => b.addEventListener('click', () => { const cb = form.elements[b.dataset.plus]; cb.checked = !cb.checked;
     b.textContent = cb.checked ? '\u2212 Remove entity' : '+ Add entity'; b.setAttribute('aria-pressed', String(cb.checked)); sync(); }));
   $$('[data-help]', form).forEach((b) => b.addEventListener('click', () => { const pnl = $(`[data-help-panel="${b.dataset.help}"]`, form); pnl.hidden = !pnl.hidden; b.setAttribute('aria-expanded', String(!pnl.hidden)); }));
+  // MF-130: when the agent chooses Wire and has a saved default, fill it in and ask the question. A blank wire section fills on its own; typed answers are never overwritten.
+  const wdBox = $('[data-wire-default-prompt]', form);
+  if (wdBox && t.wireDefault) {
+    const payout = form.querySelector('[name="payout_method"]'); const saved = wireDefaultAnswers(t.wireDefault);
+    const box = (k) => form.querySelector(`[name="${k}"]`);
+    const blank = () => WIRE_DEFAULT_FIELDS.every((k) => !box(k) || !String(box(k).value || '').trim());
+    const same = () => WIRE_DEFAULT_FIELDS.every((k) => box(k) && box(k).value === saved[k]);
+    const fill = (on) => { WIRE_DEFAULT_FIELDS.forEach((k) => { if (box(k)) box(k).value = on ? saved[k] : ''; }); sync(); };
+    const pick = (v) => { const r = $(`input[name="wd_choice"][value="${v}"]`, wdBox); if (r) r.checked = true; };
+    const paintWd = () => { const wire = !!payout && payout.value === 'Wire'; wdBox.hidden = !wire; if (wire && !$('input[name="wd_choice"]:checked', wdBox)) { if (blank()) { fill(true); pick('yes'); } else if (same()) pick('yes'); } };
+    if (payout) payout.addEventListener('change', paintWd);
+    $$('input[name="wd_choice"]', wdBox).forEach((r) => r.addEventListener('change', () => { if (r.value === 'yes') fill(true); else if (same()) fill(false); }));
+    paintWd();
+  }
   let mode = 'save'; $$('button[data-mode]', form).forEach((b) => b.addEventListener('click', () => { mode = b.dataset.mode; }));
   bindSsnDash(form);   // FF-068 #9: visible SSN with automatic dashes
   const ssnBtn = $('[data-ssn-save]', form);
@@ -169,7 +199,7 @@ export function mountIntakeForm(root, { api, t, afterSave }) {
       assertUploadSize(file.size, MAX_UPLOAD_BYTES);
       const up = await api.uploadForTask(t.id, { name: file.name, mimeType: file.type, size: file.size, dataUrl: await readFile(file), field: fi.dataset.file }); form.elements[fi.dataset.file].value = up.id; fi.value = ''; }   // stored once: a retry after a form error must not upload it again
     writeMortgages();
-    const data = {}; new FormData(form).forEach((val, k) => { if (typeof val === 'string' && !k.startsWith('spouse') && k !== AGENT_NOTE_FIELD) data[k] = val; });
+    const data = {}; new FormData(form).forEach((val, k) => { if (typeof val === 'string' && !k.startsWith('spouse') && !k.startsWith('wd_') && k !== AGENT_NOTE_FIELD) data[k] = val; });
     const spouseBox = $('[data-spouse-section]', form);
     const maritalEl = form.querySelector('[name="marital_status"]');
     // Hidden while Single: do not check or rewrite spouse answers. The saved record stays as it is.
@@ -284,6 +314,7 @@ export async function render(c0) {
   }
   await prepareCommissionEdit({ api, deal, user: c0.user, t });   // MF-127
   await prepareAgentNote({ api, user: c0.user, t });   // MF-122
+  await prepareWireDefault({ api, user: c0.user, t });   // MF-130
   const tplLabel = t.template ? html`${t.template.code} v${t.template.version}` : (t.templateCode ? html`${t.templateCode} v${t.templateVersion}` : 'n/a');
   const outside = !!(c0.user && (c0.user.accountRole || c0.user.role === 'Outside user'));   // buyers, sellers and agents (staff unchanged)
   const doneReadOnly = outside && t.status === 'done';
@@ -322,7 +353,7 @@ function signView({ api, deal, t, refresh, go }) {
 }
 
 // Francis, Nov 3: agent tasks (kind 'agent') have their own page
-async function ctx0(c) { const t = await c.api.getTask(c.params.sub).catch(() => null); if (!t || t.kind !== 'agent') return null; const m = await import('./dealagenttask.js?v=202612080490'); return m.render(c); }
+async function ctx0(c) { const t = await c.api.getTask(c.params.sub).catch(() => null); if (!t || t.kind !== 'agent') return null; const m = await import('./dealagenttask.js?v=202612080540'); return m.render(c); }
 
 /* MF-129: when FedEx overnight is selected, offer the Broker address from the agent profile. */
 async function bindBrokerMailAddress(form, { api } = {}) {
