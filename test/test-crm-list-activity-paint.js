@@ -299,7 +299,7 @@ const listed = await gated.listCrmContacts();
 ok(stampedContacts[0].lastActivityAt === '2026-03-03' && stampedDeals[0].lastActivityAt === '2026-03-03' && listed[0].lastActivityAt === '2026-03-03', 'the full list methods still return the stamps');
 
 ok(readFileSync('js/pages/crm-kit.js', 'utf8').includes('updateRows: (next) => sendRows(next)'), 'listView has a rows-updated hook');
-ok(!readFileSync('index.html', 'utf8').includes('css/portal.css?v=202612080580'), 'the stylesheet pin is not the CRM stamp');
+ok(!readFileSync('index.html', 'utf8').includes('css/portal.css?v=202612080620'), 'the stylesheet pin is not the CRM stamp');
 
 const HOP = 200;
 function coldApi(contacts, deals) {

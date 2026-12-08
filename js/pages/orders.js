@@ -1,5 +1,6 @@
 // Orders list: tabs Open / Closed / On Hold / Cancelled / All, search box. Same columns as the old portal.
 import { html, fmtDate, pill, $, $$, raw, options } from '../ui.js?v=202611161500';
+import { holdsAgentRole } from '../data/agent-user.js?v=202612080600';
 import { runsOrders, isClient, isAgent, isProcessor, isOutside, isClientOnlyUser, localDate, TX_TYPES, STAGES } from '../data/constants.js?v=202612080470';
 import { clientHomeFiles, clientHomeCards } from './client-home.js?v=202612080470';
 import { filterDeals, sortDeals, DEAL_SORT_DIR } from '../data/task-board.js?v=202612080470';
@@ -65,9 +66,9 @@ export async function render({ api, user }) {
     <div class="table-tools"><span class="muted" data-tab-count>${deals.length} ${NOUN[tab] ? NOUN[tab] + ' ' : ''}order(s)</span><span class="muted" data-filter-count></span></div>
     <form class="filter-bar" id="ofilters">
       <label>Search<input id="osearch" name="q" type="search" placeholder="File no, address, name"></label>
-      <label>Closing from<input type="date" name="closingFrom"></label>${isAgent(user.role) ? '' : html`<label>Closing to<input type="date" name="closingTo"></label>`}
+      <label>Closing from<input type="date" name="closingFrom"></label>${holdsAgentRole(user) ? '' : html`<label>Closing to<input type="date" name="closingTo"></label>`}
       <label>${showRole ? 'Your role' : 'Parties'}<select name="role"><option value="">Any</option>${showRole ? options(Object.keys(SIDE), '', (r) => SIDE[r]) : html`<option value="agent-party">Agent is a party</option>`}</select></label>
-      ${isAgent(user.role) ? '' : html`<label>Type<select name="txType"><option value="">Any</option>${options(TX_TYPES, '')}</select></label>`}
+      ${holdsAgentRole(user) ? '' : html`<label>Type<select name="txType"><option value="">Any</option>${options(TX_TYPES, '')}</select></label>`}
       ${showRole ? '' : html`<label>Processor<select name="processor" data-processor-filter><option value="">Any</option><option value="unassigned" ${pf === 'unassigned' ? raw('selected') : ''}>Unassigned (${unassigned})</option><option value="assigned" ${pf === 'assigned' ? raw('selected') : ''}>Assigned</option></select></label>`}
       ${showRole ? '' : html`<label>Preprocessor<select name="preprocessor" data-preprocessor-filter><option value="">Any</option><option value="unassigned" ${ppf === 'unassigned' ? raw('selected') : ''}>Unassigned</option><option value="assigned" ${ppf === 'assigned' ? raw('selected') : ''}>Assigned</option></select></label>`}
       <label>Overdue tasks<select name="overdue"><option value="">Any</option><option value="on">Has overdue tasks</option></select></label>
