@@ -9,9 +9,6 @@ export const KNOWN_FAILURES = [
   // Dec 8 2026, found by the Matt-queue specs (specs/mf-matt-*.spec.js). Each row is a real app problem on TEST, not a test problem.
   // Delete the row when the app is fixed. The spec then has to pass. While the row is here the run shows "expected-fail", and
   // a spec that starts passing shows "unexpected-pass", so nobody forgets to delete the row.
-  // MF-126 (MF-132 was fixed the same way and its row is gone): it looks at user.role === 'Buyer Agent' / 'Listing Agent'. A real agent signs in as 'Outside user' (the
-  // E2E agents too), so the Type and Closing to filters still show and there is no after-sign-in redirect and no open-tasks banner.
-  { id: 'MF-126', targets: ['test'] },
   // MF-130: the profile saves and masks the wire default, but the Commission task never asks for it (the page does not even read it).
   { id: 'MF-130', targets: ['test'] },
 ];
