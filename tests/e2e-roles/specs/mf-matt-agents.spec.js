@@ -4,7 +4,7 @@
  * MF-122 (private "My notes" on the agent's task), MF-130 (saved commission wire default; PR 571 is merged and its SQL is on TEST).
  * Fake data only, on the seeded file MD-26-99001. Anything a test changes on the agent profile or the task note is put
  * back in a finally block. Pictures of passing steps are saved by helpers/shots.js. */
-import { test, expect, signIn, openMockFile, runId } from '../fixtures.js';
+import { test, expect, signIn, openMockFile, runId, freshIssues } from '../fixtures.js';
 import { dealId, gotoHash } from '../helpers/portal.js';
 import { shot, note } from '../helpers/shots.js';
 import { AGENTS, goTo, waitSettled, switchTo, openCommissionTask, openAgentProfile, readOffice, saveOffice } from '../helpers/matt.js';
@@ -222,7 +222,7 @@ test.describe('MF-122: My notes on the agent task', () => {
       await switchTo(page, 'processor');
       await openMockFile(page);
       await gotoHash(page, `#/deals/${dealId(page)}/tasks`);
-      const row = page.locator('tr[data-task-row]', { hasText: 'Commission information' }).filter({ hasText: 'Buyer Agent' }).first();
+      const row = page.locator('tr[data-task-row]', { hasText: 'Commission information' }).filter({ has: page.locator('[data-task-who]', { hasText: /Buyeragent/i }) }).first();
       note(`Processor: opening the task row "${((await row.innerText()) || '').replace(/\s+/g, ' ').slice(0, 160)}"`);
       await row.getByRole('link', { name: /Commission information/ }).first().click();
       await page.locator('#tform').waitFor();
@@ -312,6 +312,9 @@ test.describe('MF-130: saved commission wire instructions', () => {
       await openCommissionTask(page);
       await page.locator('#tform select[name="payout_method"]').selectOption('Wire');
       const prompt = page.locator('#tform [data-wire-default-prompt]');
+      await page.waitForTimeout(2000);
+      note(`Buyer Agent: after choosing Wire the task has ${await prompt.count()} wire question box(es), payout reads "${await page.locator('#tform select[name="payout_method"]').inputValue()}", page errors: ${JSON.stringify(freshIssues(issues)).slice(0, 300)}`);
+      await shot(page, 'mf-130-commission-task-after-wire-choice');
       await expect(prompt).toBeVisible();
       await expect(prompt).toContainText('Send to the wire instructions previously provided?');
       await expect(prompt.locator('input[name="wd_choice"][value="yes"]')).toBeChecked();
