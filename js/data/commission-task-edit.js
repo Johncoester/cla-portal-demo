@@ -5,7 +5,7 @@
  * the Agent fees box), then saves the task. CLA staff and the TC still see a clearly read-only box (they change it in Agent fees).
  * No database change: the task guard still rewrites Commission ($) from Agent fees. */
 import { AGENT_ROLE_SIDE, readAgentFees, feeNumber } from './agent-fees.js?v=202611246500';
-import { formatCommissionMoney, moneyAmountOrZero } from './templates.js?v=202612080690';
+import { formatCommissionMoney, moneyAmountOrZero } from './templates.js?v=202612080700';
 
 export const COMMISSION_EDIT_HINT = 'Type your commission amount. It is saved in Agent fees under your agent task section on Tasks.';
 export const COMMISSION_READONLY_HINT = 'Shown from Agent fees. Change it in Agent fees under the agent task section on Tasks.';
