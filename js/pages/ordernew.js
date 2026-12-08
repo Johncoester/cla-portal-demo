@@ -126,7 +126,7 @@ export async function render({ api, user, go }) {
   if (!runsOrders(user)) throw new Error('Only a Processor or Admin can place orders.');
   const optional = async (fn) => { try { return (await fn()) || []; } catch (e) { return []; } };
   // Speed (Dec 8 2026): the people lists are read at the same time, not one after another (eight round trips in a row became three).
-  const [contacts, staff, procs, preprocs, activeStaff] = await Promise.all([api.listContacts(), optional(() => api.listSalesStaff()), optional(() => api.listProcessors()), optional(() => api.listPreprocessors()), optional(() => api.listActiveStaff())]);
+  const [contacts, staff, procs, preprocs, activeStaff] = await Promise.all([api.listContacts('', { warm: true }), optional(() => api.listSalesStaff()), optional(() => api.listProcessors()), optional(() => api.listPreprocessors()), optional(() => api.listActiveStaff())]);
   const preproc = preprocessorChoices(preprocs, '', '');
   const closers = closerChoices(activeStaff);
   // the file's Processor: Unassigned is the default. Any active staff login (including Super admin) can be picked.
