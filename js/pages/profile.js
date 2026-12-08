@@ -44,6 +44,7 @@ import { gmailCardHtml, mountGmailCard } from './gmail-card.js?v=202611312900';
 import { e2eGmailSetupHtml, mountE2eGmailSetup } from './e2e-gmail-setup.js?v=202611161500';
 import { isRealEstateAgent } from '../data/agent-tc-links.js?v=202611248300';
 import { agentTcSectionHtml, mountAgentTcSection } from './agent-tc-panel.js?v=202612072100';
+import { wireDefaultSectionHtml, mountWireDefaultSection } from './agent-wire-default.js?v=202612080500';
 
 export async function render({ api, refresh, go }) {
   const p = await api.getMyProfile();
@@ -54,7 +55,7 @@ export async function render({ api, refresh, go }) {
   const mine = (people || []).find((c) => c && c.profileId === p.id) || null;
   const showTcs = !!(mine && isRealEstateAgent(mine, p.fileRoles || []) && api.listAgentTcs);
   const tcBlock = showTcs ? agentTcSectionHtml({ canEdit: true }) : '';
-  if (ap) return { title: 'Profile', crumbs: [['Profile Setting']], body: html`<div class="box-title"><h2><span class="h-ico"></span>My Agent Profile</h2></div><p class="muted">This is what your buyers and sellers see on their portal: your picture, name, brokerage, cell, office phone and email.</p>${agentFormHtml(ap, { emailLocked: true, submitLabel: 'Save profile' })}${tcBlock}`,
+  if (ap) return { title: 'Profile', crumbs: [['Profile Setting']], body: html`<div class="box-title"><h2><span class="h-ico"></span>My Agent Profile</h2></div><p class="muted">This is what your buyers and sellers see on their portal: your picture, name, brokerage, cell, office phone and email.</p>${agentFormHtml(ap, { emailLocked: true, submitLabel: 'Save profile' })}${tcBlock}${api.getMyWireDefault ? wireDefaultSectionHtml() : ''}`,
     mount(root) {
       const ctl = mountAgentForm(root);
       const firstVisit = isFirstProfileVisit();
@@ -103,6 +104,7 @@ export async function render({ api, refresh, go }) {
       ctl.form.addEventListener('input', queueAutoSave);
       ctl.form.addEventListener('change', queueAutoSave);
       if (showTcs) mountAgentTcSection(root, { api, agentContactId: mine.id, canEdit: true });
+      mountWireDefaultSection(root, { api });   // MF-130
       if (isAddCoordinatorStep()) scrollToAddCoordinator(root);
     } };
   // John, Nov 9: Gmail phase 1 (staff roles only; Live Test only). Google sends the browser back here with ?gmail=<result>.

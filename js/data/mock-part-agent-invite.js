@@ -6,6 +6,7 @@
 // NOTHING IS SENT. createAgentInvite / resendAgentInvite return the one-time link path; the page shows it for staff to copy.
 import { canInviteAgents, PORTAL_INVITE_ROLES, inviteKindForRole, inviteStatus, INVITE_DAYS, cleanAgentProfile, monthDayFromBirthdate, initialsAvatar, cardOf } from './agent-profile.js?v=202611312900';
 import { isClient, isAgent, isOutside, sideOf } from './constants.js?v=202611302300';
+import { cleanWireDefault } from './wire-default.js?v=202612080500';
 import { canEditAgentProfiles, cleanAdminAgentPatch, AGENT_EDIT_DENIED, AGENT_EDIT_NOT_FOUND, AGENT_FILE_ROLES } from './agent-profile-admin.js?v=202611312900';
 const rnd = () => { const a = new Uint8Array(16); (globalThis.crypto || { getRandomValues: (x) => x.map(() => Math.floor(Math.random() * 256)) }).getRandomValues(a); return [...a].map((b) => b.toString(16).padStart(2, '0')).join(''); };
 const plusDays = (iso, n) => new Date(Date.parse(iso) + n * 864e5).toISOString();
@@ -37,6 +38,8 @@ export function agentInvitePart(x) {
   const tcScope = () => true;   // every CLA staff inviter (including a Transaction Coordinator) sees every invite
   const byToken = (t) => db().agentInvites.find((i) => i.token && i.token === String(t || ''));
   const mdOf = (pid) => { const d = db(); const v = d.agentBirthMD[pid]; if (v) { const [m, dd] = v.split('-').map(Number); return { birthMonth: m, birthDay: dd }; } return monthDayFromBirthdate((d.agentBirthdates || {})[pid]); };
+  // MF-130: a real estate agent = an outside login whose contact is a realtor, or who already has an agent profile (mirrors private.is_agent_for_wire_default)
+  const wireAgent = (u) => { if (!u || !isOutside(u.role)) return false; const c = contactOf(u.id); return !!db().agentProfiles[u.id] || !!(c && c.contactType === 'realtor'); };
   const fullProfile = (pid) => { const d = db(); const p = prof(pid); const a = d.agentProfiles[pid]; if (!p || !a) return null;
     return { profileId: pid, firstName: p.firstName, lastName: p.lastName, email: p.email, ...clone(a), ...mdOf(pid) }; };
   // JC-AGENT-EDIT-1: who an Admin may edit (mirrors private.admin_agent_target): an active outside login who is a real estate agent
@@ -150,6 +153,12 @@ export function agentInvitePart(x) {
       if (inv.dealId) log(inv.dealId, pid, inv.inviteKind === 'client' ? 'client.joined' : 'agent.joined', 'agent_invite', inv.id, `${v.firstName} ${v.lastName} set up their portal account`);
       save(); sess.setItem(SESSION_KEY, pid); return fullProfile(pid); },
     async getMyAgentProfile() { const u = needUser(); return fullProfile(u.id); },
+    // MF-130: the agent's saved commission wire instructions (mirrors public.get_my_wire_default / save_my_wire_default / clear_my_wire_default, migration 20261208050000).
+    // Agents only, and only their own. Kept apart from d.agentProfiles so no profile read can carry bank details.
+    async getMyWireDefault() { const u = needUser(); if (!wireAgent(u)) return null; const x = (db().agentWireDefaults || {})[u.id]; return x ? { ...x } : null; },
+    async saveMyWireDefault(v) { const u = needUser(); if (!wireAgent(u)) fail('Not available'); const d = db(); const x = cleanWireDefault(v);
+      d.agentWireDefaults = d.agentWireDefaults || {}; d.agentWireDefaults[u.id] = { ...x, updatedAt: new Date().toISOString() }; save(); return { ...d.agentWireDefaults[u.id] }; },
+    async clearMyWireDefault() { const u = needUser(); const d = db(); if (d.agentWireDefaults) delete d.agentWireDefaults[u.id]; save(); },
     async updateMyAgentProfile(patch = {}) { const u = needUser(); if (!isOutside(u.role)) fail('Only agents have an agent profile.');
       const p = { ...patch }; delete p.email;   // the login email is changed by CLA Title (auth provider), not here
       const v = cleanAgentProfile(p, { partial: true }); writeProfile(u.id, v); save(); return fullProfile(u.id); },
