@@ -103,7 +103,7 @@ for (const [name, r] of poRoles) {
 // Mirrors app.js earlyFile + deal.js renderFile for tasks/<id> (source checks below keep the mirror honest).
 const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
 const dealPage = readFileSync(new URL('../js/pages/deal.js', import.meta.url), 'utf8');
-ok(/const oneTask = tab === 'tasks' && !!route\.params\.sub;/.test(app) && /if \(!oneTask\) api\.readFileShell\(id\)/.test(app) && /tab === 'tasks' && !oneTask && api\.listTasks/.test(app), 'app.js: on one task page the staff early start no longer reads the file header or the whole task list');
+ok(/const oneTask = tab === 'tasks' && !!route\.params\.sub;/.test(app) /* round five (rule 5): the staff early start now DOES read the file header on one task page, because deal.js reads it too (one shared read); see test-speed-0740.js */ && /tab === 'tasks' && !oneTask && api\.listTasks/.test(app), 'app.js: on one task page the staff early start no longer reads the whole task list (the file header is one shared read, started with the route since round five)');
 ok(/tab === 'tasks' && route\.params\.sub && api\.readFileShell/.test(app), 'app.js: an outside user on one task page gets the file header, not the full file');
 ok(/const oneTaskPage = tabName === 'tasks' && !!params\.sub;/.test(dealPage) && dealPage.includes('(oneTaskPage && !!api.readFileShell)'), 'deal.js: the one task page opens on the file header for outside users too');
 
@@ -141,7 +141,8 @@ for (const [name, r] of taskRoles) {
   ok(count('GET tasks') === 1, `the Tasks tab still starts the task list with the route (${count('GET tasks')})`);
 }
 // background loads wait for the paint on one task page
-ok(/afterPaint\(\(\) => \{ if \(my === rendering\) rememberCounts\(api, did, uid, my\); \}\)/.test(app), 'app.js: on one task page the tab-count overview waits until the form is painted');
+// Round five (rule 5): rememberCounts on one task page now passes { light: true } (the counts-only read, see test-speed-0740.js). The paint wait is unchanged.
+ok(/afterPaint\(\(\) => \{ if \(my === rendering\) rememberCounts\(api, did, uid, my, \{ light: true \}\); \}\)/.test(app), 'app.js: on one task page the tab-count overview waits until the form is painted');
 ok(/const later = !!\(ctx\.params && ctx\.params\.tab === 'tasks' && ctx\.params\.sub\);/.test(dealPage), 'deal.js: on one task page the fee fill-in check waits until the form is painted');
 
 

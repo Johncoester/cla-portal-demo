@@ -45,9 +45,12 @@ export function orderOverviewSupabase({ sb, ok, camel, me, api }) {
     return new Map(rows.map((p) => [p.id, `${p.firstName || ''} ${p.lastName || ''}`.trim()]));
   };
   return {
-    async getOrderOverview(dealId) {
+    // opts.countsOnly (Dec 8 2026, round five): the tab badges on one task page need only the five counts. They are built from the file header the page
+    // already read (readFileShell, shared) and skip the people, entities, sales, source and processor-contact reads that only the Overview page draws.
+    async getOrderOverview(dealId, opts = {}) {
+      const countsOnly = !!(opts && opts.countsOnly) && !!api.readFileShell;
       const userP = me();
-      const dealP = api.readDeal ? api.readDeal(dealId) : api.getDeal(dealId);
+      const dealP = countsOnly ? api.readFileShell(dealId) : (api.readDeal ? api.readDeal(dealId) : api.getDeal(dealId));
       const listsP = Promise.all([
         api.listTasks(dealId),
         // Documents speed (Dec 3 2026): the overview shows only how many documents the file has, so it asks for the count, not every row.
@@ -79,7 +82,7 @@ export function orderOverviewSupabase({ sb, ok, camel, me, api }) {
       // skipped email/phone. Load them whenever someone is assigned, but a failed or stuck read
       // leaves the address blank instead of rejecting the whole file page.
       const staffIds = [deal.processorId, deal.preprocessorUserId].filter(Boolean);
-      if (staffIds.length) {
+      if (staffIds.length && !countsOnly) {
         const rows = await staffContacts(sb, staffIds);
         for (const raw of rows) {
           const row = raw ? camel(raw) : null;
@@ -100,7 +103,7 @@ export function orderOverviewSupabase({ sb, ok, camel, me, api }) {
       const ids = threads.map((t) => t.id);
       const reads = ids.length ? camel(ok(await sb.from('thread_participants').select('thread_id,last_read_at').eq('profile_id', user.id).in('thread_id', ids))) || [] : [];
       const readAt = new Map(reads.map((r) => [r.threadId, r.lastReadAt || '']));
-      const actors = await names(threads.flatMap((t) => (t.messages || []).map((m) => m.authorId)));
+      const actors = countsOnly ? new Map() : await names(threads.flatMap((t) => (t.messages || []).map((m) => m.authorId)));
       for (const t of threads) {
         const since = readAt.get(t.id) || '';
         t.unread = (t.messages || []).filter((m) => m.authorId !== user.id && (!since || String(m.createdAt) > String(since))).length;
