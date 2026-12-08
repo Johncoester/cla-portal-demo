@@ -253,7 +253,8 @@ export const AGENT_FEES_NOTE = 'Your commission, admin fee and any other fees ar
 export const COMMISSION_PAYOUT_OPTS = ['At settlement', 'FedEx overnight', 'Wire'];
 export const COMMISSION_FEDEX = ['payout_method', 'FedEx overnight'];
 export const COMMISSION_WIRE = ['payout_method', 'Wire'];
-export const COMMISSION_BROKER_NOTE = 'Your commission amount is kept in the Agent fees box under your agent task section on Tasks (percent and dollars stay in step there, including any additional amount). Enter a broker fee here if you have one. Total commission is your commission plus the broker fee. How you want to be paid can later be saved on your agent profile as a default; that profile default is not built yet.';
+export const STALE_WIRE_DEFAULT_SENTENCE = ' How you want to be paid can later be saved on your agent profile as a default; that profile default is not built yet.';
+export const COMMISSION_BROKER_NOTE = 'Your commission amount is kept in the Agent fees box under your agent task section on Tasks (percent and dollars stay in step there, including any additional amount). Enter a broker fee here if you have one. Total commission is your commission plus the broker fee.';
 const COMMISSIONS_V3_FIELDS = [
   F('brokerage', 'Brokerage', 'text', true), F('license_id', 'License ID', 'text', true),
   F('agent_fees_note', 'Your commission', 'info', false, { text: COMMISSION_BROKER_NOTE }),
