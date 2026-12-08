@@ -43,6 +43,35 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## CRM list paint before Last Activity (fix B)
+
+**How it should work.** The Clients and Deals lists show their rows as soon as the list comes back. Last Activity fills in a moment later. Sorting, filtering, a custom view, the column chooser, CSV, and mass update that use Last Activity still match the finished list. The rows do not jump unless the list is sorted by Last Activity.
+
+**Status: In progress.** Asked Dec 7 2026. No tracker row was named. Builds on fix A ([PR 555](https://github.com/Johncoester/cla-portal-demo/pull/555)) and merges after it. Pull request: [PR 557](https://github.com/Johncoester/cla-portal-demo/pull/557). No database file. Not Live until someone opens Clients and Deals on TEST.
+
+**What's built**
+
+- Clients and Deals paint from the list read, then fill Last Activity when the activity read finishes.
+- A sort or filter on Last Activity waits until that read finishes, then applies once. Any other sort stays put, and the rows do not reorder when the stamps arrive.
+- A view, and any other caller of the full list, still waits for the stamps, so the criteria match the same records.
+- Spec: [docs/specs/crm-list-paint-before-activity.md](docs/specs/crm-list-paint-before-activity.md).
+
+**What's still missing**
+
+- A signed-in check on TEST. Not Live until that check passes.
+- A list of about 110,000 clients is unchanged. That is fix D.
+
+**Links**
+
+- Spec: [docs/specs/crm-list-paint-before-activity.md](docs/specs/crm-list-paint-before-activity.md)
+- Pull request: [PR 557](https://github.com/Johncoester/cla-portal-demo/pull/557)
+
+**Decisions**
+
+- No SQL and no permission change. Cache stamp 202612080400 on the CRM page, the CRM reader, the adapter chain, and the shell. Stylesheet pins stay as they are on main. Main's shell is 202612080200 after pull request 558, so 202612080100 is below it. Open Orders stays at 202612080200. Fix A is 202612080000. GitHub code search on main and the open pull requests did not use 202612080400.
+- If someone sorts or filters by Last Activity before the stamps arrive, the list keeps the previous correct rows and says the sort or filter will apply when Last Activity arrives. It does not show a blank-stamp order and then correct it. CSV that includes Last Activity waits for the same stamps. Mass update follows the rows on screen, so an activity filter is not part of it until those stamps are in.
+- Harness numbers, not the TEST clock. 100 ms for the CORS preflight plus 100 ms per request, 3,600 fake clients and 180 fake deals, including the shared owner and settings read. Clients before (fix A): rows visible and complete at 828 ms. Clients after: rows visible at 442 ms, complete at 809 ms. Deals before: rows visible and complete at 605 ms. Deals after: rows visible at 427 ms, complete at 610 ms. The rows do not reorder when the stamps fill a name or closing-date sort. Fix A's Deals figure of 403 ms left out that shared read (about 200 ms).
+
 ## CRM mass update owners (JN-CRM-MASS-OWNER)
 
 **How it should work.** On Leads, Clients, and Companies, Update a field can set Lead Owner, Client Owner, or Company Owner. The list is the same one as Edit. It is everyone who can open the CRM, and it still includes anyone the previous rule already allowed. A salesperson can still change only a record they own, and can still assign a record only to themselves. A person who cannot open the CRM is refused unless they were already allowed by the tick.
@@ -129,6 +158,36 @@ This file lists the portal's major features: how each one should work, how far a
 
 - No SQL and no permission change. Cache stamp 202612041800 on the deal page, the disbursement reader, and the shell.
 - Owner and client filters are not sent until the scope is known. The database refuses a salesperson who asks for another owner's deals.
+
+---
+
+## CRM Deals list database speed (fix C)
+
+**How it should work.** The Deals list should come back with the same deals, in the same order, for every role. The database should read who is signed in once, then build the rows together, instead of checking each deal on its own.
+
+**Status: In progress.** Asked Dec 7 2026. No tracker row was named. A database file. Not applied on TEST. Not Live until the file is applied and someone opens Deals on TEST. This merges after pull requests 550, 555, and 557. It needs the lead's review before merge because it touches who can see a deal.
+
+**What's built**
+
+- The Deals list still shows the same columns and the same deals. A Sales Person still sees only the deals they are on, not every deal. The old list worked the same way. A demo account still does not see a real file.
+- The database reads the signed-in person once and builds every row in one pass.
+- Spec: [docs/specs/crm-deals-list-fast.md](docs/specs/crm-deals-list-fast.md).
+
+**What's still missing**
+
+- The database file is not applied on TEST. Not Live until that happens and someone checks Deals.
+- The list still returns every visible deal at once. A shorter page of deals is a later change.
+
+**Links**
+
+- Spec: [docs/specs/crm-deals-list-fast.md](docs/specs/crm-deals-list-fast.md)
+- Pull request: [PR 563](https://github.com/Johncoester/cla-portal-demo/pull/563)
+
+**Decisions**
+
+- No change to the screen. No cache stamp. Clients are unchanged.
+- No new table, index, or permission rule. The shared checks used by other screens are unchanged.
+- On a local copy at TEST size (270 deals), the list went from about 410 ms to about 18 ms. At 22,000 deals and 110,000 contacts it went from about 16–31 s to about 1.1 s. The JSON was the same.
 
 ---
 
