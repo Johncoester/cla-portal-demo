@@ -1,7 +1,7 @@
 /* Matt Landsberg's Dec 6 2026 agent items, checked as the real Buyer Agent and Listing Agent on TEST:
  * MF-125 (a change that does not save says why), MF-126 (landing page and open-tasks banner), MF-128 (Notes under the
  * commission amounts), MF-129 (FedEx overnight offers the Broker address), MF-132 (Orders hides Type and Closing to),
- * MF-122 (private "My notes" on the agent's task), MF-130 (fixme until PR 571 is merged and applied).
+ * MF-122 (private "My notes" on the agent's task), MF-130 (saved commission wire default; PR 571 is merged and its SQL is on TEST).
  * Fake data only, on the seeded file MD-26-99001. Anything a test changes on the agent profile or the task note is put
  * back in a finally block. Pictures of passing steps are saved by helpers/shots.js. */
 import { test, expect, signIn, openMockFile, runId } from '../fixtures.js';
@@ -272,8 +272,76 @@ test.describe('MF-122: My notes on the agent task', () => {
 });
 
 test.describe('MF-130: saved commission wire instructions', () => {
-  // PR 571 is not merged and its SQL (the wire-default functions) is not on TEST. Un-fixme this when both are done.
-  // What it must assert: the buyer agent saves a wire default on My Agent Profile; it shows masked; choosing Wire on the
-  // Commission information task pre-fills it from the saved default.
-  test.fixme('MF-130: the buyer agent saves a wire default on the profile, it shows masked, and the Commission task pre-fills it', async () => {});
+  test('MF-130: the buyer agent saves a wire default on the profile, it shows masked, and the Commission task pre-fills it', async ({ page, issues }) => {
+    test.setTimeout(300000);
+    const bank = `E2E Test Bank ${run}`;
+    const fake = { bankName: bank, accountName: 'E2E Buyeragent', routing: '021000021', account: '123456789012' };
+    let saved = false;
+    const card = () => page.locator('[data-wire-default-card]');
+    const openCard = async () => {
+      await openAgentProfile(page);
+      await expect(card()).toBeVisible();
+      await expect(card().locator('[data-wire-default-state]')).not.toHaveText('Loading…');
+    };
+    try {
+      await signIn(page, 'buyerAgent');
+      await openCard();
+      for (const [k, v] of Object.entries(fake)) await card().locator(`[name="${k}"]`).fill(v);
+      saved = true;
+      await card().locator('[data-wire-default-save]').click();
+      await expect(page.locator('.toast', { hasText: 'Wire instructions saved' }).last()).toBeVisible();
+      const state = card().locator('[data-wire-default-state]');
+      await expect(state).toContainText(`Saved: ${bank}, account ending 9012`);
+      const shown = await card().innerText();
+      expect(shown, 'the full account number is on the profile').not.toContain(fake.account);
+      expect(shown, 'the full routing number is on the profile').not.toContain(fake.routing);
+      for (const k of ['routing', 'account']) await expect(card().locator(`[name="${k}"]`)).toHaveValue('');
+      await page.reload();
+      await openCard();
+      await expect(card().locator('[data-wire-default-state]')).toContainText(`Saved: ${bank}, account ending 9012`);
+      expect(await card().innerText()).not.toContain(fake.account);
+      note(`Buyer Agent: the profile reads "${(await card().locator('[data-wire-default-state]').innerText()).trim()}", with no full routing or account number on the page`);
+      await shot(page, 'mf-130-buyer-agent-profile-masked');
+
+      await openMockFile(page);
+      await openCommissionTask(page);
+      await page.locator('#tform select[name="payout_method"]').selectOption('Wire');
+      const prompt = page.locator('#tform [data-wire-default-prompt]');
+      await expect(prompt).toBeVisible();
+      await expect(prompt).toContainText('Send to the wire instructions previously provided?');
+      await expect(prompt.locator('input[name="wd_choice"][value="yes"]')).toBeChecked();
+      await expect(page.locator('#tform [name="bank_name"]')).toHaveValue(bank);
+      await expect(page.locator('#tform [name="account_name"]')).toHaveValue(fake.accountName);
+      await expect(page.locator('#tform [name="routing"]')).toHaveValue(fake.routing);
+      await expect(page.locator('#tform [name="account"]')).toHaveValue(fake.account);
+      note('Buyer Agent: choosing Wire on the Commission task asks the question, Yes is selected, and the four boxes are filled from the saved default');
+      await shot(page, 'mf-130-commission-task-prefilled');
+      await prompt.locator('input[name="wd_choice"][value="no"]').check();
+      for (const k of ['bank_name', 'account_name', 'routing', 'account']) await expect(page.locator(`#tform [name="${k}"]`)).toHaveValue('');
+      await prompt.locator('input[name="wd_choice"][value="yes"]').check();
+      await expect(page.locator('#tform [name="bank_name"]')).toHaveValue(bank);
+
+      // another agent has no saved default, so no question
+      await switchTo(page, 'listingAgent');
+      await openMockFile(page);
+      await openCommissionTask(page);
+      await page.locator('#tform select[name="payout_method"]').selectOption('Wire');
+      await expect(page.locator('#tform [name="bank_name"]')).toBeVisible();
+      await expect(page.locator('#tform [data-wire-default-prompt]')).toBeHidden();
+      await expect(page.locator('#tform [name="bank_name"]')).toHaveValue('');
+      await shot(page, 'mf-130-listing-agent-no-prompt');
+    } finally {
+      if (saved) {
+        try {
+          await switchTo(page, 'buyerAgent');
+          await openCard();
+          const clear = card().locator('[data-wire-default-clear]');
+          if (await clear.isVisible()) {
+            await clear.click();
+            await page.locator('.toast', { hasText: 'Saved wire instructions removed' }).last().waitFor({ timeout: 15000 });
+          }
+        } catch (e) { console.log(`MF-130 cleanup of the saved wire default failed: ${e.message}`); }
+      }
+    }
+  });
 });
