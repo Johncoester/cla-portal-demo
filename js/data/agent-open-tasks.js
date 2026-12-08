@@ -2,7 +2,7 @@
  * tasks, send them to the file (or the Open Tasks list) after login, and show a
  * dismissible banner with a link to complete those tasks. Agents only. One
  * listMyTasks read; a saved file deep link is left alone. */
-import { isAgent } from './constants.js?v=202612080470';
+import { holdsAgentRole } from './agent-user.js?v=202612080600';
 
 export const FILE_RETURN_KEY = 'cla-portal-new:return';
 export const BANNER_DISMISS_KEY = 'cla-mf-126-banner-dismissed';
@@ -18,7 +18,7 @@ const store = {
 };
 
 export function isAgentUser(user) {
-  return !!(user && isAgent(user.role));
+  return holdsAgentRole(user);   // a real agent signs in as 'Outside user'; the agent role is on their files (MF-126)
 }
 
 export function readSavedFileReturn({ consume = true } = {}) {

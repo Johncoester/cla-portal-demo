@@ -12,7 +12,7 @@ import { canManageRoleAccess } from './data/role-access.js?v=202611100100';
 import { canUseGmail } from './data/gmail-email.js?v=202611191000';
 import { canSeeGmailStatus } from './data/gmail-status.js?v=202611314630';
 import { gmailAlertApplies, loadGmailProblem, gmailAlertBanner } from './data/gmail-alert.js?v=202611314620';
-import { readSavedFileReturn, dismissOpenTasksBanner, shouldLoadOpenTasksBanner, cachedOpenTaskSummary, loadAgentOpenTaskSummary, agentAfterLoginHash, hideBannerOnThisPage, openTasksBannerCopy } from './data/agent-open-tasks.js?v=202612080470';
+import { readSavedFileReturn, dismissOpenTasksBanner, shouldLoadOpenTasksBanner, cachedOpenTaskSummary, loadAgentOpenTaskSummary, agentAfterLoginHash, hideBannerOnThisPage, openTasksBannerCopy } from './data/agent-open-tasks.js?v=202612080630';
 import { acctCanRead } from './data/accounting.js?v=202611247900';
 import { setModuleMap, modOn, modBeta, moduleById, canManageModules, BETA_LABEL } from './data/modules.js?v=202612080470';
 import { phaseOf } from './data/agent-portal.js?v=202612080470';
@@ -48,7 +48,7 @@ export function useRouteLoader(next) {
 }
 const loadRoute = (load) => importWithRetry(() => fetchRoute(load));
 const pages = {
-  login: () => loadRoute(() => import('./pages/entry.js?v=202612080470')),
+  login: () => loadRoute(() => import('./pages/entry.js?v=202612080630')),
   dashboard: () => loadRoute(() => import('./pages/dashboard.js?v=202612080540')),
   orders: () => loadRoute(() => import('./pages/orders.js?v=202612080600')),
   'orders/new': () => loadRoute(() => import('./pages/ordernew.js?v=202612080550')),

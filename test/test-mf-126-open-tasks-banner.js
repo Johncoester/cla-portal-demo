@@ -27,6 +27,17 @@ mem();
 
 ok(isAgentUser({ role: 'Buyer Agent' }) && isAgentUser({ role: 'Listing Agent' }) && !isAgentUser({ role: 'Processor' }) && !isAgentUser({ role: 'Client-Buyer' }), 'only buyer and listing agents are included');
 
+// A real agent signs in as 'Outside user'; the agent role is on their files. This is how the E2E agents on TEST look. A client-only outside user is not an agent.
+ok(isAgentUser({ role: 'Outside user', fileRoles: ['Buyer Agent'] }) && isAgentUser({ role: 'Outside user', fileRoles: ['Listing Agent'] }) && isAgentUser({ role: 'Outside user', fileRoles: ['Client-Buyer', 'Listing Agent'] }), 'an outside user with an agent role on a file is an agent (MF-126)');
+ok(!isAgentUser({ role: 'Outside user', fileRoles: ['Client-Buyer'] }) && !isAgentUser({ role: 'Outside user', fileRoles: [] }) && !isAgentUser({ role: 'Transaction Coordinator', fileRoles: ['Buyer Agent'] }) && !isAgentUser(null), 'a client-only outside user, a coordinator, and nobody are not agents');
+{
+  const outside = { role: 'Outside user', fileRoles: ['Buyer Agent'] };
+  const one = { listMyTasks: async () => [{ id: 't1', dealId: 'd9', status: 'todo', mine: true, deal: { status: 'Open' } }] };
+  ok(shouldLoadOpenTasksBanner(outside), 'the banner loads for an outside-user agent');
+  ok(await agentAfterLoginHash(one, outside, '') === '#/deals/d9/tasks' || String(await agentAfterLoginHash(one, outside, '')).startsWith('#/deals/d9'), 'an outside-user agent with one open file lands on that file after sign-in');
+  ok(await agentAfterLoginHash(one, { role: 'Outside user', fileRoles: ['Client-Buyer'] }, '') === '', 'a client-only outside user gets no agent landing');
+}
+
 const t1 = { id: 't1', dealId: 'd1', status: 'todo', mine: true, deal: { status: 'Open' } };
 const t2 = { id: 't2', dealId: 'd1', status: 'in_progress', mine: true };
 const t3 = { id: 't3', dealId: 'd2', status: 'todo', mine: true };
