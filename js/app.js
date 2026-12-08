@@ -50,7 +50,7 @@ const loadRoute = (load) => importWithRetry(() => fetchRoute(load));
 const pages = {
   login: () => loadRoute(() => import('./pages/entry.js?v=202612080470')),
   dashboard: () => loadRoute(() => import('./pages/dashboard.js?v=202612080540')),
-  orders: () => loadRoute(() => import('./pages/orders.js?v=202612080470')),
+  orders: () => loadRoute(() => import('./pages/orders.js?v=202612080600')),
   'orders/new': () => loadRoute(() => import('./pages/ordernew.js?v=202612080550')),
   deal: () => loadRoute(() => import('./pages/deal.js?v=202612080540')),
   users: () => loadRoute(() => import('./pages/users.js?v=202612080470')),

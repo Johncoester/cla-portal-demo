@@ -9,9 +9,8 @@ export const KNOWN_FAILURES = [
   // Dec 8 2026, found by the Matt-queue specs (specs/mf-matt-*.spec.js). Each row is a real app problem on TEST, not a test problem.
   // Delete the row when the app is fixed. The spec then has to pass. While the row is here the run shows "expected-fail", and
   // a spec that starts passing shows "unexpected-pass", so nobody forgets to delete the row.
-  // MF-132 and MF-126: both look at user.role === 'Buyer Agent' / 'Listing Agent'. A real agent signs in as 'Outside user' (the
+  // MF-126 (MF-132 was fixed the same way and its row is gone): it looks at user.role === 'Buyer Agent' / 'Listing Agent'. A real agent signs in as 'Outside user' (the
   // E2E agents too), so the Type and Closing to filters still show and there is no after-sign-in redirect and no open-tasks banner.
-  { id: 'MF-132', targets: ['test'] },
   { id: 'MF-126', targets: ['test'] },
   // MF-123: the Transaction Coordinator ring on the file overview still reads "0/10 steps done" (tc-overview.js hard-codes 10 and 9).
   { id: 'MF-123-ring', targets: ['test'] },
