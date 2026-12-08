@@ -2,13 +2,14 @@
 import { html, raw, $, $$, toast, fmtDate, fmtDateTime, pill } from '../ui.js?v=202611161500';
 import { downloadNamed } from '../data/file-open.js?v=202611091030';
 import { AGENT_ROLES, fieldActive, fieldsForRole, fieldsForFile, withWireSettlementLine, accountHolderMessage, mortgageSummaryLines, totalCommissionAmount, formatCommissionMoney, moneyAmountOrZero, CITIZENSHIP_OPTS } from '../data/templates.js?v=202612080470';
-import { WIRE_DEFAULT_QUESTION, WIRE_DEFAULT_YES, WIRE_DEFAULT_NO, WIRE_DEFAULT_FIELDS, wireDefaultSummary, wireDefaultAnswers } from '../data/wire-default.js?v=202612080530';
+import { AGENT_NOTE_LABEL, AGENT_NOTE_STAFF_LABEL, AGENT_NOTE_HINT, AGENT_NOTE_MAX, AGENT_NOTE_FIELD, prepareAgentNote, cleanAgentNote } from '../data/agent-task-note.js?v=202612080490';
+import { WIRE_DEFAULT_QUESTION, WIRE_DEFAULT_YES, WIRE_DEFAULT_NO, WIRE_DEFAULT_FIELDS, wireDefaultSummary, wireDefaultAnswers } from '../data/wire-default.js?v=202612080540';
 import { withCommissionNotesUnderAmounts } from '../data/commission-notes-order.js?v=202612080430';
 import { ssnStaff } from '../data/buyer-ssn.js?v=202611120200';
 import { spouseSectionHtml, spouseSectionHidden, spousePayload, spousePhoneError, loadSpouseRows, applySpouse, bindSsnDash, showSsnMask } from './spouse.js?v=202612080470';
 import { MAX_UPLOAD_BYTES, ALLOWED_UPLOAD_EXT, isRefi } from '../data/constants.js?v=202612080470';
 import { formatUploadMax, assertUploadSize } from '../data/upload-limit.js?v=202611312900';
-import { CLS, LABEL } from './dealtasks.js?v=202612080530';
+import { CLS, LABEL } from './dealtasks.js?v=202612080540';
 import { bindAddressFill } from '../data/address-fill.js?v=202612080470';
 import { brokerMailPrompt, fillMailFromBroker, isFedExOvernightPayout } from '../data/broker-mail-address.js?v=202612080460';
 import { AGENT_ROLE_SIDE } from '../data/agent-fees.js?v=202611246500';
@@ -19,6 +20,14 @@ const readFile = (f) => new Promise((res, rej) => { const r = new FileReader(); 
 // The task page and the processor Tasks "Expand all" use the same fields, save, and complete rules.
 // doneReadOnly (FF-069d, Janine's video Nov 12; Francis Feedback ticket): a finished task opened by a client or an agent shows the answers
 // read-only with a Back button, no Save buttons. CLA staff keep "Save progress" / "Save and keep complete" on a finished task (unchanged).
+// MF-122: the agent's private note on their own task. The agent who owns the task types it; CLA staff on the file read it. Never part of the task answers.
+const agentNoteBlock = (n) => {
+  if (!n) return '';
+  if (n.canWrite) return html`<label class="span2 fld" data-agent-note="edit"><strong>${AGENT_NOTE_LABEL}</strong> <span class="muted small">${AGENT_NOTE_HINT}</span>
+    <textarea name="${AGENT_NOTE_FIELD}" rows="3" maxlength="${AGENT_NOTE_MAX}" aria-label="${AGENT_NOTE_LABEL}">${n.note}</textarea><span class="ferr"></span></label>`;
+  return n.note ? html`<div class="span2 note-box" data-agent-note="read"><strong>${AGENT_NOTE_STAFF_LABEL}</strong><p class="small" style="white-space:pre-wrap">${n.note}</p></div>` : '';
+};
+
 // MF-130: the agent's saved commission wire instructions. The question shows when they choose Wire. Yes fills the four bank fields; No clears them.
 // The two radios are named wd_choice, which is never saved with the answers.
 const wireDefaultPrompt = (d) => html`<fieldset class="span2 note-box" data-wire-default-prompt hidden><legend><strong>${WIRE_DEFAULT_QUESTION}</strong></legend>
@@ -84,14 +93,14 @@ export function intakeFormHtml(t, { page = false, state = '', doneReadOnly = fal
   if (t.formError) return html`<p class="notice warn" data-task-form-state="error">This form could not be loaded. Nothing was marked complete.</p>`;
   if (t.formHidden) return html`<p class="muted" data-task-form-state="hidden">Only the assigned person, the processor, and the coordinator can see these answers.</p>`;
   if (!t.canFill) return answers;
-  if (doneReadOnly && t.status === 'done') return html`<p class="muted small" data-task-done-read-only>This task is complete. The answers are below.</p>${answers}<p><a class="back-btn" href="${backHref || '#/dashboard'}" data-task-done-back>Back to tasks</a></p>`;
+  if (doneReadOnly && t.status === 'done') return html`<p class="muted small" data-task-done-read-only>This task is complete. The answers are below.</p>${answers}${t.agentNote && t.agentNote.note ? html`<div class="note-box" data-agent-note="read"><strong>${t.agentNote.canWrite ? AGENT_NOTE_LABEL : AGENT_NOTE_STAFF_LABEL}</strong><p class="small" style="white-space:pre-wrap">${t.agentNote.note}</p></div>` : ''}<p><a class="back-btn" href="${backHref || '#/dashboard'}" data-task-done-back>Back to tasks</a></p>`;
   const completeBtn = t.canComplete === false ? '' : html`<button class="m-btn" type="submit" data-mode="complete">${t.status === 'done' ? 'Save and keep complete' : 'Mark complete'}</button>`;
   const askSsn = t.templateCode === 'personal_info' && (t.assignedRole === 'Client-Buyer' || t.assignedRole === 'Client-Seller') && !t.formHidden;
   const ssn = askSsn ? buyerSsnHtml(t.ssnShown || '', !!t.ssnStaff) : '';
   // Buyer and seller share this form. Single hides Spouse information for both (MF-098).
   const spouse = askSsn ? spouseSectionHtml(t.spouseRow, !!t.spouseStaff, { hidden: spouseSectionHidden(v.marital_status) }) : '';
   return html`<form ${page ? raw('id="tform"') : ''} class="form-grid" data-intake-form="${t.id}" novalidate>${!(fields || []).length ? html`<p class="notice warn span2" data-task-no-fields>This task has no form fields yet (template ${tplLabel}). Tell CLA Title — nothing was marked complete.</p>` : ''}${fields.flatMap((f) => (f.k === 'payout_method' && t.wireDefault ? [input(f), wireDefaultPrompt(t.wireDefault)] : [input(f)]))}
-    ${ssn}${spouse}
+    ${agentNoteBlock(t.agentNote)}${ssn}${spouse}
     <div class="span2"><button class="ghost" type="submit" data-mode="save">Save progress</button> ${completeBtn}</div>
     <p class="muted small span2">Fields marked * are needed to mark the task complete. You can save partial work any time.${askSsn ? ' The Social Security number is saved separately and is not emailed.' : ''}</p></form>`;
 }
@@ -190,7 +199,7 @@ export function mountIntakeForm(root, { api, t, afterSave }) {
       assertUploadSize(file.size, MAX_UPLOAD_BYTES);
       const up = await api.uploadForTask(t.id, { name: file.name, mimeType: file.type, size: file.size, dataUrl: await readFile(file), field: fi.dataset.file }); form.elements[fi.dataset.file].value = up.id; fi.value = ''; }   // stored once: a retry after a form error must not upload it again
     writeMortgages();
-    const data = {}; new FormData(form).forEach((val, k) => { if (typeof val === 'string' && !k.startsWith('spouse') && !k.startsWith('wd_')) data[k] = val; });
+    const data = {}; new FormData(form).forEach((val, k) => { if (typeof val === 'string' && !k.startsWith('spouse') && !k.startsWith('wd_') && k !== AGENT_NOTE_FIELD) data[k] = val; });
     const spouseBox = $('[data-spouse-section]', form);
     const maritalEl = form.querySelector('[name="marital_status"]');
     // Hidden while Single: do not check or rewrite spouse answers. The saved record stays as it is.
@@ -210,6 +219,12 @@ export function mountIntakeForm(root, { api, t, afterSave }) {
     }
     // MF-127: a commission the agent typed on this task goes to Agent fees first; if that fails, nothing else is saved and what they typed stays
     if (t.commissionEdit) await saveCommissionFromTask(api, t, data.commission_shown);
+    // MF-122: the agent's own note is saved first, after the checks above; a note over the limit is refused with no save
+    const noteBox = form.querySelector(`[name="${AGENT_NOTE_FIELD}"]`);
+    if (noteBox && t.agentNote && t.agentNote.canWrite) {
+      const typed = cleanAgentNote(noteBox.value);
+      if (typed !== t.agentNote.note) { await api.saveAgentTaskNote(t.id, typed); t.agentNote.note = typed; }
+    }
     const complete = intakeCompletes(t, data, m);
     await api.saveTaskForm(t.id, data, { complete });
     m = complete ? 'complete' : m;
@@ -298,6 +313,7 @@ export async function render(c0) {
     } catch (e) { t.commissionFromFees = null; }
   }
   await prepareCommissionEdit({ api, deal, user: c0.user, t });   // MF-127
+  await prepareAgentNote({ api, user: c0.user, t });   // MF-122
   await prepareWireDefault({ api, user: c0.user, t });   // MF-130
   const tplLabel = t.template ? html`${t.template.code} v${t.template.version}` : (t.templateCode ? html`${t.templateCode} v${t.templateVersion}` : 'n/a');
   const outside = !!(c0.user && (c0.user.accountRole || c0.user.role === 'Outside user'));   // buyers, sellers and agents (staff unchanged)
@@ -337,7 +353,7 @@ function signView({ api, deal, t, refresh, go }) {
 }
 
 // Francis, Nov 3: agent tasks (kind 'agent') have their own page
-async function ctx0(c) { const t = await c.api.getTask(c.params.sub).catch(() => null); if (!t || t.kind !== 'agent') return null; const m = await import('./dealagenttask.js?v=202612080530'); return m.render(c); }
+async function ctx0(c) { const t = await c.api.getTask(c.params.sub).catch(() => null); if (!t || t.kind !== 'agent') return null; const m = await import('./dealagenttask.js?v=202612080540'); return m.render(c); }
 
 /* MF-129: when FedEx overnight is selected, offer the Broker address from the agent profile. */
 async function bindBrokerMailAddress(form, { api } = {}) {

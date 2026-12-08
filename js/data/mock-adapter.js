@@ -14,7 +14,7 @@ import { delegationLocked, applyNov3Templates, applyNov3bTemplates, applyBuyerPe
 import { dealsAndAuth } from './mock-part-deals.js?v=202612080470';
 import { devAuth } from './mock-part-auth.js?v=202611110800';
 import { contactsTasksDocs } from './mock-part-docs.js?v=202612080470';
-import { tasksAndForms } from './mock-part-tasks.js?v=202612080470';
+import { tasksAndForms } from './mock-part-tasks.js?v=202612080490';
 import { messagesActivity } from './mock-part-msgs.js?v=202612022000';
 import { adminUsersTeams } from './mock-part-admin.js?v=202611245800';
 import { libraryFolders } from './mock-part-library.js?v=202611070139';
@@ -43,7 +43,7 @@ import { taskSwitchesPart } from './mock-part-task-switches.js?v=202612080470';
 import { MODULES, moduleAccess, moduleAvailable, betaRefusal } from './modules.js?v=202612080470';
 import { underwriterPart } from './mock-part-underwriter.js?v=202611247900';
 import { agentInfoPart } from './mock-part-agentinfo.js?v=202612080470';
-import { agentInvitePart } from './mock-part-agent-invite.js?v=202612080530';
+import { agentInvitePart } from './mock-part-agent-invite.js?v=202612080540';
 import { agentTcLinksPart } from './mock-part-agent-tc.js?v=202612080470';
 import { tcOnlyPart } from './mock-part-tc-only.js?v=202611300700';
 import { agentFeesPart, backfillCommissionTasks } from './mock-part-agent-fees.js?v=202612080470';

@@ -10,6 +10,7 @@ import { officeDate } from './office-date.js?v=202611102100';
 import { clientActivityFrom } from './client-activity.js?v=202611102100';
 import { assertRecipients, messageText } from './portal-message.js?v=202612080470';
 import { planDocumentBatch } from './document-batch.js?v=202612080470';
+import { cleanAgentNote } from './agent-task-note.js?v=202612080490';
 import { featureFlags } from './features.js?v=202611070139';
 import { accountingSupabase } from './supabase-accounting.js?v=202612080470';
 import { ACCOUNTING_OFF, ACCOUNTING_STAFF_ONLY, ACCOUNTING_READ_ONLY } from './accounting.js?v=202611247900';
@@ -39,7 +40,7 @@ import { emailSendersSupabase } from './supabase-email-senders.js?v=202612080470
 import { gmailSupabase } from './supabase-gmail.js?v=202612032300';
 import { nov5Supabase } from './supabase-nov5.js?v=202612080470';
 import { orderOverviewSupabase, profileReadAllowed } from './supabase-order-overview.js?v=202612080470';
-import { agentInviteSupabase } from './supabase-agent-invite.js?v=202612080530';
+import { agentInviteSupabase } from './supabase-agent-invite.js?v=202612080540';
 import { staffSupabase } from './supabase-staff.js?v=202612080470';
 import { staffFeedbackSupabase } from './supabase-staff-feedback.js?v=202611312900';
 import { subscribeNotificationsChannel } from './notif-live.js?v=202612041430';
@@ -1050,6 +1051,9 @@ export async function createSupabaseAdapter(cfg) {
       return out;
     },
     async getTask(id) { return fetchHostedTask(sb, id, await me()); },
+    // MF-122: a private note on an agent task. The table has no direct access; these two functions make the checks (owner writes; owner and CLA staff on the file read).
+    async getAgentTaskNote(id) { const r = ok(await sb.rpc('get_agent_task_note', { p_task: id })); return r ? { note: r.note || '', updatedAt: r.updatedAt || null } : null; },
+    async saveAgentTaskNote(id, text) { ok(await sb.rpc('save_agent_task_note', { p_task: id, p_note: cleanAgentNote(text) })); },
     async getAgentTask(id) {
       const user = await me();
       const row = await readHostedAgentTask(sb, id);
