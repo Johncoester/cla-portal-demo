@@ -21,7 +21,7 @@ ok(keys(withCommissionNotesUnderAmounts([{ k: 'notes' }, { k: 'brokerage' }])).j
 ok(keys(withCommissionNotesUnderAmounts(null)).length === 0, 'a missing field list stays empty');
 
 const form = readFileSync(new URL('../js/pages/dealtaskform.js', import.meta.url), 'utf8');
-ok(form.includes("from '../data/commission-notes-order.js?v=202612080310'")
+ok(form.includes("from '../data/commission-notes-order.js?v=202612080430'")
   && form.includes('withCommissionNotesUnderAmounts(withWireSettlementLine'),
   'the task form applies the order when it draws the fields, including existing copies');
 
