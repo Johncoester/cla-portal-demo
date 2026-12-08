@@ -6,6 +6,7 @@
 -- directly. It is reached only through the three functions below, each of which uses private.effective_uid()
 -- and works only for a signed-in real estate agent (an active outside login whose contact is a realtor, or who already has an agent profile).
 -- They return or change the caller's own row only.
+-- A staff member who is viewing as an agent (private.is_viewing_as) cannot save or clear: View as is read-only.
 -- Staff, buyers, sellers and other agents get nothing from them. The numbers are never written to the activity log.
 -- No existing table, policy, function or grant is changed. Not applied here: the lead applies this file once, TEST only, after merge. Never production.
 -- Rollback: supabase/rollbacks/20261208050000_mf130_agent_wire_default.sql
@@ -16,7 +17,7 @@ do $guard$
 begin
   if to_regclass('public.profiles') is null then raise exception 'drift: public.profiles is missing'; end if;
   if to_regclass('public.contacts') is null or to_regclass('public.agent_profiles') is null then raise exception 'drift: public.contacts or public.agent_profiles is missing'; end if;
-  if to_regprocedure('private.effective_uid()') is null then raise exception 'drift: private.effective_uid() is missing'; end if;
+  if to_regprocedure('private.effective_uid()') is null or to_regprocedure('private.is_viewing_as()') is null then raise exception 'drift: private.effective_uid() or private.is_viewing_as() is missing'; end if;
   if to_regclass('public.agent_wire_default') is not null then raise exception 'already applied: public.agent_wire_default exists. Do not apply this file twice.'; end if;
   if to_regprocedure('public.get_my_wire_default()') is not null or to_regprocedure('public.save_my_wire_default(jsonb)') is not null or to_regprocedure('public.clear_my_wire_default()') is not null or to_regprocedure('private.is_agent_for_wire_default(uuid)') is not null then
     raise exception 'already applied: a wire default function exists. Do not apply this file twice.';
@@ -68,6 +69,7 @@ declare
   d int[];
 begin
   if pid is null then raise exception 'Not available' using errcode = '42501'; end if;
+  if private.is_viewing_as() then raise exception 'View as is read-only.' using errcode = '42501'; end if;
   if not private.is_agent_for_wire_default(pid) then raise exception 'Not available' using errcode = '42501'; end if;
   if bank = '' or length(bank) > 120 then raise exception 'Enter the bank name.' using errcode = '22023'; end if;
   if nm = '' or length(nm) > 120 then raise exception 'Enter the name on the account.' using errcode = '22023'; end if;
@@ -89,6 +91,7 @@ set search_path to 'pg_catalog', 'public', 'extensions' as $function$
 declare pid uuid := private.effective_uid();
 begin
   if pid is null then raise exception 'Not available' using errcode = '42501'; end if;
+  if private.is_viewing_as() then raise exception 'View as is read-only.' using errcode = '42501'; end if;
   delete from public.agent_wire_default where profile_id = pid;
 end $function$;
 

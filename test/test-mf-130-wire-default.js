@@ -100,6 +100,7 @@ const src = (f) => readFileSync(new URL(f, import.meta.url), 'utf8');
 const profile = src('../js/pages/profile.js');
 ok(profile.includes('wireDefaultSectionHtml()') && profile.includes('mountWireDefaultSection(root, { api })'), 'My Agent Profile has the saved wire instructions section');
 ok(profile.indexOf('wireDefaultSectionHtml()') < profile.indexOf("const gmail = !agent"), 'the section is on the agent profile only, not the staff profile');
+ok(src('../js/pages/dealtasks.js').includes('prepareWireDefault({ api, user, t: full })'), 'the Tasks tab expander asks the question too');
 const sql = src('../supabase/migrations/20261208050000_mf130_agent_wire_default.sql');
 ok(/enable row level security/.test(sql) && !/create policy/i.test(sql) && /revoke all on table public\.agent_wire_default from public, anon, authenticated/.test(sql), 'the table has RLS on, no policy and no direct grant');
 ok(!/log_activity|raise notice|insert into public\.activity/i.test(sql), 'the numbers are not written to the activity log');

@@ -20,6 +20,8 @@ create or replace function auth.uid() returns uuid language sql stable as $$ sel
 grant usage on schema auth, public, private to authenticated;
 grant execute on function auth.uid() to authenticated;
 create or replace function private.effective_uid() returns uuid language sql stable as $$ select auth.uid() $$;
+create or replace function private.is_viewing_as() returns boolean language sql stable as $$ select coalesce(current_setting('test.viewing_as', true), '') = 'on' $$;
+grant execute on function private.is_viewing_as() to authenticated;
 grant execute on function private.effective_uid() to authenticated;
 create table public.profiles (id uuid primary key, role text not null, removed_at timestamptz);
 create table public.contacts (id uuid primary key default gen_random_uuid(), profile_id uuid, contact_type text);
@@ -60,6 +62,8 @@ check "a processor sees nothing" "$(as $C1 "select coalesce(public.get_my_wire_d
 check "a buyer (outside login, buyer contact) cannot save one" "$(errs $B1 "$GOOD")" "yes"
 check "a processor cannot save one" "$(errs $C1 "$GOOD")" "yes"
 check "a removed agent cannot save one" "$(errs $D1 "$GOOD")" "yes"
+check "saving while viewing as the agent is refused (View as is read-only)" "$(errs $A1 "set test.viewing_as = 'on'; $GOOD")" "yes"
+check "clearing while viewing as the agent is refused" "$(errs $A1 "set test.viewing_as = 'on'; select public.clear_my_wire_default()")" "yes"
 check "the table cannot be read directly" "$(errs $A1 "select * from public.agent_wire_default")" "yes"
 check "the table cannot be written directly" "$(errs $A1 "insert into public.agent_wire_default (profile_id, bank_name, account_name, routing, account) values ('$A1', 'x', 'y', '021000021', '1234')")" "yes"
 check "anon cannot run the read function" "$(sudo -u postgres psql -X -q -t -A -d "$DB" -c "set role anon; select public.get_my_wire_default()" >/dev/null 2>&1 && echo no || echo yes)" "yes"
