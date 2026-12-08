@@ -216,7 +216,9 @@ export function listView({ key, rows, cols, catalog = null, userId = '', filters
   let visible = columnState(null, userId, key, known, defaults);
   const active = () => visible.map((k) => all.find((c) => c[0] === k)).filter(Boolean);
   const fieldMeta = all.map(([k, l]) => ({ key: k, label: l }));
-  const headCell = ([k, l]) => (headerSort && (!server || sortServed(key, k)) ? html`<th data-col="${k}" data-sort="${k}"><button type="button" class="th-sort" title="Sort by ${l}">${l} ${arrows}</button></th>` : html`<th data-col="${k}">${l}</th>`);
+  const cfType = (k) => (server && server.cfTypes && server.cfTypes[k]) || '';
+  const canSort = (k) => !server || sortServed(key, k, { type: cfType(k) });
+  const headCell = ([k, l]) => (headerSort && canSort(k) ? html`<th data-col="${k}" data-sort="${k}"><button type="button" class="th-sort" title="Sort by ${l}">${l} ${arrows}</button></th>` : html`<th data-col="${k}">${l}</th>`);
   const headRow = () => html`<tr>${bulk ? html`<th><input type="checkbox" data-bulk-page aria-label="Select all on this page"></th>` : ''}${active().map(headCell)}</tr>`;
   const body = html`${bar}<form class="filter-bar" id="crm-f-${key}" onsubmit="return false">
       <label>Search<input name="q" type="search" placeholder="Name, email, company, county, tag" data-crm-search></label>
@@ -260,6 +262,7 @@ export function listView({ key, rows, cols, catalog = null, userId = '', filters
       const { v, askedKey, askedDir } = askedSort();
       matchFilter = filterFromValues(v);
       if (server.criteria) { matchFilter.criteria = server.criteria; matchFilter.logic = server.logic || 'and'; }
+      if (server.cfSearch) matchFilter.cfSearch = server.cfSearch;
       const pages = Math.max(1, Math.ceil(total / pageSize));
       if (page > pages) page = pages;
       const view = { page, pages, rows: pageRows };
@@ -283,6 +286,7 @@ export function listView({ key, rows, cols, catalog = null, userId = '', filters
       const { v, askedKey, askedDir } = askedSort();
       matchFilter = filterFromValues(v);
       if (server.criteria) { matchFilter.criteria = server.criteria; matchFilter.logic = server.logic || 'and'; }
+      if (server.cfSearch) matchFilter.cfSearch = server.cfSearch;
       try {
         const res = await server.load({ filter: matchFilter, sort: askedKey, dir: askedDir, page, pageSize });
         if (mine !== token || (tb && tb.isConnected === false)) return;
@@ -328,6 +332,7 @@ export function listView({ key, rows, cols, catalog = null, userId = '', filters
       const { v, askedKey, askedDir } = askedSort();
       const filter = filterFromValues(v);
       if (server.criteria) { filter.criteria = server.criteria; filter.logic = server.logic || 'and'; }
+      if (server.cfSearch) filter.cfSearch = server.cfSearch;
       const all = [];
       const batch = 500;
       let offset = 0;

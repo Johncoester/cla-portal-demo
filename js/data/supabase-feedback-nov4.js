@@ -308,7 +308,7 @@ export function feedbackNov4Supabase({ sb, ok, me }) {
         rows: shapePage(page.rows),
       });
       // A criterion or sort the page read does not compare the same way as the list stays on the full list.
-      const pageable = criteriaServedExactly(v.module, v.criteria) && sortServed(v.module, v.sortField);
+      const pageable = criteriaServedExactly(v.module, v.criteria, fields) && sortServed(v.module, v.sortField, fields.find((f) => f.key === v.sortField));
       if (pageable && v.module === 'contacts' && typeof this.crmContactPage === 'function') {
         const body = { criteria: v.criteria || [], logic: v.logic || 'and', archived: 'all' };
         const load = async (offset, limit, q) => this.crmContactPage({ limit: limit || 100, offset: offset || 0, sort: v.sortField || 'name', dir: v.sortDir || 'asc', filter: { ...body, q: q || '' } });

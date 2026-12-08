@@ -75,6 +75,14 @@ create table if not exists public.crm_activities (
   occurred_on timestamptz, created_at timestamptz not null default now(), created_by uuid);
 alter table public.crm_accounts enable row level security;
 alter table public.client_sales_reps enable row level security;
+create table if not exists public.crm_custom_fields (
+  id uuid primary key,
+  entity text not null,
+  label text not null default 'Field',
+  type text not null,
+  archived_at timestamptz,
+  encrypted boolean not null default false
+);
 alter table public.crm_activities enable row level security;
 drop policy if exists harness_none on public.crm_accounts;
 drop policy if exists harness_none on public.client_sales_reps;
@@ -111,6 +119,10 @@ PY
 "${PSQL[@]}" -d "$DB" -f /tmp/old_contact_page.sql
 "${PSQL[@]}" -d "$DB" -f /tmp/order0.sql
 "${PSQL[@]}" -d "$DB" -f "$FILTERS"
+
+echo "date bounds the page filters use"
+sed -n '30,118p' "$ROOT/supabase/migrations/20261112130000_crm_date_ops.sql" | "${PSQL[@]}" -d "$DB"
+"${PSQL[@]}" -d "$DB" -c "revoke all on function public.crm_date_bounds(jsonb, timestamptz) from public, anon; grant execute on function public.crm_date_bounds(jsonb, timestamptz) to authenticated;"
 
 echo "apply paging"
 "${PSQL[@]}" -d "$DB" -f "$MIGD"
@@ -336,6 +348,9 @@ begin
   if (a->>'total')::int < 1 then raise exception 'last activity ignored occurred_on %', a->>'total'; end if;
   a := public.crm_deal_page('{"status":"All","q":"%"}'::jsonb);
   if (a->>'total')::int <> 0 then raise exception 'percent matched every deal %', a->>'total'; end if;
+  a := public.crm_contact_page(50, 0, '{"archived":"all","dates":[{"field":"createdAt","op":"between","value":"2026-01-01","value2":"2026-12-31"}]}'::jsonb);
+  if exists (select 1 from jsonb_array_elements(a->'rows') r where r->>'id' = 'c1000000-0000-4000-8000-000000000003') then raise exception 'date filter kept 2020'; end if;
+  if (a->>'total')::int < 1 then raise exception 'date filter matched nothing %', a->>'total'; end if;
   a := public.crm_contact_page(5, 0, '{"archived":"all","sort":"roleInCompany"}'::jsonb);
   if jsonb_array_length(a->'rows') < 1 then raise exception 'role sort %', a; end if;
   begin
@@ -347,6 +362,9 @@ end $p$;
 reset role;
 SQL
 echo "criteria parity ok"
+
+echo "fuzz against the list"
+TZ=America/New_York PGDATABASE="$DB" node "$ROOT/test/test-crm-page-fuzz.js"
 
 echo "scale 110000 contacts and 22000 deals"
 "${PSQL[@]}" -d "$DB" <<'SQL'

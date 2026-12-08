@@ -122,6 +122,7 @@ declare
   today date := (now() at time zone 'America/New_York')::date;
   phone_q boolean;
   ok boolean;
+  cfk text;
 begin
   if p_criteria is null or jsonb_typeof(p_criteria) <> 'array' or jsonb_array_length(p_criteria) = 0 then
     return true;
@@ -131,8 +132,11 @@ begin
     if n > 20 then exit; end if;
     field := coalesce(item->>'field', '');
     op := coalesce(item->>'op', '');
-    want := coalesce(item->>'value', '');
-    want2 := coalesce(item->>'value2', '');
+    want := btrim(coalesce(item->>'value', ''));
+    want2 := btrim(coalesce(item->>'value2', ''));
+    cfk := case when left(field, 3) = 'cf_' then case
+      when substr(field, 4) ~ '^[0-9a-fA-F]{8}_[0-9a-fA-F]{4}_[0-9a-fA-F]{4}_[0-9a-fA-F]{4}_[0-9a-fA-F]{12}$' then replace(substr(field, 4), '_', '-')
+      else substr(field, 4) end else '' end;
     if field in ('createdAt', 'modifiedAt', 'lastContactedOn', 'lastActivityAt') then
       day := case field
         when 'createdAt' then (p_created at time zone 'America/New_York')::date
@@ -188,8 +192,8 @@ begin
     else
       if field = 'archived' then
         ok := case
-          when op = 'empty' then false
-          when op = 'not_empty' then true
+          when op = 'empty' then not coalesce(p_archived, false)
+          when op = 'not_empty' then coalesce(p_archived, false)
           when op = 'is' then (coalesce(p_archived, false) and lower(want) in ('yes', 'true')) or (not coalesce(p_archived, false) and lower(want) in ('no', 'false'))
           when op = 'isnt' then not ((coalesce(p_archived, false) and lower(want) in ('yes', 'true')) or (not coalesce(p_archived, false) and lower(want) in ('no', 'false')))
           else false end;
@@ -233,7 +237,7 @@ begin
         when 'notes' then p_notes
         when 'description' then p_notes
         when 'tags' then p_tags
-        else case when left(field, 3) = 'cf_' then case when want = 'none' or op in ('empty', 'not_empty') then nullif(btrim(coalesce(p_custom->>substr(field, 4), '')), '') else p_custom->>substr(field, 4) end else null end
+        else case when left(field, 3) = 'cf_' then case when op in ('empty', 'not_empty') then nullif(p_custom->>cfk, '') else p_custom->>cfk end else null end
       end;
       phone_q := field in ('phone', 'mobile') and want ~ '^[\d\s().+-]+$';
       if phone_q then
@@ -244,13 +248,12 @@ begin
         when have is null and left(field, 3) <> 'cf_' and field not in (
           'name', 'firstName', 'lastName', 'email', 'phone', 'mobile', 'company', 'companyName', 'county', 'city', 'state', 'zip', 'title',
           'relationshipStatus', 'leadSource', 'roleInCompany', 'contactType', 'ownerId', 'ownerName', 'notes', 'description', 'tags') then false
-        when op = 'empty' then btrim(coalesce(have, '')) = ''
-        when op = 'not_empty' then btrim(coalesce(have, '')) <> ''
-        when op = 'is' and position('|' in want) > 0 then lower(btrim(coalesce(have, ''))) = any (select lower(btrim(x)) from unnest(string_to_array(want, '|')) x where btrim(x) <> '')
-        when op = 'isnt' and position('|' in want) > 0 then lower(btrim(coalesce(have, ''))) <> all (select lower(btrim(x)) from unnest(string_to_array(want, '|')) x where btrim(x) <> '')
-        when op = 'is' then lower(btrim(coalesce(have, ''))) = lower(btrim(want))
-          or (want = 'none' and btrim(coalesce(have, '')) = '')
-        when op = 'isnt' then lower(btrim(coalesce(have, ''))) <> lower(btrim(want))
+        when op = 'empty' then coalesce(have, '') = ''
+        when op = 'not_empty' then coalesce(have, '') <> ''
+        when op = 'is' and position('|' in want) > 0 then lower(coalesce(have, '')) = any (select lower(btrim(x)) from unnest(string_to_array(want, '|')) x where btrim(x) <> '')
+        when op = 'isnt' and position('|' in want) > 0 then lower(coalesce(have, '')) <> all (select lower(btrim(x)) from unnest(string_to_array(want, '|')) x where btrim(x) <> '')
+        when op = 'is' then lower(coalesce(have, '')) = lower(want)
+        when op = 'isnt' then lower(coalesce(have, '')) <> lower(want)
         when op = 'contains' then position(lower(want) in lower(coalesce(have, ''))) > 0
         when op = 'not_contains' then position(lower(want) in lower(coalesce(have, ''))) = 0
         when op = 'starts' then lower(coalesce(have, '')) like lower(replace(replace(replace(want, '\', '\\'), '%', '\%'), '_', '\_')) || '%' escape '\'
@@ -297,6 +300,7 @@ declare
   v_crit jsonb := case when jsonb_typeof(f->'criteria') = 'array' then f->'criteria' else '[]'::jsonb end;
   v_custom jsonb := case when jsonb_typeof(f->'custom') = 'object' then f->'custom' else '{}'::jsonb end;
   v_words text[];
+  v_cf text[];
   heavy boolean;
   total bigint;
   ids uuid[];
@@ -314,6 +318,16 @@ begin
   if v_arch not in ('', 'all', 'only') then v_arch := ''; end if;
   v_words := array(select w from unnest(regexp_split_to_array(lower(btrim(coalesce(f->>'q', ''))), '\s+')) w where w <> '');
   if cardinality(v_words) = 0 then v_words := null; end if;
+  -- Only the custom fields the list searches: active, not encrypted, text-like. A number or date value is not in the box.
+  v_cf := case when jsonb_typeof(f->'cfSearch') = 'array' then (
+    select coalesce(array_agg(cf.id::text), '{}')
+      from public.crm_custom_fields cf
+     where cf.entity = 'contact'
+       and cf.archived_at is null
+       and cf.encrypted is not true
+       and cf.type in ('text', 'textarea', 'email', 'phone', 'url')
+       and cf.id::text in (select jsonb_array_elements_text(f->'cfSearch'))
+  ) else '{}'::text[] end;
   heavy := v_sort in ('orders', 'volume', 'lastActivityAt')
     or exists (select 1 from jsonb_array_elements(v_crit) c where c->>'field' in ('orders', 'volume', 'lastActivityAt', 'lastActivityBy'));
   if f->'dates' is not null and jsonb_typeof(f->'dates') = 'array' and jsonb_array_length(f->'dates') > 0 then
@@ -341,8 +355,8 @@ begin
                when 'state' then lower(coalesce(c.crm_state, ''))
                when 'title' then lower(coalesce(c.title, ''))
                when 'zip' then lower(coalesce(c.crm_zip, ''))
-               when 'tags' then lower(coalesce(array_to_string(c.tags, ', '), ''))
-               else case when v_sort like 'cf_%' then lower(coalesce(c.custom->>substr(v_sort, 4), '')) else null end
+               when 'tags' then lower(coalesce(array_to_string(c.tags, ','), ''))
+               else case when v_sort like 'cf_%' then lower(coalesce(c.custom->>case when substr(v_sort, 4) ~ '^[0-9a-fA-F]{8}_[0-9a-fA-F]{4}_[0-9a-fA-F]{4}_[0-9a-fA-F]{4}_[0-9a-fA-F]{12}$' then replace(substr(v_sort, 4), '_', '-') else substr(v_sort, 4) end, '')) else null end
              end as extra_key,
              c.created_at, c.modified_at, c.last_contacted_on
         from public.contacts c
@@ -366,7 +380,7 @@ begin
                            else coalesce(c.custom->>e.key, '') is distinct from e.value end))
          and (v_words is null or not exists (
                select 1 from unnest(v_words) w
-                where lower(coalesce(c.first_name, '') || ' ' || coalesce(c.last_name, '') || ' ' || coalesce(c.email, '') || ' ' || coalesce(c.company, '') || ' ' || coalesce(a.name, '') || ' ' || coalesce(c.phone, '') || ' ' || coalesce(c.mobile, '') || ' ' || coalesce(c.crm_county, '') || ' ' || coalesce(c.crm_city, '') || ' ' || coalesce(c.role_in_company, '') || ' ' || coalesce(array_to_string(c.tags, ' '), '') || ' ' || coalesce((select string_agg(e.value, ' ') from jsonb_each_text(c.custom) e), ''))
+                where lower(coalesce(c.first_name, '') || ' ' || coalesce(c.last_name, '') || ' ' || coalesce(c.email, '') || ' ' || coalesce(c.company, '') || ' ' || coalesce(a.name, '') || ' ' || coalesce(c.phone, '') || ' ' || coalesce(c.mobile, '') || ' ' || coalesce(c.crm_county, '') || ' ' || coalesce(c.crm_city, '') || ' ' || coalesce(c.role_in_company, '') || ' ' || coalesce(array_to_string(c.tags, ' '), '') || ' ' || coalesce((select string_agg(e.value, ' ') from jsonb_each_text(c.custom) e where v_cf is not null and e.key = any(v_cf)), ''))
                       not like '%' || replace(replace(replace(w, '\', '\\'), '%', '\%'), '_', '\_') || '%' escape '\'))
          and (c_mode = 'none' or (c_mode = 'empty' and c.created_at is null) or (c_mode = 'present' and c.created_at is not null)
               or (c_mode = 'outside' and c.created_at is not null and ((c_lo is not null and c.created_at < c_lo) or (c_hi is not null and c.created_at >= c_hi)))
@@ -377,7 +391,7 @@ begin
          and case when jsonb_array_length(v_crit) = 0 then true else private.crm_contact_criteria(
                btrim(c.first_name || ' ' || c.last_name), c.email, c.phone, c.mobile, coalesce(a.name, c.company),
                c.crm_county, c.crm_city, c.crm_state, c.relationship_status, c.lead_source, c.role_in_company, c.contact_type,
-               c.crm_owner_id::text, btrim(ow.first_name || ' ' || ow.last_name), c.crm_notes, array_to_string(c.tags, ' '),
+               c.crm_owner_id::text, btrim(ow.first_name || ' ' || ow.last_name), c.crm_notes, array_to_string(c.tags, ', '),
                c.created_at, c.modified_at, c.last_contacted_on, null, null, null, c.custom,
                c.first_name, c.last_name, c.title, c.crm_zip, c.sales_volume_last_year, c.deals_closed_last_year, c.agent_split,
                c.crm_archived_at is not null, v_crit, v_logic) end
@@ -435,19 +449,22 @@ begin
              lower(coalesce(c.crm_state, '')) as state_key,
              lower(coalesce(c.title, '')) as title_key,
              lower(coalesce(c.crm_zip, '')) as zip_key,
-             lower(coalesce(array_to_string(c.tags, ', '), '')) as tags_key,
-             case when v_sort like 'cf_%' then lower(coalesce(c.custom->>substr(v_sort, 4), '')) else '' end as cf_key,
+             lower(coalesce(array_to_string(c.tags, ','), '')) as tags_key,
+             case when v_sort like 'cf_%' then lower(coalesce(c.custom->>case when substr(v_sort, 4) ~ '^[0-9a-fA-F]{8}_[0-9a-fA-F]{4}_[0-9a-fA-F]{4}_[0-9a-fA-F]{4}_[0-9a-fA-F]{12}$' then replace(substr(v_sort, 4), '_', '-') else substr(v_sort, 4) end, '')) else '' end as cf_key,
              c.created_at, c.modified_at, c.last_contacted_on,
              ov.orders, ov.volume, lastact.last_at
         from public.contacts c
         left join public.crm_accounts a on a.id = c.account_id
         left join public.profiles ow on ow.id = c.crm_owner_id
         left join lateral (
-          select count(distinct dp.deal_id)::numeric as orders,
-                 coalesce(sum(d.purchase_price) filter (where d.status <> 'Cancelled'), 0)::numeric as volume
-            from public.deal_participants dp
-            left join public.deals d on d.id = dp.deal_id
-           where dp.contact_id = c.id
+          select count(*)::numeric as orders,
+                 coalesce(sum(u.purchase_price) filter (where u.status is distinct from 'Cancelled'), 0)::numeric as volume
+            from (
+              select distinct dp.deal_id, d.purchase_price, d.status
+                from public.deal_participants dp
+                left join public.deals d on d.id = dp.deal_id
+               where dp.contact_id = c.id
+            ) u
         ) ov on true
         left join lateral (
           select max(coalesce(act.occurred_on, act.created_at)) as last_at
@@ -472,7 +489,7 @@ begin
                            else coalesce(c.custom->>e.key, '') is distinct from e.value end))
          and (v_words is null or not exists (
                select 1 from unnest(v_words) w
-                where lower(coalesce(c.first_name, '') || ' ' || coalesce(c.last_name, '') || ' ' || coalesce(c.email, '') || ' ' || coalesce(c.company, '') || ' ' || coalesce(a.name, '') || ' ' || coalesce(c.phone, '') || ' ' || coalesce(c.mobile, '') || ' ' || coalesce(c.crm_county, '') || ' ' || coalesce(c.crm_city, '') || ' ' || coalesce(c.role_in_company, '') || ' ' || coalesce(array_to_string(c.tags, ' '), '') || ' ' || coalesce((select string_agg(e.value, ' ') from jsonb_each_text(c.custom) e), ''))
+                where lower(coalesce(c.first_name, '') || ' ' || coalesce(c.last_name, '') || ' ' || coalesce(c.email, '') || ' ' || coalesce(c.company, '') || ' ' || coalesce(a.name, '') || ' ' || coalesce(c.phone, '') || ' ' || coalesce(c.mobile, '') || ' ' || coalesce(c.crm_county, '') || ' ' || coalesce(c.crm_city, '') || ' ' || coalesce(c.role_in_company, '') || ' ' || coalesce(array_to_string(c.tags, ' '), '') || ' ' || coalesce((select string_agg(e.value, ' ') from jsonb_each_text(c.custom) e where v_cf is not null and e.key = any(v_cf)), ''))
                       not like '%' || replace(replace(replace(w, '\', '\\'), '%', '\%'), '_', '\_') || '%' escape '\'))
          and (c_mode = 'none' or (c_mode = 'empty' and c.created_at is null) or (c_mode = 'present' and c.created_at is not null)
               or (c_mode = 'outside' and c.created_at is not null and ((c_lo is not null and c.created_at < c_lo) or (c_hi is not null and c.created_at >= c_hi)))
@@ -486,7 +503,7 @@ begin
          and case when jsonb_array_length(v_crit) = 0 then true else private.crm_contact_criteria(
                btrim(c.first_name || ' ' || c.last_name), c.email, c.phone, c.mobile, coalesce(a.name, c.company),
                c.crm_county, c.crm_city, c.crm_state, c.relationship_status, c.lead_source, c.role_in_company, c.contact_type,
-               c.crm_owner_id::text, btrim(ow.first_name || ' ' || ow.last_name), c.crm_notes, array_to_string(c.tags, ' '),
+               c.crm_owner_id::text, btrim(ow.first_name || ' ' || ow.last_name), c.crm_notes, array_to_string(c.tags, ', '),
                c.created_at, c.modified_at, c.last_contacted_on, ov.orders, ov.volume, lastact.last_at, c.custom,
                c.first_name, c.last_name, c.title, c.crm_zip, c.sales_volume_last_year, c.deals_closed_last_year, c.agent_split,
                c.crm_archived_at is not null, v_crit, v_logic) end
@@ -628,7 +645,16 @@ begin
   for item in select value from jsonb_array_elements(p_criteria) loop
     n := n + 1; if n > 20 then exit; end if;
     field := coalesce(item->>'field', ''); op := coalesce(item->>'op', '');
-    want := coalesce(item->>'value', ''); want2 := coalesce(item->>'value2', '');
+    want := btrim(coalesce(item->>'value', '')); want2 := btrim(coalesce(item->>'value2', ''));
+    -- Stage words match the list: Open and Active are Opened, Cancelled is Canceled.
+    if field = 'stage' then
+      want := (select string_agg(case lower(btrim(x))
+        when 'open' then 'Opened' when 'active' then 'Opened' when 'opened' then 'Opened'
+        when 'cancelled' then 'Canceled' when 'canceled' then 'Canceled'
+        when 'closed' then 'Closed' when 'on hold' then 'On Hold'
+        else btrim(x) end, '|' order by ord)
+        from unnest(string_to_array(want, '|')) with ordinality u(x, ord));
+    end if;
     if field in ('closingDate', 'openDate', 'createdAt', 'lastActivityAt') then
       day := case field when 'closingDate' then p_close when 'openDate' then p_open
         when 'createdAt' then (p_created at time zone 'America/New_York')::date
@@ -660,7 +686,7 @@ begin
         when op = 'gt' then num_a is not null and num_have > num_a
         when op = 'gte' then num_a is not null and num_have >= num_a
         when op = 'between' then num_a is not null and num_b is not null and num_have between least(num_a, num_b) and greatest(num_a, num_b)
-        when op = 'not_between' then num_a is not null and num_b is not null and (num_have < least(num_a, num_b) or num_have > greatest(num_a, num_b))
+        when op = 'not_between' then num_a is not null and num_b is not null and (num_have is null or num_have < least(num_a, num_b) or num_have > greatest(num_a, num_b))
         when op = 'empty' then num_have is null when op = 'not_empty' then num_have is not null
         else false end;
     else
@@ -674,12 +700,12 @@ begin
         else null end;
       ok := case
         when have is null and field not in ('name', 'propertyAddress', 'fileNumber', 'status', 'stage', 'county', 'city', 'state', 'clientName', 'contactName', 'transactionType', 'ownerId', 'ownerName', 'salesReps', 'source', 'sourceText') then false
-        when op = 'empty' then btrim(coalesce(have, '')) = ''
-        when op = 'not_empty' then btrim(coalesce(have, '')) <> ''
-        when op in ('is', 'eq') and position('|' in want) > 0 then lower(btrim(coalesce(have, ''))) = any (select lower(btrim(x)) from unnest(string_to_array(want, '|')) x where btrim(x) <> '')
-        when op in ('isnt', 'neq') and position('|' in want) > 0 then lower(btrim(coalesce(have, ''))) <> all (select lower(btrim(x)) from unnest(string_to_array(want, '|')) x where btrim(x) <> '')
-        when op in ('is', 'eq') then lower(btrim(coalesce(have, ''))) = lower(btrim(want)) or (want = 'none' and btrim(coalesce(have, '')) = '')
-        when op in ('isnt', 'neq') then lower(btrim(coalesce(have, ''))) <> lower(btrim(want))
+        when op = 'empty' then coalesce(have, '') = ''
+        when op = 'not_empty' then coalesce(have, '') <> ''
+        when op in ('is', 'eq') and position('|' in want) > 0 then lower(coalesce(have, '')) = any (select lower(btrim(x)) from unnest(string_to_array(want, '|')) x where btrim(x) <> '')
+        when op in ('isnt', 'neq') and position('|' in want) > 0 then lower(coalesce(have, '')) <> all (select lower(btrim(x)) from unnest(string_to_array(want, '|')) x where btrim(x) <> '')
+        when op in ('is', 'eq') then lower(coalesce(have, '')) = lower(want)
+        when op in ('isnt', 'neq') then lower(coalesce(have, '')) <> lower(want)
         when op = 'contains' then position(lower(want) in lower(coalesce(have, ''))) > 0
         when op = 'not_contains' then position(lower(want) in lower(coalesce(have, ''))) = 0
         when op = 'starts' then lower(coalesce(have, '')) like lower(replace(replace(replace(want, '\', '\\'), '%', '\%'), '_', '\_')) || '%' escape '\'
@@ -806,39 +832,73 @@ begin
        and (src is null or (src = 'none' and coalesce((select b.source from public.deal_business_sources b where b.deal_id = g.id), '') = '')
             or exists (select 1 from public.deal_business_sources b where b.deal_id = g.id and (b.source = src or split_part(b.source, ':', 1) = src)))
 
+       -- The same words the list searches, in the same order as dealHay, after the order fields are filled in.
+       -- The raw source code is not one of those words. % and _ are typed characters, not wildcards.
        and case when v_words is null then true else (
-             select bool_and(
-               coalesce(g.file_number, '') ilike '%' || w || '%' escape '\'
-               or coalesce(g.street, '') ilike '%' || w || '%' escape '\'
-               or coalesce(g.city, '') ilike '%' || w || '%' escape '\'
-               or coalesce(g.state, '') ilike '%' || w || '%' escape '\'
-               or coalesce(g.zip, '') ilike '%' || w || '%' escape '\'
-               or coalesce(g.lender_name, '') ilike '%' || w || '%' escape '\'
-               or coalesce(g.lender_contact, '') ilike '%' || w || '%' escape '\'
-               or exists (
-                    select 1 from public.deal_participants dp
-                    join public.contacts c on c.id = dp.contact_id
-                    where dp.deal_id = g.id and dp.role in ('Client-Buyer', 'Client-Seller', 'Buyer Agent', 'Listing Agent')
-                      and btrim(c.first_name || ' ' || c.last_name) ilike '%' || w || '%' escape '\')
-               or exists (
-                    select 1 from public.deal_sales_people s
-                    join public.profiles pr on pr.id = s.sales_id
-                    where s.deal_id = g.id and btrim(pr.first_name || ' ' || pr.last_name) ilike '%' || w || '%' escape '\')
-               or exists (
-                    select 1 from public.profiles pr
-                    where pr.id = g.processor_id and btrim(pr.first_name || ' ' || pr.last_name) ilike '%' || w || '%' escape '\')
-               or exists (
-                    select 1 from public.deal_business_sources bs
-                    left join public.crm_picklist_options opt on opt.list_key = 'leadSource' and opt.value = btrim(bs.source)
-                    where bs.deal_id = g.id and (
-                      coalesce(bs.source, '') ilike '%' || w || '%' escape '\'
-                      or coalesce(opt.label, '') ilike '%' || w || '%' escape '\'
-                      or case split_part(btrim(coalesce(bs.source, '')), ':', 1)
-                           when 'buyer' then 'Buyer' when 'seller' then 'Seller'
-                           when 'buyer_agent' then 'Buyer''s agent' when 'listing_agent' then 'Listing agent'
-                           when 'lender' then 'Lender' when 'homeowner' then 'Homeowner' else '' end
-                         ilike '%' || w || '%' escape '\')))
-               from (select replace(replace(replace(x, '\', '\\'), '%', '\%'), '_', '\_') as w from unnest(v_words) x) e) end
+             select bool_and(hay ilike '%' || w || '%' escape '\')
+               from (
+                 select lower(concat_ws(' ',
+                   btrim(g.street || ', ' || g.city || ', ' || g.state || ' ' || g.zip),
+                   nullif(g.file_number, ''),
+                   g.street || ', ' || g.city || ', ' || g.state || ' ' || g.zip,
+                   (select string_agg(distinct btrim(c.first_name || ' ' || c.last_name), ', ')
+                      from public.deal_participants dp join public.contacts c on c.id = dp.contact_id
+                     where dp.deal_id = g.id and dp.role in ('Client-Buyer', 'Client-Seller')),
+                   (select string_agg(distinct btrim(c.first_name || ' ' || c.last_name), ', ')
+                      from public.deal_participants dp join public.contacts c on c.id = dp.contact_id
+                     where dp.deal_id = g.id and dp.role in ('Buyer Agent', 'Listing Agent')),
+                   (select case when pr.id is null then null else btrim(pr.first_name || ' ' || pr.last_name) || case when pr.status = 'removed' then ' (removed)' else '' end end
+                      from public.deal_sales_people s left join public.profiles pr on pr.id = s.sales_id
+                     where s.deal_id = g.id order by s.added_at, s.sales_id limit 1),
+                   (select string_agg(case when pr.id is null then null else btrim(pr.first_name || ' ' || pr.last_name) || case when pr.status = 'removed' then ' (removed)' else '' end end, ', ' order by s.added_at, s.sales_id)
+                      from public.deal_sales_people s left join public.profiles pr on pr.id = s.sales_id
+                     where s.deal_id = g.id),
+                   (select case when coalesce(b.source, '') = '' then '' else
+                      case split_part(btrim(b.source), ':', 1)
+                        when 'buyer' then 'Buyer' when 'seller' then 'Seller' when 'buyer_agent' then 'Buyer''s agent'
+                        when 'listing_agent' then 'Listing agent' when 'lender' then 'Lender' when 'homeowner' then 'Homeowner'
+                        else coalesce(opt.label, btrim(b.source)) end
+                      || case when split_part(btrim(b.source), ':', 1) in ('buyer', 'seller', 'buyer_agent', 'listing_agent', 'lender')
+                               and split_part(btrim(b.source), ':', 2) ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+                              then coalesce(' — ' || nullif(btrim(sc.first_name || ' ' || sc.last_name), ''), '') else '' end
+                    end
+                      from public.deal_business_sources b
+                      left join public.contacts sc on sc.id = case when split_part(btrim(coalesce(b.source, '')), ':', 2) ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then split_part(btrim(b.source), ':', 2)::uuid end
+                      left join public.crm_picklist_options opt on opt.list_key = 'leadSource' and opt.value = btrim(b.source)
+                     where b.deal_id = g.id),
+                   nullif(g.state, ''),
+                   coalesce(nullif(btrim(g.lender_name), ''), (
+                     select nullif(btrim(c.company), '')
+                       from public.deal_participants p join public.contacts c on c.id = p.contact_id and c.is_demo = v_demo
+                      where p.deal_id = g.id and p.role = 'Lender'
+                      order by case when c.lender_role = 'loan_officer' then 1 else 0 end, p.created_at, p.id limit 1)),
+                   coalesce((
+                     select nullif(btrim(c.first_name || ' ' || c.last_name), '')
+                       from public.deal_participants p join public.contacts c on c.id = p.contact_id and c.is_demo = v_demo
+                      where p.deal_id = g.id and p.role = 'Lender' and c.lender_role = 'loan_officer'
+                      order by p.created_at, p.id limit 1),
+                     case when lower(btrim(g.lender_contact)) = lower(btrim(coalesce(nullif(btrim(g.lender_name), ''), (
+                            select nullif(btrim(c.company), '') from public.deal_participants p join public.contacts c on c.id = p.contact_id and c.is_demo = v_demo
+                             where p.deal_id = g.id and p.role = 'Lender'
+                             order by case when c.lender_role = 'loan_officer' then 1 else 0 end, p.created_at, p.id limit 1), '')))
+                            or lower(btrim(g.lender_contact)) = lower(btrim(g.lender_name))
+                          then '' else nullif(btrim(g.lender_contact), '') end),
+                   (select btrim(c.first_name || ' ' || c.last_name)
+                      from public.deal_participants p join public.contacts c on c.id = p.contact_id and c.is_demo = v_demo
+                     where p.deal_id = g.id and p.role = 'Buyer Agent TC' order by p.created_at, p.id limit 1),
+                   (select btrim(c.first_name || ' ' || c.last_name)
+                      from public.deal_participants p join public.contacts c on c.id = p.contact_id and c.is_demo = v_demo
+                     where p.deal_id = g.id and p.role = 'Listing Agent TC' order by p.created_at, p.id limit 1),
+                   case when g.processor_id is not null then (
+                          select btrim(pr.first_name || ' ' || pr.last_name) || case when pr.status = 'removed' then ' (removed)' else '' end
+                            from public.profiles pr where pr.id = g.processor_id)
+                        else (
+                          select btrim(c.first_name || ' ' || c.last_name)
+                            from public.deal_participants p join public.contacts c on c.id = p.contact_id and c.is_demo = v_demo
+                           where p.deal_id = g.id and p.role = 'Processor' order by p.created_at, p.id limit 1)
+                   end)) as hay,
+                        replace(replace(replace(x, '\', '\\'), '%', '\%'), '_', '\_') as w
+                   from unnest(v_words) x) s) end
        and case when c_mode = 'none' then true
                 when c_mode = 'empty' then g.created_at is null
                 when c_mode = 'present' then g.created_at is not null
@@ -869,20 +929,27 @@ begin
                where dp.deal_id = g.id and dp.role in ('Client-Buyer', 'Client-Seller')),
              g.purchase_price, g.loan_amount, g.closing_date, g.open_date, g.created_at,
              case g.status when 'Open' then 'Opened' when 'Active' then 'Opened' when 'Cancelled' then 'Canceled' else g.status end,
-             g.transaction_type, btrim(g.street || ', ' || g.city || ', ' || g.state || ' ' || g.zip),
+             g.transaction_type, g.street || ', ' || g.city || ', ' || g.state || ' ' || g.zip,
              (select string_agg(distinct btrim(c.first_name || ' ' || c.last_name), ', ')
                 from public.deal_participants dp join public.contacts c on c.id = dp.contact_id
                where dp.deal_id = g.id and dp.role in ('Buyer Agent', 'Listing Agent')),
              (select s.sales_id::text from public.deal_sales_people s where s.deal_id = g.id order by s.added_at, s.sales_id limit 1),
-             (select btrim(pr.first_name || ' ' || pr.last_name) from public.deal_sales_people s join public.profiles pr on pr.id = s.sales_id where s.deal_id = g.id order by s.added_at, s.sales_id limit 1),
-             (select string_agg(btrim(pr.first_name || ' ' || pr.last_name), ', ' order by s.added_at, s.sales_id)
-                from public.deal_sales_people s join public.profiles pr on pr.id = s.sales_id where s.deal_id = g.id),
+             (select case when pr.id is null then null else btrim(pr.first_name || ' ' || pr.last_name) || case when pr.status = 'removed' then ' (removed)' else '' end end
+                from public.deal_sales_people s left join public.profiles pr on pr.id = s.sales_id where s.deal_id = g.id order by s.added_at, s.sales_id limit 1),
+             (select string_agg(case when pr.id is null then null else btrim(pr.first_name || ' ' || pr.last_name) || case when pr.status = 'removed' then ' (removed)' else '' end end, ', ' order by s.added_at, s.sales_id)
+                from public.deal_sales_people s left join public.profiles pr on pr.id = s.sales_id where s.deal_id = g.id),
              g.state,
-             (select case split_part(btrim(coalesce(b.source, '')), ':', 1)
-                       when 'buyer' then 'Buyer' when 'seller' then 'Seller' when 'buyer_agent' then 'Buyer''s agent'
-                       when 'listing_agent' then 'Listing agent' when 'lender' then 'Lender' when 'homeowner' then 'Homeowner'
-                       else coalesce(opt.label, btrim(b.source)) end
+             (select case when coalesce(b.source, '') = '' then '' else
+                       case split_part(btrim(b.source), ':', 1)
+                         when 'buyer' then 'Buyer' when 'seller' then 'Seller' when 'buyer_agent' then 'Buyer''s agent'
+                         when 'listing_agent' then 'Listing agent' when 'lender' then 'Lender' when 'homeowner' then 'Homeowner'
+                         else coalesce(opt.label, btrim(b.source)) end
+                       || case when split_part(btrim(b.source), ':', 1) in ('buyer', 'seller', 'buyer_agent', 'listing_agent', 'lender')
+                                and split_part(btrim(b.source), ':', 2) ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+                               then coalesce(' — ' || nullif(btrim(sc.first_name || ' ' || sc.last_name), ''), '') else '' end
+                     end
                 from public.deal_business_sources b
+                left join public.contacts sc on sc.id = case when split_part(btrim(coalesce(b.source, '')), ':', 2) ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then split_part(btrim(b.source), ':', 2)::uuid end
                 left join public.crm_picklist_options opt on opt.list_key = 'leadSource' and opt.value = btrim(b.source)
                where b.deal_id = g.id),
              (select max(coalesce(act.occurred_on, act.created_at)) from public.crm_activities act where act.entity = 'deal' and act.entity_id = g.id),
@@ -907,12 +974,12 @@ begin
         case when sort = 'fileNumber' and dir = 'desc' then v.file_number end desc nulls last,
         case when sort = 'status' and dir = 'asc' then v.status end asc nulls last,
         case when sort = 'status' and dir = 'desc' then v.status end desc nulls last,
-        case when sort = 'county' and dir = 'asc' then lower(v.county) end asc nulls last,
-        case when sort = 'county' and dir = 'desc' then lower(v.county) end desc nulls last,
+        case when sort = 'county' and dir = 'asc' then nullif(lower(btrim(v.county)), '') end asc nulls last,
+        case when sort = 'county' and dir = 'desc' then nullif(lower(btrim(v.county)), '') end desc nulls last,
         case when sort = 'name' and dir = 'asc' then lower(v.street) end asc nulls last,
         case when sort = 'name' and dir = 'desc' then lower(v.street) end desc nulls last,
-        case when sort = 'city' and dir = 'asc' then lower(v.city) end asc nulls last,
-        case when sort = 'city' and dir = 'desc' then lower(v.city) end desc nulls last,
+        case when sort = 'city' and dir = 'asc' then nullif(lower(btrim(v.city)), '') end asc nulls last,
+        case when sort = 'city' and dir = 'desc' then nullif(lower(btrim(v.city)), '') end desc nulls last,
         case when sort = 'state' and dir = 'asc' then lower(v.state) end asc nulls last,
         case when sort = 'state' and dir = 'desc' then lower(v.state) end desc nulls last,
         case when sort = 'transactionType' and dir = 'asc' then lower(v.transaction_type) end asc nulls last,

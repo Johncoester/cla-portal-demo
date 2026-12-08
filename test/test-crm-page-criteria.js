@@ -34,7 +34,10 @@ ok(criteriaServedExactly('contacts', []), 'an ordinary client list has no view c
 ok(!criteriaServedExactly('deals', [{ field: 'lenderName', op: 'contains', value: 'Bank' }]), 'a lender criterion is not sent to the deal page');
 ok(criteriaServedExactly('deals', [{ field: 'loanAmount', op: 'gt', value: '300000' }, { field: 'stage', op: 'is', value: 'Opened' }]), 'loan amount and stage are served together');
 ok(!criteriaServedExactly('deals', [{ field: 'stage', op: 'is', value: 'Opened' }, { field: 'lenderName', op: 'is', value: 'Bank' }]), 'one unsupported criterion keeps the whole view on the full list');
-ok(sortServed('contacts', 'roleInCompany') && sortServed('contacts', 'cf_color') && !sortServed('deals', 'lenderName') && !sortServed('deals', 'clientName'), 'unsupported header sorts are not offered on the paged list');
+ok(sortServed('contacts', 'roleInCompany') && sortServed('contacts', 'cf_color', { type: 'text' }) && !sortServed('contacts', 'cf_amount', { type: 'currency' }) && !sortServed('contacts', 'cf_color') && !sortServed('deals', 'lenderName') && !sortServed('deals', 'clientName'), 'unsupported header sorts are not offered on the paged list');
+ok(!criteriaServedExactly('contacts', [{ field: 'cf_amt', op: 'gt', value: '1' }], [{ key: 'cf_amt', type: 'currency' }]), 'a number custom field is not compared as text');
+ok(criteriaServedExactly('contacts', [{ field: 'cf_note', op: 'contains', value: 'a' }], [{ key: 'cf_note', type: 'text' }]), 'a text custom field uses the text operators');
+ok(!criteriaServedExactly('contacts', [{ field: 'cf_note', op: 'gt', value: '1' }], [{ key: 'cf_note', type: 'text' }]), 'a text custom field does not take a number operator');
 ok(sortServed('deals', 'stage') && sortServed('deals', 'state') && sortServed('deals', 'closingDate'), 'the deal sorts the page can order are offered');
 
 console.log(fail ? fail + ' failed' : 'crm page criteria passed');

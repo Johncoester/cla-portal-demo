@@ -12,7 +12,7 @@ import { allListBuiltInKeys, allListCatalogKeys } from '../data/crm-all-columns.
 import { loadPageSize } from '../data/crm-bulk.js?v=202612072300';
 import { tabs, head, sel, pairs, ownerSel, ctype, money, listView, ordersCard, wireArchive, setCrmAdmin, setCrmMe, editControl, archiveControl, lockNote, archiveBtn, changedFields, syncSelects, mergeActivityFields, takeList } from './crm-kit.js?v=202612080520';
 import { newActivityPage, importPage, wireCompanyDup, dupHtml } from './crm-janine.js?v=202612072300';
-import { flattenCustom, defaultOption, fieldsInSection } from '../data/crm-config.js?v=202612022100';
+import { flattenCustom, defaultOption, fieldsInSection, activeFields, cfKey } from '../data/crm-config.js?v=202612022100';
 import { optSel, lbl, fopts, hiddenField, cfInputs, cfRows, cfCols, cfFilters, cfSorts, cfSearch, cfExtraSections, wireCfFiles } from './crm-custom.js?v=202612072300';
 import { settingsPage } from './crm-settings.js?v=202612072300';
 import { personModal, personView, relatedHtml, wireRelated, taskModal, meetingModal } from './crm-forms.js?v=202612072300';
@@ -265,8 +265,11 @@ async function contactsList({ api, me, owners, assignees, go, cfg, refresh, open
     try {
       if (!early) throw new Error('could not find the function crm_contact_page');
       const pack = await early.pack;
+      const searchable = activeFields(cfg, 'contact').filter((f) => !f.encrypted && ['text', 'textarea', 'email', 'phone', 'url'].includes(f.type));
       server = {
         total: pack.total,
+        cfSearch: searchable.map((f) => f.id),
+        cfTypes: Object.fromEntries(searchable.map((f) => [cfKey(f.id), f.type])),
         load: async ({ filter, sort, dir, page, pageSize: size }) => {
           const next = api.openCrmContactPage({ limit: size, offset: (page - 1) * size, sort, dir, filter });
           const got = await next.pack;

@@ -12,12 +12,12 @@ begin
     raise exception 'drift: public.crm_deal_filters() md5 %, expected ab08584c2e3283d10d412f077d8a692d (filters without the client list)', got;
   end if;
   got := md5(pg_get_functiondef('public.crm_deal_page(jsonb)'::regprocedure));
-  if got is distinct from '957f8cfd5e8f72b8a9e99f24c0bf3a0e' then
-    raise exception 'drift: public.crm_deal_page(jsonb) md5 %, expected 957f8cfd5e8f72b8a9e99f24c0bf3a0e', got;
+  if got is distinct from '4faa0edafb54db8218ceee8fdb577392' then
+    raise exception 'drift: public.crm_deal_page(jsonb) md5 %, expected 4faa0edafb54db8218ceee8fdb577392', got;
   end if;
   got := md5(pg_get_functiondef('private.rpc_crm_contact_page(integer,integer,jsonb)'::regprocedure));
-  if got is distinct from '98075c7abfebeb12b99f10eac8dad384' then
-    raise exception 'drift: private.rpc_crm_contact_page(integer,integer,jsonb) md5 %, expected 98075c7abfebeb12b99f10eac8dad384', got;
+  if got is distinct from 'f5ac5431ad90d808a6e28ab95cba6729' then
+    raise exception 'drift: private.rpc_crm_contact_page(integer,integer,jsonb) md5 %, expected f5ac5431ad90d808a6e28ab95cba6729', got;
   end if;
   got := md5(pg_get_functiondef('public.crm_contact_page(integer,integer,jsonb)'::regprocedure));
   if got is distinct from '2d20c21f45bcbac5db9b9fa6ea916b81' then
