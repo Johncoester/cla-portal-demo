@@ -17,7 +17,7 @@ This file lists the portal's major features: how each one should work, how far a
 
 **How it should work.** On Place Order, the list of people already saved (buyers, sellers, agents, lenders, and their companies) should open with the rest of the page, not after a long wait. A Super admin, a Processor, and an outside agent still see the same people, the same email and phone, and the same hidden-contact flag as they do today. Nobody gains a person they could not see before.
 
-**Status: In progress.** Asked Dec 8 2026. The contact list on Place Order was the slowest read on that page (about 2 seconds for a Super admin on TEST). No tracker row was named. Pull request: opened with this change. Not Live until the database file is applied on TEST. Do not apply it to production.
+**Status: In progress.** Asked Dec 8 2026. The contact list on Place Order was the slowest read on that page (about 2 seconds for a Super admin on TEST). No tracker row was named. Pull request: [PR 585](https://github.com/Johncoester/cla-portal-demo/pull/585). Not Live until the database file is applied on TEST. Do not apply it to production.
 
 **What's built**
 
@@ -34,6 +34,7 @@ This file lists the portal's major features: how each one should work, how far a
 **Links**
 
 - Spec: [docs/specs/contact-directory-fast.md](docs/specs/contact-directory-fast.md)
+- Pull request: [PR 585](https://github.com/Johncoester/cla-portal-demo/pull/585)
 
 **Decisions**
 
