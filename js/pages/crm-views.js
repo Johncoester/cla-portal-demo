@@ -6,7 +6,7 @@ import { VIEW_MODULE_LABEL, VIEW_VISIBILITY, VIEW_NAME_KEY, placeNameColumn, cri
 import { startingViewColumns } from '../data/crm-all-columns.js?v=202612080470';
 import { columnOrderItem, wireColumnDrag } from './crm-columns.js?v=202612080470';
 import { criteriaEditor } from './crm-criteria.js?v=202612022100';
-import { tabs, head, pageSizeControl, pageNav } from './crm-kit.js?v=202612080470';
+import { tabs, head, pageSizeControl, pageNav } from './crm-kit.js?v=202612080730';
 import { savedFiltersHtml, wireSavedFilters } from './crm-saved-filters.js?v=202611161500';
 import { pageOf, selectionState, selectPage, loadPageSize, savePageSize } from '../data/crm-bulk.js?v=202612080470';
 import { matchBannerState } from '../data/crm-match.js?v=202612080470';
@@ -144,7 +144,23 @@ export async function viewPage(c) {
     const paintBar = () => { const barEl = $('[data-bulk-bar]', root); if (!barEl) return; const n = allMatching ? matchState.count : selected.size; barEl.hidden = n === 0; const label = $('[data-bulk-count]', barEl); if (label) label.textContent = allMatching ? `${n} matching records selected` : `${n} selected`; };
     const headRow = () => { if (thead) thead.innerHTML = toText(html`<tr>${canBulk ? html`<th data-bulk-check><input type="checkbox" data-bulk-page aria-label="Select all on this page"></th>` : ''}${r.columns.map((col) => html`<th data-col="${col.key}" data-sort="${col.key}"><button type="button" class="th-sort">${col.label} ${arrows}</button></th>`)}</tr>`);
       $$('th[data-sort] button', root).forEach((b) => b.addEventListener('click', () => { const k = b.closest('th').dataset.sort; dir = k === sort ? (dir === 'asc' ? 'desc' : 'asc') : 'asc'; sort = k; apply(); })); };
-    const apply = () => { const nextSig = JSON.stringify({ q: q.value, sort, dir }); if (nextSig !== sig) { if (sig) { selected = new Set(); allMatching = false; page = 1; } sig = nextSig; }
+    const apply = () => { if (r.paged) {
+      const pages = Math.max(1, Math.ceil((Number(r.total) || 0) / pageSize) || 1);
+      if (page > pages) page = pages; if (page < 1) page = 1;
+      pageRows = r.rows; matchState.all = allMatching; matchState.count = Number(r.total) || r.rows.length;
+      if (!(allMatching && matchState.ids && matchState.ids.length > r.rows.length)) matchState.ids = r.rows.map((row) => row.id);
+      matchState.filter = { viewId: v.id, module: m, logic: v.logic || 'and', criteria: (v.criteria || []).map((item) => ({ field: item.field, op: item.op, value: item.value, ...(item.value2 ? { value2: item.value2 } : {}) })), q: String(q.value || '').trim() };
+      const view = { page, pages, rows: r.rows }; const span = r.columns.length + (canBulk ? 1 : 0);
+      headRow();
+      tb.innerHTML = toText(r.rows.length ? r.rows.map((row) => html`<tr data-row="${row.id}">${canBulk ? html`<td data-bulk-check><input type="checkbox" data-bulk-row value="${row.id}" aria-label="Select ${row.name || 'record'}" ${selected.has(row.id) ? raw('checked') : ''}></td>` : ''}${r.columns.map((col) => { const cell = row.cells[col.key] || { text: '' }; return html`<td data-col="${col.key}">${cell.link ? html`<a href="${cell.link}">${cell.text}</a>` : cell.text}</td>`; })}</tr>`) : html`<tr><td colspan="${span}" class="muted">Nothing matches.</td></tr>`);
+      $('[data-count]', root).textContent = pages > 1 ? `${r.rows.length} on this page, ${r.total} match` : `${r.total} shown`;
+      const box = $('[data-bulk-page]', root); if (box) { const st = selectionState(selected, r.rows); box.checked = st.allOnPage; box.indeterminate = st.someOnPage; }
+      const pg = $('[data-bulk-pager]', root); if (pg) pg.innerHTML = toText(pageNav(view));
+      const banner = $('[data-match-banner]', root);
+      if (banner) { const st = selectionState(selected, r.rows); const state = matchBannerState({ allOnPage: st.allOnPage, pageCount: r.rows.length, matchCount: Number(r.total) || r.rows.length, allMatching });
+        banner.hidden = !state; banner.innerHTML = toText(state ? (state.mode === 'all' ? html`All ${state.matchCount} matching records are selected. <button type="button" data-clear-matching>Clear selection</button>` : html`All ${state.pageCount} on this page are selected. <button type="button" data-select-all-matching>Select all ${state.matchCount} matching records</button>`) : html``); }
+      paintBar(); return; }
+      const nextSig = JSON.stringify({ q: q.value, sort, dir }); if (nextSig !== sig) { if (sig) { selected = new Set(); allMatching = false; page = 1; } sig = nextSig; }
       let list = r.rows.filter((row) => rowMatch(row, q.value)).map(withOwner);
       if (sort) { const num = ['number', 'currency', 'percent'].includes((r.columns.find((z) => z.key === sort) || {}).type); const val = (row) => { const t = (row.cells[sort] && row.cells[sort].text) || ''; return num ? Number(String(t).replace(/[^\d.-]/g, '')) || 0 : String(t).toLowerCase(); };
         list = list.slice().sort((a, b) => { const A = val(a), B = val(b); const c0 = num ? A - B : String(A).localeCompare(String(B)); return dir === 'desc' ? -c0 : c0; }); }
@@ -181,9 +197,31 @@ export async function viewPage(c) {
       wireBulk(root, { module: bulkModule, api: viewBulkApi(api, () => matchState), me, owners: m === 'deals' ? dealOwners : (c.owners || []), cfg: c.cfg, getPageRows: () => pageRows.filter((row) => selected.has(row.id)), getMatch: () => matchState, clear: () => { selected = new Set(); allMatching = false; apply(); }, refresh: c.refresh });
     }
     root.addEventListener('click', (e) => { const t = e.target; if (!(t && t.matches)) return;
-      if (t.matches('[data-select-all-matching]')) { allMatching = true; apply(); return; }
+      if (t.matches('[data-select-all-matching]')) {
+        allMatching = true;
+        if (r.paged && (typeof r.loadIds === 'function' || typeof r.load === 'function')) {
+          const qNow = q.value;
+          const read = typeof r.loadIds === 'function' ? r.loadIds : r.load;
+          const stepSize = typeof r.loadIds === 'function' ? 5000 : 100;
+          (async () => {
+            const ids = []; let offset = 0; let total = Number(r.total) || 0;
+            while (offset < total) {
+              const res = await read(offset, stepSize, qNow);
+              total = Number(res.total) || total;
+              (res.rows || []).forEach((row) => ids.push(row.id));
+              const step = (res.rows || []).length;
+              if (!step) break;
+              offset += step;
+            }
+            matchState.ids = ids; matchState.count = ids.length; allMatching = true; apply();
+          })().catch((err) => toast((err && err.message) || 'Those matching records could not be selected. Try again.'));
+          return;
+        }
+        apply(); return; }
       if (t.matches('[data-clear-matching]')) { allMatching = false; selected = new Set(); apply(); return; }
-      if (!(t.matches('[data-bulk-prev]') || t.matches('[data-bulk-next]'))) return; if (t.matches('[data-bulk-prev]')) page -= 1; else page += 1; selected = new Set(); allMatching = false; apply(); });
+      if (!(t.matches('[data-bulk-prev]') || t.matches('[data-bulk-next]'))) return; if (t.matches('[data-bulk-prev]')) page -= 1; else page += 1; selected = new Set(); allMatching = false;
+      if (r.paged && typeof r.load === 'function') { r.load((page - 1) * pageSize, pageSize, q.value).then((res) => { r.rows = res.rows || []; r.total = res.total; apply(); }).catch((err) => toast((err && err.message) || 'The next page did not load. Try again.')); return; }
+      apply(); });
   }
   return { title: v.name, crumbs: [['CRM', '#/crm'], [VIEW_MODULE_LABEL[m], `#/crm/${m}`], [v.name]], body, mount };
 }
