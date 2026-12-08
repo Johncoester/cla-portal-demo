@@ -118,9 +118,9 @@ for (const [target, hits] of stamps) {
   if (distinct.length > 1) issues.push(target + ' ' + distinct.join(','));
 }
 const janinePins = (stamps.get('js/data/crm-janine.js') || []).filter((h) => allowOld.has(h.from));
-if (janinePins.length !== allowOld.size || janinePins.some((h) => h.stamp !== '202612080330')) issues.push('crm-janine pin moved');
+if (janinePins.length !== allowOld.size || janinePins.some((h) => h.stamp !== '202612080470')) issues.push('crm-janine pin moved');
 ok(issues.length === 0, 'cache stamps agree' + (issues.length ? ': ' + issues.join('; ') : ''));
-ok(html.includes('js/app.js?v=202612080470') && html.includes('css/portal.css?v=202612080470'), 'index.html uses the current shell stamp');
+ok(html.includes('js/app.js?v=202612080470') && html.includes('css/portal.css?v=202612080465'), 'index.html uses the current shell stamp');
 const tList = performance.now();
 const api = createMockAdapter({ storage: mem(), sessionStorage: mem() });
 await api.signInDev('u-admin');
