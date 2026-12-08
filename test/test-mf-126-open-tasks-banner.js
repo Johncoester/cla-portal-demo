@@ -7,7 +7,7 @@ import {
   isAgentUser, openTaskSummary, completeOpenTasksHref, loginHashForOpenTasks,
   agentAfterLoginHash, readSavedFileReturn, FILE_RETURN_KEY, bannerDismissed,
   dismissOpenTasksBanner, BANNER_DISMISS_KEY, setAskComplete, askCompleteDeal,
-  openTasksBannerCopy, shouldLoadOpenTasksBanner, hideBannerOnThisPage,
+  openTasksBannerCopy, shouldLoadOpenTasksBanner, hideBannerOnThisPage, cachedOpenTaskSummary, clearOpenTasksState, SUMMARY_CACHE_KEY,
 } from '../js/data/agent-open-tasks.js';
 
 let fail = 0;
@@ -26,6 +26,17 @@ const mem = () => {
 mem();
 
 ok(isAgentUser({ role: 'Buyer Agent' }) && isAgentUser({ role: 'Listing Agent' }) && !isAgentUser({ role: 'Processor' }) && !isAgentUser({ role: 'Client-Buyer' }), 'only buyer and listing agents are included');
+
+// A real agent signs in as 'Outside user'; the agent role is on their files. This is how the E2E agents on TEST look. A client-only outside user is not an agent.
+ok(isAgentUser({ role: 'Outside user', fileRoles: ['Buyer Agent'] }) && isAgentUser({ role: 'Outside user', fileRoles: ['Listing Agent'] }) && isAgentUser({ role: 'Outside user', fileRoles: ['Client-Buyer', 'Listing Agent'] }), 'an outside user with an agent role on a file is an agent (MF-126)');
+ok(!isAgentUser({ role: 'Outside user', fileRoles: ['Client-Buyer'] }) && !isAgentUser({ role: 'Outside user', fileRoles: [] }) && !isAgentUser({ role: 'Transaction Coordinator', fileRoles: ['Buyer Agent'] }) && !isAgentUser(null), 'a client-only outside user, a coordinator, and nobody are not agents');
+{
+  const outside = { role: 'Outside user', fileRoles: ['Buyer Agent'] };
+  const one = { listMyTasks: async () => [{ id: 't1', dealId: 'd9', status: 'todo', mine: true, deal: { status: 'Open' } }] };
+  ok(shouldLoadOpenTasksBanner(outside), 'the banner loads for an outside-user agent');
+  ok(await agentAfterLoginHash(one, outside, '') === '#/deals/d9/tasks' || String(await agentAfterLoginHash(one, outside, '')).startsWith('#/deals/d9'), 'an outside-user agent with one open file lands on that file after sign-in');
+  ok(await agentAfterLoginHash(one, { role: 'Outside user', fileRoles: ['Client-Buyer'] }, '') === '', 'a client-only outside user gets no agent landing');
+}
 
 const t1 = { id: 't1', dealId: 'd1', status: 'todo', mine: true, deal: { status: 'Open' } };
 const t2 = { id: 't2', dealId: 'd1', status: 'in_progress', mine: true };
@@ -54,18 +65,53 @@ ok(dest === '#/orders?view=tasks' && calls.length === 1, 'an agent with two file
 
 mem();
 const oneApi = { listMyTasks: async () => [t1] };
-const oneDest = await agentAfterLoginHash(oneApi, { role: 'Buyer Agent' }, '');
-ok(oneDest === '#/deals/d1' && askCompleteDeal() === 'd1', 'one file sets the Complete open tasks? prompt on that file');
-const copy = openTasksBannerCopy({ count: 2, dealIds: ['d1'] }, { dealId: 'd1' });
+const agentA = { id: 'agent-a', role: 'Buyer Agent' }; const agentB = { id: 'agent-b', role: 'Outside user', fileRoles: ['Listing Agent'] };
+const oneDest = await agentAfterLoginHash(oneApi, agentA, '');
+ok(oneDest === '#/deals/d1' && askCompleteDeal(agentA) === 'd1', 'one file sets the Complete open tasks? prompt on that file');
+const copy = openTasksBannerCopy({ count: 2, dealIds: ['d1'] }, { dealId: 'd1', user: agentA });
 ok(copy && copy.action === 'Complete open tasks?' && copy.href === '#/deals/d1/tasks', 'the file prompt uses Complete open tasks?');
 
-ok(shouldLoadOpenTasksBanner({ role: 'Buyer Agent' }) === true, 'the banner is considered until it is dismissed');
-dismissOpenTasksBanner();
-ok(bannerDismissed() && !shouldLoadOpenTasksBanner({ role: 'Buyer Agent' }) && !askCompleteDeal(), 'dismiss hides the banner for the session and clears the prompt');
+ok(shouldLoadOpenTasksBanner(agentA) === true, 'the banner is considered until it is dismissed');
+dismissOpenTasksBanner(agentA);
+ok(bannerDismissed(agentA) && !shouldLoadOpenTasksBanner(agentA) && !askCompleteDeal(agentA), 'dismiss hides the banner for the session and clears the prompt');
 
 ok(!hideBannerOnThisPage({ count: 1, dealIds: ['d1'] }, { hash: '#/dashboard', dealId: '' }), 'the banner shows on other screens');
 ok(hideBannerOnThisPage({ count: 2, dealIds: ['d1', 'd2'] }, { hash: '#/orders?view=tasks' }), 'the banner hides on the Open Tasks list it would have linked to');
 ok(hideBannerOnThisPage({ count: 1, dealIds: ['d1'] }, { hash: '#/deals/d1/tasks', dealId: 'd1' }), 'the banner hides on that file’s tasks tab');
+// Rule 27 (CRM Bot): agent A then agent B in the same tab, and View as.
+mem();
+await agentAfterLoginHash(oneApi, agentA, '');            // A signs in: one open file, so the summary and the prompt are cached
+dismissOpenTasksBanner(agentA);                          // A dismisses the banner
+ok(bannerDismissed(agentA) && cachedOpenTaskSummary(agentA) && cachedOpenTaskSummary(agentA).dealIds[0] === 'd1', 'A has a cached summary and a dismissed banner');
+ok(cachedOpenTaskSummary(agentB) === null, "B does not get A's cached count or deal link");
+ok(!bannerDismissed(agentB) && shouldLoadOpenTasksBanner(agentB), "A's dismiss does not hide the banner for B");
+ok(askCompleteDeal(agentB) === '', "B does not get A's Complete open tasks? prompt");
+const bCopy = openTasksBannerCopy({ count: 1, dealIds: ['d1'] }, { dealId: 'd1', user: agentB });
+ok(bCopy && bCopy.action === 'Complete open tasks', "the banner copy for B does not use A's prompt");
+
+mem();
+await agentAfterLoginHash(oneApi, agentA, '');
+const adminViewingB = { id: 'agent-b', role: 'Outside user', fileRoles: ['Buyer Agent'] };
+ok(cachedOpenTaskSummary(adminViewingB) === null && askCompleteDeal(adminViewingB) === '', 'an admin using View as on B does not see A\'s banner data');
+
+// A stored value in the old plain format (no owner) is ignored.
+mem();
+sessionStorage.setItem(SUMMARY_CACHE_KEY, JSON.stringify({ count: 3, dealIds: ['d1'] }));
+sessionStorage.setItem(BANNER_DISMISS_KEY, '1');
+ok(cachedOpenTaskSummary(agentA) === null && !bannerDismissed(agentA), 'old values without an owner are ignored');
+
+// Logout, and demo View as start and stop, forget all three keys.
+mem();
+await agentAfterLoginHash(oneApi, agentA, ''); dismissOpenTasksBanner(agentA);
+clearOpenTasksState();
+ok(cachedOpenTaskSummary(agentA) === null && !bannerDismissed(agentA) && askCompleteDeal(agentA) === '', 'clearing removes the summary, the dismiss and the prompt');
+const appSrc = read('js/app.js'); const demoSrc = read('js/pages/demo-view.js');
+const signout = appSrc.split("const so = $('[data-signout]')")[1] || '';
+ok(signout.slice(0, 700).includes('clearOpenTasksState()'), 'Logout clears the MF-126 keys');
+const stopAt = appSrc.indexOf("const stop = $('[data-view-as-stop]')");
+ok(stopAt > 0 && appSrc.slice(stopAt, stopAt + 900).includes('clearOpenTasksState()'), 'stopping View as clears the MF-126 keys');
+ok(demoSrc.includes('clearOpenTasksState();') && demoSrc.indexOf('clearOpenTasksState();') < demoSrc.indexOf('await api.startDemoView('), 'starting View as clears the MF-126 keys before the demo view starts');
+
 
 const app = read('js/app.js');
 const entry = read('js/pages/entry.js');

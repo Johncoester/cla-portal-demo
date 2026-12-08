@@ -3,7 +3,7 @@ import { openNotification } from './data/bell-open.js?v=202611162100';
 import { getAdapter } from './data/adapter.js?v=202612080610';
 import { createNotificationLive, paintNotificationBadge, bellNum, keepBellCount, keptBellCount } from './data/notif-live.js?v=202612041430';
 import { importWithRetry } from './data/import-retry.js?v=202611242200';
-import { prefetchDealTab } from './pages/deal-tab.js?v=202612080660';
+import { prefetchDealTab } from './pages/deal-tab.js?v=202612080610';
 import { html, raw, toText, esc, $, $$, toast, closeModal, fmtDate, fmtMoney } from './ui.js?v=202611161500';
 import { fileDatesHtml, fileDateCanEdit, mountFileDates } from './pages/file-dates.js?v=202612080470';
 import { runsOrders, isProcessor, isStaff, isClient, isAgent, isOutside, roleLabel, fileRolesLabel, accountTypeLabel, isClientOnlyUser, phoneTyping, formatMoneyInput, localDate } from './data/constants.js?v=202612080470';
@@ -12,7 +12,7 @@ import { canManageRoleAccess } from './data/role-access.js?v=202611100100';
 import { canUseGmail } from './data/gmail-email.js?v=202611191000';
 import { canSeeGmailStatus } from './data/gmail-status.js?v=202611314630';
 import { gmailAlertApplies, loadGmailProblem, gmailAlertBanner } from './data/gmail-alert.js?v=202611314620';
-import { readSavedFileReturn, dismissOpenTasksBanner, shouldLoadOpenTasksBanner, cachedOpenTaskSummary, loadAgentOpenTaskSummary, agentAfterLoginHash, hideBannerOnThisPage, openTasksBannerCopy } from './data/agent-open-tasks.js?v=202612080470';
+import { readSavedFileReturn, dismissOpenTasksBanner, shouldLoadOpenTasksBanner, cachedOpenTaskSummary, loadAgentOpenTaskSummary, agentAfterLoginHash, hideBannerOnThisPage, openTasksBannerCopy, clearOpenTasksState } from './data/agent-open-tasks.js?v=202612080650';
 import { acctCanRead } from './data/accounting.js?v=202611247900';
 import { setModuleMap, modOn, modBeta, moduleById, canManageModules, BETA_LABEL } from './data/modules.js?v=202612080470';
 import { phaseOf } from './data/agent-portal.js?v=202612080470';
@@ -48,11 +48,11 @@ export function useRouteLoader(next) {
 }
 const loadRoute = (load) => importWithRetry(() => fetchRoute(load));
 const pages = {
-  login: () => loadRoute(() => import('./pages/entry.js?v=202612080470')),
-  dashboard: () => loadRoute(() => import('./pages/dashboard.js?v=202612080660')),
+  login: () => loadRoute(() => import('./pages/entry.js?v=202612080650')),
+  dashboard: () => loadRoute(() => import('./pages/dashboard.js?v=202612080610')),
   orders: () => loadRoute(() => import('./pages/orders.js?v=202612080600')),
   'orders/new': () => loadRoute(() => import('./pages/ordernew.js?v=202612080550')),
-  deal: () => loadRoute(() => import('./pages/deal.js?v=202612080660')),
+  deal: () => loadRoute(() => import('./pages/deal.js?v=202612080610')),
   users: () => loadRoute(() => import('./pages/users.js?v=202612080470')),
   profile: () => loadRoute(() => import('./pages/profile.js?v=202612080540')),
   'contact-us': () => loadRoute(() => import('./pages/contact.js?v=202611161500')),
@@ -62,7 +62,7 @@ const pages = {
   library: () => loadRoute(() => import('./pages/library.js?v=202612080470')),
   activity: () => loadRoute(() => import('./pages/activity.js?v=202611161500')),
   outbox: () => loadRoute(() => import('./pages/outbox.js?v=202612080470')),
-  tasks: () => loadRoute(() => import('./pages/tasks.js?v=202612080660')),            // Matt, Nov 2: all tasks across files (filters, sort, Buyer / Seller / Agent groups)
+  tasks: () => loadRoute(() => import('./pages/tasks.js?v=202612080610')),            // Matt, Nov 2: all tasks across files (filters, sort, Buyer / Seller / Agent groups)
   'task-grid': () => loadRoute(() => import('./pages/taskgrid.js?v=202612080470')),   // Matt, Nov 2: files down the side. MF-053: File No, Property, Closing Date, then the four party columns.
   schedule: () => loadRoute(() => import('./pages/schedule.js?v=202612080470')),   // public closing-time link (no sign-in needed)
   'schedule-party': () => loadRoute(() => import('./pages/schedule-party.js?v=202612080470')),   // MF-056 buyer / seller scheduling link (no sign-in)
@@ -79,7 +79,7 @@ const pages = {
   'admin/email-templates': () => loadRoute(() => import('./pages/email-templates.js?v=202612080470')),   // John, Nov 9: Admin > Email Templates (file Email tab)
   'admin/gmail': () => loadRoute(() => import('./pages/gmail-status.js?v=202611314630')),   // GMAIL-ONLY-C: Admin > Gmail Status
   'task-builder': () => loadRoute(() => import('./pages/task-builder.js?v=202611310000')),   // John, Nov 13: Admin > Task Builder (Admin / Super admin; TB-1 list of flows)
-  demo: () => loadRoute(() => import('./pages/demo-view.js?v=202611161500')),   // permanent Demo mode: Super admin views a seeded demo user
+  demo: () => loadRoute(() => import('./pages/demo-view.js?v=202612080650')),   // permanent Demo mode: Super admin views a seeded demo user
   'voice-demo': () => loadRoute(() => import('./pages/voice-demo.js?v=202611161500')),   // signed-in Live Test only; the header Voice test panel is the test, this route is not a file
   'staff-feedback': () => loadRoute(() => import('./pages/staff-feedback.js?v=202611312900')),};
 // pages behind a feature flag: when the flag is off the route is "Page not found" and the module is never loaded
@@ -191,7 +191,7 @@ async function layout(u, view, route, ws = 'everything', prep = {}) {
     paint(); setTimeout(paint, 0);
   }, () => {});
   const openTasksP = shouldLoadOpenTasksBanner(u)
-    ? (cachedOpenTaskSummary() || loadAgentOpenTaskSummary(api, u).catch(() => null))
+    ? (cachedOpenTaskSummary(u) || loadAgentOpenTaskSummary(api, u).catch(() => null))
     : null;
   const [unreadAtDraw, deal, agentsLoaded, gmailProblem, openTasksSummary] = await Promise.all([
     known === null ? unreadSrc : known,
@@ -279,7 +279,7 @@ async function layout(u, view, route, ws = 'everything', prep = {}) {
     <div class="right-bar">
       <h1 class="welcome-title" data-site-name="CLA Portal Live Test">Welcome ${u.firstName} ${u.lastName} to CLA Portal Live Test</h1>
       ${view.crumbs ? html`<ol class="breadcrumb"><li><a href="#${homeFor(u)}"><img src="assets/img/bread-home.png" alt="">Home</a></li>${view.crumbs.map(([label, href], i) => html`<li class="${i === view.crumbs.length - 1 ? 'active' : ''}">${href ? html`<a href="${href}">${label}</a>` : label}</li>`)}</ol>` : ''}
-      ${demoBanner()}${gmailAlertBanner(gmailProblem, route)}${openTasksBanner(openTasksSummary, route, deal)}
+      ${demoBanner()}${gmailAlertBanner(gmailProblem, route)}${openTasksBanner(openTasksSummary, route, deal, u)}
       ${deal && !view.noOrderHeader ? orderHeader(deal, u) : ''}${sideSearchOn && route.page === 'dashboard' ? homeSearch() : ''}
       ${betaBanner(route)}
       ${agentCard ? (deal ? html`<div class="with-agent" data-with-agent><div id="view">${view.body}</div>${agentCard}</div>` : html`<div class="with-agent agent-inline" data-with-agent data-agent-inline>${agentCard}<div id="view">${view.body}</div></div>`) : html`<div id="view">${view.body}</div>`}
@@ -371,9 +371,9 @@ let rendering = 0; let VIEW_AS = null; let DEMO_VIEW = null; let PORTAL_MODE = '
 let shellDeal = null; let layoutToken = 0;
 function voiceMenuOn() { return VOICE_OK && PORTAL_MODE === 'supabase' && !(DEMO_VIEW && DEMO_VIEW.active); }
 function voiceDeal(deal) { return deal ? { ...deal, phase: phaseOf(deal).badge } : null; }   // header fields only; voice-file.js picks the allowed ones
-function openTasksBanner(summary, route, deal) {
+function openTasksBanner(summary, route, deal, user) {
   if (!summary || hideBannerOnThisPage(summary, { hash: location.hash || '', dealId: (deal && deal.id) || (route && route.page === 'deal' && route.params.id) || '' })) return '';
-  const copy = openTasksBannerCopy(summary, { dealId: (deal && deal.id) || '' });
+  const copy = openTasksBannerCopy(summary, { dealId: (deal && deal.id) || '', user });
   if (!copy) return '';
   return html`<div class="notice warn" data-open-tasks-banner role="status"><span>${copy.message} <a href="${copy.href}" data-open-tasks-complete>${copy.action}</a></span> <button type="button" class="linkish" data-open-tasks-dismiss>Dismiss</button></div>`;
 }
@@ -787,14 +787,14 @@ function syncFeedback(person) {
 }
 function wireChrome(u) {
   const dismissBanner = $('[data-open-tasks-dismiss]');
-  if (dismissBanner) dismissBanner.addEventListener('click', () => { dismissOpenTasksBanner(); const bar = $('[data-open-tasks-banner]'); if (bar) bar.remove(); });
+  if (dismissBanner) dismissBanner.addEventListener('click', () => { dismissOpenTasksBanner(u); const bar = $('[data-open-tasks-banner]'); if (bar) bar.remove(); });
   syncFeedback(u);
   wireBots();
   prepareVoiceShell({ userId: u && u.id, dealId: shellDeal && shellDeal.id });   // another file, person or role stops the microphone
   getAdapter().then((api) => mountVoiceChrome($('#app'), { api, deal: voiceMenuOn() ? voiceDeal(shellDeal) : null, enabled: voiceMenuOn() }));
   wireFileNav(); wireThisFileNav(); wireViewAs(); startHeartbeat(u); startNotificationLive(u);
   const stop = $('[data-view-as-stop]');
-  if (stop) stop.addEventListener('click', async (e) => { e.preventDefault(); stopVoiceNow(); const api = await getAdapter(); if (api.stopDemoView) { try { await api.stopDemoView(); } catch (err) { toast(err.message); return; } } if (demoTimer) clearTimeout(demoTimer); location.hash = '#/dashboard'; render(); });
+  if (stop) stop.addEventListener('click', async (e) => { e.preventDefault(); stopVoiceNow(); const api = await getAdapter(); if (api.stopDemoView) { try { await api.stopDemoView(); } catch (err) { toast(err.message); return; } } clearOpenTasksState(); if (demoTimer) clearTimeout(demoTimer); location.hash = '#/dashboard'; render(); });
   if (demoTimer) clearTimeout(demoTimer);
   if (DEMO_VIEW && DEMO_VIEW.active && DEMO_VIEW.expiresAt) { const ms = new Date(DEMO_VIEW.expiresAt).getTime() - Date.now(); demoTimer = setTimeout(() => render(), Math.min(Math.max(ms + 250, 1000), 30 * 60 * 1000)); }
   getAdapter().then((api) => { if (crmSearchOn(u, api) && $('[data-global-search]')) {
@@ -805,7 +805,7 @@ function wireChrome(u) {
   if (btn) btn.addEventListener('click', (e) => { e.stopPropagation(); dd.hidden = !dd.hidden; });
   document.addEventListener('click', () => { if (dd) dd.hidden = true; }, { once: true });
   wireBell(); wireWs(u); getAdapter().then((api) => wireSideSearch(api, u, go));
-  const so = $('[data-signout]'); if (so) so.addEventListener('click', async (e) => { e.preventDefault(); stopVoiceNow(); stopNotificationLive(); const api = await getAdapter(); clearSessionWs(); stopHeartbeat(); if (api.hrSessionEnd) { try { await api.hrSessionEnd('logout'); } catch (er) { /* best effort */ } } await api.signOut(); location.hash = '#/login'; });
+  const so = $('[data-signout]'); if (so) so.addEventListener('click', async (e) => { e.preventDefault(); stopVoiceNow(); stopNotificationLive(); const api = await getAdapter(); clearSessionWs(); stopHeartbeat(); if (api.hrSessionEnd) { try { await api.hrSessionEnd('logout'); } catch (er) { /* best effort */ } } clearOpenTasksState(); await api.signOut(); location.hash = '#/login'; });
   const rs = $('[data-reset]'); if (rs) rs.addEventListener('click', async (e) => { e.preventDefault(); if (!confirm('Reset all demo data back to the 4 fake deals?')) return; const api = await getAdapter(); await api.resetDemoData(); toast('Demo data reset'); render(); });
 }
 function wireWs(u) {
