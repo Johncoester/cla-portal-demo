@@ -1,6 +1,6 @@
 // app.js : hash router + role-aware layout (topbar, sidebar, welcome title, footer).
 import { openNotification } from './data/bell-open.js?v=202611162100';
-import { getAdapter } from './data/adapter.js?v=202612080470';
+import { getAdapter } from './data/adapter.js?v=202612080500';
 import { createNotificationLive, paintNotificationBadge, bellNum, keepBellCount, keptBellCount } from './data/notif-live.js?v=202612041430';
 import { importWithRetry } from './data/import-retry.js?v=202611242200';
 import { prefetchDealTab } from './pages/deal-tab.js?v=202612080470';
@@ -51,7 +51,7 @@ const pages = {
   login: () => loadRoute(() => import('./pages/entry.js?v=202612080470')),
   dashboard: () => loadRoute(() => import('./pages/dashboard.js?v=202612080470')),
   orders: () => loadRoute(() => import('./pages/orders.js?v=202612080470')),
-  'orders/new': () => loadRoute(() => import('./pages/ordernew.js?v=202612080480')),
+  'orders/new': () => loadRoute(() => import('./pages/ordernew.js?v=202612080500')),
   deal: () => loadRoute(() => import('./pages/deal.js?v=202612080470')),
   users: () => loadRoute(() => import('./pages/users.js?v=202612080470')),
   profile: () => loadRoute(() => import('./pages/profile.js?v=202612080470')),
