@@ -361,3 +361,135 @@ test.describe('MF-130: saved commission wire instructions', () => {
     }
   });
 });
+
+test.describe('MF-130 fix 2: role checks for the saved wire default on the Commission task', () => {
+  const BULLET = '\u2022';
+  const card = (page) => page.locator('[data-wire-default-card]');
+  const openCard = async (page) => {
+    await openAgentProfile(page);
+    await expect(card(page)).toBeVisible();
+    await expect(card(page).locator('[data-wire-default-state]')).not.toHaveText('Loading…');
+  };
+  /* Save a fake wire default on the signed-in agent's own My Agent Profile. Returns true when this call saved it. */
+  const saveDefault = async (page, fake) => {
+    await openCard(page);
+    for (const [k, v] of Object.entries(fake)) await card(page).locator(`[name="${k}"]`).fill(v);
+    await card(page).locator('[data-wire-default-save]').click();
+    await expect(page.locator('.toast', { hasText: 'Wire instructions saved' }).last()).toBeVisible();
+    await expect(card(page).locator('[data-wire-default-state]')).toContainText(`Saved: ${fake.bankName}, account ending ${fake.account.slice(-4)}`);
+  };
+  const clearDefault = async (page) => {
+    await openCard(page);
+    const clear = card(page).locator('[data-wire-default-clear]');
+    if (await clear.isVisible()) {
+      await clear.click();
+      await expect(page.locator('.toast', { hasText: 'Saved wire instructions removed' }).last()).toBeVisible();
+      await expect(card(page).locator('[data-wire-default-state]')).toContainText('Nothing saved yet.');
+    }
+  };
+  const chooseWire = async (page) => {
+    await openCommissionTask(page);
+    await page.locator('#tform select[name="payout_method"]').selectOption('Wire');
+    await page.waitForTimeout(2000);
+  };
+  const trackWireReads = (page) => {
+    const calls = [];
+    page.on('response', async (r) => {
+      const m = r.url().match(/rpc\/(get_my_wire_default(?:_masked)?)(?:\?|$)/);
+      if (!m) return;
+      const body = await r.text().catch(() => '');
+      calls.push(`${m[1]}:${r.status()}:${body.includes('bankName') ? 'has-bank' : 'no-bank'}:${body.includes('"masked"') ? 'masked' : 'full'}`);
+    });
+    return calls;
+  };
+  const BANK_BOXES = ['bank_name', 'account_name', 'routing', 'account'];
+
+  test('MF-130: the Listing Agent has a saved wire default, and the Listing Agent Commission task asks no previously-provided question', async ({ page }) => {
+    onTest('MF-130');
+    test.setTimeout(300000);
+    const fake = { bankName: `E2E Test Bank L ${run}`, accountName: 'E2E Listagent', routing: '021000021', account: '123456785678' };
+    const calls = trackWireReads(page);
+    let saved = false;
+    try {
+      await signIn(page, 'listingAgent');
+      await saveDefault(page, fake);
+      saved = true;
+      note('Listing Agent: a fake wire default is saved on the Listing Agent My Agent Profile');
+      await openMockFile(page);
+      await chooseWire(page);
+      await expect(page.locator('#tform [name="bank_name"]')).toBeVisible();
+      const prompt = page.locator('#tform [data-wire-default-prompt]');
+      expect(await prompt.count(), 'the previously-provided question is on the Listing Agent Commission task').toBe(0);
+      const text = await page.locator('#tform').innerText();
+      expect(text).not.toContain('previously provided');
+      for (const k of BANK_BOXES) {
+        const box = page.locator(`#tform [name="${k}"]`);
+        await expect(box).toBeVisible();
+        expect(await box.inputValue(), `${k} is pre-filled from the saved default`).toBe('');
+      }
+      note(`Listing Agent: with a saved default on file, after choosing Wire there is no previously-provided question and the four bank boxes are empty; wire reads: ${calls.join(', ')}`);
+      await shot(page, 'mf-130-fix2-listing-agent-saved-default-no-prompt');
+    } finally {
+      if (saved) {
+        try { await switchTo(page, 'listingAgent'); await clearDefault(page); } catch (e) { console.log(`MF-130 listing cleanup failed: ${e.message}`); }
+      }
+    }
+  });
+
+  test('MF-130: a masked (View as) saved default is not offered or pre-filled on the Buyer Agent Commission task', async ({ page }) => {
+    onTest('MF-130');
+    test.setTimeout(300000);
+    const fake = { bankName: `E2E Test Bank V ${run}`, accountName: 'E2E Buyeragent', routing: '021000021', account: '123456789012' };
+    let saved = false;
+    let maskedServed = 0;
+    try {
+      await signIn(page, 'buyerAgent');
+      await saveDefault(page, fake);
+      saved = true;
+      // Real staff View as is not available to the e2e accounts on TEST (it needs the Super admin locked link; Demo mode only shows seeded demo users and
+      // cannot save). The database answers get_my_wire_default with masked numbers and "masked": true while staff view as an agent. This answers that one
+      // read the same way, in the browser only, and leaves the database alone. The Buyer Agent's own session is signed in.
+      await page.route(/\/rpc\/get_my_wire_default(\?|$)/, async (route) => {
+        const res = await route.fetch();
+        let d = null;
+        try { d = await res.json(); } catch (e) { d = null; }
+        if (d && d.bankName) {
+          maskedServed++;
+          d = { ...d, routing: BULLET.repeat(4) + String(d.routing || '').slice(-4), account: BULLET.repeat(4) + String(d.account || '').slice(-4), masked: true };
+        }
+        await route.fulfill({ response: res, json: d });
+      });
+      await openMockFile(page);
+      await chooseWire(page);
+      await expect(page.locator('#tform [name="bank_name"]')).toBeVisible();
+      expect(maskedServed, 'the Commission task did not read the saved wire default').toBeGreaterThan(0);
+      expect(await page.locator('#tform [data-wire-default-prompt]').count(), 'the previously-provided question is offered for a masked default').toBe(0);
+      const text = await page.locator('#tform').innerText();
+      expect(text).not.toContain('previously provided');
+      expect(text, 'masked bullets are shown on the Commission task').not.toContain(BULLET);
+      for (const k of BANK_BOXES) expect(await page.locator(`#tform [name="${k}"]`).inputValue(), `${k} is pre-filled from a masked default`).toBe('');
+      note(`Buyer Agent with the saved-default read answered as masked (View as answer): no previously-provided question, no bullets, four bank boxes empty; masked answers served: ${maskedServed}`);
+      await shot(page, 'mf-130-fix2-masked-view-as-no-prompt');
+      await page.unroute(/\/rpc\/get_my_wire_default(\?|$)/);
+    } finally {
+      if (saved) {
+        try { await switchTo(page, 'buyerAgent'); await clearDefault(page); } catch (e) { console.log(`MF-130 buyer cleanup failed: ${e.message}`); }
+      }
+    }
+  });
+
+  test('MF-130: the Commission task no longer says the profile default is not built yet', async ({ page }) => {
+    onTest('MF-130');
+    test.setTimeout(180000);
+    for (const [key, label] of AGENTS) {
+      await switchTo(page, key);
+      await openMockFile(page);
+      await openCommissionTask(page);
+      const text = await page.locator('#tform').innerText();
+      expect(text, `${label}: the stale sentence is on the Commission task`).not.toContain('not built yet');
+      expect(text, `${label}: the commission note is missing`).toContain('Agent fees box');
+      note(`${label}: the Commission task does not say "not built yet"`);
+      await shot(page, `mf-130-fix2-${key}-no-stale-sentence`);
+    }
+  });
+});
