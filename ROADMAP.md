@@ -222,7 +222,7 @@ This file lists the portal's major features: how each one should work, how far a
 
 - No new table and no index. A page builds the row text only for the rows on screen, which is what made the full list slow and large. The shared checks and the deal permission rules are unchanged.
 - A saved view uses the paged list only when every criterion is a field, an operator, and a field type the page read compares the same way as the list. A text custom field stays on the page. A number, date, list, or checkbox custom field opens the full list. Anything else that is not proven equal opens the full list. A column the page cannot order has no sort arrow, including a number custom field. A blank county or city sorts last. Select all matching on a paged view asks for ids only, in batches of 5,000, and does not read Last Activity. Deal search uses the same words as the deal list, including both transaction coordinators, the lender company, the loan officer, the processor, and the source label. It does not search the raw source code. A percent sign is a percent sign. Client search does not search notes, and custom fields in that search are only active, not encrypted, text, long note, email, phone, or web address. A custom-field filter of none means the field is blank. Last Activity on a deal uses the activity date when there is one.
-- Cache stamp 202612080670. Stylesheet pins stay on main. Fix A is 202612080000. Fix B is 202612080100. Fix C has no stamp. The lead reserved 202612072330 through 202612072359. Pull request 550 is 202612072400.
+- Cache stamp 202612080690. Stylesheet pins stay on main. Fix A is 202612080000. Fix B is 202612080100. Fix C has no stamp. The lead reserved 202612072330 through 202612072359. Pull request 550 is 202612072400.
 - Scratch Postgres, signed in, row security on, two runs, after the search and criteria fixes. Clients page at about 110,000 contacts: 263 ms then 255 ms (the full list was about 10–14 s). Deals page at about 22,000 deals: 41 ms then 36 ms (the full list after fix C was about 1.1 s). Deal filters: 1 ms then 1 ms, and the client list is empty. Client name search for "Scale" among 110,000 people: 2 ms then 1 ms, 20 names. Order fields for 100 deals: 4 ms then 3 ms (the full read was about 4 s). County and state list: 47 ms then 44 ms. Leads and Companies are still one full read; a local scan of 110,000 rows was about 10 ms before sending the rows to the browser. No index was added.
 - Cold-load harness, 100 ms preflight plus 100 ms per request. Clients at a TEST-sized server delay: rows visible about 339 ms, finished about 698 ms. Clients at a 110,000-client server delay (250 ms): rows visible about 464 ms, finished about 955 ms. Both are under a second to the first names.
 
@@ -5647,3 +5647,19 @@ Matt Landsberg, Portal Feedback Nov 25 2026. Tracker item MF-068.
 **What's still missing**
 
 - A signed-in TEST check after merge. The per-file task counts still follow the open-files read (they need the file ids).
+
+## Place Order and Commission task speed, round three (SPEED-PLACE-ORDER, SPEED-COMMISSION-TASK)
+
+**Status: In progress (PR open, not merged; needs a signed-in TEST re-measure).** Source: the Test Bot's measure at stamp 0610 (super admin on TEST, median of 3): Place Order 3.56 s from a click and 2.12 s on reload, Listing Commission 1.30 s, Buyer Commission 1.29 s. Targets: tab or click under 1 s, reload 1 to 2 s. No database file.
+
+**What's built**
+
+- Place Order: the people directory (the one slow read, 34 kB) starts before the page opens: with the route (before sign-in is confirmed), on the Orders page about 0.8 s after it draws, and when the Place Order button is pointed at, touched or focused. Place Order uses that start once, within 90 seconds, for the same person and state. A save, a sign-out or View-as drops it. Any failure just reads again.
+- Place Order: the five staff-login reads (directory staff, sales, processors, preprocessors, closers) are one `profiles` read, each list keeping its own filter and its own fallback. `profiles` reads on open: 6 to 2.
+- Commission task: the task row, the file's people, the template and the saved answers start with the route (`warmFile`), and Agent fees, the agent's note and the saved wire default start as soon as the row says it is an agent Commission task. The page's own asks use them once (8 seconds). The file's people are read once for the Tasks tab and the task (was twice).
+- Test: `test/test-speed-0670.js`. `test/test-place-order-parallel-reads.js` expectations changed from 8 requests to 4 (rule 5, explained in the PR).
+
+**What's still missing**
+
+- A signed-in TEST re-measure after merge. `contact_directory` itself (about 1.95 s on TEST) is not changed here; a server-side speed-up is a database change (rule 27) and is a follow-up.
+- Decisions not taken: whether Cancel clears the saved Place Order draft (deliberate since a0a14368, Matt's call) and whether the file sidebar counts load later.

@@ -23,7 +23,7 @@ export function taskUploadVisibility(role) {
 }
 export const LOGIN_CLOSED = 'Creating a login is closed here. Add the employee in HR and copy the invite link (#/hr/add). Agents use Agent Invites (#/agent-invites). Nothing is emailed.';
 
-export function staffSupabase({ sb, ok, camel, me, api }) {
+export function staffSupabase({ sb, ok, camel, me, api, sharedStaffRows = null }) {
   const uid = async () => { const u = await me(); if (!u) throw new Error('Please sign in.'); return u; };
   const needAdmin = async () => { const u = await uid(); if (!u.isAdmin) throw new Error('User management is for Admins only.'); return u; };
   const uploadDoc = async ({ dealId, folderId, file, visibility }) => {
@@ -82,7 +82,9 @@ export function staffSupabase({ sb, ok, camel, me, api }) {
   return {
     async listSalesStaff() {
       const u = await uid();
-      const rows = camel(ok(await sb.from('profiles').select('id, first_name, last_name, email, role, status, is_demo').in('role', SALES_PICK_ROLES).eq('status', 'active').order('first_name'))) || [];
+      // Speed (Dec 8 2026, round three): Place Order asks for the staff logins five ways; they share one read (the adapter's sharedStaffRows), and this keeps the sales roles.
+      const shared = sharedStaffRows ? await sharedStaffRows((p) => SALES_PICK_ROLES.includes(p.role)) : null;
+      const rows = camel(shared ? shared.data : ok(await sb.from('profiles').select('id, first_name, last_name, email, role, status, is_demo').in('role', SALES_PICK_ROLES).eq('status', 'active').order('first_name'))) || [];
       return rows.filter((p) => !!p.isDemo === !!u.isDemo).map((p) => {
         const n = tidyPersonName(p);
         return { ...p, firstName: n.firstName, lastName: n.lastName, name: n.name };

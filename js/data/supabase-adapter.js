@@ -28,10 +28,11 @@ import { roleAccessSupabase } from './supabase-role-access.js?v=202612032300';  
 import { taskSwitchesSupabase } from './supabase-task-switches.js?v=202612080470';
 import { callItemsSupabase } from './supabase-callitems.js?v=202612080470';
 import { automationPart } from './automation.js?v=202612080470';
-import { runsOrders as runsOrdersCI } from './constants.js?v=202612080470';
-import { crmSupabase } from './supabase-crm.js?v=202612080670';
+import { runsOrders as runsOrdersCI, STAFF_ACCOUNT_ROLES } from './constants.js?v=202612080470';
+import { AGENT_ROLES } from './templates.js?v=202612080470';
+import { crmSupabase } from './supabase-crm.js?v=202612080690';
 import { hrSupabase } from './supabase-hr.js?v=202612080470';
-import { feedbackNov4Supabase } from './supabase-feedback-nov4.js?v=202612080670';
+import { feedbackNov4Supabase } from './supabase-feedback-nov4.js?v=202612080690';
 import { officesSupabase } from './supabase-offices.js?v=202612080470';
 import { taskBuilderSupabase } from './supabase-task-builder.js?v=202611310000';   // John, Nov 13: Admin > Task Builder (TB-1)
 import { closingLocationSupabase } from './supabase-closing-location.js?v=202612080470';
@@ -41,7 +42,7 @@ import { gmailSupabase } from './supabase-gmail.js?v=202612032300';
 import { nov5Supabase } from './supabase-nov5.js?v=202612080470';
 import { orderOverviewSupabase, profileReadAllowed } from './supabase-order-overview.js?v=202612080470';
 import { agentInviteSupabase } from './supabase-agent-invite.js?v=202612080540';
-import { staffSupabase } from './supabase-staff.js?v=202612080470';
+import { staffSupabase } from './supabase-staff.js?v=202612080670';
 import { staffFeedbackSupabase } from './supabase-staff-feedback.js?v=202611312900';
 import { subscribeNotificationsChannel } from './notif-live.js?v=202612041430';
 import { withoutHiddenProfiles, PROCESSOR_PICK_ROLES, tidyPersonName } from './place-order.js?v=202612080470';
@@ -49,7 +50,7 @@ import { CLOSER_STAFF_ROLES } from './closer.js?v=202612080470';
 import { coordinatorRoster, duplicateOrders } from './order-duplicates.js?v=202612080470';
 import { processorFields, missingProcessorIds, nameOfProfile } from './processor-assign.js?v=202611091600';
 import { propertyAddressOf } from './nov5-rules.js?v=202612080470';
-import { HOSTED_TASK_COLUMNS, fetchHostedTask, fetchHostedTaskRows, mapHostedTaskList, viewerOnFile } from './task-actions.js?v=202612080610';
+import { HOSTED_TASK_COLUMNS, fetchHostedTask, fetchHostedTaskRows, mapHostedTaskList, viewerOnFile, readHostedTaskParts, dealContactsRead, dropDealContacts } from './task-actions.js?v=202612080670';
 import { fetchDashboard, indexDashboardExtras, decorateDashboardDeals, shapeDashboardTask, DASHBOARD_TASK_COLUMNS, ADMIN_DASHBOARD_OPTS } from './dashboard-load.js?v=202612080470';
 import { fetchAdminOverview } from './admin-overview.js?v=202612080470';
 import { partyTaskCopiesStillOpen, PARTY_TASK_ROLES } from './party-task-completion.js?v=202611314500';
@@ -154,7 +155,7 @@ export async function createSupabaseAdapter(cfg) {
     return k;
   };
   nav.share = (id, key, fn) => shareReads(id, storedKey(key), fn);
-  const dropFileReads = () => { fileGen += 1; sessionBox.clear(); };
+  const dropFileReads = () => { fileGen += 1; sessionBox.clear(); dropWarm(); };
   // VIEW-AS IN THE CARRY OWNER (rule 27 on PR 523, Dec 3 2026): the reads kept across tabs and the per-session lists belong to the signed-in
   // person AND the View-as state they were read under (viewed person, role, session). Any change of that state, seen in this tab's demo
   // status, the server-side expiry time, or a start/stop in another tab (storage event), drops them all. While View-as is on, nothing is
@@ -407,6 +408,45 @@ export async function createSupabaseAdapter(cfg) {
     if (action === 'drop') dropAuth();
     if (event === 'PASSWORD_RECOVERY') { try { sessionStorage.setItem('cla-portal-recovery', '1'); } catch (e) { /* the reset screen also checks the flag */ } if (!/recovery/.test(location.hash)) location.hash = '#/login'; }
   });
+  // SPEED (Dec 8 2026, round three): reads started a moment early, then handed over once. Each is kept for a few seconds (the people list for 90 s),
+  // only for the same signed-in person in the same state (sign-in generation, View-as, write count), is given to ONE caller and then forgotten,
+  // and is dropped on any write, sign-out or View-as change. A read that fails or is stale is simply asked again by the caller, as before.
+  const WARM_TTL_MS = 8000;
+  const PEOPLE_TTL_MS = 90000;
+  let warmed = new Map();
+  const warmScope = () => { const who = nav.userId() || pendingAuthId || ''; return who ? [ident.generation(), who, viewAsKey, writes].join('|') : ''; };
+  function dropWarm() { warmed = new Map(); dropDealContacts(); }
+  const warmPut = (key, fn, ttl = WARM_TTL_MS) => {
+    const scope = warmScope(); if (!scope) return null;
+    const hit = warmed.get(key); if (hit && hit.scope === scope && Date.now() - hit.at < hit.ttl) return hit;
+    const p = Promise.resolve().then(fn); p.catch(() => {});
+    const entry = { scope, at: Date.now(), ttl, p }; warmed.set(key, entry); return entry;
+  };
+  const warmTake = (key) => { const e = warmed.get(key); warmed.delete(key); return e && e.scope === warmScope() && Date.now() - e.at < e.ttl ? e.p : null; };
+  const rawReads = {};   // the real Agent fees / agent note / wire default reads, filled in at the end of this file
+  // A task of this kind will ask for these reads right after it opens; they start as soon as the task row says so, not after the page has drawn.
+  const primeTaskExtras = (h) => {
+    if (!h || !h.id) return;
+    const agentTask = AGENT_ROLES.includes(h.assignedRole);
+    if (!agentTask || h.status === 'cancelled') return;
+    if (h.templateCode === 'commissions' && h.dealId && rawReads.fees) warmPut('fees:' + h.dealId, () => rawReads.fees(h.dealId));
+    if (rawReads.note) warmPut('note:' + h.id, () => rawReads.note(h.id));
+    const cur = ident.current();
+    if (h.templateCode === 'commissions' && cur && cur.role === 'Outside user' && rawReads.wire) warmPut('wire', () => rawReads.wire());
+  };
+  const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const warmTaskRead = (taskId) => { if (UUID.test(String(taskId || ''))) warmPut('task:' + taskId, () => readHostedTaskParts(sb, taskId, { scope: warmScope(), onHead: primeTaskExtras })); };
+  // The staff logins: Place Order asks for the same profiles five ways (directory, sales, processors, preprocessors, closers). They are one
+  // read, shared only by the callers that ask while it is in flight; each caller keeps its own filter and falls back to its own query if it fails.
+  const STAFF_PROFILE_COLS = 'id, first_name, last_name, email, phone, role, status, is_demo';
+  let staffFlight = null;
+  const sharedStaffProfiles = () => {
+    if (staffFlight) return staffFlight;
+    const p = Promise.resolve().then(() => sb.from('profiles').select(STAFF_PROFILE_COLS).in('role', STAFF_ACCOUNT_ROLES).eq('status', 'active').order('first_name'));
+    staffFlight = p; const done = () => { if (staffFlight === p) staffFlight = null; }; p.then(done, done);
+    return p;
+  };
+  const sharedStaffRows = async (keep) => { try { const res = await sharedStaffProfiles(); return res && !res.error && Array.isArray(res.data) ? { data: res.data.filter(keep), error: null } : null; } catch (e) { return null; } };
   const fileRead = (key, fn) => {
     const who = nav.userId() || pendingAuthId || '';
     const k = storedKey(key);
@@ -663,20 +703,26 @@ export async function createSupabaseAdapter(cfg) {
     async listPreprocessors() {
       const u = await me();
       const shape = (res) => (camel(ok(res)) || []).filter((p) => !!p.isDemo === !!(u && u.isDemo)).map((p) => { const n = tidyPersonName(p); return { id: p.id, firstName: n.firstName, lastName: n.lastName, name: n.name, email: p.email || '', role: p.role, status: p.status }; });
+      const shared = await sharedStaffRows((p) => p.role === 'Preprocessor');   // the one staff read Place Order shares (null = ask on our own, as before)
+      if (shared) return shape(shared);
       const res = await sb.from('profiles').select('id, first_name, last_name, email, role, status, is_demo').eq('role', 'Preprocessor').eq('status', 'active').order('first_name');
       if (!res.error) return shape(res);
       return shape(await sb.from('profiles').select('id, first_name, last_name, role, status, is_demo').eq('role', 'Preprocessor').eq('status', 'active').order('first_name'));
     },
     async listActiveStaff() {
       const u = await me();
-      const rows = camel(ok(await sb.from('profiles').select('id, first_name, last_name, role, status, is_demo').in('role', CLOSER_STAFF_ROLES).eq('status', 'active').order('last_name').order('first_name'))) || [];
+      const closerRoles = new Set(CLOSER_STAFF_ROLES);
+      const shared = await sharedStaffRows((p) => closerRoles.has(p.role));
+      const byName = (a1, b1) => String(a1.last_name || '').localeCompare(String(b1.last_name || '')) || String(a1.first_name || '').localeCompare(String(b1.first_name || ''));
+      const rows = camel(shared ? [...shared.data].sort(byName) : ok(await sb.from('profiles').select('id, first_name, last_name, role, status, is_demo').in('role', CLOSER_STAFF_ROLES).eq('status', 'active').order('last_name').order('first_name'))) || [];
       return rows.filter((p) => !!p.isDemo === !!(u && u.isDemo)).map((p) => ({ id: p.id, firstName: p.firstName, lastName: p.lastName, role: p.role, status: 'active' }));
     },
     async listProcessors() {
       const u = await me();
       const shape = (res) => (camel(ok(res)) || []).filter((p) => !!p.isDemo === !!(u && u.isDemo)).map((p) => { const n = tidyPersonName(p); return { ...p, firstName: n.firstName, lastName: n.lastName, name: n.name }; });
       const narrow = () => sb.from('profiles').select('id, first_name, last_name, role, status, is_demo').in('role', PROCESSOR_PICK_ROLES).eq('status', 'active').order('first_name');
-      const wide = () => sb.from('profiles').select('id, first_name, last_name, email, role, status, is_demo').in('role', PROCESSOR_PICK_ROLES).eq('status', 'active').order('first_name');
+      const ownWide = () => sb.from('profiles').select('id, first_name, last_name, email, role, status, is_demo').in('role', PROCESSOR_PICK_ROLES).eq('status', 'active').order('first_name');
+      const wide = () => sharedStaffRows(() => true).then((shared) => shared || ownWide());   // the one staff read Place Order shares, else our own as before
       let timer;
       const raced = await new Promise((resolve) => {
         timer = setTimeout(() => resolve(null), 2000);
@@ -915,13 +961,17 @@ export async function createSupabaseAdapter(cfg) {
       if (!tcContactId) throw new Error('That person was not found. Pick someone from the list, or enter their name.');
       return camel(ok(await sb.rpc('tc_agents', { p_tc: tcContactId }))) || [];
     },
-    async listContacts(search = '') {
+    // opts.warm: Place Order takes the whole list that was started early (Orders page, the Place Order button, or the route itself), once. opts.early: that early start.
+    async listContacts(search = '', opts = {}) {
+      const wantWarm = !search && !!opts && !!(opts.warm || opts.early);
+      if (wantWarm && opts.warm) { const started = warmTake('people'); if (started) { try { return await started; } catch (e) { /* read again below */ } } }
       // Speed (Dec 8 2026): the directory and the staff logins are read at the same time (two round trips became one).
+      const primedDirectory = wantWarm ? warmTake('dir') : null;   // started by the route (warmFile) before sign-in was confirmed
       const u = await me();
       const staffRead = !!(u && (runsOrdersCI(u) || u.isAdmin));
-      const staffQ = staffRead ? Promise.resolve(sb.from('profiles').select('id, first_name, last_name, email, phone, role, status, is_demo').in('role', PROCESSOR_PICK_ROLES).eq('status', 'active')) : null;
+      const staffQ = staffRead ? Promise.resolve(sharedStaffRows(() => true).then((shared) => shared || sb.from('profiles').select('id, first_name, last_name, email, phone, role, status, is_demo').in('role', PROCESSOR_PICK_ROLES).eq('status', 'active'))) : null;
       if (staffQ) staffQ.catch(() => {});   // if the directory read fails, that error is the one reported; this read must not leave an unhandled rejection
-      const cs = camel(ok(await sb.rpc('contact_directory', { p_search: search }))) || [];
+      const cs = camel(ok(await (primedDirectory || sb.rpc('contact_directory', { p_search: search })))) || [];
       if (staffRead) {
         const staff = camel(ok(await staffQ)) || [];
         const have = new Set(cs.map((c) => c.profileId).filter(Boolean));
@@ -1014,7 +1064,7 @@ export async function createSupabaseAdapter(cfg) {
     async listTaskParties(dealId) {
       return fileRead('taskparties:' + dealId, async () => {
         const [cs, es] = await Promise.all([
-          sb.rpc('deal_contacts', { p_deal: dealId }).then((r) => (r && !r.error && Array.isArray(r.data) ? r.data : []), () => []),
+          dealContactsRead(sb, dealId, warmScope()).then((r) => (r && !r.error && Array.isArray(r.data) ? r.data : []), () => []),
           sb.rpc('deal_entities', { p_deal: dealId }).then((r) => (r && !r.error && Array.isArray(r.data) ? r.data : []), () => []),
         ]);
         const ents = new Map(es.map((r) => [r.participant_id, { name: r.name }]));
@@ -1069,7 +1119,15 @@ export async function createSupabaseAdapter(cfg) {
       byDeal.forEach((list, id) => { const f = onFile.get(id) || { participantIds: [], roles: [] }; out.set(id, mapHostedTaskList(list, u, off, { myParticipantIds: f.participantIds, fileRoles: f.roles })); });
       return out;
     },
-    async getTask(id) { return fetchHostedTask(sb, id, await me()); },
+    async getTask(id) {
+      const user = await me();
+      // Speed (Dec 8 2026, round three): when the route named this task, its reads started with the route (see warmFile). They are used once, if still fresh.
+      const early = warmTake('task:' + id);
+      let parts = null;
+      if (early) { try { parts = await early; } catch (e) { parts = null; } }
+      if (!parts) parts = await readHostedTaskParts(sb, id, { scope: warmScope() });
+      return fetchHostedTask(sb, id, user, parts);
+    },
     // MF-122: a private note on an agent task. The table has no direct access; these two functions make the checks (owner writes; owner and CLA staff on the file read).
     async getAgentTaskNote(id) { const r = ok(await sb.rpc('get_agent_task_note', { p_task: id })); return r ? { note: r.note || '', updatedAt: r.updatedAt || null } : null; },
     async saveAgentTaskNote(id, text) { ok(await sb.rpc('save_agent_task_note', { p_task: id, p_note: cleanAgentNote(text) })); },
@@ -1271,7 +1329,7 @@ export async function createSupabaseAdapter(cfg) {
     async cancelSignatureRequest(id) { ok(await sb.rpc('cancel_signature_request', { p_request: id })); return true; },
   };
   const NOT_ENABLED = 'This action is not enabled on CLA Portal Live Test. Nothing was sent, queued, or saved as if it had succeeded.';
-  Object.assign(a, staffSupabase({ sb, ok, camel, me, api: a }));
+  Object.assign(a, staffSupabase({ sb, ok, camel, me, api: a, sharedStaffRows }));
   const removeParty = a.removeParticipant && a.removeParticipant.bind(a);
   if (removeParty) a.removeParticipant = async (...args) => { const r = await removeParty(...args); dropFileReads(); return r; };
   // Dev-only pickers stay off. E-sign candidate picking stays unwired; signing itself stays disabled below.
@@ -1549,9 +1607,11 @@ export async function createSupabaseAdapter(cfg) {
   };
   ['listThreads', 'listDealFolders', 'listDealFolderNames', 'listSignatureRequests', 'listEntityDocRequests'].forEach(shareRead);
   function warmFile(hint) {
+    if (hint && hint.warm === 'place-order') { warmPut('dir', () => sb.rpc('contact_directory', { p_search: '' }), PEOPLE_TTL_MS); return; }   // Place Order is the next page: start the directory now
     if (!hint || !hint.dealId || hint.gated) return;
     const id = hint.dealId;
     const tab = hint.tab || 'overview';
+    if (tab === 'tasks' && hint.sub) warmTaskRead(hint.sub);   // a task page: its reads start with the route
     if (tab === 'overview') {
       fileRead('deal:' + id, () => fetchDeal(id));
       fileRead('taskrows:' + id, () => fetchHostedTaskRows(sb, id));
@@ -1590,10 +1650,23 @@ export async function createSupabaseAdapter(cfg) {
   a.readAdminDashboard = function () {
     return adminShare('admin-dashboard', () => loadDashboardRaw.call(a, { ...ADMIN_DASHBOARD_OPTS }));
   };
+  // SPEED (Dec 8 2026, round three): the Agent fees, the agent's note and the saved wire default of a commission task are started with the task row
+  // (primeTaskExtras) and handed to the page's own ask once. Anything else, or anything stale, asks the database as before. Saving drops them.
+  { const fees = a.getAgentFees, note = a.getAgentTaskNote, wire = a.getMyWireDefault;
+    if (fees) { rawReads.fees = (id) => fees.call(a, id); a.getAgentFees = function (dealId) { return warmTake('fees:' + dealId) || fees.call(this, dealId); }; }
+    if (note) { rawReads.note = (id) => note.call(a, id); a.getAgentTaskNote = function (id) { return warmTake('note:' + id) || note.call(this, id); }; }
+    if (wire) { rawReads.wire = () => wire.call(a); a.getMyWireDefault = function () { return warmTake('wire') || wire.call(this); }; } }
+  // Place Order: start its whole people list before the page is opened (the Orders page when it has drawn, the Place Order button on hover or touch).
+  // The name starts with "read" so the write wrapper below leaves it alone. Place Order takes it once (listContacts opts.warm), for 90 seconds.
+  a.readPlaceOrderPeopleEarly = function () {
+    if (!a.listContacts) return null;
+    const e = warmPut('people', () => a.listContacts('', { early: true }), PEOPLE_TTL_MS);
+    return e ? e.p : null;
+  };
   // CARRY: every method that is not a read is treated as a write. It drops the carried order reads before it runs and again when it
   // settles, so the refresh after a save reads fresh. A read named like a write only costs a re-read; never the other way round.
   const READ_ONLY = /^(list|get|read|preview|search|find)[A-Z]|^(demoViewStatus|notificationCount|unreadCount|authGeneration|beginNavigation|sessionUser|crmMe|crmMergeFields|crmRelatedEmails|crmReport|hrMe|closingLocationFlags|closingLocationPrompt|writeSerial|watchIdentity|loadRoleAccess|fileEmailUnreadCount|gmailSendProblem|subscribeNotifications|requestVoicePass)$/;
-  const wrote = () => { writes += 1; carry.clear(); dropEmailListFlight(); };
+  const wrote = () => { writes += 1; carry.clear(); dropEmailListFlight(); dropWarm(); };
   // Tab speed (Dec 3 2026): a check that usually changes nothing counts as a write only when it did change something (or failed).
   // autoFillFees runs on every file tab; before this, each run dropped the carried file reads and the sidebar file list, so every tab switch read them all again.
   // A refusal from the accounting access check (off, staff only, read-only) also changed nothing: it comes before any fee is written.
