@@ -156,6 +156,10 @@ export async function uploadOfferedVisibilities(page, run, person) {
       await applyAudience(page, plan);
       const file = tinyPdf(`e2e-${run}-${plan.value || i}.pdf`);
       await form.locator('[data-upload-files]').setInputFiles(file);
+      // MF-091 (Dec 1): buyers, sellers and agents must choose a document type before the upload saves.
+      // Pick Miscellaneous/Other when the menu is still on Choose…, after the file is set (the file box can reset the menu).
+      const typeSel = form.locator('[data-doc-type]');
+      if (await typeSel.count() && !(await typeSel.inputValue())) await typeSel.selectOption('Other');
       await form.locator('[data-upload-submit]').click();
       const err = form.locator('[data-upload-err]');
       const body = page.locator('#view, .co-cb').first();
@@ -183,7 +187,10 @@ export async function messageRecipientLabels(page) {
   // Start conversation loads recipients, then inserts #ntf. Reading before that insert returns no names.
   const form = page.locator('#modal #ntf');
   await form.waitFor();
-  const labels = await form.locator('input[name="to"]').evaluateAll((els) => els.map((el) => (el.closest('label') ? el.closest('label').innerText : '').replace(/\s+/g, ' ').trim()).filter(Boolean));
+  let labels = await form.locator('input[name="to"]').evaluateAll((els) => els.map((el) => (el.closest('label') ? el.closest('label').innerText : '').replace(/\s+/g, ' ').trim()).filter(Boolean));
+  // MF-087 (Nov 28): buyers and sellers have no To checkboxes; To is the file Processor (or the CLA Title inbox), shown as text.
+  const fixedTo = form.locator('[data-conversation-to-processor]');
+  if (!labels.length && await fixedTo.count()) labels = [(await fixedTo.innerText()).replace(/\s+/g, ' ').trim()];
   await page.locator('#modal [data-close]').first().click();
   return labels;
 }
@@ -210,9 +217,12 @@ export async function sendPortalMessage(page, run) {
   const body = `E2E-RUN-${run} portal message`;
   await page.locator('#newthread').click();
   await page.locator('#ntf input[name="subject"]').fill(`E2E-RUN-${run} note`);
+  // MF-087 (Nov 28): a buyer or seller has no To checkboxes; the message goes to the file Processor (named in the form).
   const box = page.locator('#ntf input[name="to"]').first();
-  await expect(box).toBeVisible();
-  await box.check();
+  const fixedTo = page.locator('#ntf [data-conversation-to-processor]');
+  await expect(box.or(fixedTo)).toBeVisible();
+  if (await box.count()) await box.check();
+  else await expect(fixedTo).toContainText(/Processor|CLA Title/);
   await page.locator('#ntf textarea[name="body"]').fill(body);
   await page.locator('#ntf button[type="submit"]').click();
   await expect(page.locator('#view, .co-cb').first()).toContainText(body);
