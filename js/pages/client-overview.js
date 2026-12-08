@@ -78,9 +78,12 @@ export function clientNav(d, user, active, n = {}) {
     : html`${tab('overview', B, 'Overview', 0)}${agent ? '' : tab('tasks', `${B}/tasks`, 'Tasks', n.tasks)}${myTasks}${tab('inbox', `${B}/inbox`, 'Messages', n.msg)}${tab('documents', `${B}/documents`, 'Documents', n.docs)}${tab('closing', `${B}/closing`, 'Closing', 0)}${tab('agreements', `${B}/agreements`, 'Agreements', n.ag)}${agent ? tab('contacts', `${B}/contacts`, 'Contacts', 0) : ''}${tab('activity', `${B}/activity`, 'Activity', 0)}`}</nav>`;
 }
 // The top of every client TAB page: the file line and the same pill tabs as the Overview (counts read the same way as there)
-export async function clientTabChrome({ api, user }, d, active) {
+export async function clientTabChrome({ api, user }, d, active, { light = false } = {}) {
   const pure = isPureClient(user);
-  const [ov, tasks, ag] = await Promise.all([(api.readOverview ? api.readOverview(d.id) : api.getOrderOverview(d.id)).catch(() => ({ counts: {} })), pure ? api.listTasks(d.id).catch(() => []) : [], api.listAgreements(d.id).then((a) => agreementsForViewer(user, a)).catch(() => null)]);
+  // Round five (stamp 0740): on ONE task page the header needs only the tab counts, so it uses the counts-only read (no people, entities, sales or source
+  // reads, and no second copy of the file header). Every other tab keeps the full overview read, which the Overview page shares.
+  const countsRead = () => ((light && api.readTabCounts) ? api.readTabCounts(d.id) : (api.readOverview ? api.readOverview(d.id) : api.getOrderOverview(d.id)));
+  const [ov, tasks, ag] = await Promise.all([Promise.resolve().then(countsRead).catch(() => ({ counts: {} })), pure ? api.listTasks(d.id).catch(() => []) : [], api.listAgreements(d.id).then((a) => agreementsForViewer(user, a)).catch(() => null)]);
   // Round four (stamp 0720): a buyer or seller on ONE task page opens on the file header, which has no party rows (participants []). The lender may be only a
   // contact on the file, so when the rows are missing the file's parties are read (shared with the task page's own parties read) before the lender check,
   // and the To-do count is the same as with the full file read.

@@ -30,9 +30,9 @@ import { callItemsSupabase } from './supabase-callitems.js?v=202612080470';
 import { automationPart } from './automation.js?v=202612080470';
 import { runsOrders as runsOrdersCI, STAFF_ACCOUNT_ROLES } from './constants.js?v=202612080470';
 import { AGENT_ROLES } from './templates.js?v=202612080700';
-import { crmSupabase } from './supabase-crm.js?v=202612080730';
+import { crmSupabase } from './supabase-crm.js?v=202612080740';
 import { hrSupabase } from './supabase-hr.js?v=202612080470';
-import { feedbackNov4Supabase } from './supabase-feedback-nov4.js?v=202612080730';
+import { feedbackNov4Supabase } from './supabase-feedback-nov4.js?v=202612080740';
 import { officesSupabase } from './supabase-offices.js?v=202612080470';
 import { taskBuilderSupabase } from './supabase-task-builder.js?v=202611310000';   // John, Nov 13: Admin > Task Builder (TB-1)
 import { closingLocationSupabase } from './supabase-closing-location.js?v=202612080470';
@@ -40,7 +40,7 @@ import { tcSupabase } from './supabase-tc.js?v=202612080470';
 import { emailSendersSupabase } from './supabase-email-senders.js?v=202612080470';
 import { gmailSupabase } from './supabase-gmail.js?v=202612032300';
 import { nov5Supabase } from './supabase-nov5.js?v=202612080470';
-import { orderOverviewSupabase, profileReadAllowed } from './supabase-order-overview.js?v=202612080470';
+import { orderOverviewSupabase, profileReadAllowed } from './supabase-order-overview.js?v=202612080740';
 import { agentInviteSupabase } from './supabase-agent-invite.js?v=202612080620';
 import { staffSupabase } from './supabase-staff.js?v=202612080670';
 import { staffFeedbackSupabase } from './supabase-staff-feedback.js?v=202611312900';
@@ -151,7 +151,7 @@ export async function createSupabaseAdapter(cfg) {
   const storedKey = (key) => {
     const k = String(key);
     if (k.includes('#')) return k;
-    if (k.startsWith('deal:') || k.startsWith('shell:') || k.startsWith('overview:')) return k + '#' + fileGen;
+    if (k.startsWith('deal:') || k.startsWith('shell:') || k.startsWith('overview:') || k.startsWith('counts:')) return k + '#' + fileGen;
     return k;
   };
   nav.share = (id, key, fn) => shareReads(id, storedKey(key), fn);
@@ -443,9 +443,18 @@ export async function createSupabaseAdapter(cfg) {
   // read, shared only by the callers that ask while it is in flight; each caller keeps its own filter and falls back to its own query if it fails.
   const STAFF_PROFILE_COLS = 'id, first_name, last_name, email, phone, role, status, is_demo';
   let staffFlight = null;
+  const staffProfilesRead = () => Promise.resolve().then(() => sb.from('profiles').select(STAFF_PROFILE_COLS).in('role', STAFF_ACCOUNT_ROLES).eq('status', 'active').order('first_name'));
   const sharedStaffProfiles = () => {
+    // Round five: when this person is known, the staff read is kept for 90 s like the people list (same person, View-as state and write count), so Place Order
+    // reuses the one the early start made instead of asking again when its own lists open. A failed or error answer is not kept.
+    const kept = warmPut('staff-profiles', staffProfilesRead, PEOPLE_TTL_MS);
+    if (kept) {
+      const forget = () => { if (warmed.get('staff-profiles') === kept) warmed.delete('staff-profiles'); };
+      kept.p.then((res) => { if (!res || res.error) forget(); }, forget);
+      return kept.p;
+    }
     if (staffFlight) return staffFlight;
-    const p = Promise.resolve().then(() => sb.from('profiles').select(STAFF_PROFILE_COLS).in('role', STAFF_ACCOUNT_ROLES).eq('status', 'active').order('first_name'));
+    const p = staffProfilesRead();
     staffFlight = p; const done = () => { if (staffFlight === p) staffFlight = null; }; p.then(done, done);
     return p;
   };
@@ -1105,7 +1114,7 @@ export async function createSupabaseAdapter(cfg) {
       if (nav.userId() && nav.userId() !== authIdOf(u)) return [];
       // Francis (Nov 6): a task copy for the viewer's own file-party row counts as theirs. CLA staff who run orders skip this read.
       // A one-off has no owner. The buyer's account role is Outside user; Client-Buyer is only the role on this file.
-      const onFileP = (u.isAdmin || runsOrdersCI(u)) ? Promise.resolve({ participantIds: [], roles: [] }) : viewerOnFile(sb, dealId, u);
+      const onFileP = (u.isAdmin || runsOrdersCI(u)) ? Promise.resolve({ participantIds: [], roles: [] }) : viewerOnFile(sb, dealId, u, warmScope());
       const got = await raw; const onFile = await onFileP;
       if (nav.userId() && nav.userId() !== authIdOf(u)) return [];
       return mapHostedTaskList(got.rows, u, got.off, { myParticipantIds: onFile.participantIds, fileRoles: onFile.roles });
@@ -1545,6 +1554,13 @@ export async function createSupabaseAdapter(cfg) {
   if (typeof a.listMyAgents === 'function') { const listMyAgentsOnce = a.listMyAgents; a.listMyAgents = (opts = {}) => fileRead('myagents:' + ((opts && opts.dealId) || ''), () => listMyAgentsOnce.call(a, opts)); }
   a.readDealDocRows = (dealId) => fileRead('docs:' + dealId, () => rawDocs(dealId));   // the raw documents rows of one file (folder counts), shared with listDocuments
   a.readOverview = (dealId) => fileRead('overview:' + dealId, () => a.getOrderOverview(dealId));
+  // Round five: the tab badges on one task page. An overview already read for this file (kept 30 s, same person) has the same numbers; if there is none, the
+  // counts are built from the file header and the lists the page already shares, without the people / entities / sales / source reads of the Overview page.
+  a.readTabCounts = (dealId) => {
+    const who = nav.userId() || pendingAuthId || '';
+    const held = who && !viewAsKey && viewAsGen === navViewAsGen ? carry.get(ownerOf(who), storedKey('overview:' + dealId)) : null;
+    return held || fileRead('counts:' + dealId, () => a.getOrderOverview(dealId, { countsOnly: true }));
+  };
   // Staff create and resend invite links here. The page then calls sendInviteEmail (gmail-send) from the inviter's Gmail. Accepting a link goes through the accept-invite function, not a browser sign-up.
   Object.assign(a, staffFeedbackSupabase({ sb, ok, camel }));
   a.claRepresentationReady = true;   // deals.cla_representation exists on TEST (20261109150000)
@@ -1634,7 +1650,11 @@ export async function createSupabaseAdapter(cfg) {
     if (!hint || !hint.dealId || hint.gated) return;
     const id = hint.dealId;
     const tab = hint.tab || 'overview';
-    if (tab === 'tasks' && hint.sub) warmTaskRead(hint.sub);   // a task page: its reads start with the route
+    if (tab === 'tasks' && hint.sub) {   // a task page: its reads start with the route
+      warmTaskRead(hint.sub);
+      // Round five: the task's parties (names for "For ..."; the deal_contacts read is the one the task read shares) start with the task, not after it.
+      if (warmScope() && a.listTaskParties) a.listTaskParties(id).catch(() => null);
+    }
     if (tab === 'overview') {
       fileRead('deal:' + id, () => fetchDeal(id));
       fileRead('taskrows:' + id, () => fetchHostedTaskRows(sb, id));
@@ -1643,9 +1663,9 @@ export async function createSupabaseAdapter(cfg) {
       if (a.readOverview) a.readOverview(id).catch(() => null);
       return;
     }
-    // Round four: one task page needs the task (warmTaskRead) and, for staff, nothing from the file header before the task row; the page reads the
-    // header and the task's parties itself, and they are shared. Starting the whole task list and the parties here read tasks twice.
-    if (!(tab === 'tasks' && hint.sub)) fileRead('shell:' + id, () => fetchFileShell(id));
+    // Round four: one task page needs the task (warmTaskRead); starting the whole task list here read tasks twice. Round five: the page reads the file header
+    // (and the task's parties, started above) itself, as the same shared read, so they start with the route instead of after the page's script files load.
+    fileRead('shell:' + id, () => fetchFileShell(id));   // round five: one task page reads the header too (one shared read), so it starts with the route
     if (tab === 'activity' && a.listActivity) a.listActivity(id).catch(() => null);
     if (tab === 'tasks' && !hint.sub) { fileRead('taskrows:' + id, () => fetchHostedTaskRows(sb, id)); a.listTaskParties(id).catch(() => null); }
     if (tab === 'documents') {

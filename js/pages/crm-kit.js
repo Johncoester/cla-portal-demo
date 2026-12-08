@@ -12,7 +12,7 @@ import { filterFromValues, matchBannerState } from '../data/crm-match.js?v=20261
 import { DATE_OPS, DATE_UNITS, matchesDateWindow } from '../data/crm-date-filter.js?v=202611141300';
 import { bulkBar, wireBulk } from './crm-bulk.js?v=202612080470';
 import { canChangeCrmRecord, CRM_LOCK_NOTE } from '../data/crm-visibility.js?v=202611247100';
-import { sortServed } from '../data/crm-page-criteria.js?v=202612080730';
+import { sortServed } from '../data/crm-page-criteria.js?v=202612080740';
 
 // A click on the row (not on a link, button, or checkbox) opens the record. The name link still navigates on its own.
 export function wireRowOpen(tb, hrefFor) {

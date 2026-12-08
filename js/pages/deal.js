@@ -19,10 +19,10 @@ import { canManageClosingLocations } from '../data/closing-location.js?v=2026120
 import { settlementSectionHtml, mountSettlement } from './settlement-section.js?v=202612080470';
 import { sampleFacts, SAMPLE } from './theme-cards.js?v=202612080470';
 import { themeOn } from '../theme.js?v=202611070139';
-import { renderClientOverview, clientSide, isPureClient, clientTabChrome } from './client-overview.js?v=202612080720';
+import { renderClientOverview, clientSide, isPureClient, clientTabChrome } from './client-overview.js?v=202612080740';
 import { renderTcOverview, tcTabChrome } from './tc-overview.js?v=202612080660';
 import { gatherReads } from '../data/read-batch.js?v=202611111200';
-import { prefetchDealTab, warmDealTabs } from './deal-tab.js?v=202612080720';
+import { prefetchDealTab, warmDealTabs } from './deal-tab.js?v=202612080740';
 import { placeText } from '../data/cla-offices.js?v=202612080470';
 import { CLA_REPRESENTATION, claRepresentationWritesEnabled } from '../data/cla-representation.js?v=202611090950';
 import { lenderRoleLabel } from '../data/lender-file.js?v=202612080470';
@@ -141,9 +141,9 @@ async function renderFile(ctx, after) {
     return { ...v, deal, crumbs: [...here, ...(v.crumbs || [])], tcPage: true, body: html`<div class="co-page tc-page" data-tc-tabpage="${tab}">${top}<section class="co-card co-tabcard"><div class="co-cb">${v.body}</div></section></div>` };
   }
   if (tabP && user.accountRole && clientSide(user)) {
-    const topP = chromeWithTab(tab) ? clientTabChrome(ctx, deal, tab) : null; if (topP) topP.catch(() => {});
+    const topP = chromeWithTab(tab) ? clientTabChrome(ctx, deal, tab, { light: oneTaskPage }) : null; if (topP) topP.catch(() => {});
     const mod = await tabP; const v = await mod.render({ ...ctx, deal });
-    const top = topP ? await topP : await clientTabChrome(ctx, deal, tab);
+    const top = topP ? await topP : await clientTabChrome(ctx, deal, tab, { light: oneTaskPage });
     return { ...v, deal, crumbs: [...here, ...(v.crumbs || [])], clientPage: { deal, side: clientSide(user), tab }, body: html`<div class="co-page co-tabpage" data-client-tab="${tab}">${top}<section class="co-card co-tabcard"><div class="co-cb">${v.body}</div></section></div>` };
   }
   if (tabP) { const mod = await tabP; const v = await mod.render({ ...ctx, deal }); return { ...v, deal, crumbs: [...here, ...(v.crumbs || [])] }; }

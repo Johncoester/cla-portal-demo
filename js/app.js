@@ -1,9 +1,9 @@
 // app.js : hash router + role-aware layout (topbar, sidebar, welcome title, footer).
 import { openNotification } from './data/bell-open.js?v=202611162100';
-import { getAdapter } from './data/adapter.js?v=202612080730';
+import { getAdapter } from './data/adapter.js?v=202612080740';
 import { createNotificationLive, paintNotificationBadge, bellNum, keepBellCount, keptBellCount } from './data/notif-live.js?v=202612041430';
 import { importWithRetry } from './data/import-retry.js?v=202611242200';
-import { prefetchDealTab } from './pages/deal-tab.js?v=202612080720';
+import { prefetchDealTab } from './pages/deal-tab.js?v=202612080740';
 import { html, raw, toText, esc, $, $$, toast, closeModal, fmtDate, fmtMoney } from './ui.js?v=202611161500';
 import { fileDatesHtml, fileDateCanEdit, mountFileDates } from './pages/file-dates.js?v=202612080470';
 import { runsOrders, isProcessor, isStaff, isClient, isAgent, isOutside, roleLabel, fileRolesLabel, accountTypeLabel, isClientOnlyUser, phoneTyping, formatMoneyInput, localDate } from './data/constants.js?v=202612080470';
@@ -37,8 +37,17 @@ import { hrCanManage, hrIsSuper, HR_HEARTBEAT_MS } from './data/hr.js?v=20261131
 // on its way when the click lands. The data layer keeps one start for 90 seconds, so repeating this costs nothing.
 ['pointerover', 'touchstart', 'focusin'].forEach((type) => document.addEventListener(type, (e) => {
   const link = e.target && e.target.closest ? e.target.closest('a[href="#/orders/new"]') : null;
-  if (link) getAdapter().then((api) => { if (api && api.readPlaceOrderPeopleEarly) api.readPlaceOrderPeopleEarly(); }).catch(() => {});
+  if (link) { warmPlaceOrderModules(); getAdapter().then((api) => { if (api && api.readPlaceOrderPeopleEarly) api.readPlaceOrderPeopleEarly(); }).catch(() => {}); }
 }, { passive: true }));
+// Speed (Dec 8 2026, round five): the first Place Order open after a reload waited on its own script files, five loads in a row (the page, its 11 helpers, then
+// three more levels), before it could draw. They are fetched once, after the first page has painted for a person who can place orders, and when the button is
+// pointed at, so the click finds them already loaded. Only script files (cached by the browser); no data is read.
+let placeOrderModules = false;
+function warmPlaceOrderModules() {
+  if (placeOrderModules) return;
+  placeOrderModules = true;
+  try { import('./pages/ordernew.js?v=202612080670').catch(() => { placeOrderModules = false; }); } catch (e) { placeOrderModules = false; }   // the plain import, not the route loader: a failed fetch here must not look like a page open
+}
 // PHONE FORMAT (Matt, Oct 31): every phone input (data-phone, or a form field of type tel) formats itself as xxx-xxx-xxxx while typing
 document.addEventListener('input', (e) => { const el = e.target; if (!(el instanceof HTMLInputElement) || !(el.type === 'tel' || el.hasAttribute('data-phone'))) return;
   const v = phoneTyping(el.value); if (v !== el.value) el.value = v; });
@@ -55,10 +64,10 @@ export function useRouteLoader(next) {
 const loadRoute = (load) => importWithRetry(() => fetchRoute(load));
 const pages = {
   login: () => loadRoute(() => import('./pages/entry.js?v=202612080650')),
-  dashboard: () => loadRoute(() => import('./pages/dashboard.js?v=202612080720')),
+  dashboard: () => loadRoute(() => import('./pages/dashboard.js?v=202612080740')),
   orders: () => loadRoute(() => import('./pages/orders.js?v=202612080670')),
   'orders/new': () => loadRoute(() => import('./pages/ordernew.js?v=202612080670')),
-  deal: () => loadRoute(() => import('./pages/deal.js?v=202612080720')),
+  deal: () => loadRoute(() => import('./pages/deal.js?v=202612080740')),
   users: () => loadRoute(() => import('./pages/users.js?v=202612080470')),
   profile: () => loadRoute(() => import('./pages/profile.js?v=202612080540')),
   'contact-us': () => loadRoute(() => import('./pages/contact.js?v=202611161500')),
@@ -68,11 +77,11 @@ const pages = {
   library: () => loadRoute(() => import('./pages/library.js?v=202612080470')),
   activity: () => loadRoute(() => import('./pages/activity.js?v=202611161500')),
   outbox: () => loadRoute(() => import('./pages/outbox.js?v=202612080470')),
-  tasks: () => loadRoute(() => import('./pages/tasks.js?v=202612080720')),            // Matt, Nov 2: all tasks across files (filters, sort, Buyer / Seller / Agent groups)
+  tasks: () => loadRoute(() => import('./pages/tasks.js?v=202612080740')),            // Matt, Nov 2: all tasks across files (filters, sort, Buyer / Seller / Agent groups)
   'task-grid': () => loadRoute(() => import('./pages/taskgrid.js?v=202612080470')),   // Matt, Nov 2: files down the side. MF-053: File No, Property, Closing Date, then the four party columns.
   schedule: () => loadRoute(() => import('./pages/schedule.js?v=202612080470')),   // public closing-time link (no sign-in needed)
   'schedule-party': () => loadRoute(() => import('./pages/schedule-party.js?v=202612080470')),   // MF-056 buyer / seller scheduling link (no sign-in)
-  crm: () => loadRoute(() => import('./pages/crm.js?v=202612080730')),   // John, Nov 2: the CRM. Only reachable when the `crm` feature flag is on (features.js)
+  crm: () => loadRoute(() => import('./pages/crm.js?v=202612080740')),   // John, Nov 2: the CRM. Only reachable when the `crm` feature flag is on (features.js)
   modules: () => loadRoute(() => import('./pages/modules.js?v=202612080470')),
   'role-access': () => loadRoute(() => import('./pages/role-access.js?v=202611161500')),   // John, Nov 9: Admin / Settings > Role access (Super admin only)
   'agent-invites': () => loadRoute(() => import('./pages/agent-invites.js?v=202612080470')),   // John, Nov 4: invite agents; Create and Resend email from the inviter's Gmail
@@ -478,8 +487,9 @@ function afterPaint(fn) {
 }
 // countsSeq: only the newest count read writes the badges, so a slower read started before a thread was marked read cannot put the old number back.
 let countsSeq = 0;
-function rememberCounts(api, dealId, userId, token) {
-  const read = api.readOverview || api.getOrderOverview;
+function rememberCounts(api, dealId, userId, token, { light = false } = {}) {
+  // Round five: on one task page the badges use the counts-only read (no people / entities / sales / source reads, no second copy of the file header).
+  const read = (light && api.readTabCounts) || api.readOverview || api.getOrderOverview;
   if (!read || !dealId || !userId) return;
   const seq = ++countsSeq;
   Promise.resolve().then(() => read.call(api, dealId)).then(async (overview) => {
@@ -638,8 +648,9 @@ export async function render() {
     const staffShell = tab !== 'overview' && tab !== 'contacts' && api.readFileShell && u.role !== 'Outside user';
     if (staffShell) {
       // Speed (Dec 8 2026, round four): one task page (tasks/<id>) reads only that task; the whole task list is for the Tasks tab.
+      // Round five: the file header IS read by that page (deal.js, one shared read), so it starts here with the route, not after the page's script files have loaded.
       const oneTask = tab === 'tasks' && !!route.params.sub;
-      if (!oneTask) api.readFileShell(id).catch(() => null);
+      api.readFileShell(id).catch(() => null);
       if (tab === 'tasks' && !oneTask && api.listTasks) api.listTasks(id).catch(() => null);
       // Documents speed: the Documents tab reads one page at a time; warm the first page, not every row.
       if (tab === 'documents' && api.listDocumentsPage) api.listDocumentsPage(id, { userId: u.id, limit: 100 }).catch(() => null);
@@ -720,9 +731,10 @@ export async function render() {
       root.setAttribute('data-route-deal', route.params.id);
       // Round four: on one task page the file-wide tab counts (overview: tasks, documents, threads, emails, the full file) wait until the task form
       // has been painted, so they no longer compete with the form's own reads.
-      if ((route.params.tab || '') === 'tasks' && route.params.sub) { const did = route.params.id, uid = u.id; afterPaint(() => { if (my === rendering) rememberCounts(api, did, uid, my); }); }
+      if ((route.params.tab || '') === 'tasks' && route.params.sub) { const did = route.params.id, uid = u.id; afterPaint(() => { if (my === rendering) rememberCounts(api, did, uid, my, { light: true }); }); }
       else rememberCounts(api, route.params.id, u.id, my);
     } else root.removeAttribute('data-route-deal');
+    if (u && runsOrders(u) && !placeOrderModules && route.page !== 'orders/new') afterPaint(warmPlaceOrderModules);   // round five: Place Order's script files, once, after this page has painted
   };
   if (voiceBlocked || !routeAllowed(u, route, { locked: !!lockedId, demo: DEMO_VIEW })) {   // not part of this user's portal: refused for menu AND typed URLs
     if (!u) { location.hash = '#/login'; return; }
@@ -823,8 +835,8 @@ function wireChrome(u) {
   if (demoTimer) clearTimeout(demoTimer);
   if (DEMO_VIEW && DEMO_VIEW.active && DEMO_VIEW.expiresAt) { const ms = new Date(DEMO_VIEW.expiresAt).getTime() - Date.now(); demoTimer = setTimeout(() => render(), Math.min(Math.max(ms + 250, 1000), 30 * 60 * 1000)); }
   getAdapter().then((api) => { if (crmSearchOn(u, api) && $('[data-global-search]')) {
-    importWithRetry(() => import('./pages/crm-search.js?v=202612080470')).then((m) => m.wireHeaderSearch(api)).catch(() => {});
-    importWithRetry(() => import('./pages/crm-janine.js?v=202612080470')).then((m) => m.mountHeaderCreate(u)).catch(() => {});
+    importWithRetry(() => import('./pages/crm-search.js?v=202612080740')).then((m) => m.wireHeaderSearch(api)).catch(() => {});
+    importWithRetry(() => import('./pages/crm-janine.js?v=202612080740')).then((m) => m.mountHeaderCreate(u)).catch(() => {});
   } });
   const btn = $('[data-usermenu]'); const dd = $('.user-dd');
   if (btn) btn.addEventListener('click', (e) => { e.stopPropagation(); dd.hidden = !dd.hidden; });
