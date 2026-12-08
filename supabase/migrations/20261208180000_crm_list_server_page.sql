@@ -14,7 +14,7 @@
 -- The lead applies this file, TEST only, after merge. Never production.
 -- Depends on fix C (crm_deals md5 e293d4467041a23575fe23c48cf1d05e) and on
 -- crm_contact_page from 20261204120000.
--- Rollback: supabase/rollbacks/20261208030000_crm_list_server_page.sql
+-- Rollback: supabase/rollbacks/20261208180000_crm_list_server_page.sql
 -- Before-definition: docs/specs/crm-list-server-page-before.sql
 begin;
 set local lock_timeout = '3s';
@@ -341,22 +341,22 @@ begin
     with base as materialized (
       select c.id,
              lower(btrim(c.first_name || ' ' || c.last_name)) as nm,
-             lower(coalesce(a.name, c.company, '')) as company,
-             lower(coalesce(c.relationship_status, '')) as st,
-             lower(coalesce(c.crm_county, '')) as county_key,
-             lower(coalesce(btrim(ow.first_name || ' ' || ow.last_name), '')) as owner_key,
-             lower(coalesce(c.email, '')) as email_key,
+             nullif(lower(btrim(coalesce(a.name, c.company, ''))), '') as company,
+             nullif(lower(btrim(coalesce(c.relationship_status, ''))), '') as st,
+             nullif(lower(btrim(coalesce(c.crm_county, ''))), '') as county_key,
+             nullif(lower(btrim(coalesce(ow.first_name || ' ' || ow.last_name, ''))), '') as owner_key,
+             nullif(lower(btrim(coalesce(c.email, ''))), '') as email_key,
              case v_sort
-               when 'roleInCompany' then lower(coalesce(c.role_in_company, ''))
-               when 'mobile' then lower(coalesce(c.mobile, ''))
-               when 'leadSource' then lower(coalesce(c.lead_source, ''))
-               when 'phone' then lower(coalesce(c.phone, ''))
-               when 'city' then lower(coalesce(c.crm_city, ''))
-               when 'state' then lower(coalesce(c.crm_state, ''))
-               when 'title' then lower(coalesce(c.title, ''))
-               when 'zip' then lower(coalesce(c.crm_zip, ''))
-               when 'tags' then lower(coalesce(array_to_string(c.tags, ','), ''))
-               else case when v_sort like 'cf_%' then lower(coalesce(c.custom->>case when substr(v_sort, 4) ~ '^[0-9a-fA-F]{8}_[0-9a-fA-F]{4}_[0-9a-fA-F]{4}_[0-9a-fA-F]{4}_[0-9a-fA-F]{12}$' then replace(substr(v_sort, 4), '_', '-') else substr(v_sort, 4) end, '')) else null end
+               when 'roleInCompany' then nullif(lower(btrim(coalesce(c.role_in_company, ''))), '')
+               when 'mobile' then nullif(lower(btrim(coalesce(c.mobile, ''))), '')
+               when 'leadSource' then nullif(lower(btrim(coalesce(c.lead_source, ''))), '')
+               when 'phone' then nullif(lower(btrim(coalesce(c.phone, ''))), '')
+               when 'city' then nullif(lower(btrim(coalesce(c.crm_city, ''))), '')
+               when 'state' then nullif(lower(btrim(coalesce(c.crm_state, ''))), '')
+               when 'title' then nullif(lower(btrim(coalesce(c.title, ''))), '')
+               when 'zip' then nullif(lower(btrim(coalesce(c.crm_zip, ''))), '')
+               when 'tags' then nullif(lower(btrim(coalesce(array_to_string(c.tags, ','), ''))), '')
+               else case when v_sort like 'cf_%' then nullif(lower(btrim(coalesce(c.custom->>case when substr(v_sort, 4) ~ '^[0-9a-fA-F]{8}_[0-9a-fA-F]{4}_[0-9a-fA-F]{4}_[0-9a-fA-F]{4}_[0-9a-fA-F]{12}$' then replace(substr(v_sort, 4), '_', '-') else substr(v_sort, 4) end, ''))), '') else null end
              end as extra_key,
              c.created_at, c.modified_at, c.last_contacted_on
         from public.contacts c
@@ -436,21 +436,21 @@ begin
     with base as materialized (
       select c.id,
              lower(btrim(c.first_name || ' ' || c.last_name)) as nm,
-             lower(coalesce(a.name, c.company, '')) as company,
-             lower(coalesce(c.relationship_status, '')) as st,
-             lower(coalesce(c.crm_county, '')) as county_key,
-             lower(coalesce(btrim(ow.first_name || ' ' || ow.last_name), '')) as owner_key,
-             lower(coalesce(c.email, '')) as email_key,
-             lower(coalesce(c.role_in_company, '')) as role_key,
-             lower(coalesce(c.mobile, '')) as mobile_key,
-             lower(coalesce(c.lead_source, '')) as source_key,
-             lower(coalesce(c.phone, '')) as phone_key,
-             lower(coalesce(c.crm_city, '')) as city_key,
-             lower(coalesce(c.crm_state, '')) as state_key,
-             lower(coalesce(c.title, '')) as title_key,
-             lower(coalesce(c.crm_zip, '')) as zip_key,
-             lower(coalesce(array_to_string(c.tags, ','), '')) as tags_key,
-             case when v_sort like 'cf_%' then lower(coalesce(c.custom->>case when substr(v_sort, 4) ~ '^[0-9a-fA-F]{8}_[0-9a-fA-F]{4}_[0-9a-fA-F]{4}_[0-9a-fA-F]{4}_[0-9a-fA-F]{12}$' then replace(substr(v_sort, 4), '_', '-') else substr(v_sort, 4) end, '')) else '' end as cf_key,
+             nullif(lower(btrim(coalesce(a.name, c.company, ''))), '') as company,
+             nullif(lower(btrim(coalesce(c.relationship_status, ''))), '') as st,
+             nullif(lower(btrim(coalesce(c.crm_county, ''))), '') as county_key,
+             nullif(lower(btrim(coalesce(ow.first_name || ' ' || ow.last_name, ''))), '') as owner_key,
+             nullif(lower(btrim(coalesce(c.email, ''))), '') as email_key,
+             nullif(lower(btrim(coalesce(c.role_in_company, ''))), '') as role_key,
+             nullif(lower(btrim(coalesce(c.mobile, ''))), '') as mobile_key,
+             nullif(lower(btrim(coalesce(c.lead_source, ''))), '') as source_key,
+             nullif(lower(btrim(coalesce(c.phone, ''))), '') as phone_key,
+             nullif(lower(btrim(coalesce(c.crm_city, ''))), '') as city_key,
+             nullif(lower(btrim(coalesce(c.crm_state, ''))), '') as state_key,
+             nullif(lower(btrim(coalesce(c.title, ''))), '') as title_key,
+             nullif(lower(btrim(coalesce(c.crm_zip, ''))), '') as zip_key,
+             nullif(lower(btrim(coalesce(array_to_string(c.tags, ','), ''))), '') as tags_key,
+             case when v_sort like 'cf_%' then nullif(lower(btrim(coalesce(c.custom->>case when substr(v_sort, 4) ~ '^[0-9a-fA-F]{8}_[0-9a-fA-F]{4}_[0-9a-fA-F]{4}_[0-9a-fA-F]{4}_[0-9a-fA-F]{12}$' then replace(substr(v_sort, 4), '_', '-') else substr(v_sort, 4) end, ''))), '') else null end as cf_key,
              c.created_at, c.modified_at, c.last_contacted_on,
              ov.orders, ov.volume, lastact.last_at
         from public.contacts c

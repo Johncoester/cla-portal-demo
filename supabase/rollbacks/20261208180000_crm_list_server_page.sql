@@ -1,4 +1,4 @@
--- Rollback for 20261208030000_crm_list_server_page.sql.
+-- Rollback for 20261208180000_crm_list_server_page.sql.
 -- Puts the Deals filters back, including the full client list, and drops the page reads.
 -- Refuses if those reads were edited after this change.
 begin;
@@ -16,8 +16,8 @@ begin
     raise exception 'drift: public.crm_deal_page(jsonb) md5 %, expected 4faa0edafb54db8218ceee8fdb577392', got;
   end if;
   got := md5(pg_get_functiondef('private.rpc_crm_contact_page(integer,integer,jsonb)'::regprocedure));
-  if got is distinct from 'f5ac5431ad90d808a6e28ab95cba6729' then
-    raise exception 'drift: private.rpc_crm_contact_page(integer,integer,jsonb) md5 %, expected f5ac5431ad90d808a6e28ab95cba6729', got;
+  if got is distinct from '49ce95ae3c19487343e80f7d2e90c269' then
+    raise exception 'drift: private.rpc_crm_contact_page(integer,integer,jsonb) md5 %, expected 49ce95ae3c19487343e80f7d2e90c269', got;
   end if;
   got := md5(pg_get_functiondef('public.crm_contact_page(integer,integer,jsonb)'::regprocedure));
   if got is distinct from '2d20c21f45bcbac5db9b9fa6ea916b81' then

@@ -5,6 +5,7 @@
 import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { applyCriteria, moduleFields, opsFor } from '../js/data/crm-analytics.js';
+import { crmSort } from '../js/data/crm.js';
 import { criteriaServedExactly, sortServed } from '../js/data/crm-page-criteria.js';
 import { applyOrderFields } from '../js/data/crm-deal-order-fields.js';
 import { flattenCustom, cfKey } from '../js/data/crm-config.js';
@@ -91,8 +92,10 @@ if (process.env.PGDATABASE) {
     insert into public.contacts (id, first_name, last_name, email, phone, company, crm_city, crm_state, crm_zip, crm_county, title, role_in_company, relationship_status, lead_source, tags, crm_notes, crm_archived_at, custom, sales_volume_last_year, deals_closed_last_year, agent_split, created_at)
     values
       ('f1000000-0000-4000-8000-000000000001','Ann','Active','ann@fuzz.test','(301) 555-0100','Harbor','Rockville','MD','20850','Montgomery','Agent','Broker','Active','Google',array['vip','golf'],'private note',null,'${customSql}'::jsonb,10,2,50,'2026-03-01 15:00:00+00'),
-      ('f1000000-0000-4000-8000-000000000002','Bea','Cold','bea@fuzz.test','','','','','','','','','Cold','',array[]::text[],'', '2026-02-01 15:00:00+00', '{}'::jsonb, null, null, null, '2020-01-01 15:00:00+00')
+      ('f1000000-0000-4000-8000-000000000002','Bea','Cold','bea@fuzz.test','','','','','','','','','Cold','',array[]::text[],'', '2026-02-01 15:00:00+00', '{}'::jsonb, null, null, null, '2020-01-01 15:00:00+00'),
+      ('f1000000-0000-4000-8000-00000000000a','Blank','Fields','','','','','','','','','','','',array[]::text[],'', null, '{}'::jsonb, null, null, null, '2026-04-01 15:00:00+00')
     on conflict (id) do nothing;
+    update public.contacts set mobile = '240-555-0101', crm_owner_id = '55555555-5555-4555-8555-555555555555' where id = 'f1000000-0000-4000-8000-00000000000a';
     update public.contacts set crm_archived_at = '2026-02-01 15:00:00+00' where id = 'f1000000-0000-4000-8000-000000000002';
     insert into public.deals (id, street, city, state, zip, file_number, purchase_price, loan_amount, status, closing_date, open_date, county, transaction_type, created_at, is_demo, lender_name, lender_contact)
     values
@@ -239,6 +242,48 @@ if (process.env.PGDATABASE) {
     if (!vals.some((v) => v === '')) { sortDiffs += 1; console.log('FAIL sort', key, 'no blank row'); }
   }
   ok(sortDiffs === 0, 'deal county and city put blanks last (' + sortDiffs + ' diffs)');
+
+  const textCf = CF.filter((f) => ['text', 'textarea', 'email', 'url', 'phone'].includes(f.type)).map((f) => cfKey(f.id));
+  const contactSorts = ['county', 'city', 'state', 'zip', 'phone', 'mobile', 'title', 'leadSource', 'roleInCompany', 'relationshipStatus', 'companyName', 'ownerName', 'tags', 'email', ...textCf];
+  const rank = (v) => {
+    if (Array.isArray(v)) return v.length ? v.join(',') : null;
+    if (v == null || v === '') return null;
+    return String(v);
+  };
+  const cmp = (a, b) => String(a).localeCompare(String(b), 'en', { numeric: true, sensitivity: 'base' });
+  let clientSortCases = 0;
+  let clientSortDiffs = 0;
+  for (const key of contactSorts) {
+    for (const dir of ['asc', 'desc']) {
+      clientSortCases += 1;
+      const browser = crmSort(contacts, key, dir);
+      const payload = { archived: 'all', limit: 500, sort: key, dir };
+      const got = JSON.parse(asAdmin(`select public.crm_contact_page(500, 0, '${JSON.stringify(payload).replace(/'/g, "''")}'::jsonb)::text`));
+      const server = (got.rows || []).map((r) => flattenCustom(cfg, 'contact', r));
+      const why = (() => {
+        if (Number(got.total) !== server.length || server.length !== browser.length) return 'row count ' + got.total + ' vs ' + browser.length;
+        const b = browser.map((r) => rank(r[key]));
+        const s = server.map((r) => rank(r[key]));
+        const sign = dir === 'desc' ? -1 : 1;
+        let blank = false;
+        for (let i = 0; i < s.length; i++) {
+          if (s[i] == null) blank = true;
+          else if (blank) return 'a blank is ahead of a value';
+          if (i && s[i - 1] != null && s[i] != null && cmp(s[i - 1], s[i]) * sign > 0) return 'out of order';
+        }
+        const bag = (xs) => xs.filter((x) => x != null).slice().sort(cmp).join('\u0000');
+        if (bag(b) !== bag(s)) return 'values differ from the list';
+        if (b.filter((x) => x == null).length !== s.filter((x) => x == null).length) return 'blank count';
+        if (!b.some((x) => x == null) || !b.some((x) => x != null)) return 'needs a blank and a value';
+        return null;
+      })();
+      if (why) {
+        clientSortDiffs += 1;
+        console.log('FAIL client sort', key, dir, why);
+      }
+    }
+  }
+  ok(clientSortDiffs === 0, 'client sorts put blanks last, same as the list (' + clientSortCases + ' cases, ' + clientSortDiffs + ' diffs)');
 }
 
 console.log(fail ? fail + ' failed' : 'crm page fuzz passed');
