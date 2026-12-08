@@ -328,23 +328,27 @@ export async function render({ api, user, go }) {
       };
       const fillPerson = (c) => {
         filling = true;
+        // MF-121 follow-up: picking a contact replaces every box (a contact with no email leaves the email box empty, not the last person's)
         const box = personInput(); if (box) box.value = `${c.firstName || ''} ${c.lastName || ''}`.trim();
-        const co = companyInput(); if (co && c.company) co.value = c.company;
-        const ph = phoneInput(); if (ph && c.phone) ph.value = c.phone;
-        const em = emailInput(); if (em && c.email) em.value = c.email;
+        const co = companyInput(); if (co && (c.company || !lender)) co.value = c.company || '';
+        const ph = phoneInput(); if (ph && (c.phone || !lender)) ph.value = c.phone || '';
+        const em = emailInput(); if (em && (c.email || !lender)) em.value = c.email || '';
         if (lender) fillLender(c);
         filling = false;
       };
+      const clearBoxes = () => { filling = true; [personInput(), companyInput(), phoneInput(), emailInput()].filter(Boolean).forEach((input) => { input.value = ''; }); filling = false; };
       const applyChoice = (value) => {
         const choice = directoryChoice(value);
+        const hadPick = !!(selected || hid.value);
         if (choice.kind === 'person') {
           selected = choice.contactId; hid.value = choice.contactId;
           const c = people.find((p) => p.id === choice.contactId);
           if (c) fillPerson(c);
         } else if (choice.kind === 'company') {
           selected = ''; hid.value = '';
+          if (hadPick && !lender) clearBoxes();   // leaving a picked person empties their boxes (company only)
           filling = true; const co = companyInput(); if (co) co.value = choice.company; filling = false;
-        } else { selected = ''; hid.value = ''; }
+        } else { selected = ''; hid.value = ''; if (hadPick && !lender) clearBoxes(); }   // back to "Not listed": the picked person's details go too
         syncReferral();
       };
       sel.addEventListener('change', () => applyChoice(sel.value));
@@ -557,10 +561,17 @@ export async function render({ api, user, go }) {
         if (!$('[data-ferr]', host)) host.insertAdjacentHTML('beforeend', toText(html`<span class="ferr" data-ferr>${msg}</span>`)); }); };
     const validate = (k) => { const errs = check(k); mark(k, errs); paint(); return errs; };
     // after an error, fix-as-you-go: re-check the current step when a field changes (only once it has been flagged)
-    form.addEventListener('change', () => { if (bad.has(cur)) validate(cur); });
+    // MF-121 follow-up: the step-error toast goes away when what it says no longer applies (the coordinator is cleared or changed), and on leaving the page
+    let stepToast = null;
+    const dropStepToast = () => { if (stepToast) { stepToast.remove(); stepToast = null; } };
+    const stepErrorToast = (msg) => { dropStepToast(); stepToast = toast(msg, 'err'); if (stepToast) stepToast.dataset.stepMsg = msg; };
+    const syncStepToast = () => { if (!stepToast) return; if (!stepToast.isConnected) { stepToast = null; return; }
+      const errs = check(cur); if (!errs.length || errs.map((e) => e.msg).join(' | ') !== stepToast.dataset.stepMsg) dropStepToast(); };
+    form.addEventListener('change', () => { if (bad.has(cur)) validate(cur); syncStepToast(); });
+    form.addEventListener('input', syncStepToast);
     wireEmdHolderFields(form);
     const next = async () => { const list = active(); const errs = validate(cur);
-      if (errs.length) { toast(errs.map((e) => e.msg).join(' | '), 'err'); const first = errs.find((e) => e.el); if (first) first.el.focus(); return; }
+      if (errs.length) { stepErrorToast(errs.map((e) => e.msg).join(' | ')); const first = errs.find((e) => e.el); if (first) first.el.focus(); return; }
       show(list[list.indexOf(cur) + 1]); };
     $('[data-wiz-next]', root).addEventListener('click', next);
     $('[data-wiz-back]', root).addEventListener('click', () => { const list = active(); show(list[Math.max(0, list.indexOf(cur) - 1)]); });
@@ -728,7 +739,7 @@ export async function render({ api, user, go }) {
     const queueDraft = () => { if (sealed) return; clearTimeout(draftTimer); draftTimer = setTimeout(persistDraft, 400); };
     form.addEventListener('input', () => { syncReferral(); queueDraft(); }); form.addEventListener('change', queueDraft);
     const saveBtn = $('[data-save-draft]', root);
-    if (saveBtn) saveBtn.addEventListener('click', () => { commitOrder({ asDraft: true }).catch((err) => toast(err.message || String(err), 'err')); });
+    if (saveBtn) saveBtn.addEventListener('click', () => { commitOrder({ asDraft: true }).catch((err) => (err && err.stepErrors ? stepErrorToast(err.message) : toast(err.message || String(err), 'err'))); });
     let placedMark = null;
     try { placedMark = JSON.parse(sessionStorage.getItem(PLACED_KEY) || 'null'); } catch (e) { placedMark = null; }
     if (placedMark && placedMark.dealId && draftStore && draftKey) tombstoneOrderDraft(draftStore, draftKey, placedMark);
@@ -755,7 +766,7 @@ export async function render({ api, user, go }) {
       if (!dirty) return; e.preventDefault(); e.returnValue = ''; };
     document.addEventListener('click', onDocClick, true);
     window.addEventListener('beforeunload', onLeave);
-    const unmount = () => { document.removeEventListener('click', onDocClick, true); window.removeEventListener('beforeunload', onLeave); clearTimeout(draftTimer); };
+    const unmount = () => { document.removeEventListener('click', onDocClick, true); window.removeEventListener('beforeunload', onLeave); clearTimeout(draftTimer); dropStepToast(); };
     view.unmount = unmount;
     // ---------- submit (only from Review; Enter on an earlier step means Next) ----------
     const saveTypedContact = async (entry, label) => {
@@ -792,7 +803,7 @@ export async function render({ api, user, go }) {
     const commitOrder = async ({ asDraft }) => {
       if (placing) return;
       if (!asDraft && cur !== 'review') { next(); return; }
-      for (const k of active().filter((x) => x !== 'review')) { const errs = validate(k); if (errs.length) { if (asDraft) persistDraft(); show(k); throw new Error(errs.map((x) => x.msg).join(' | ')); } }
+      for (const k of active().filter((x) => x !== 'review')) { const errs = validate(k); if (errs.length) { if (asDraft) persistDraft(); show(k); throw Object.assign(new Error(errs.map((x) => x.msg).join(' | ')), { stepErrors: true }); } }
       const e = { target: form };
       const f = formData(form);
       const skipped = [];
@@ -891,7 +902,7 @@ export async function render({ api, user, go }) {
       toast(asDraft ? `Order ${deal.fileNumber} saved as open${deal.processorId ? '' : ' with Processor Unassigned'}` : `Order ${deal.fileNumber} created${saved ? ` with ${saved} document(s)` : ''}`);
       go('/deals/' + deal.id);
     };
-    form.addEventListener('submit', guard(async (ev) => { ev.preventDefault(); await commitOrder({ asDraft: false }); }));
+    form.addEventListener('submit', async (ev) => { ev.preventDefault(); try { await commitOrder({ asDraft: false }); } catch (err) { if (err && err.stepErrors) stepErrorToast(err.message); else toast((err && err.message) || String(err), 'err'); } });
     paint();
   } };
   return view;
