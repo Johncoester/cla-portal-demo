@@ -12,6 +12,7 @@ import { filterFromValues, matchBannerState } from '../data/crm-match.js?v=20261
 import { DATE_OPS, DATE_UNITS, matchesDateWindow } from '../data/crm-date-filter.js?v=202611141300';
 import { bulkBar, wireBulk } from './crm-bulk.js?v=202612072300';
 import { canChangeCrmRecord, CRM_LOCK_NOTE } from '../data/crm-visibility.js?v=202611247100';
+import { sortServed } from '../data/crm-page-criteria.js?v=202612080520';
 
 // A click on the row (not on a link, button, or checkbox) opens the record. The name link still navigates on its own.
 export function wireRowOpen(tb, hrefFor) {
@@ -215,7 +216,7 @@ export function listView({ key, rows, cols, catalog = null, userId = '', filters
   let visible = columnState(null, userId, key, known, defaults);
   const active = () => visible.map((k) => all.find((c) => c[0] === k)).filter(Boolean);
   const fieldMeta = all.map(([k, l]) => ({ key: k, label: l }));
-  const headCell = ([k, l]) => (headerSort ? html`<th data-col="${k}" data-sort="${k}"><button type="button" class="th-sort" title="Sort by ${l}">${l} ${arrows}</button></th>` : html`<th>${l}</th>`);
+  const headCell = ([k, l]) => (headerSort && (!server || sortServed(key, k)) ? html`<th data-col="${k}" data-sort="${k}"><button type="button" class="th-sort" title="Sort by ${l}">${l} ${arrows}</button></th>` : html`<th data-col="${k}">${l}</th>`);
   const headRow = () => html`<tr>${bulk ? html`<th><input type="checkbox" data-bulk-page aria-label="Select all on this page"></th>` : ''}${active().map(headCell)}</tr>`;
   const body = html`${bar}<form class="filter-bar" id="crm-f-${key}" onsubmit="return false">
       <label>Search<input name="q" type="search" placeholder="Name, email, company, county, tag" data-crm-search></label>
@@ -328,9 +329,11 @@ export function listView({ key, rows, cols, catalog = null, userId = '', filters
       const filter = filterFromValues(v);
       if (server.criteria) { filter.criteria = server.criteria; filter.logic = server.logic || 'and'; }
       const all = [];
-      let offset = 0; let got = 0; let full = 1;
-      while (offset < full) {
-        const res = await server.load({ filter, sort: askedKey, dir: askedDir, page: Math.floor(offset / 200) + 1, pageSize: 200 });
+      const batch = 500;
+      let offset = 0;
+      let full = 1;
+      while (offset < full && all.length <= 200000) {
+        const res = await server.load({ filter, sort: askedKey, dir: askedDir, page: Math.floor(offset / batch) + 1, pageSize: batch });
         full = Number(res.total) || 0;
         const chunk = res.rows || [];
         if (!chunk.length) break;
@@ -338,7 +341,6 @@ export function listView({ key, rows, cols, catalog = null, userId = '', filters
         if (res.stamped && typeof res.stamped.then === 'function') { try { ready = await res.stamped; } catch { ready = chunk; } }
         all.push(...ready);
         offset += chunk.length;
-        if (all.length > 200000) break;
       }
       const text = (c, r) => { const [k, , fn, csvFn] = c; if (csvFn) return csvFn(r); const val = r[k]; if (fn && (val == null || typeof val === 'object')) return toText(fn(r)).replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").trim(); return val; };
       const use = active();

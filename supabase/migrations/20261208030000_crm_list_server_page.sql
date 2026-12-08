@@ -63,12 +63,37 @@ begin
   end if;
 end
 $guard$;
+-- Inclusive local dates for a saved-view preset. The same words the list uses in the browser.
+create or replace function private.crm_preset_span(p_key text, p_today date, out lo date, out hi date)
+language plpgsql immutable
+set search_path to 'pg_catalog', 'public'
+as $pre$
+declare
+  k text := case p_key when 'prev_fy' then 'prev_year' when 'cur_fy' then 'cur_year' when 'next_fy' then 'next_year' else coalesce(p_key, '') end;
+  y int := extract(year from p_today)::int;
+begin
+  if k = 'today' then lo := p_today; hi := p_today;
+  elsif k = 'yesterday' then lo := p_today - 1; hi := p_today - 1;
+  elsif k = 'prev_month' then lo := (date_trunc('month', p_today) - interval '1 month')::date; hi := (date_trunc('month', p_today)::date - 1);
+  elsif k = 'cur_month' then lo := date_trunc('month', p_today)::date; hi := (date_trunc('month', p_today) + interval '1 month')::date - 1;
+  elsif k = 'next_month' then lo := (date_trunc('month', p_today) + interval '1 month')::date; hi := (date_trunc('month', p_today) + interval '2 month')::date - 1;
+  elsif k in ('cur_year', 'this_year') then lo := make_date(y, 1, 1); hi := make_date(y, 12, 31);
+  elsif k = 'prev_year' then lo := make_date(y - 1, 1, 1); hi := make_date(y - 1, 12, 31);
+  elsif k = 'next_year' then lo := make_date(y + 1, 1, 1); hi := make_date(y + 1, 12, 31);
+  else lo := null; hi := null;
+  end if;
+end
+$pre$;
+revoke all on function private.crm_preset_span(text, date) from public, anon, authenticated;
+
 create or replace function private.crm_contact_criteria(
   p_name text, p_email text, p_phone text, p_mobile text, p_company text,
   p_county text, p_city text, p_state text, p_status text, p_source text,
   p_role text, p_type text, p_owner text, p_owner_name text, p_notes text,
   p_tags text, p_created timestamptz, p_modified timestamptz, p_contacted date,
   p_orders numeric, p_volume numeric, p_activity timestamptz, p_custom jsonb,
+  p_first text, p_last text, p_title text, p_zip text,
+  p_sales numeric, p_closed integer, p_split numeric, p_archived boolean,
   p_criteria jsonb, p_logic text)
 returns boolean
 language plpgsql
@@ -90,6 +115,12 @@ declare
   day date;
   day_a date;
   day_b date;
+  span_lo date;
+  span_hi date;
+  span2_lo date;
+  span2_hi date;
+  today date := (now() at time zone 'America/New_York')::date;
+  phone_q boolean;
   ok boolean;
 begin
   if p_criteria is null or jsonb_typeof(p_criteria) <> 'array' or jsonb_array_length(p_criteria) = 0 then
@@ -109,22 +140,29 @@ begin
         when 'lastContactedOn' then p_contacted
         else (p_activity at time zone 'America/New_York')::date
       end;
-      begin
-        day_a := nullif(left(want, 10), '')::date;
-        day_b := nullif(left(want2, 10), '')::date;
-      exception when others then
-        day_a := null; day_b := null;
-      end;
+      select s.lo, s.hi into span_lo, span_hi from private.crm_preset_span(want, today) s;
+      if span_lo is null then
+        begin span_lo := nullif(left(want, 10), '')::date; exception when others then span_lo := null; end;
+        span_hi := span_lo;
+      end if;
+      select s.lo, s.hi into span2_lo, span2_hi from private.crm_preset_span(want2, today) s;
+      if span2_lo is null then
+        begin span2_lo := nullif(left(want2, 10), '')::date; exception when others then span2_lo := null; end;
+        span2_hi := span2_lo;
+      end if;
+      if span2_lo is null then span2_lo := span_lo; span2_hi := span_hi; end if;
+      day_a := least(span_lo, span2_lo);
+      day_b := greatest(span_hi, span2_hi);
       ok := case
         when op = 'empty' then day is null
         when op = 'not_empty' then day is not null
         when day is null then op in ('isnt', 'not_between')
-        when op = 'is' then day_a is not null and day = day_a
-        when op = 'isnt' then day_a is null or day is distinct from day_a
-        when op = 'before' then day_a is not null and day < day_a
-        when op = 'after' then day_a is not null and day > day_a
-        when op = 'between' then day_a is not null and day_b is not null and day between least(day_a, day_b) and greatest(day_a, day_b)
-        when op = 'not_between' then day_a is not null and day_b is not null and (day < least(day_a, day_b) or day > greatest(day_a, day_b))
+        when op = 'is' then span_lo is not null and day between span_lo and span_hi
+        when op = 'isnt' then span_lo is null or day < span_lo or day > span_hi
+        when op = 'before' then span_lo is not null and day < span_lo
+        when op = 'after' then span_hi is not null and day > span_hi
+        when op = 'between' then day_a is not null and day_b is not null and day between day_a and day_b
+        when op = 'not_between' then day_a is null or day_b is null or day < day_a or day > day_b
         else false
       end;
     elsif field in ('orders', 'volume') then
@@ -148,8 +186,34 @@ begin
         else false
       end;
     else
+      if field = 'archived' then
+        ok := case
+          when op = 'empty' then false
+          when op = 'not_empty' then true
+          when op = 'is' then (coalesce(p_archived, false) and lower(want) in ('yes', 'true')) or (not coalesce(p_archived, false) and lower(want) in ('no', 'false'))
+          when op = 'isnt' then not ((coalesce(p_archived, false) and lower(want) in ('yes', 'true')) or (not coalesce(p_archived, false) and lower(want) in ('no', 'false')))
+          else false end;
+      elsif field in ('salesVolumeLastYear', 'dealsClosedLastYear', 'agentSplit') then
+        num_have := case field when 'salesVolumeLastYear' then p_sales when 'dealsClosedLastYear' then p_closed::numeric else p_split end;
+        begin num_a := nullif(want, '')::numeric; num_b := nullif(want2, '')::numeric; exception when others then num_a := null; num_b := null; end;
+        ok := case
+          when op = 'empty' then num_have is null
+          when op = 'not_empty' then num_have is not null
+          when num_have is null then op in ('neq', 'not_between')
+          when op in ('eq', 'is') then num_a is not null and num_have = num_a
+          when op in ('neq', 'isnt') then num_a is null or num_have is distinct from num_a
+          when op = 'lt' then num_a is not null and num_have < num_a
+          when op = 'lte' then num_a is not null and num_have <= num_a
+          when op = 'gt' then num_a is not null and num_have > num_a
+          when op = 'gte' then num_a is not null and num_have >= num_a
+          when op = 'between' then num_a is not null and num_b is not null and num_have between least(num_a, num_b) and greatest(num_a, num_b)
+          when op = 'not_between' then num_a is not null and num_b is not null and (num_have < least(num_a, num_b) or num_have > greatest(num_a, num_b))
+          else false end;
+      else
       have := case field
         when 'name' then p_name
+        when 'firstName' then p_first
+        when 'lastName' then p_last
         when 'email' then p_email
         when 'phone' then p_phone
         when 'mobile' then p_mobile
@@ -158,6 +222,8 @@ begin
         when 'county' then p_county
         when 'city' then p_city
         when 'state' then p_state
+        when 'zip' then p_zip
+        when 'title' then p_title
         when 'relationshipStatus' then p_status
         when 'leadSource' then p_source
         when 'roleInCompany' then p_role
@@ -167,13 +233,23 @@ begin
         when 'notes' then p_notes
         when 'description' then p_notes
         when 'tags' then p_tags
-        else case when left(field, 3) = 'cf_' then p_custom->>substr(field, 4) else null end
+        else case when left(field, 3) = 'cf_' then case when want = 'none' or op in ('empty', 'not_empty') then nullif(btrim(coalesce(p_custom->>substr(field, 4), '')), '') else p_custom->>substr(field, 4) end else null end
       end;
+      phone_q := field in ('phone', 'mobile') and want ~ '^[\d\s().+-]+$';
+      if phone_q then
+        have := regexp_replace(coalesce(have, ''), '\D', '', 'g');
+        want := regexp_replace(want, '\D', '', 'g');
+      end if;
       ok := case
+        when have is null and left(field, 3) <> 'cf_' and field not in (
+          'name', 'firstName', 'lastName', 'email', 'phone', 'mobile', 'company', 'companyName', 'county', 'city', 'state', 'zip', 'title',
+          'relationshipStatus', 'leadSource', 'roleInCompany', 'contactType', 'ownerId', 'ownerName', 'notes', 'description', 'tags') then false
         when op = 'empty' then btrim(coalesce(have, '')) = ''
         when op = 'not_empty' then btrim(coalesce(have, '')) <> ''
+        when op = 'is' and position('|' in want) > 0 then lower(btrim(coalesce(have, ''))) = any (select lower(btrim(x)) from unnest(string_to_array(want, '|')) x where btrim(x) <> '')
+        when op = 'isnt' and position('|' in want) > 0 then lower(btrim(coalesce(have, ''))) <> all (select lower(btrim(x)) from unnest(string_to_array(want, '|')) x where btrim(x) <> '')
         when op = 'is' then lower(btrim(coalesce(have, ''))) = lower(btrim(want))
-          or (want = 'none' and btrim(coalesce(have, '')) = '' and field in ('ownerId', 'relationshipStatus', 'leadSource', 'roleInCompany', 'contactType', 'state', 'county'))
+          or (want = 'none' and btrim(coalesce(have, '')) = '')
         when op = 'isnt' then lower(btrim(coalesce(have, ''))) <> lower(btrim(want))
         when op = 'contains' then position(lower(want) in lower(coalesce(have, ''))) > 0
         when op = 'not_contains' then position(lower(want) in lower(coalesce(have, ''))) = 0
@@ -181,6 +257,7 @@ begin
         when op = 'ends' then lower(coalesce(have, '')) like '%' || lower(replace(replace(replace(want, '\', '\\'), '%', '\%'), '_', '\_')) escape '\'
         else false
       end;
+      end if;
     end if;
     if ok then hits := hits + 1; end if;
   end loop;
@@ -190,7 +267,7 @@ begin
 end
 $crit$;
 
-revoke all on function private.crm_contact_criteria(text, text, text, text, text, text, text, text, text, text, text, text, text, text, text, text, timestamptz, timestamptz, date, numeric, numeric, timestamptz, jsonb, jsonb, text) from public, anon, authenticated;
+revoke all on function private.crm_contact_criteria(text, text, text, text, text, text, text, text, text, text, text, text, text, text, text, text, timestamptz, timestamptz, date, numeric, numeric, timestamptz, jsonb, text, text, text, text, numeric, integer, numeric, boolean, jsonb, text) from public, anon, authenticated;
 create or replace function private.rpc_crm_contact_page(p_limit integer, p_offset integer, p_filter jsonb)
 returns jsonb
 language plpgsql
@@ -202,7 +279,7 @@ set work_mem to '32MB'
 as $fn$
 declare
   f jsonb := coalesce(p_filter, '{}'::jsonb);
-  lim integer := least(greatest(coalesce(p_limit, 100), 1), 500);
+  lim integer := least(greatest(coalesce(p_limit, 100), 1), case when coalesce(f->>'idsOnly', '') = 'true' then 5000 else 500 end);
   off integer := greatest(coalesce(p_offset, 0), 0);
   v_arch text := coalesce(f->>'archived', '');
   v_owner text := nullif(f->>'ownerId', '');
@@ -215,6 +292,7 @@ declare
   v_tag text := nullif(f->>'tag', '');
   v_sort text := coalesce(nullif(f->>'sort', ''), 'name');
   v_dir text := case when lower(coalesce(f->>'dir', 'asc')) = 'desc' then 'desc' else 'asc' end;
+  -- A column this page cannot order is refused. The screen does not offer it, so the arrow cannot claim a sort the rows do not have.
   v_logic text := case when lower(coalesce(f->>'logic', 'and')) = 'or' then 'or' else 'and' end;
   v_crit jsonb := case when jsonb_typeof(f->'criteria') = 'array' then f->'criteria' else '[]'::jsonb end;
   v_custom jsonb := case when jsonb_typeof(f->'custom') = 'object' then f->'custom' else '{}'::jsonb end;
@@ -227,6 +305,11 @@ declare
   a_mode text := 'none'; a_lo timestamptz; a_hi timestamptz;
 begin
   perform private.crm_need();
+  if v_sort not like 'cf_%' and v_sort not in (
+       'name', 'companyName', 'relationshipStatus', 'county', 'email', 'ownerName', 'createdAt', 'modifiedAt', 'lastContactedOn',
+       'orders', 'volume', 'lastActivityAt', 'roleInCompany', 'mobile', 'leadSource', 'phone', 'city', 'state', 'tags', 'title', 'zip') then
+    raise exception 'That column cannot be sorted from this list.' using errcode = '22023';
+  end if;
   if off > 200000 then raise exception 'That page is too far down the list. Narrow the filters first.' using errcode = '22023'; end if;
   if v_arch not in ('', 'all', 'only') then v_arch := ''; end if;
   v_words := array(select w from unnest(regexp_split_to_array(lower(btrim(coalesce(f->>'q', ''))), '\s+')) w where w <> '');
@@ -249,6 +332,18 @@ begin
              lower(coalesce(c.crm_county, '')) as county_key,
              lower(coalesce(btrim(ow.first_name || ' ' || ow.last_name), '')) as owner_key,
              lower(coalesce(c.email, '')) as email_key,
+             case v_sort
+               when 'roleInCompany' then lower(coalesce(c.role_in_company, ''))
+               when 'mobile' then lower(coalesce(c.mobile, ''))
+               when 'leadSource' then lower(coalesce(c.lead_source, ''))
+               when 'phone' then lower(coalesce(c.phone, ''))
+               when 'city' then lower(coalesce(c.crm_city, ''))
+               when 'state' then lower(coalesce(c.crm_state, ''))
+               when 'title' then lower(coalesce(c.title, ''))
+               when 'zip' then lower(coalesce(c.crm_zip, ''))
+               when 'tags' then lower(coalesce(array_to_string(c.tags, ', '), ''))
+               else case when v_sort like 'cf_%' then lower(coalesce(c.custom->>substr(v_sort, 4), '')) else null end
+             end as extra_key,
              c.created_at, c.modified_at, c.last_contacted_on
         from public.contacts c
         left join public.crm_accounts a on a.id = c.account_id
@@ -265,10 +360,13 @@ begin
          and (v_state is null or (v_state = 'none' and btrim(coalesce(c.crm_state, '')) = '') or c.crm_state = v_state)
          and (v_county is null or (v_county = 'none' and btrim(coalesce(c.crm_county, '')) = '') or lower(c.crm_county) = lower(v_county))
          and (v_tag is null or lower(v_tag) = any (c.tags))
-         and (v_custom = '{}'::jsonb or c.custom @> v_custom)
+         and (v_custom = '{}'::jsonb or not exists (
+               select 1 from jsonb_each_text(v_custom) e
+                where case when e.value = 'none' then nullif(btrim(coalesce(c.custom->>e.key, '')), '') is not null
+                           else coalesce(c.custom->>e.key, '') is distinct from e.value end))
          and (v_words is null or not exists (
                select 1 from unnest(v_words) w
-                where lower(coalesce(c.first_name, '') || ' ' || coalesce(c.last_name, '') || ' ' || coalesce(c.email, '') || ' ' || coalesce(c.company, '') || ' ' || coalesce(a.name, '') || ' ' || coalesce(c.phone, '') || ' ' || coalesce(c.mobile, '') || ' ' || coalesce(c.crm_notes, '') || ' ' || coalesce(c.crm_county, '') || ' ' || coalesce(c.crm_city, '') || ' ' || coalesce(c.role_in_company, '') || ' ' || coalesce(array_to_string(c.tags, ' '), ''))
+                where lower(coalesce(c.first_name, '') || ' ' || coalesce(c.last_name, '') || ' ' || coalesce(c.email, '') || ' ' || coalesce(c.company, '') || ' ' || coalesce(a.name, '') || ' ' || coalesce(c.phone, '') || ' ' || coalesce(c.mobile, '') || ' ' || coalesce(c.crm_county, '') || ' ' || coalesce(c.crm_city, '') || ' ' || coalesce(c.role_in_company, '') || ' ' || coalesce(array_to_string(c.tags, ' '), '') || ' ' || coalesce((select string_agg(e.value, ' ') from jsonb_each_text(c.custom) e), ''))
                       not like '%' || replace(replace(replace(w, '\', '\\'), '%', '\%'), '_', '\_') || '%' escape '\'))
          and (c_mode = 'none' or (c_mode = 'empty' and c.created_at is null) or (c_mode = 'present' and c.created_at is not null)
               or (c_mode = 'outside' and c.created_at is not null and ((c_lo is not null and c.created_at < c_lo) or (c_hi is not null and c.created_at >= c_hi)))
@@ -280,7 +378,9 @@ begin
                btrim(c.first_name || ' ' || c.last_name), c.email, c.phone, c.mobile, coalesce(a.name, c.company),
                c.crm_county, c.crm_city, c.crm_state, c.relationship_status, c.lead_source, c.role_in_company, c.contact_type,
                c.crm_owner_id::text, btrim(ow.first_name || ' ' || ow.last_name), c.crm_notes, array_to_string(c.tags, ' '),
-               c.created_at, c.modified_at, c.last_contacted_on, null, null, null, c.custom, v_crit, v_logic) end
+               c.created_at, c.modified_at, c.last_contacted_on, null, null, null, c.custom,
+               c.first_name, c.last_name, c.title, c.crm_zip, c.sales_volume_last_year, c.deals_closed_last_year, c.agent_split,
+               c.crm_archived_at is not null, v_crit, v_logic) end
     )
     select c.n, p.ids into total, ids
       from (select count(*)::bigint as n from base) c
@@ -309,7 +409,10 @@ begin
                    case when v_sort = 'email' and v_dir = 'asc' then email_key end asc nulls last,
                    case when v_sort = 'name' and v_dir = 'desc' then nm end desc nulls last,
                    case when v_sort = 'name' and v_dir = 'asc' then nm end asc nulls last,
-                   case when v_sort not in ('createdAt', 'modifiedAt', 'lastContactedOn', 'companyName', 'relationshipStatus', 'county', 'ownerName', 'email', 'name') then nm end asc nulls last,
+                   case when v_sort in ('roleInCompany', 'mobile', 'leadSource', 'phone', 'city', 'state', 'title', 'zip', 'tags') and v_dir = 'asc' then extra_key end asc nulls last,
+                   case when v_sort in ('roleInCompany', 'mobile', 'leadSource', 'phone', 'city', 'state', 'title', 'zip', 'tags') and v_dir = 'desc' then extra_key end desc nulls last,
+                   case when v_sort like 'cf_%' and v_dir = 'asc' then extra_key end asc nulls last,
+                   case when v_sort like 'cf_%' and v_dir = 'desc' then extra_key end desc nulls last,
                    id
                  limit lim offset off
               ) limited
@@ -319,6 +422,22 @@ begin
     with base as materialized (
       select c.id,
              lower(btrim(c.first_name || ' ' || c.last_name)) as nm,
+             lower(coalesce(a.name, c.company, '')) as company,
+             lower(coalesce(c.relationship_status, '')) as st,
+             lower(coalesce(c.crm_county, '')) as county_key,
+             lower(coalesce(btrim(ow.first_name || ' ' || ow.last_name), '')) as owner_key,
+             lower(coalesce(c.email, '')) as email_key,
+             lower(coalesce(c.role_in_company, '')) as role_key,
+             lower(coalesce(c.mobile, '')) as mobile_key,
+             lower(coalesce(c.lead_source, '')) as source_key,
+             lower(coalesce(c.phone, '')) as phone_key,
+             lower(coalesce(c.crm_city, '')) as city_key,
+             lower(coalesce(c.crm_state, '')) as state_key,
+             lower(coalesce(c.title, '')) as title_key,
+             lower(coalesce(c.crm_zip, '')) as zip_key,
+             lower(coalesce(array_to_string(c.tags, ', '), '')) as tags_key,
+             case when v_sort like 'cf_%' then lower(coalesce(c.custom->>substr(v_sort, 4), '')) else '' end as cf_key,
+             c.created_at, c.modified_at, c.last_contacted_on,
              ov.orders, ov.volume, lastact.last_at
         from public.contacts c
         left join public.crm_accounts a on a.id = c.account_id
@@ -347,10 +466,13 @@ begin
          and (v_state is null or (v_state = 'none' and btrim(coalesce(c.crm_state, '')) = '') or c.crm_state = v_state)
          and (v_county is null or (v_county = 'none' and btrim(coalesce(c.crm_county, '')) = '') or lower(c.crm_county) = lower(v_county))
          and (v_tag is null or lower(v_tag) = any (c.tags))
-         and (v_custom = '{}'::jsonb or c.custom @> v_custom)
+         and (v_custom = '{}'::jsonb or not exists (
+               select 1 from jsonb_each_text(v_custom) e
+                where case when e.value = 'none' then nullif(btrim(coalesce(c.custom->>e.key, '')), '') is not null
+                           else coalesce(c.custom->>e.key, '') is distinct from e.value end))
          and (v_words is null or not exists (
                select 1 from unnest(v_words) w
-                where lower(coalesce(c.first_name, '') || ' ' || coalesce(c.last_name, '') || ' ' || coalesce(c.email, '') || ' ' || coalesce(c.company, '') || ' ' || coalesce(a.name, '') || ' ' || coalesce(c.phone, '') || ' ' || coalesce(c.mobile, '') || ' ' || coalesce(c.crm_notes, '') || ' ' || coalesce(c.crm_county, '') || ' ' || coalesce(c.crm_city, '') || ' ' || coalesce(c.role_in_company, '') || ' ' || coalesce(array_to_string(c.tags, ' '), ''))
+                where lower(coalesce(c.first_name, '') || ' ' || coalesce(c.last_name, '') || ' ' || coalesce(c.email, '') || ' ' || coalesce(c.company, '') || ' ' || coalesce(a.name, '') || ' ' || coalesce(c.phone, '') || ' ' || coalesce(c.mobile, '') || ' ' || coalesce(c.crm_county, '') || ' ' || coalesce(c.crm_city, '') || ' ' || coalesce(c.role_in_company, '') || ' ' || coalesce(array_to_string(c.tags, ' '), '') || ' ' || coalesce((select string_agg(e.value, ' ') from jsonb_each_text(c.custom) e), ''))
                       not like '%' || replace(replace(replace(w, '\', '\\'), '%', '\%'), '_', '\_') || '%' escape '\'))
          and (c_mode = 'none' or (c_mode = 'empty' and c.created_at is null) or (c_mode = 'present' and c.created_at is not null)
               or (c_mode = 'outside' and c.created_at is not null and ((c_lo is not null and c.created_at < c_lo) or (c_hi is not null and c.created_at >= c_hi)))
@@ -365,7 +487,9 @@ begin
                btrim(c.first_name || ' ' || c.last_name), c.email, c.phone, c.mobile, coalesce(a.name, c.company),
                c.crm_county, c.crm_city, c.crm_state, c.relationship_status, c.lead_source, c.role_in_company, c.contact_type,
                c.crm_owner_id::text, btrim(ow.first_name || ' ' || ow.last_name), c.crm_notes, array_to_string(c.tags, ' '),
-               c.created_at, c.modified_at, c.last_contacted_on, ov.orders, ov.volume, lastact.last_at, c.custom, v_crit, v_logic) end
+               c.created_at, c.modified_at, c.last_contacted_on, ov.orders, ov.volume, lastact.last_at, c.custom,
+               c.first_name, c.last_name, c.title, c.crm_zip, c.sales_volume_last_year, c.deals_closed_last_year, c.agent_split,
+               c.crm_archived_at is not null, v_crit, v_logic) end
     )
     select c.n, p.ids into total, ids
       from (select count(*)::bigint as n from base) c
@@ -380,8 +504,44 @@ begin
                 case when v_sort = 'volume' and v_dir = 'desc' then volume end desc nulls last,
                 case when v_sort = 'lastActivityAt' and v_dir = 'asc' then last_at end asc nulls last,
                 case when v_sort = 'lastActivityAt' and v_dir = 'desc' then last_at end desc nulls last,
-                case when v_sort not in ('orders', 'volume', 'lastActivityAt') and v_dir = 'desc' then nm end desc nulls last,
-                case when v_sort not in ('orders', 'volume', 'lastActivityAt') and v_dir = 'asc' then nm end asc nulls last,
+                case when v_sort = 'name' and v_dir = 'desc' then nm end desc nulls last,
+                case when v_sort = 'name' and v_dir = 'asc' then nm end asc nulls last,
+                case when v_sort = 'companyName' and v_dir = 'desc' then company end desc nulls last,
+                case when v_sort = 'companyName' and v_dir = 'asc' then company end asc nulls last,
+                case when v_sort = 'relationshipStatus' and v_dir = 'desc' then st end desc nulls last,
+                case when v_sort = 'relationshipStatus' and v_dir = 'asc' then st end asc nulls last,
+                case when v_sort = 'county' and v_dir = 'desc' then county_key end desc nulls last,
+                case when v_sort = 'county' and v_dir = 'asc' then county_key end asc nulls last,
+                case when v_sort = 'ownerName' and v_dir = 'desc' then owner_key end desc nulls last,
+                case when v_sort = 'ownerName' and v_dir = 'asc' then owner_key end asc nulls last,
+                case when v_sort = 'email' and v_dir = 'desc' then email_key end desc nulls last,
+                case when v_sort = 'email' and v_dir = 'asc' then email_key end asc nulls last,
+                case when v_sort = 'createdAt' and v_dir = 'asc' then created_at end asc nulls last,
+                case when v_sort = 'createdAt' and v_dir = 'desc' then created_at end desc nulls last,
+                case when v_sort = 'modifiedAt' and v_dir = 'asc' then modified_at end asc nulls last,
+                case when v_sort = 'modifiedAt' and v_dir = 'desc' then modified_at end desc nulls last,
+                case when v_sort = 'lastContactedOn' and v_dir = 'asc' then last_contacted_on end asc nulls last,
+                case when v_sort = 'lastContactedOn' and v_dir = 'desc' then last_contacted_on end desc nulls last,
+                case when v_sort = 'roleInCompany' and v_dir = 'asc' then role_key end asc nulls last,
+                case when v_sort = 'roleInCompany' and v_dir = 'desc' then role_key end desc nulls last,
+                case when v_sort = 'mobile' and v_dir = 'asc' then mobile_key end asc nulls last,
+                case when v_sort = 'mobile' and v_dir = 'desc' then mobile_key end desc nulls last,
+                case when v_sort = 'leadSource' and v_dir = 'asc' then source_key end asc nulls last,
+                case when v_sort = 'leadSource' and v_dir = 'desc' then source_key end desc nulls last,
+                case when v_sort = 'phone' and v_dir = 'asc' then phone_key end asc nulls last,
+                case when v_sort = 'phone' and v_dir = 'desc' then phone_key end desc nulls last,
+                case when v_sort = 'city' and v_dir = 'asc' then city_key end asc nulls last,
+                case when v_sort = 'city' and v_dir = 'desc' then city_key end desc nulls last,
+                case when v_sort = 'state' and v_dir = 'asc' then state_key end asc nulls last,
+                case when v_sort = 'state' and v_dir = 'desc' then state_key end desc nulls last,
+                case when v_sort = 'title' and v_dir = 'asc' then title_key end asc nulls last,
+                case when v_sort = 'title' and v_dir = 'desc' then title_key end desc nulls last,
+                case when v_sort = 'zip' and v_dir = 'asc' then zip_key end asc nulls last,
+                case when v_sort = 'zip' and v_dir = 'desc' then zip_key end desc nulls last,
+                case when v_sort = 'tags' and v_dir = 'asc' then tags_key end asc nulls last,
+                case when v_sort = 'tags' and v_dir = 'desc' then tags_key end desc nulls last,
+                case when v_sort like 'cf_%' and v_dir = 'asc' then cf_key end asc nulls last,
+                case when v_sort like 'cf_%' and v_dir = 'desc' then cf_key end desc nulls last,
                 id
             ) as ord
             from base
@@ -390,6 +550,11 @@ begin
       ) p;
   end if;
 
+  if coalesce(f->>'idsOnly', '') = 'true' then
+    return jsonb_build_object(
+      'total', coalesce(total, 0), 'limit', lim, 'offset', off,
+      'rows', coalesce((select jsonb_agg(jsonb_build_object('id', u.id) order by u.ord) from unnest(ids) with ordinality u(id, ord)), '[]'::jsonb));
+  end if;
   return jsonb_build_object(
     'total', coalesce(total, 0),
     'limit', lim,
@@ -445,7 +610,9 @@ $fac$;
 
 create or replace function private.crm_deal_criteria(
   p_name text, p_file text, p_status text, p_county text, p_city text, p_client text,
-  p_amount numeric, p_close date, p_open date, p_created timestamptz,
+  p_amount numeric, p_loan numeric, p_close date, p_open date, p_created timestamptz,
+  p_stage text, p_txn text, p_address text, p_contact text, p_owner text, p_owner_name text,
+  p_sales text, p_state text, p_source text, p_activity timestamptz,
   p_criteria jsonb, p_logic text)
 returns boolean
 language plpgsql stable
@@ -453,7 +620,9 @@ set search_path to 'pg_catalog', 'public'
 as $crit$
 declare
   item jsonb; n int := 0; hits int := 0; field text; op text; have text; want text; want2 text; ok boolean;
-  day date; day_a date; day_b date; num_a numeric; num_b numeric;
+  day date; day_a date; day_b date; num_a numeric; num_b numeric; num_have numeric;
+  span_lo date; span_hi date; span2_lo date; span2_hi date;
+  today date := (now() at time zone 'America/New_York')::date;
 begin
   if p_criteria is null or jsonb_typeof(p_criteria) <> 'array' or jsonb_array_length(p_criteria) = 0 then return true; end if;
   for item in select value from jsonb_array_elements(p_criteria) loop
@@ -461,36 +630,54 @@ begin
     field := coalesce(item->>'field', ''); op := coalesce(item->>'op', '');
     want := coalesce(item->>'value', ''); want2 := coalesce(item->>'value2', '');
     if field in ('closingDate', 'openDate', 'createdAt', 'lastActivityAt') then
-      day := case field when 'closingDate' then p_close when 'openDate' then p_open when 'createdAt' then (p_created at time zone 'America/New_York')::date else null end;
-      begin day_a := nullif(left(want, 10), '')::date; day_b := nullif(left(want2, 10), '')::date; exception when others then day_a := null; day_b := null; end;
+      day := case field when 'closingDate' then p_close when 'openDate' then p_open
+        when 'createdAt' then (p_created at time zone 'America/New_York')::date
+        else (p_activity at time zone 'America/New_York')::date end;
+      select s.lo, s.hi into span_lo, span_hi from private.crm_preset_span(want, today) s;
+      if span_lo is null then begin span_lo := nullif(left(want, 10), '')::date; exception when others then span_lo := null; end; span_hi := span_lo; end if;
+      select s.lo, s.hi into span2_lo, span2_hi from private.crm_preset_span(want2, today) s;
+      if span2_lo is null then begin span2_lo := nullif(left(want2, 10), '')::date; exception when others then span2_lo := null; end; span2_hi := span2_lo; end if;
+      if span2_lo is null then span2_lo := span_lo; span2_hi := span_hi; end if;
+      day_a := least(span_lo, span2_lo); day_b := greatest(span_hi, span2_hi);
       ok := case
         when op = 'empty' then day is null when op = 'not_empty' then day is not null
         when day is null then op in ('isnt', 'not_between')
-        when op = 'is' then day_a is not null and day = day_a
-        when op = 'isnt' then day_a is null or day is distinct from day_a
-        when op = 'before' then day_a is not null and day < day_a
-        when op = 'after' then day_a is not null and day > day_a
-        when op = 'between' then day_a is not null and day_b is not null and day between least(day_a, day_b) and greatest(day_a, day_b)
-        when op = 'not_between' then day_a is not null and day_b is not null and (day < least(day_a, day_b) or day > greatest(day_a, day_b))
+        when op = 'is' then span_lo is not null and day between span_lo and span_hi
+        when op = 'isnt' then span_lo is null or day < span_lo or day > span_hi
+        when op = 'before' then span_lo is not null and day < span_lo
+        when op = 'after' then span_hi is not null and day > span_hi
+        when op = 'between' then day_a is not null and day_b is not null and day between day_a and day_b
+        when op = 'not_between' then day_a is null or day_b is null or day < day_a or day > day_b
         else false end;
     elsif field in ('amount', 'loanAmount') then
+      num_have := case when field = 'loanAmount' then p_loan else p_amount end;
       begin num_a := nullif(want, '')::numeric; num_b := nullif(want2, '')::numeric; exception when others then num_a := null; num_b := null; end;
       ok := case
-        when op in ('eq', 'is') then num_a is not null and p_amount = num_a
-        when op in ('neq', 'isnt') then num_a is null or p_amount is distinct from num_a
-        when op = 'lt' then num_a is not null and p_amount < num_a
-        when op = 'lte' then num_a is not null and p_amount <= num_a
-        when op = 'gt' then num_a is not null and p_amount > num_a
-        when op = 'gte' then num_a is not null and p_amount >= num_a
-        when op = 'between' then num_a is not null and num_b is not null and p_amount between least(num_a, num_b) and greatest(num_a, num_b)
-        when op = 'empty' then p_amount is null when op = 'not_empty' then p_amount is not null
+        when op in ('eq', 'is') then num_a is not null and num_have = num_a
+        when op in ('neq', 'isnt') then num_a is null or num_have is distinct from num_a
+        when op = 'lt' then num_a is not null and num_have < num_a
+        when op = 'lte' then num_a is not null and num_have <= num_a
+        when op = 'gt' then num_a is not null and num_have > num_a
+        when op = 'gte' then num_a is not null and num_have >= num_a
+        when op = 'between' then num_a is not null and num_b is not null and num_have between least(num_a, num_b) and greatest(num_a, num_b)
+        when op = 'not_between' then num_a is not null and num_b is not null and (num_have < least(num_a, num_b) or num_have > greatest(num_a, num_b))
+        when op = 'empty' then num_have is null when op = 'not_empty' then num_have is not null
         else false end;
     else
-      have := case field when 'name' then p_name when 'fileNumber' then p_file when 'status' then p_status when 'stage' then p_status
-        when 'county' then p_county when 'city' then p_city when 'clientName' then p_client else null end;
+      have := case field
+        when 'name' then p_name when 'propertyAddress' then p_address when 'fileNumber' then p_file
+        when 'status' then p_status when 'stage' then p_stage
+        when 'county' then p_county when 'city' then p_city when 'state' then p_state
+        when 'clientName' then p_client when 'contactName' then p_contact
+        when 'transactionType' then p_txn when 'ownerId' then p_owner when 'ownerName' then p_owner_name
+        when 'salesReps' then p_sales when 'source' then p_source when 'sourceText' then p_source
+        else null end;
       ok := case
+        when have is null and field not in ('name', 'propertyAddress', 'fileNumber', 'status', 'stage', 'county', 'city', 'state', 'clientName', 'contactName', 'transactionType', 'ownerId', 'ownerName', 'salesReps', 'source', 'sourceText') then false
         when op = 'empty' then btrim(coalesce(have, '')) = ''
         when op = 'not_empty' then btrim(coalesce(have, '')) <> ''
+        when op in ('is', 'eq') and position('|' in want) > 0 then lower(btrim(coalesce(have, ''))) = any (select lower(btrim(x)) from unnest(string_to_array(want, '|')) x where btrim(x) <> '')
+        when op in ('isnt', 'neq') and position('|' in want) > 0 then lower(btrim(coalesce(have, ''))) <> all (select lower(btrim(x)) from unnest(string_to_array(want, '|')) x where btrim(x) <> '')
         when op in ('is', 'eq') then lower(btrim(coalesce(have, ''))) = lower(btrim(want)) or (want = 'none' and btrim(coalesce(have, '')) = '')
         when op in ('isnt', 'neq') then lower(btrim(coalesce(have, ''))) <> lower(btrim(want))
         when op = 'contains' then position(lower(want) in lower(coalesce(have, ''))) > 0
@@ -506,7 +693,7 @@ begin
   return hits = n;
 end
 $crit$;
-revoke all on function private.crm_deal_criteria(text, text, text, text, text, text, numeric, date, date, timestamptz, jsonb, text) from public, anon, authenticated;
+revoke all on function private.crm_deal_criteria(text, text, text, text, text, text, numeric, numeric, date, date, timestamptz, text, text, text, text, text, text, text, text, text, timestamptz, jsonb, text) from public, anon, authenticated;
 
 create or replace function public.crm_deal_page(p_filter jsonb)
 returns jsonb
@@ -523,7 +710,7 @@ declare
   ow text := nullif(btrim(coalesce(f->>'ownerId', '')), '');
   src text := nullif(btrim(coalesce(f->>'source', '')), '');
   p_client uuid := null;
-  lim integer := least(greatest(coalesce((f->>'limit')::int, 100), 1), 500);
+  lim integer := least(greatest(coalesce((f->>'limit')::int, 100), 1), case when coalesce(f->>'idsOnly', '') = 'true' then 5000 else 500 end);
   off integer := greatest(coalesce((f->>'offset')::int, 0), 0);
   sort text := coalesce(nullif(f->>'sort', ''), 'closingDate');
   dir text := case when lower(coalesce(f->>'dir', 'desc')) = 'asc' then 'asc' else 'desc' end;
@@ -556,6 +743,9 @@ begin
     p_client := (f->>'clientId')::uuid;
   end if;
   if off > 200000 then raise exception 'That page is too far down the list. Narrow the filters first.' using errcode = '22023'; end if;
+  if sort not in ('amount', 'loanAmount', 'closingDate', 'openDate', 'createdAt', 'fileNumber', 'status', 'county', 'name', 'city', 'state', 'transactionType', 'stage') then
+    raise exception 'That column cannot be sorted from this list.' using errcode = '22023';
+  end if;
   v_words := array(select w from unnest(regexp_split_to_array(lower(btrim(coalesce(f->>'q', ''))), '\s+')) w where w <> '');
   if cardinality(v_words) = 0 then v_words := null; end if;
   if f->'dates' is not null and jsonb_typeof(f->'dates') = 'array' and jsonb_array_length(f->'dates') > 0 then
@@ -618,24 +808,37 @@ begin
 
        and case when v_words is null then true else (
              select bool_and(
-               coalesce(g.file_number, '') ilike '%' || w || '%'
-               or coalesce(g.street, '') ilike '%' || w || '%'
-               or coalesce(g.city, '') ilike '%' || w || '%'
-               or coalesce(g.state, '') ilike '%' || w || '%'
-               or coalesce(g.county, '') ilike '%' || w || '%'
-               or coalesce(g.notes, '') ilike '%' || w || '%'
+               coalesce(g.file_number, '') ilike '%' || w || '%' escape '\'
+               or coalesce(g.street, '') ilike '%' || w || '%' escape '\'
+               or coalesce(g.city, '') ilike '%' || w || '%' escape '\'
+               or coalesce(g.state, '') ilike '%' || w || '%' escape '\'
+               or coalesce(g.zip, '') ilike '%' || w || '%' escape '\'
+               or coalesce(g.lender_name, '') ilike '%' || w || '%' escape '\'
+               or coalesce(g.lender_contact, '') ilike '%' || w || '%' escape '\'
                or exists (
                     select 1 from public.deal_participants dp
                     join public.contacts c on c.id = dp.contact_id
-                    where dp.deal_id = g.id and btrim(c.first_name || ' ' || c.last_name) ilike '%' || w || '%')
+                    where dp.deal_id = g.id and dp.role in ('Client-Buyer', 'Client-Seller', 'Buyer Agent', 'Listing Agent')
+                      and btrim(c.first_name || ' ' || c.last_name) ilike '%' || w || '%' escape '\')
                or exists (
                     select 1 from public.deal_sales_people s
                     join public.profiles pr on pr.id = s.sales_id
-                    where s.deal_id = g.id and btrim(pr.first_name || ' ' || pr.last_name) ilike '%' || w || '%')
+                    where s.deal_id = g.id and btrim(pr.first_name || ' ' || pr.last_name) ilike '%' || w || '%' escape '\')
+               or exists (
+                    select 1 from public.profiles pr
+                    where pr.id = g.processor_id and btrim(pr.first_name || ' ' || pr.last_name) ilike '%' || w || '%' escape '\')
                or exists (
                     select 1 from public.deal_business_sources bs
-                    where bs.deal_id = g.id and coalesce(bs.source, '') ilike '%' || w || '%'))
-               from unnest(v_words) w) end
+                    left join public.crm_picklist_options opt on opt.list_key = 'leadSource' and opt.value = btrim(bs.source)
+                    where bs.deal_id = g.id and (
+                      coalesce(bs.source, '') ilike '%' || w || '%' escape '\'
+                      or coalesce(opt.label, '') ilike '%' || w || '%' escape '\'
+                      or case split_part(btrim(coalesce(bs.source, '')), ':', 1)
+                           when 'buyer' then 'Buyer' when 'seller' then 'Seller'
+                           when 'buyer_agent' then 'Buyer''s agent' when 'listing_agent' then 'Listing agent'
+                           when 'lender' then 'Lender' when 'homeowner' then 'Homeowner' else '' end
+                         ilike '%' || w || '%' escape '\')))
+               from (select replace(replace(replace(x, '\', '\\'), '%', '\%'), '_', '\_') as w from unnest(v_words) x) e) end
        and case when c_mode = 'none' then true
                 when c_mode = 'empty' then g.created_at is null
                 when c_mode = 'present' then g.created_at is not null
@@ -655,7 +858,7 @@ begin
              a_mode = 'empty' and not exists (select 1 from public.crm_activities act where act.entity = 'deal' and act.entity_id = g.id)
              or a_mode = 'present' and exists (select 1 from public.crm_activities act where act.entity = 'deal' and act.entity_id = g.id)
              or a_mode in ('range', 'outside') and exists (
-                  select 1 from (select max(act.created_at) as last_at from public.crm_activities act where act.entity = 'deal' and act.entity_id = g.id) z
+                  select 1 from (select max(coalesce(act.occurred_on, act.created_at)) as last_at from public.crm_activities act where act.entity = 'deal' and act.entity_id = g.id) z
                    where z.last_at is not null and (
                      (a_mode = 'range' and (a_lo is null or z.last_at >= a_lo) and (a_hi is null or z.last_at < a_hi))
                      or (a_mode = 'outside' and ((a_lo is not null and z.last_at < a_lo) or (a_hi is not null and z.last_at >= a_hi)))))) end
@@ -664,7 +867,26 @@ begin
              (select string_agg(distinct btrim(c.first_name || ' ' || c.last_name), ', ')
                 from public.deal_participants dp join public.contacts c on c.id = dp.contact_id
                where dp.deal_id = g.id and dp.role in ('Client-Buyer', 'Client-Seller')),
-             g.purchase_price, g.closing_date, g.open_date, g.created_at, v_crit, v_logic) end
+             g.purchase_price, g.loan_amount, g.closing_date, g.open_date, g.created_at,
+             case g.status when 'Open' then 'Opened' when 'Active' then 'Opened' when 'Cancelled' then 'Canceled' else g.status end,
+             g.transaction_type, btrim(g.street || ', ' || g.city || ', ' || g.state || ' ' || g.zip),
+             (select string_agg(distinct btrim(c.first_name || ' ' || c.last_name), ', ')
+                from public.deal_participants dp join public.contacts c on c.id = dp.contact_id
+               where dp.deal_id = g.id and dp.role in ('Buyer Agent', 'Listing Agent')),
+             (select s.sales_id::text from public.deal_sales_people s where s.deal_id = g.id order by s.added_at, s.sales_id limit 1),
+             (select btrim(pr.first_name || ' ' || pr.last_name) from public.deal_sales_people s join public.profiles pr on pr.id = s.sales_id where s.deal_id = g.id order by s.added_at, s.sales_id limit 1),
+             (select string_agg(btrim(pr.first_name || ' ' || pr.last_name), ', ' order by s.added_at, s.sales_id)
+                from public.deal_sales_people s join public.profiles pr on pr.id = s.sales_id where s.deal_id = g.id),
+             g.state,
+             (select case split_part(btrim(coalesce(b.source, '')), ':', 1)
+                       when 'buyer' then 'Buyer' when 'seller' then 'Seller' when 'buyer_agent' then 'Buyer''s agent'
+                       when 'listing_agent' then 'Listing agent' when 'lender' then 'Lender' when 'homeowner' then 'Homeowner'
+                       else coalesce(opt.label, btrim(b.source)) end
+                from public.deal_business_sources b
+                left join public.crm_picklist_options opt on opt.list_key = 'leadSource' and opt.value = btrim(b.source)
+               where b.deal_id = g.id),
+             (select max(coalesce(act.occurred_on, act.created_at)) from public.crm_activities act where act.entity = 'deal' and act.entity_id = g.id),
+             v_crit, v_logic) end
 
   ),
   counted as (select count(*)::bigint as n from vis),
@@ -691,6 +913,12 @@ begin
         case when sort = 'name' and dir = 'desc' then lower(v.street) end desc nulls last,
         case when sort = 'city' and dir = 'asc' then lower(v.city) end asc nulls last,
         case when sort = 'city' and dir = 'desc' then lower(v.city) end desc nulls last,
+        case when sort = 'state' and dir = 'asc' then lower(v.state) end asc nulls last,
+        case when sort = 'state' and dir = 'desc' then lower(v.state) end desc nulls last,
+        case when sort = 'transactionType' and dir = 'asc' then lower(v.transaction_type) end asc nulls last,
+        case when sort = 'transactionType' and dir = 'desc' then lower(v.transaction_type) end desc nulls last,
+        case when sort = 'stage' and dir = 'asc' then case v.status when 'Open' then 'Opened' when 'Active' then 'Opened' when 'Cancelled' then 'Canceled' else v.status end end asc nulls last,
+        case when sort = 'stage' and dir = 'desc' then case v.status when 'Open' then 'Opened' when 'Active' then 'Opened' when 'Cancelled' then 'Canceled' else v.status end end desc nulls last,
         v.closing_date desc nulls last, v.file_number, v.id
     ) as ord
     from vis v
@@ -699,6 +927,12 @@ begin
          coalesce((select array_agg(p.id order by p.ord) from page p where p.ord > off and p.ord <= off + lim), '{}')
     into total, ids
   from counted;
+
+  if coalesce(f->>'idsOnly', '') = 'true' then
+    return jsonb_build_object(
+      'total', coalesce(total, 0), 'limit', lim, 'offset', off,
+      'rows', coalesce((select jsonb_agg(jsonb_build_object('id', u.id) order by u.ord) from unnest(ids) with ordinality u(id, ord)), '[]'::jsonb));
+  end if;
 
   with page as (
     select u.id, u.ord from unnest(ids) with ordinality u(id, ord)
@@ -1055,7 +1289,7 @@ begin
   end if;
   n := (length(src) - length(replace(src, 'private.crm_need()', ''))) / length('private.crm_need()');
   if n <> 1 then raise exception 'readback: the client page reads crm_need % times', n; end if;
-  if has_function_privilege('authenticated', 'private.crm_contact_criteria(text,text,text,text,text,text,text,text,text,text,text,text,text,text,text,text,timestamptz,timestamptz,date,numeric,numeric,timestamptz,jsonb,jsonb,text)', 'execute') then
+  if has_function_privilege('authenticated', 'private.crm_contact_criteria(text,text,text,text,text,text,text,text,text,text,text,text,text,text,text,text,timestamptz,timestamptz,date,numeric,numeric,timestamptz,jsonb,text,text,text,text,numeric,integer,numeric,boolean,jsonb,text)', 'execute') then
     raise exception 'readback: the criteria helper is callable by the browser';
   end if;
   if not has_function_privilege('authenticated', 'public.crm_contact_page(integer,integer,jsonb)', 'execute')

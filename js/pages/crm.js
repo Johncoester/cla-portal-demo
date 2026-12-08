@@ -26,7 +26,7 @@ import { reportsHome } from './crm-reports.js?v=202612072300';
 import { dealsPage } from './crm-deals.js?v=202612080520';
 import { recordShell, wireShortcuts } from './crm-shortcuts.js?v=202612041400';
 import { callPage, callModal, callsList } from './crm-calls.js?v=202612072300';
-import { viewPage, viewsBar, wireViewsBar } from './crm-views.js?v=202612072300';
+import { viewPage, viewsBar, wireViewsBar } from './crm-views.js?v=202612080520';
 
 const crumbs = (label, extra) => [['CRM', '#/crm'], ...(extra ? [[label, extra[0]], [extra[1]]] : [[label]])];
 const archivedOpts = [['only', 'Archived only'], ['all', 'Active + archived']];

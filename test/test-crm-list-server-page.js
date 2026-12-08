@@ -122,9 +122,9 @@ ok(mass && mass.mass.filter && mass.mass.module === 'contact', 'mass update send
 calls.length = 0;
 host.querySelector('[data-list-csv]').click();
 await sleep(50);
-const chunks = calls.filter((c) => c.limit === 200);
-ok(chunks.length >= 2, 'CSV walks the filtered clients in chunks (' + chunks.length + ')');
-ok(!calls.some((c) => c.limit >= 250), 'CSV never asks for every client in one request');
+const chunks = calls.filter((c) => c.limit === 500);
+ok(chunks.length === 1, 'CSV asks for a batch of 500, not one row at a time (' + chunks.length + ')');
+ok(!calls.some((c) => c.limit >= 10000), 'CSV never asks for every client in one giant request');
 
 hash = '#/crm/deals';
 const deals = [];

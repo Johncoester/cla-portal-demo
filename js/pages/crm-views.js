@@ -199,12 +199,14 @@ export async function viewPage(c) {
     root.addEventListener('click', (e) => { const t = e.target; if (!(t && t.matches)) return;
       if (t.matches('[data-select-all-matching]')) {
         allMatching = true;
-        if (r.paged && typeof r.load === 'function') {
+        if (r.paged && (typeof r.loadIds === 'function' || typeof r.load === 'function')) {
           const qNow = q.value;
+          const read = typeof r.loadIds === 'function' ? r.loadIds : r.load;
+          const stepSize = typeof r.loadIds === 'function' ? 5000 : 100;
           (async () => {
             const ids = []; let offset = 0; let total = Number(r.total) || 0;
             while (offset < total) {
-              const res = await r.load(offset, 100, qNow);
+              const res = await read(offset, stepSize, qNow);
               total = Number(res.total) || total;
               (res.rows || []).forEach((row) => ids.push(row.id));
               const step = (res.rows || []).length;

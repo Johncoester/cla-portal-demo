@@ -9,6 +9,7 @@
 import { CLA_OFFICES, OFFICE_LOCATION } from './cla-offices.js?v=202612031300';
 import { DISBURSEMENT_FIELDS, cleanDisbursement } from './crm-disbursement.js?v=202611070139';
 import { VIEW_MODULES, VIEW_DEFAULT_COLUMNS, PINS_MAX, nameOk, cleanColumns, placeNameColumn, cleanFilterValues, SEARCH_COL_MAX, viewModuleFields, withViewUserIds, applyUserNames } from './crm-views.js?v=202612022100';
+import { criteriaServedExactly, sortServed } from './crm-page-criteria.js?v=202612080520';
 import { cleanCriteria, applyCriteria, display, SHARE_ROLES, DEPARTMENTS, withPresetKeys } from './crm-analytics.js?v=202612022100';
 import { canUseCrm, crmReadOnly } from './crm.js?v=202612022100';
 import { CRM_OFF, featureFlags } from './features.js?v=202611070139';
@@ -306,14 +307,20 @@ export function feedbackNov4Supabase({ sb, ok, me }) {
         columns: colFields0.map((f) => ({ key: f.key, label: f.label, type: f.type })), total: page.total,
         rows: shapePage(page.rows),
       });
-      if (v.module === 'contacts' && typeof this.crmContactPage === 'function') {
-        const load = async (offset, limit, q) => this.crmContactPage({ limit: limit || 100, offset: offset || 0, sort: v.sortField || 'name', dir: v.sortDir || 'asc', filter: { criteria: v.criteria || [], logic: v.logic || 'and', archived: 'all', q: q || '' } });
-        try { return pageResult(await load(0, 100, ''), async (offset, limit, q) => pageResult(await load(offset, limit, q), load)); }
+      // A criterion or sort the page read does not compare the same way as the list stays on the full list.
+      const pageable = criteriaServedExactly(v.module, v.criteria) && sortServed(v.module, v.sortField);
+      if (pageable && v.module === 'contacts' && typeof this.crmContactPage === 'function') {
+        const body = { criteria: v.criteria || [], logic: v.logic || 'and', archived: 'all' };
+        const load = async (offset, limit, q) => this.crmContactPage({ limit: limit || 100, offset: offset || 0, sort: v.sortField || 'name', dir: v.sortDir || 'asc', filter: { ...body, q: q || '' } });
+        const loadIds = async (offset, limit, q) => this.crmContactPage({ limit: limit || 5000, offset: offset || 0, sort: v.sortField || 'name', dir: v.sortDir || 'asc', filter: { ...body, q: q || '', idsOnly: true } });
+        try { return { ...pageResult(await load(0, 100, ''), async (offset, limit, q) => pageResult(await load(offset, limit, q), load)), loadIds }; }
         catch (e) { if (!pageMissing(e)) throw e; }
       }
-      if (v.module === 'deals' && typeof this.crmDealPage === 'function') {
-        const load = async (offset, limit, q) => this.crmDealPage({ status: 'All' }, { limit: limit || 100, offset: offset || 0, q: q || '', sort: v.sortField || 'closingDate', dir: v.sortDir || 'desc', criteria: v.criteria || [], logic: v.logic || 'and' });
-        try { return pageResult(await load(0, 100, ''), async (offset, limit, q) => pageResult(await load(offset, limit, q), load)); }
+      if (pageable && v.module === 'deals' && typeof this.crmDealPage === 'function') {
+        const extra = { criteria: v.criteria || [], logic: v.logic || 'and' };
+        const load = async (offset, limit, q) => this.crmDealPage({ status: 'All' }, { ...extra, limit: limit || 100, offset: offset || 0, q: q || '', sort: v.sortField || 'closingDate', dir: v.sortDir || 'desc' });
+        const loadIds = async (offset, limit, q) => this.crmDealPage({ status: 'All' }, { ...extra, limit: limit || 5000, offset: offset || 0, q: q || '', sort: v.sortField || 'closingDate', dir: v.sortDir || 'desc', idsOnly: true });
+        try { return { ...pageResult(await load(0, 100, ''), async (offset, limit, q) => pageResult(await load(offset, limit, q), load)), loadIds }; }
         catch (e) { if (!pageMissing(e)) throw e; }
       }
       const fn = this[LIST_FN[v.module]];

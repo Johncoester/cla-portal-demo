@@ -300,6 +300,54 @@ reset role;
 SQL
 echo "client page parity ok"
 
+echo "criteria, search, and sort match the list rules"
+"${PSQL[@]}" -d "$DB" <<'SQL'
+update public.contacts set first_name = 'Ann', relationship_status = 'Active', custom = '{}'::jsonb where id = 'c1000000-0000-4000-8000-000000000001';
+update public.contacts set relationship_status = 'Cold', custom = '{"color":"Blue"}'::jsonb where id = 'c1000000-0000-4000-8000-000000000002';
+update public.contacts set created_at = '2020-01-01' where id = 'c1000000-0000-4000-8000-000000000003';
+update public.deals set loan_amount = 10, purchase_price = 500000, transaction_type = 'Purchase' where id = 'd1000000-0000-4000-8000-000000000001';
+update public.deals set loan_amount = 400000, purchase_price = 1000, transaction_type = 'Refinance' where id = 'd1000000-0000-4000-8000-000000000002';
+insert into public.crm_activities (id, entity, entity_id, occurred_on, created_at)
+values ('a1000000-0000-4000-8000-0000000000d1', 'deal', 'd1000000-0000-4000-8000-000000000001', '2026-06-01', '2020-01-01')
+on conflict (id) do nothing;
+select set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222', false);
+set role authenticated;
+do $p$
+declare a jsonb; n int;
+begin
+  a := public.crm_contact_page(50, 0, '{"archived":"all","criteria":[{"field":"firstName","op":"is","value":"Ann"}]}'::jsonb);
+  if (a->>'total')::int <> 1 or a->'rows'->0->>'name' not like 'Ann %' then raise exception 'first name %', a; end if;
+  a := public.crm_contact_page(50, 0, '{"archived":"all","criteria":[{"field":"relationshipStatus","op":"is","value":"Active|Cold"}]}'::jsonb);
+  if (a->>'total')::int <> 2 then raise exception 'pipe status %', a->>'total'; end if;
+  a := public.crm_contact_page(50, 0, '{"archived":"all","criteria":[{"field":"createdAt","op":"is","value":"cur_year"}]}'::jsonb);
+  n := (a->>'total')::int;
+  if n < 1 then raise exception 'current year %', a; end if;
+  if exists (select 1 from jsonb_array_elements(a->'rows') r where r->>'id' = 'c1000000-0000-4000-8000-000000000003') then raise exception '2020 contact was in the current year'; end if;
+  a := public.crm_contact_page(50, 0, '{"archived":"all","custom":{"color":"none"}}'::jsonb);
+  if not exists (select 1 from jsonb_array_elements(a->'rows') r where r->>'id' = 'c1000000-0000-4000-8000-000000000001') then raise exception 'blank custom was left out %', a->>'total'; end if;
+  if exists (select 1 from jsonb_array_elements(a->'rows') r where r->>'id' = 'c1000000-0000-4000-8000-000000000002') then raise exception 'filled custom matched none'; end if;
+  a := public.crm_deal_page('{"status":"All","criteria":[{"field":"loanAmount","op":"gt","value":"300000"}]}'::jsonb);
+  if (a->>'total')::int <> 1 or a->'rows'->0->>'fileNumber' is distinct from 'MD-2' then raise exception 'loan amount used the price %', a; end if;
+  a := public.crm_deal_page('{"status":"All","criteria":[{"field":"stage","op":"is","value":"Opened"}]}'::jsonb);
+  if (a->>'total')::int < 1 or exists (select 1 from jsonb_array_elements(a->'rows') r where r->>'status' = 'Closed') then raise exception 'stage %', a->>'total'; end if;
+  a := public.crm_deal_page('{"status":"All","criteria":[{"field":"transactionType","op":"is","value":"Purchase"}]}'::jsonb);
+  if (a->>'total')::int < 1 then raise exception 'transaction type %', a; end if;
+  a := public.crm_deal_page('{"status":"All","criteria":[{"field":"lastActivityAt","op":"not_empty"}]}'::jsonb);
+  if (a->>'total')::int < 1 then raise exception 'last activity ignored occurred_on %', a->>'total'; end if;
+  a := public.crm_deal_page('{"status":"All","q":"%"}'::jsonb);
+  if (a->>'total')::int <> 0 then raise exception 'percent matched every deal %', a->>'total'; end if;
+  a := public.crm_contact_page(5, 0, '{"archived":"all","sort":"roleInCompany"}'::jsonb);
+  if jsonb_array_length(a->'rows') < 1 then raise exception 'role sort %', a; end if;
+  begin
+    perform public.crm_deal_page('{"status":"Open","sort":"lenderName"}'::jsonb);
+    raise exception 'an unsupported deal sort was accepted';
+  exception when sqlstate '22023' then null;
+  end;
+end $p$;
+reset role;
+SQL
+echo "criteria parity ok"
+
 echo "scale 110000 contacts and 22000 deals"
 "${PSQL[@]}" -d "$DB" <<'SQL'
 insert into public.contacts (id, first_name, last_name, email, crm_county, crm_state, relationship_status)
@@ -388,7 +436,7 @@ echo "leads and companies at 110000 (still the full read; paging them is out of 
 "${PSQL[@]}" -d "$DB" -c "explain (analyze, timing) select * from public.crm_leads;" | sed -n '/Execution Time/p'
 "${PSQL[@]}" -d "$DB" -c "explain (analyze, timing) select * from public.crm_accounts;" | sed -n '/Execution Time/p'
 echo "fingerprints"
-"${PSQL[@]}" -d "$DB" -c "select 'contact_page_priv' as f, md5(pg_get_functiondef('private.rpc_crm_contact_page(integer,integer,jsonb)'::regprocedure)) union all select 'contact_page', md5(pg_get_functiondef('public.crm_contact_page(integer,integer,jsonb)'::regprocedure)) union all select 'contact_crit', md5(pg_get_functiondef('private.crm_contact_criteria(text,text,text,text,text,text,text,text,text,text,text,text,text,text,text,text,timestamptz,timestamptz,date,numeric,numeric,timestamptz,jsonb,jsonb,text)'::regprocedure));"
+"${PSQL[@]}" -d "$DB" -c "select n.nspname || '.' || p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')' as f, md5(pg_get_functiondef(p.oid)) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where p.proname in ('rpc_crm_contact_page','crm_contact_page','crm_contact_criteria','crm_deal_criteria','crm_deal_page','crm_deal_client_search','crm_deal_order_fields','crm_contact_facets','crm_preset_span','crm_deal_filters') and n.nspname in ('public','private') order by 1;"
 echo "rollback"
 "${PSQL[@]}" -d "$DB" -f "$RBD" >/dev/null
 got=$("${PSQL[@]}" -d "$DB" -tAc "select md5(pg_get_functiondef('public.crm_deal_filters()'::regprocedure))")

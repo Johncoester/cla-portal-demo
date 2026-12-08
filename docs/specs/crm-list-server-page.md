@@ -20,6 +20,12 @@ On Deals, the Client box is a name search. It offers up to 20 matches. It does n
 
 Leads and Companies are unchanged.
 
+A saved view stays on this paged list only when every criterion is one the page read compares the same way as the list on screen (including a date such as the current year, a status of Active or Cold, a loan amount, and a deal stage). A criterion it does not compare that way, such as a lender name or who created the row, opens the full list instead, so the view cannot come back short.
+
+On the paged lists, a column the page cannot order has no sort arrow. Deals can be ordered by the file, the dates, the amounts, the stage, the status, the place, and the transaction type. Clients can be ordered by the name, the company, the contact fields, the place, the tags, the owner, and a custom field. The other columns stay visible and are not presented as sorted.
+
+Deal search matches the file number, the address (including the zip), the client, the buyer and listing agents, the owner, the source, the lender name, the lender contact, and the processor. A percent sign in the search is a percent sign, not "every deal." Client search matches the name, email, company, phone, place, role, tags, and custom-field text. It does not search the notes. A custom-field filter of "none" means the field is blank.
+
 ## What is stored
 
 Nothing new is stored. No table, index, or permission rule is added or changed.

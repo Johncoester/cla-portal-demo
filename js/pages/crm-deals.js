@@ -13,7 +13,8 @@ import { matchesDateWindow } from '../data/crm-date-filter.js?v=202611141300';
 import { sendEmailBtn, wireSendEmail, emailsCard, wireEmails } from './crm-compose.js?v=202612022100';
 import { relatedHtml, wireRelated } from './crm-forms.js?v=202612072300';
 import { recordShell, wireShortcuts } from './crm-shortcuts.js?v=202612041400';
-import { viewsBar, wireViewsBar } from './crm-views.js?v=202612072300';
+import { viewsBar, wireViewsBar } from './crm-views.js?v=202612080520';
+import { sortServed } from '../data/crm-page-criteria.js?v=202612080520';
 import { savedFiltersHtml, wireSavedFilters } from './crm-saved-filters.js?v=202611161500';
 import { DISBURSEMENT_FIELDS } from '../data/crm-disbursement.js?v=202611070139';
 import { pageOf, selectionState, selectPage, loadPageSize } from '../data/crm-bulk.js?v=202612072300';
@@ -157,7 +158,7 @@ async function dealsList(c) {
         });
       });
     };
-    const head = () => { const cols = useCols(); $('[data-deals-table] thead', root).innerHTML = toText(html`<tr>${canBulk ? html`<th><input type="checkbox" data-bulk-page aria-label="Select all on this page"></th>` : ''}${cols.map(([k, l]) => html`<th data-col="${k}" data-sort="${k}"><button type="button" class="th-sort" title="Sort by ${l}">${l} ${arrows}</button></th>`)}</tr>`);
+    const head = () => { const cols = useCols(); $('[data-deals-table] thead', root).innerHTML = toText(html`<tr>${canBulk ? html`<th><input type="checkbox" data-bulk-page aria-label="Select all on this page"></th>` : ''}${cols.map(([k, l]) => (paged && !sortServed('deals', k) ? html`<th data-col="${k}">${l}</th>` : html`<th data-col="${k}" data-sort="${k}"><button type="button" class="th-sort" title="Sort by ${l}">${l} ${arrows}</button></th>`))}</tr>`);
       $$('th[data-sort] button', root).forEach((b) => b.addEventListener('click', () => { const k = b.closest('th').dataset.sort; dir = k === sort ? (dir === 'asc' ? 'desc' : 'asc') : 'asc'; sort = k; apply(); })); };
     let loadedSig = JSON.stringify({ q: '', dates: [], sort: 'closingDate', dir: 'desc', page: 1, pageSize });
     let fetchToken = 0;
@@ -186,18 +187,26 @@ async function dealsList(c) {
       if (sig === loadedSig) { paintServer(rows); return; }
       const mine = ++fetchToken;
       loadedSig = sig;
-      api.crmDealPage(cur, { q: v.q || '', dates: matchFilter.dates || [], sort, dir, limit: pageSize, offset: (page - 1) * pageSize }).then(async (res) => {
+      const opened = api.openCrmDealPage(cur, { q: v.q || '', dates: matchFilter.dates || [], sort, dir, limit: pageSize, offset: (page - 1) * pageSize });
+      opened.pack.then((res) => {
         if (mine !== fetchToken) return;
         rows = res.rows || []; serverTotal = Number(res.total) || 0;
         paintServer(rows);
-        if (typeof api.crmDealOrderFields === 'function') {
-          try {
-            const extra = await api.crmDealOrderFields(rows.map((r) => r.id));
+        if (opened.fields && typeof opened.fields.then === 'function') {
+          opened.fields.then((extra) => {
             if (mine !== fetchToken) return;
             const by = new Map((extra || []).map((e) => [e.id, e]));
             rows.forEach((r) => applyOrderFields(r, by.get(r.id)));
             paintServer(rows);
-          } catch { /* the six order fields stay blank */ }
+          }).catch(() => {});
+        }
+        if (opened.stamped && typeof opened.stamped.then === 'function') {
+          opened.stamped.then((stamped) => {
+            if (mine !== fetchToken) return;
+            mergeActivityFields(rows, stamped);
+            activityPending = false;
+            paintServer(rows);
+          }).catch(() => {});
         }
       }).catch((err) => { if (mine === fetchToken && tb) tb.innerHTML = toText(html`<tr><td class="muted">${(err && err.message) || 'The list did not load. Try again.'}</td></tr>`); });
     };

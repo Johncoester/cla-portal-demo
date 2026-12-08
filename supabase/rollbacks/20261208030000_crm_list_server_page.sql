@@ -12,12 +12,12 @@ begin
     raise exception 'drift: public.crm_deal_filters() md5 %, expected ab08584c2e3283d10d412f077d8a692d (filters without the client list)', got;
   end if;
   got := md5(pg_get_functiondef('public.crm_deal_page(jsonb)'::regprocedure));
-  if got is distinct from 'bab03d6b408bcafa9e0613a0f61b9a96' then
-    raise exception 'drift: public.crm_deal_page(jsonb) md5 %, expected bab03d6b408bcafa9e0613a0f61b9a96', got;
+  if got is distinct from '957f8cfd5e8f72b8a9e99f24c0bf3a0e' then
+    raise exception 'drift: public.crm_deal_page(jsonb) md5 %, expected 957f8cfd5e8f72b8a9e99f24c0bf3a0e', got;
   end if;
   got := md5(pg_get_functiondef('private.rpc_crm_contact_page(integer,integer,jsonb)'::regprocedure));
-  if got is distinct from '1fb0e64bd5093491186c6b94cf428b9e' then
-    raise exception 'drift: private.rpc_crm_contact_page(integer,integer,jsonb) md5 %, expected 1fb0e64bd5093491186c6b94cf428b9e', got;
+  if got is distinct from '98075c7abfebeb12b99f10eac8dad384' then
+    raise exception 'drift: private.rpc_crm_contact_page(integer,integer,jsonb) md5 %, expected 98075c7abfebeb12b99f10eac8dad384', got;
   end if;
   got := md5(pg_get_functiondef('public.crm_contact_page(integer,integer,jsonb)'::regprocedure));
   if got is distinct from '2d20c21f45bcbac5db9b9fa6ea916b81' then
@@ -44,8 +44,9 @@ drop function if exists public.crm_contact_facets();
 drop function if exists public.crm_deal_page(jsonb);
 drop function if exists public.crm_deal_client_search(text);
 drop function if exists public.crm_deal_order_fields(uuid[]);
-drop function if exists private.crm_contact_criteria(text, text, text, text, text, text, text, text, text, text, text, text, text, text, text, text, timestamptz, timestamptz, date, numeric, numeric, timestamptz, jsonb, jsonb, text);
-drop function if exists private.crm_deal_criteria(text, text, text, text, text, text, numeric, date, date, timestamptz, jsonb, text);
+drop function if exists private.crm_contact_criteria(text, text, text, text, text, text, text, text, text, text, text, text, text, text, text, text, timestamptz, timestamptz, date, numeric, numeric, timestamptz, jsonb, text, text, text, text, numeric, integer, numeric, boolean, jsonb, text);
+drop function if exists private.crm_deal_criteria(text, text, text, text, text, text, numeric, numeric, date, date, timestamptz, text, text, text, text, text, text, text, text, text, timestamptz, jsonb, text);
+drop function if exists private.crm_preset_span(text, date);
 
 -- The live filters body, saved in docs/specs/crm-list-server-page-before.sql.
 -- Live public.crm_deal_filters() on TEST (aqcervntopidtcazcmlv), read 2026-12-07.
