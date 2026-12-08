@@ -481,8 +481,9 @@ test.describe('MF-130 fix 2: role checks for the saved wire default on the Commi
   test('MF-130: the Commission task no longer says the profile default is not built yet', async ({ page }) => {
     onTest('MF-130');
     test.setTimeout(180000);
-    for (const [key, label] of AGENTS) {
-      await switchTo(page, key);
+    for (const [i, [key, label]] of AGENTS.entries()) {
+      // A fresh page is about:blank, where localStorage is denied, so the first role signs in directly.
+      if (i === 0) await signIn(page, key); else await switchTo(page, key);
       await openMockFile(page);
       await openCommissionTask(page);
       const text = await page.locator('#tform').innerText();
