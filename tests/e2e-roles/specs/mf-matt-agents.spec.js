@@ -223,8 +223,13 @@ test.describe('MF-122: My notes on the agent task', () => {
       await openMockFile(page);
       await gotoHash(page, `#/deals/${dealId(page)}/tasks`);
       const row = page.locator('tr[data-task-row]', { hasText: 'Commission information' }).filter({ hasText: 'Buyer Agent' }).first();
+      note(`Processor: opening the task row "${((await row.innerText()) || '').replace(/\s+/g, ' ').slice(0, 160)}"`);
       await row.getByRole('link', { name: /Commission information/ }).first().click();
       await page.locator('#tform').waitFor();
+      await waitSettled(page);
+      await page.waitForTimeout(2500);
+      note(`Processor: task page has ${await page.locator('[data-agent-note]').count()} note box(es); form text starts "${((await page.locator('#tform').innerText()) || '').replace(/\s+/g, ' ').slice(0, 200)}"`);
+      await shot(page, 'mf-122-processor-task-view');
       const read = page.locator('#tform [data-agent-note="read"]');
       await expect(read).toBeVisible();
       await expect(read.locator('strong')).toHaveText("Agent's notes");
