@@ -403,6 +403,13 @@ test.describe('MF-130 fix 2: role checks for the saved wire default on the Commi
     return calls;
   };
   const BANK_BOXES = ['bank_name', 'account_name', 'routing', 'account'];
+  /* (c) The hosted commissions template still ends with the old sentence; the Commission task must not show it. */
+  const expectNoStaleSentence = async (page, label) => {
+    const text = await page.locator('#tform').innerText();
+    expect(text, `${label}: the stale sentence is on the Commission task`).not.toContain('not built yet');
+    expect(text, `${label}: the commission note is missing`).toContain('Agent fees box');
+    note(`${label}: the Commission task does not say "not built yet"`);
+  };
 
   test('MF-130: the Listing Agent has a saved wire default, and the Listing Agent Commission task asks no previously-provided question', async ({ page }) => {
     onTest('MF-130');
@@ -428,6 +435,7 @@ test.describe('MF-130 fix 2: role checks for the saved wire default on the Commi
         expect(await box.inputValue(), `${k} is pre-filled from the saved default`).toBe('');
       }
       note(`Listing Agent: with a saved default on file, after choosing Wire there is no previously-provided question and the four bank boxes are empty; wire reads: ${calls.join(', ')}`);
+      await expectNoStaleSentence(page, 'Listing Agent (saved default on file)');
       await shot(page, 'mf-130-fix2-listing-agent-saved-default-no-prompt');
     } finally {
       if (saved) {
@@ -469,6 +477,7 @@ test.describe('MF-130 fix 2: role checks for the saved wire default on the Commi
       expect(text, 'masked bullets are shown on the Commission task').not.toContain(BULLET);
       for (const k of BANK_BOXES) expect(await page.locator(`#tform [name="${k}"]`).inputValue(), `${k} is pre-filled from a masked default`).toBe('');
       note(`Buyer Agent with the saved-default read answered as masked (View as answer): no previously-provided question, no bullets, four bank boxes empty; masked answers served: ${maskedServed}`);
+      await expectNoStaleSentence(page, 'Buyer Agent (masked View as answer)');
       await shot(page, 'mf-130-fix2-masked-view-as-no-prompt');
       await page.unroute(/\/rpc\/get_my_wire_default(\?|$)/);
     } finally {
@@ -478,19 +487,4 @@ test.describe('MF-130 fix 2: role checks for the saved wire default on the Commi
     }
   });
 
-  test('MF-130: the Commission task no longer says the profile default is not built yet', async ({ page }) => {
-    onTest('MF-130');
-    test.setTimeout(180000);
-    for (const [i, [key, label]] of AGENTS.entries()) {
-      // A fresh page is about:blank, where localStorage is denied, so the first role signs in directly.
-      if (i === 0) await signIn(page, key); else await switchTo(page, key);
-      await openMockFile(page);
-      await openCommissionTask(page);
-      const text = await page.locator('#tform').innerText();
-      expect(text, `${label}: the stale sentence is on the Commission task`).not.toContain('not built yet');
-      expect(text, `${label}: the commission note is missing`).toContain('Agent fees box');
-      note(`${label}: the Commission task does not say "not built yet"`);
-      await shot(page, `mf-130-fix2-${key}-no-stale-sentence`);
-    }
-  });
 });
