@@ -1,6 +1,6 @@
 // Reminder outbox (OUTBOX-SEND-2, John Nov 24 2026): automatic portal emails. The outbox-send job sends each one from the file's
 // processor's own connected Gmail. Each row shows what really happened: waiting, sending, sent (with the time), or why it was not sent.
-import { runsOrders } from '../data/constants.js?v=202611302300';
+import { runsOrders } from '../data/constants.js?v=202612080470';
 import { html, $, guard, toast, fmtDateTime, pill } from '../ui.js?v=202611161500';
 
 const STATUS = {

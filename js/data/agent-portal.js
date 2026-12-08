@@ -6,13 +6,14 @@
 //    View Submission, Modify -> Submit Revision (every revision kept).
 //  * Request Update topics, Share Access permissions (invites are RECORDED only, nothing is sent), invite email preview ("Complete Requests Now").
 //  * Rich-text message HTML sanitizer (Bold, Italic, Underline, bullet / numbered lists, links; nothing else survives).
-import { STAGES, phoneOk, fmtPhone, isRealDate } from './constants.js?v=202611302300';
-import { SCHEDULE_CODE, cleanScheduleAnswers, scheduleTaskTitle } from './scheduling-details.js?v=202611247700';
+import { STAGES, phoneOk, fmtPhone, isRealDate } from './constants.js?v=202612080470';
+import { SCHEDULE_CODE, cleanScheduleAnswers, scheduleTaskTitle } from './scheduling-details.js?v=202612080470';
 
 export const PHASES = ['Title Processing', 'Closing Prep', 'Scheduled Closing Date', 'Closed'];
-// stage indexes (constants.js STAGES): 0-2 Opened / EMD Receipt / Buyer Info Received -> Title Processing; 3-6 Schedule Closing .. Buyer Final Doc
-// Review -> Closing Prep; 7-8 Closing Date / Funding auth -> Scheduled Closing Date; 9 Disbursed Funds or status Closed -> Closed.
-export const PHASE_OF_STAGE = [0, 0, 0, 1, 1, 1, 1, 2, 2, 3];
+// stage indexes (constants.js STAGES): 0-3 Opened / EMD Receipt / Buyer Info Received / Seller Info Received -> Title Processing;
+// 4-7 Schedule Closing .. Buyer Final Doc Review -> Closing Prep; 8-9 Closing Date / Funding auth -> Scheduled Closing Date;
+// 10 Disbursed Funds or status Closed -> Closed.
+export const PHASE_OF_STAGE = [0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 3];
 export function phaseOf(deal) {
   const stage = Math.max(0, Math.min(STAGES.length - 1, Number(deal && deal.stage) || 0));
   const status = (deal && deal.status) || 'Open';

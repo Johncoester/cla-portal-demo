@@ -47,8 +47,8 @@ ok(teamHtml.indexOf('data-team-name') < teamHtml.indexOf('op-box-label') && team
 const summaryHtml = toText(staffSummaryHtml(deal));
 ok(summaryHtml.indexOf('>$450,000<') < summaryHtml.indexOf('>Purchase Price<'), 'each summary box puts the value above the label');
 ok(closingTeamCards({ salesPeople: [] }).filter((c) => c.role === 'Sales Person').length === 1 && closingTeamCards({}).find((c) => c.role === 'Sales Person').name === '', 'no salesperson still shows the Sales Person title with a blank name');
-ok(STAGES[4] === 'Wire/Cash to Close Awareness' && STAGES[8] === 'Funding auth', 'the stored stage names stay the same');
-ok(staffTrackerLabel(4) === 'Wire/Cash to Close Acknowledge' && staffTrackerLabel(8) === 'Funding Auth' && staffTrackerLabel(0) === 'Opened', 'the staff tracker shows the picture words for those two steps only');
+ok(STAGES[3] === 'Seller Info Received' && STAGES[5] === 'Wire/Cash to Close Awareness' && STAGES[9] === 'Funding auth', 'Seller Info sits after Buyer Info; later stored names shift by one');
+ok(staffTrackerLabel(5) === 'Wire/Cash to Close Acknowledge' && staffTrackerLabel(9) === 'Funding Auth' && staffTrackerLabel(0) === 'Opened' && staffTrackerLabel(3) === 'Seller Info Received', 'the staff tracker shows the picture words for the same two steps, now at the shifted indexes, and Seller Info by its stored name');
 
 const html = toText(partiesList(deal, ov, true, { edit: true, source: '', sourceLabel: '' }));
 ok(html.includes('>Selling Agent<') && html.includes('data-party="Buyer Agent"') && !html.includes('>Buyer Agent<'), 'Selling Agent is the label and the stored role stays Buyer Agent');

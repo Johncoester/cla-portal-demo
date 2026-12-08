@@ -126,6 +126,13 @@ root.querySelector('th[data-sort="party:buyer"] button').click();
 ok(order() === 'd1,d2,d3,d4', 'clicking Buyer again reverses that order and keeps the blank file last');
 ok(root.querySelector('th[data-sort="party:buyer"]').getAttribute('aria-sort') === 'descending', 'the Buyer header says it is sorted descending');
 
+// Fixed clock: the mock grid reads today's date from the real clock (localDate), and the Willow Drive and Cedar Way checks
+// below depend on how far today is from their fixed dates (closing 2026-12-15). They passed until Dec 8 UTC, when Willow's
+// buyer became due-soon (settlement 7 days away). The clock is held at the day this test was written (TODAY above) while
+// the mock grid is read, then put back.
+const RealDate = Date;
+const frozenMs = new RealDate(TODAY + 'T12:00:00').getTime();
+globalThis.Date = class extends RealDate { constructor(...a) { if (a.length) super(...a); else super(frozenMs); } static now() { return frozenMs; } };
 const { createMockAdapter } = await import('../js/data/mock-adapter.js');
 const mem = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; };
 const api = createMockAdapter({ storage: mem(), sessionStorage: mem() });
@@ -135,6 +142,7 @@ try { await api.getTaskGrid({ fileStatus: 'Open' }); } catch (err) { refused = e
 ok(refused.includes('Only an Admin'), 'a processor still cannot open the task grid');
 await api.signInDev('u-admin');
 const live = await api.getTaskGrid({ fileStatus: 'Open' });
+globalThis.Date = RealDate;
 const states = new Set(['done', 'due-soon', 'past-due', 'open', 'blank']);
 ok(live.columns.length > 0 && live.columns.every((f) => f.fileNumber && f.street && Array.isArray(f.partyRoles) && PARTY_COLUMNS.every(([key]) => states.has(partyStatusForFile(live.rows, f.id, f.partyRoles)[key].state))), 'each sample open file keeps its file number and property and has a status for all four parties');
 const willow = live.columns.find((f) => f.fileNumber === 'MD-26-97262');

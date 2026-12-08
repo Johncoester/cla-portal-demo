@@ -1,23 +1,23 @@
 // Contacts tab: everyone on this file. Processor can add people (existing or new), edit them, and unlink them from the order.
 import { html, raw, $, $$, guard, formData, modal, closeModal, options, toast, pill, toText } from '../ui.js?v=202611161500';
-import { runsOrders, PARTICIPANT_ROLES, CLA_TEAM_ROLES, isRefi, REFI_BLOCKED_ROLES, isProcessor, fmtPhone, CONTACT_TYPES, contactTypeLabel, contactTypeForRole, AGENT_TC_TYPE, AGENT_TC_TYPE_NOTE } from '../data/constants.js?v=202611302300';
-import { pickerHtml, mountPicker, splitPersonName } from './person-picker.js?v=202611247700';
-import { directoryModel, directoryChoice, directoryGroups } from '../data/file-party.js?v=202611247700';
-import { canInviteAgents,  canInviteToPortal, inviteKindForRole } from '../data/agent-profile.js?v=202611312900';
-import { canEditAgentProfiles, agentProfileHref, AGENT_FILE_ROLES } from '../data/agent-profile-admin.js?v=202611312900';
-import { autoSendInvite, inviteSendNotice, inviteToast, inviteAfterEmailChange, inviteAfterEmailChangeToast, shouldInviteAfterEmailChange } from '../data/invite-send.js?v=202611312900';
-import { copyPlainText } from './deal.js?v=202612080430';
+import { runsOrders, PARTICIPANT_ROLES, CLA_TEAM_ROLES, isRefi, REFI_BLOCKED_ROLES, isProcessor, fmtPhone, CONTACT_TYPES, contactTypeLabel, contactTypeForRole, AGENT_TC_TYPE, AGENT_TC_TYPE_NOTE } from '../data/constants.js?v=202612080470';
+import { pickerHtml, mountPicker, splitPersonName } from './person-picker.js?v=202612080470';
+import { directoryModel, directoryChoice, directoryGroups } from '../data/file-party.js?v=202612080470';
+import { canInviteAgents,  canInviteToPortal, inviteKindForRole } from '../data/agent-profile.js?v=202612080470';
+import { canEditAgentProfiles, agentProfileHref, AGENT_FILE_ROLES } from '../data/agent-profile-admin.js?v=202612080470';
+import { autoSendInvite, inviteSendNotice, inviteToast, inviteAfterEmailChange, inviteAfterEmailChangeToast, shouldInviteAfterEmailChange } from '../data/invite-send.js?v=202612080470';
+import { copyPlainText } from './deal.js?v=202612080470';
 import { staffContactsMissingFromParties } from '../data/overview-contacts.js?v=202611315300';
 import { assertContactSaved, contactWritePatch, sameParty } from '../data/contact-save.js?v=202611101130';
-import { lenderSectionHtml, mountLenderSection } from './lender-section.js?v=202611247700';
-import { LENDER_CONTACT_ROLES, MORTGAGE_BROKER_ROLE, lenderRoleLabel, lenderCompanyContact, contactDisplayName } from '../data/lender-file.js?v=202611247700';
+import { lenderSectionHtml, mountLenderSection } from './lender-section.js?v=202612080470';
+import { LENDER_CONTACT_ROLES, MORTGAGE_BROKER_ROLE, lenderRoleLabel, lenderCompanyContact, contactDisplayName } from '../data/lender-file.js?v=202612080470';
 import { partyDisplayName } from '../data/party-name.js?v=202611102000';
 import { existingContactByEmail, reuseContactMessage } from '../data/contact-reuse.js?v=202611249950';
 import { TC_ONLY_LABEL, canReadTcOnly, canSetTcOnly, isTcOnlyRole, tcOnlyBox, tcOnlyMap } from '../data/tc-only.js?v=202611301500';
-import { agentTcChoiceLabel, agentTcLabel, coordinatorContactType, fileAgents, isAgentTcPick, isAgentTcRole, linkedAgentIdsFor, rolesForNewContact, selfTcOnOrderProblem, sideAgentName, tcRolesFromLinks } from '../data/agent-tc.js?v=202611301500';
-import { assignedPartyRole } from '../data/party-role.js?v=202611314650';
+import { agentTcChoiceLabel, agentTcLabel, coordinatorContactType, fileAgents, isAgentTcPick, isAgentTcRole, linkedAgentIdsFor, rolesForNewContact, selfTcOnOrderProblem, sideAgentName, tcRolesFromLinks } from '../data/agent-tc.js?v=202612080470';
+import { assignedPartyRole } from '../data/party-role.js?v=202612080470';
 import { CLIENT_ROLES, personalInfoTaskFor, answerDetails, spouseDetails, contactProposal, proposalPatch } from '../data/personal-info-contact.js?v=202611311300';
-import { ASSIGNED_TO_LABEL, TC_ASSIGN_CHOICES, agentRoleForAssignedTc, knownTcAssignedRole, moveAssignedTcOnFile, replaceOwnAgentWithTc, rowsReplacedByTcEdit, selfTcReplacingOwnRow, tcAssignedProblem, tcAssignedRole } from '../data/tc-assigned.js?v=202611314700';
+import { ASSIGNED_TO_LABEL, TC_ASSIGN_CHOICES, agentRoleForAssignedTc, knownTcAssignedRole, moveAssignedTcOnFile, replaceOwnAgentWithTc, rowsReplacedByTcEdit, selfTcReplacingOwnRow, tcAssignedProblem, tcAssignedRole } from '../data/tc-assigned.js?v=202612080470';
 
 /* Success is reported only when the text actually landed. A denied clipboard and a failed fallback stay a failure. */
 export function contactCopyMessage(copied, kind) {

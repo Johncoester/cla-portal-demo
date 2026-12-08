@@ -3,13 +3,13 @@
 // Buyers never see Cash to Close, payoffs or wire details here; the only wire item is the existing Wire instructions button (buyer + staff only, as before).
 // app.js draws this page in the light "client shell" (white top bar, no sidebar) because the view sets clientPage.
 import { html, raw, $, $$, guard, formData, modal, closeModal, options, fmtMoney, pill, toast } from '../ui.js?v=202611161500';
-import { STAGES, fmtPhone, isRefi } from '../data/constants.js?v=202611302300';
-import { composeModal } from './compose.js?v=202611312900';
-import { slotText } from './dealclosing.js?v=202612031300';
-import { yourAgentHtml, withContactPhone } from './your-agent.js?v=202611312900';
+import { STAGES, fmtPhone, isRefi } from '../data/constants.js?v=202612080470';
+import { composeModal } from './compose.js?v=202612080470';
+import { slotText } from './dealclosing.js?v=202612080470';
+import { yourAgentHtml, withContactPhone } from './your-agent.js?v=202612080470';
 import { partyDisplayName } from '../data/party-name.js?v=202611102000';
-import { shownAsOwnAgent, shownAsSideCoordinator } from '../data/party-role.js?v=202611314650';
-import { UPDATE_TOPICS } from '../data/agent-portal.js?v=202611247700';
+import { shownAsOwnAgent, shownAsSideCoordinator } from '../data/party-role.js?v=202612080470';
+import { UPDATE_TOPICS } from '../data/agent-portal.js?v=202612080470';
 import { agreementsForViewer } from '../data/wire-fraud-buyer.js?v=202612022300';
 
 // The signed-in buyer or seller is not part of their own closing team. Match the
@@ -22,12 +22,12 @@ export function closingTeamSelf(person, user) {
   return !!(mail && mine && mail === mine);
 }
 
-// stage 5 shows as "Wire Fraud Awareness" on the BUYER's view only (display only; the stored stage list is unchanged)
+// Wire/Cash to Close Awareness (now STAGES[5], after MF-123 inserted Seller Info Received) shows as "Wire Fraud Awareness" on the BUYER's view only (display only; the stored stage list is unchanged)
 // live40 (John, Nov 5 meeting): the client tracker's step 2 (internal STAGES[1] 'EMD Receipt', key unchanged for reports) reads "Buyer info received" for buyer and seller.
 // Client tracker only; staff views keep STAGES / STAGE_LABEL.
 export const CLIENT_STAGE_LABEL = { 1: 'Buyer info received' };
-export const clientStageName = (i, side) => (side === 'buyer' && i === 4 ? 'Wire Fraud Awareness' : CLIENT_STAGE_LABEL[i] || STAGES[i]);
-export const STAGE_GROUPS = [['Getting started', 0, 2], ['Getting ready to close', 3, 6], ['Closing & after', 7, 9]];
+export const clientStageName = (i, side) => (side === 'buyer' && i === 5 ? 'Wire Fraud Awareness' : CLIENT_STAGE_LABEL[i] || STAGES[i]);
+export const STAGE_GROUPS = [['Getting started', 0, 3], ['Getting ready to close', 4, 7], ['Closing & after', 8, 10]];
 // BUYER-ONLY (Nov 4 call, Matt: "this is specific to the buyer user"): a buyer on the file who is not also an agent on it
 export const isPureBuyer = (user) => (user.roles || [user.role]).includes('Client-Buyer') && !(user.roles || [user.role]).some((r) => /Agent$/.test(r));
 // SELLER MIRROR (John, Nov 4 night): a seller on the file who is not also an agent on it gets the same new interface as the pure buyer
@@ -155,7 +155,7 @@ export async function renderClientOverview(ctx, d, here) {
     ${pure && side === 'buyer' && ov.emdPending ? html`<div class="co-emd" role="status" data-co-emd><span class="co-emd-ic" aria-hidden="true">&#36;</span><span><strong>CLA Title hasn\u2019t received your earnest money deposit yet.</strong>${!refi && d.emdDueDate ? html` It was due ${longDate(d.emdDueDate)}.` : ''} Once it arrives, CLA Title sends you the receipt and this note goes away.</span></div>` : ''}
     <section class="co-card" data-co-progress><div class="co-ch">Your closing progress<span class="r">${ov.canRequestUpdate ? html`<button type="button" class="co-btn g" data-co-ask>Ask for an update</button>` : ''}</span></div><div class="co-cb">
       <div class="co-status"><div class="co-ring" style="background:conic-gradient(var(--co-bi) 0 ${pct}%, var(--co-bs) ${pct}% 100%)" data-co-ring="${done}"><div><span><b>${done}/10</b>steps done</span></div></div>
-        <div><div class="co-l1" data-co-step>${closed ? 'All 10 steps are done: your file is closed' : `You\u2019re on step ${cur + 1} of 10: ${clientStageName(cur, side)}`}</div><div class="co-l2">${d.status !== 'Open' && !closed ? `File status: ${d.status}. ` : ''}CLA Title &amp; Escrow keeps this up to date as your file moves along.</div>
+        <div><div class="co-l1" data-co-step>${closed ? `All ${STAGES.length} steps are done: your file is closed` : `You\u2019re on step ${cur + 1} of ${STAGES.length}: ${clientStageName(cur, side)}`}</div><div class="co-l2">${d.status !== 'Open' && !closed ? `File status: ${d.status}. ` : ''}CLA Title &amp; Escrow keeps this up to date as your file moves along.</div>
           <div class="co-pills" data-co-pills>${pills}</div></div></div>
       <div class="co-acc">${groups}</div>
       ${ur.length ? html`<div class="co-sec">Your update requests</div><ul class="co-ur" id="update-requests">${ur.map((r) => html`<li data-ur="${r.id}" data-ur-status="${r.status}"><strong>${r.topic}</strong>${r.note ? html` <span class="muted small">${r.note}</span>` : ''} ${r.status === 'answered' ? html`${pill('answered', 'ok')}<br>${r.response}` : pill('waiting for CLA Title', 'warn')}</li>`)}</ul>` : ''}

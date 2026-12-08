@@ -12,7 +12,7 @@ const { openTaskRows, sortOpenTasks } = await import('../js/pages/open-tasks.js'
 let fail = 0;
 const ok = (c, m) => { if (c) console.log('ok', m); else { fail++; console.log('FAIL', m); } };
 const deal = (id, extra) => ({ id, fileNumber: 'MD-26-0' + id, street: id + ' Fake St', city: 'Rockville', state: 'MD', zip: '20850', status: 'Open', stage: 2, ...extra });
-const deals = [deal('1', { myRole: 'Buyer Agent', myRoleLabel: 'Transaction Coordinator' }), deal('2', { myRole: 'Listing Agent', myRoleLabel: 'Listing Agent', stage: 5 })];
+const deals = [deal('1', { myRole: 'Buyer Agent', myRoleLabel: 'Transaction Coordinator' }), deal('2', { myRole: 'Listing Agent', myRoleLabel: 'Listing Agent', stage: 6 })];
 const task = (id, dealId, extra) => ({ id, title: 'Task ' + id, status: 'todo', mine: true, dealId, deal: { id: dealId, status: 'Open' }, myRoleLabel: 'Buyer Agent', ...extra });
 const tasks = [task('a', '1', { dueDate: '2026-12-09' }), task('b', '2', { dueDate: '2026-11-01' }), task('c', '1', { status: 'done' }), task('d', '2', { status: 'in_progress' }),
   task('e', '9', { deal: { id: '9', status: 'Closed' } })];

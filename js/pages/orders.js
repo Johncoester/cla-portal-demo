@@ -1,8 +1,8 @@
 // Orders list: tabs Open / Closed / On Hold / Cancelled / All, search box. Same columns as the old portal.
 import { html, fmtDate, pill, $, $$, raw, options } from '../ui.js?v=202611161500';
-import { runsOrders, isClient, isAgent, isProcessor, isOutside, isClientOnlyUser, localDate, TX_TYPES, STAGES } from '../data/constants.js?v=202611302300';
-import { clientHomeFiles, clientHomeCards } from './client-home.js?v=202611313900';
-import { filterDeals, sortDeals, DEAL_SORT_DIR } from '../data/task-board.js?v=202611314800';
+import { runsOrders, isClient, isAgent, isProcessor, isOutside, isClientOnlyUser, localDate, TX_TYPES, STAGES } from '../data/constants.js?v=202612080470';
+import { clientHomeFiles, clientHomeCards } from './client-home.js?v=202612080470';
+import { filterDeals, sortDeals, DEAL_SORT_DIR } from '../data/task-board.js?v=202612080470';
 import { isUnassigned } from '../data/processor-assign.js?v=202611091600';
 import { orderMailCount } from '../data/file-email-unread.js?v=202611314520';
 
@@ -33,7 +33,7 @@ const mailCell = (n) => {
 export const openTasksFor = (user) => !!user && (isOutside(user.role) || isAgent(user.role));
 export async function render({ api, user }) {
   const q = new URLSearchParams((location.hash.split('?')[1]) || ''); const tab = TABS.some((t) => t[0] === q.get('s')) ? q.get('s') : 'Open';
-  if (q.get('view') === 'tasks' && openTasksFor(user)) return (await import('./open-tasks.js?v=202611314500')).render({ api, user });
+  if (q.get('view') === 'tasks' && openTasksFor(user)) return (await import('./open-tasks.js?v=202612080470')).render({ api, user });
   // The unread counts start with the order list. One open_order_mail read when that function exists.
   // If it fails, keep the portal count already on the deal (mock).
   const mailPromise = api.orderMailUnread ? api.orderMailUnread().catch(() => null) : Promise.resolve(null);
