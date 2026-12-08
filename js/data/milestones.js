@@ -1,7 +1,12 @@
 /* MF-068 (Matt Landsberg, Portal Feedback Nov 25 2026): Order Status milestones can be
  * checked off on their own, in any order. deals.stage is the highest completed index (or 0 if none).
- * A missing milestones_done set is derived from stage; a Closed file with no saved set is all done. */
-export const MILESTONE_COUNT = 10;
+ * A missing milestones_done set is derived from stage; a Closed file with no saved set is all done.
+ * MF-123 (Matt, Dec 6 2026): Seller Info Received sits at index 3, after Buyer Info. A leftover
+ * length-10 set is expanded by inserting at that index (false, unless the file is Closed or all ten were true). */
+export const MILESTONE_COUNT = 11;
+/** Index of the MF-123 Seller Info Received step, and the length of a pre-MF-123 stored set. */
+export const SELLER_INFO_INDEX = 3;
+export const LEGACY_MILESTONE_COUNT = 10;
 
 export function emptyMilestones() {
   return Array.from({ length: MILESTONE_COUNT }, () => false);
@@ -14,8 +19,17 @@ export function milestonesFromStage(stage) {
   return Array.from({ length: MILESTONE_COUNT }, (_, i) => i <= cur);
 }
 
+/** Turn a pre-MF-123 length-10 set into 11 steps by inserting at SELLER_INFO_INDEX. */
+export function expandLegacyMilestones(raw, status) {
+  if (!Array.isArray(raw) || raw.length !== LEGACY_MILESTONE_COUNT) return null;
+  const insert = status === 'Closed' || raw.every(Boolean);
+  return [...raw.slice(0, SELLER_INFO_INDEX).map((v) => !!v), !!insert, ...raw.slice(SELLER_INFO_INDEX).map((v) => !!v)];
+}
+
 export function parseMilestones(raw, stage, status) {
   if (Array.isArray(raw) && raw.length === MILESTONE_COUNT) return raw.map((v) => !!v);
+  const expanded = expandLegacyMilestones(raw, status);
+  if (expanded) return expanded;
   if (status === 'Closed') return Array.from({ length: MILESTONE_COUNT }, () => true);
   return milestonesFromStage(stage);
 }

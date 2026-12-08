@@ -4,7 +4,7 @@ import {
   TC_NOT_AGENT, TC_NOT_ALLOWED, TC_SELF, TC_NOT_FOUND, TC_EMAIL_TAKEN,
   alreadyLinkedMessage, isRealEstateAgent, staffLoginProblem, newCoordinatorProblem, personName, formatCoordinatorPhone,
   sameContactOrEmail, normEmail,
-} from './agent-tc-links.js?v=202611248300';
+} from './agent-tc-links.js?v=202612080470';
 
 export function agentTcLinksPart(x) {
   const { load, save, nid, needUser, fail, prof, contactOf, now, clone, str, emailOk, C } = x;

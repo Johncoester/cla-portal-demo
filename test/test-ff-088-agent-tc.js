@@ -74,7 +74,7 @@ const contacts = readFileSync(new URL('../js/pages/dealcontacts.js', import.meta
 const parties = readFileSync(new URL('../js/pages/deal.js', import.meta.url), 'utf8');
 const mig = readFileSync(new URL('../supabase/migrations/20261124160000_agent_side_tc.sql', import.meta.url), 'utf8');
 const rb = readFileSync(new URL('../supabase/rollbacks/20261124160000_agent_side_tc.sql', import.meta.url), 'utf8');
-ok(page.includes('data-agent-tc') && page.includes('Which agent are they linked to?') && page.includes('AGENT_TC_PICK') && !page.includes("works for the buyer's agent") && !page.includes('needs a Transaction Coordinator login') && !page.includes('CLA Title Transaction Coordinator'), 'Place Order has one Transaction coordinator and no works-for sentence');
+ok(page.includes('data-agent-tc') && page.includes('${agentTcCard(BUYER_AGENT_TC)}') && page.includes('${agentTcCard(LISTING_AGENT_TC)}') && !page.includes('Which agent are they linked to?') && !page.includes("works for the buyer's agent") && !page.includes('needs a Transaction Coordinator login') && !page.includes('CLA Title Transaction Coordinator'), 'Place Order has a Transaction coordinator box under each agent (MF-121) and no works-for sentence');
 ok(page.includes('uniqueProblems(problems)') && page.includes('partyProblemLine'), 'Place Order shows each failed person once');
 ok(contacts.includes('data-tc-assigned') && contacts.includes('rolesForNewContact') && contacts.includes('agentTcChoiceLabel') && !contacts.includes('Any active staff login can be the Transaction Coordinator') && !contacts.includes('data-tc-note'), 'Add contact offers the outside coordinator and not the old staff role');
 const purchaseRoles = rolesForNewContact(PARTICIPANT_ROLES);

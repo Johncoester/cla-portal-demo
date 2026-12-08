@@ -3,7 +3,7 @@
  * MF-112 (Matt, Dec 2 2026): the question this was built for ("Will you be in <state> at the time of closing?") is no longer shown on any screen,
  * and no reminders are created. The rules and the saved answers stay for CLA staff signing methods. Mirrored by public.closing_party_locations (migration 58).
  * Pure rules shared by the mock adapter, the Supabase adapter and the pages. FAKE data only. */
-import { US_STATE_NAMES, runsOrders } from './constants.js?v=202611302300';
+import { US_STATE_NAMES, runsOrders } from './constants.js?v=202612080470';
 export const SIGNING_METHODS = [['in_person_office', 'In person at office'], ['mobile_notary', 'Mobile/in-state notary'], ['out_of_state_notary', 'Out-of-state notary'],
   ['ron', 'RON (remote online notarization)'], ['embassy', 'Embassy/consulate'], ['undecided', 'Undecided']];
 export const SIGNING_CODES = SIGNING_METHODS.map(([c]) => c);

@@ -93,7 +93,7 @@ ok(contactsSrc.includes("modal('Add contact to this order'") && contactsSrc.incl
 ok(contactsSrc.includes("modal('Edit contact'") && contactsSrc.includes('assignedToField(initialAssigned'), 'Edit Contact includes Assigned to');
 ok(!contactsSrc.includes('Which agent are they linked to?') && !contactsSrc.includes('data-tc-which') && !contactsSrc.includes('data-tc-agent'), 'Add/Edit Contact no longer use the Which agent follow-up');
 ok(contactsSrc.includes('tcPickFor') && contactsSrc.includes('knownTcAssignedRole') && contactsSrc.includes('moveAssignedTcOnFile'), 'a known link is pre-selected and the chosen side is what gets saved');
-ok(readFileSync(new URL('../js/pages/ordernew.js', import.meta.url), 'utf8').includes('Which agent are they linked to?'), 'Place Order is unchanged');
+ok(readFileSync(new URL('../js/pages/ordernew.js', import.meta.url), 'utf8').includes('data-agent-tc="${role}"'), 'Place Order still has its own transaction coordinator boxes (one under each agent since MF-121)');
 ok(readFileSync(new URL('../js/pages/deal.js', import.meta.url), 'utf8').includes('Which agent are they linked to?'), 'Parties is unchanged');
 
 // ---------- demo portal: save helpers + both forms ----------
