@@ -369,7 +369,7 @@ function signView({ api, deal, t, refresh, go }) {
 }
 
 // Francis, Nov 3: agent tasks (kind 'agent') have their own page
-async function ctx0(c, taskP) { const t = await (taskP || c.api.getTask(c.params.sub)).catch(() => null); if (!t || t.kind !== 'agent') return null; const m = await import('./dealagenttask.js?v=202612080660'); return m.render(c); }
+async function ctx0(c, taskP) { const t = await (taskP || c.api.getTask(c.params.sub)).catch(() => null); if (!t || t.kind !== 'agent') return null; const m = await import('./dealagenttask.js?v=202612080670'); return m.render(c); }
 
 /* MF-129: when FedEx overnight is selected, offer the Broker address from the agent profile. */
 async function bindBrokerMailAddress(form, { api } = {}) {

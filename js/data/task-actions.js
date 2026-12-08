@@ -65,18 +65,41 @@ export function pendingMine(tasks, statuses = ['todo', 'in_progress', 'blocked']
   });
 }
 
-export async function viewerOnFile(sb, dealId, user) {
+// Speed (Dec 8 2026, round three): the file's people (deal_contacts) are asked for by the Tasks tab, by the task page's "mine" check and by the task
+// read that starts with the page. One read is shared for a few seconds instead of each asking again. It is kept only for the same person in the same
+// state (`scope`, built by the data layer from the signed-in person, View-as and the write count) and is dropped on any write or sign-out.
+const CONTACTS_TTL_MS = 4000;
+let contactsMemo = new Map();
+export function dropDealContacts() { contactsMemo = new Map(); }
+export function dealContactsRead(sb, dealId, scope = '') {
+  const key = String(dealId);
+  const hit = contactsMemo.get(key);
+  if (scope && hit && hit.sb === sb && hit.scope === scope && Date.now() - hit.at < CONTACTS_TTL_MS) return hit.p;
+  const p = Promise.resolve().then(() => sb.rpc('deal_contacts', { p_deal: dealId }));
+  if (scope) {
+    const entry = { sb, scope, at: Date.now(), p };
+    contactsMemo.set(key, entry);
+    const forget = () => { if (contactsMemo.get(key) === entry) contactsMemo.delete(key); };
+    p.then((r) => { if (!r || r.error) forget(); }, forget);   // a failed read is never kept
+  }
+  return p;
+}
+
+export function viewerFromContacts(res, user) {
+  const empty = { participantIds: [], roles: [] };
+  if (!res || res.error || !Array.isArray(res.data) || !user || !user.id) return empty;
+  const mine = res.data.filter((r) => r && r.profile_id === user.id);
+  return {
+    participantIds: mine.filter((r) => r.participant_id).map((r) => r.participant_id),
+    roles: [...new Set(mine.map((r) => r.role).filter(Boolean))],
+  };
+}
+
+export async function viewerOnFile(sb, dealId, user, scope = '') {
   const empty = { participantIds: [], roles: [] };
   if (!sb || typeof sb.rpc !== 'function' || !dealId || !user || !user.id) return empty;
-  try {
-    const res = await sb.rpc('deal_contacts', { p_deal: dealId });
-    if (!res || res.error || !Array.isArray(res.data)) return empty;
-    const mine = res.data.filter((r) => r && r.profile_id === user.id);
-    return {
-      participantIds: mine.filter((r) => r.participant_id).map((r) => r.participant_id),
-      roles: [...new Set(mine.map((r) => r.role).filter(Boolean))],
-    };
-  } catch (e) { return empty; }
+  try { return viewerFromContacts(await dealContactsRead(sb, dealId, scope), user); }
+  catch (e) { return empty; }
 }
 
 export async function viewerParticipantIds(sb, dealId, user) {
@@ -142,18 +165,29 @@ export async function fetchHostedTaskList(sb, dealId, user) {
   return mapHostedTaskList(got.rows, user, got.off, { myParticipantIds: onFile.participantIds, fileRoles: onFile.roles });
 }
 
-export async function fetchHostedTask(sb, id, user) {
+/* Phase one of a task read: everything that needs only the task id (no signed-in person). The task row first; then the file's people, the template
+ * and the saved answers together. `onHead` gets the task row as soon as it arrives, so the data layer can start the reads a task of that kind needs
+ * (Agent fees, the agent's note) at once. The data layer starts this when a task route is chosen, before the page asks for the task. */
+export async function readHostedTaskParts(sb, id, { onHead = null, scope = '' } = {}) {
   const res = await sb.from('tasks').select(HOSTED_TASK_COLUMNS).eq('id', id).single();
   if (res.error) throw new Error(res.error.message);
   // Speed (Dec 8 2026, round two): the file's people, the template and the saved answers need only the task row, not each other,
   // so they are read together (four requests in a row became two). The kind and the template id are on the row itself.
   const head = camelHosted(res.data) || {};
+  if (onHead) { try { onHead(head); } catch (e) { /* a hint only */ } }
   const rowKind = head.kind || (head.templateId ? 'form' : 'simple');
-  const [onFile, tp, formRpc0] = await Promise.all([
-    viewerOnFile(sb, res.data.deal_id, user),
+  const [contacts, tp, formRpc0] = await Promise.all([
+    typeof sb.rpc === 'function' && res.data.deal_id ? dealContactsRead(sb, res.data.deal_id, scope).catch(() => null) : null,
     head.templateId ? sb.from('task_templates').select('id, code, version, title, fields').eq('id', head.templateId).maybeSingle() : null,
     rowKind === 'form' ? sb.rpc('get_task_form', { p_task: id }) : null,
   ]);
+  return { row: res.data, head, contacts, tp, formRpc0 };
+}
+
+export async function fetchHostedTask(sb, id, user, parts = null) {
+  const { row, contacts, tp, formRpc0 } = parts || await readHostedTaskParts(sb, id);
+  const onFile = viewerFromContacts(contacts, user);
+  const res = { data: row };
   const preview = mapHostedTaskList([res.data], user, [], { myParticipantIds: onFile.participantIds, fileRoles: onFile.roles })[0];
   let template = null;
   if (preview.templateId) {

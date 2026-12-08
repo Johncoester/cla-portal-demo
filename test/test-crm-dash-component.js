@@ -257,8 +257,8 @@ ok(page.includes('return { name: f.name.value, type, config }') && page.includes
 const want = new Map([
   ['js/data/supabase-crm-surface.js', '202612080470'],
   ['js/data/supabase-crm.js', '202612080470'],
-  ['js/data/supabase-adapter.js', '202612080620'],
-  ['js/data/adapter.js', '202612080620'],
+  ['js/data/supabase-adapter.js', '202612080670'],
+  ['js/data/adapter.js', '202612080670'],
   ['js/pages/crm-dashboards.js', '202612080470'],
   ['js/pages/crm.js', '202612080470'],
   ['js/app.js', '202612080700'],
