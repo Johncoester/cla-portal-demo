@@ -2,7 +2,7 @@
  * NOT run against a hosted project (best effort; the mock adapter is the tested one). NOTHING IS SENT: the invite RPC returns the token and the page
  * shows the link. Photos go to the private 'agent-photos' bucket at <uid>/avatar.jpg and are shown through short-lived signed URLs. */
 import { cleanAgentProfile, canInviteAgents, cardOf, PHOTO_STORED_MAX } from './agent-profile.js?v=202612080470';
-import { cleanWireDefault } from './wire-default.js?v=202612080480';
+import { cleanWireDefault } from './wire-default.js?v=202612080530';
 import { assertUploadSize, mapUploadError } from './upload-limit.js?v=202611312900';
 import { acceptInviteRemote } from './accept-invite-client.js?v=202611070139';
 import { canEditAgentProfiles, cleanAdminAgentPatch, AGENT_EDIT_DENIED, AGENT_EDIT_NOT_FOUND } from './agent-profile-admin.js?v=202612080470';
@@ -49,6 +49,8 @@ export function agentInviteSupabase({ sb, ok, me }) {
         otherContact: a.other_contact, photo: await signed(a.photo_path), photoShape: a.photo_shape, birthMonth: b.birth_month || (b.birthdate ? Number(b.birthdate.slice(5, 7)) : null), birthDay: b.birth_day || (b.birthdate ? Number(b.birthdate.slice(8, 10)) : null) }; },
     // MF-130: saved commission wire instructions. The table has no direct access; these three functions return or change the caller's own row only.
     async getMyWireDefault() { const r = ok(await sb.rpc('get_my_wire_default')); return r ? { bankName: r.bankName, accountName: r.accountName, routing: r.routing, account: r.account, updatedAt: r.updatedAt } : null; },
+    // MF-130 masked read (profile page): last 4 digits only, so the profile never fetches the full numbers (public.get_my_wire_default_masked).
+    async getMyWireDefaultMasked() { const r = ok(await sb.rpc('get_my_wire_default_masked')); return r ? { bankName: r.bankName, accountName: r.accountName, routing: r.routing, account: r.account, masked: true, updatedAt: r.updatedAt } : null; },
     async saveMyWireDefault(v) { const x = cleanWireDefault(v); ok(await sb.rpc('save_my_wire_default', { p: x })); return this.getMyWireDefault(); },
     async clearMyWireDefault() { ok(await sb.rpc('clear_my_wire_default')); },
     async updateMyAgentProfile(patch = {}) { const u = await me(); const p = { ...patch }; delete p.email; const v = cleanAgentProfile(p, { partial: true });

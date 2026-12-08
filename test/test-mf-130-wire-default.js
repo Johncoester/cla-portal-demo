@@ -20,6 +20,7 @@ globalThis.FormData = class FormData {
   forEach(fn) { this.pairs.forEach(([k, v]) => fn(v, k)); }
   get(k) { const hit = this.pairs.find((x) => x[0] === k); return hit ? hit[1] : null; }
 };
+const src0 = (f) => readFileSync(new URL(f, import.meta.url), 'utf8');
 let fail = 0;
 const ok = (c, m) => { if (c) console.log('ok', m); else { fail++; console.log('FAIL', m); } };
 const mem = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) }; };
@@ -89,6 +90,19 @@ document.body.innerHTML = toText(intakeFormHtml(typed.t, { page: true, state: 'M
 mountIntakeForm(document.body, { api, t: typed.t, afterSave() {} });
 const f2 = document.querySelector('form[data-intake-form]');
 ok(f2.querySelector('[name="bank_name"]').value === 'Other Bank' && !f2.querySelector('input[name="wd_choice"]:checked'), 'wire details already typed are not overwritten and nothing is chosen for them');
+
+// masked read for the profile page, and the profile page's wording
+await asUser('u-bagent');
+const masked = await api.getMyWireDefaultMasked();
+ok(masked && masked.bankName === 'First Bank' && masked.account === '\u2022\u2022\u2022\u20226789' && masked.routing === '\u2022\u2022\u2022\u20220021' && masked.masked === true, 'the masked read gives the bank and the last 4 digits only');
+ok((await api.getMyWireDefault()).account === '123456789', 'the full read (Commission task pre-fill) is still full');
+await asUser('u-proc'); ok((await api.getMyWireDefaultMasked()) === null, 'the processor gets nothing from the masked read');
+const section = src0('../js/pages/agent-wire-default.js');
+ok(!/api\.getMyWireDefault\(/.test(section) && (section.match(/api\.getMyWireDefaultMasked\(/g) || []).length === 2, 'the profile page reads only through the masked read');
+ok(section.includes('Only you can see these. CLA Title sees what you submit on a Commission task.') && !section.includes('Only you and the CLA processor can see them'), 'the profile text says only the agent can see the saved default');
+const mockSrc = src0('../js/data/mock-part-agent-invite.js');
+ok(/const wireAgent = \(u\) => \{ if \(!u \|\| !isOutside\(u\.role\) \|\| u\.status !== 'active'\) return false;/.test(mockSrc), 'the mock mirrors the active-agent check');
+ok(/p\.removed_at is null and p\.status = 'active'\)/.test(src0('../supabase/migrations/20261208050000_mf130_agent_wire_default.sql')), 'the SQL helper requires an active profile');
 
 // clear
 await asUser('u-bagent'); await api.clearMyWireDefault();

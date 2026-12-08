@@ -2,7 +2,7 @@
  * An agent saves their commission wire instructions once on their profile. On the Commission information task, choosing Wire
  * offers them: "Send to the wire instructions previously provided?". Yes fills the four bank fields; No leaves them blank.
  * Agents only, and only their own. Buyers, sellers and CLA staff never get this. Never the CLA wire instructions (those go to buyers only). */
-import { routingOk, accountOk, maskAccount } from './constants.js?v=202611302300';
+import { routingOk, accountOk, maskAccount } from './constants.js?v=202612080470';
 
 export const WIRE_DEFAULT_QUESTION = 'Send to the wire instructions previously provided?';
 export const WIRE_DEFAULT_YES = 'Yes, use the wire instructions previously provided';
