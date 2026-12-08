@@ -10,8 +10,10 @@
 -- Unchanged: public.contact_directory (the invoker wrapper), RLS policies, grants, indexes,
 -- and the shared helpers. No table is created or changed.
 -- The staff shortcut (a staff person who is not a processor/admin sees every contact on a deal
--- they can open, with email and phone) matches the guarded helper bodies below. A later edit
--- to those helpers does not flow into this function until this file is rewritten.
+-- they can open, with email and phone) matches the guarded helper bodies below. The outside-user
+-- pass copies private.participant_visible, private.side_of and private.my_side into one set, so
+-- those three are guarded too. A later edit to a guarded helper does not flow into this function
+-- until this file is rewritten.
 -- Read from TEST on 2026-12-08. Not applied here. The lead applies this file, TEST only, after merge.
 -- Never production (bxixxgcqxmtzkrolywas).
 -- Rollback: supabase/rollbacks/20261208160000_contact_directory_fast.sql
@@ -74,6 +76,18 @@ begin
     got := md5(pg_get_functiondef('private.me_role()'::regprocedure));
     if got is distinct from '4deeece01db013af9bcc571637d1a04a' then
       raise exception 'drift: private.me_role() md5 %, expected 4deeece01db013af9bcc571637d1a04a', got;
+    end if;
+    got := md5(pg_get_functiondef('private.participant_visible(uuid,text)'::regprocedure));
+    if got is distinct from '6a1dcb5688870d6a3ec0cbd066b061c2' then
+      raise exception 'drift: private.participant_visible(uuid,text) md5 %, expected 6a1dcb5688870d6a3ec0cbd066b061c2', got;
+    end if;
+    got := md5(pg_get_functiondef('private.side_of(text)'::regprocedure));
+    if got is distinct from '8eca3a5777251129badd0f1309fb0867' then
+      raise exception 'drift: private.side_of(text) md5 %, expected 8eca3a5777251129badd0f1309fb0867', got;
+    end if;
+    got := md5(pg_get_functiondef('private.my_side(uuid)'::regprocedure));
+    if got is distinct from 'e1e6103474a008c0dd0aa47a7996d7db' then
+      raise exception 'drift: private.my_side(uuid) md5 %, expected e1e6103474a008c0dd0aa47a7996d7db', got;
     end if;
   end if;
 end

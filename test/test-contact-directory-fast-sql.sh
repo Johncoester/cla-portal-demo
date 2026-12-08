@@ -51,6 +51,38 @@ wrap=$(qa -c "select md5(pg_get_functiondef('public.contact_directory(text)'::re
 [[ "$wrap" == "dbfa5981a00bb3de7032b47c1ce4a218" ]] || { echo "FAIL wrapper md5 $wrap"; exit 1; }
 echo "live helpers match TEST"
 
+echo "tamper: a changed side_of must refuse"
+sudo -u postgres psql -v ON_ERROR_STOP=1 -X -q -d "$DB" -tA -c "select pg_get_functiondef('private.side_of(text)'::regprocedure)" > /tmp/dir-side-of.sql
+echo ';' >> /tmp/dir-side-of.sql
+chmod a+r /tmp/dir-side-of.sql
+q <<'SQL'
+create or replace function private.side_of(r text)
+returns text language sql immutable
+set search_path to 'pg_catalog', 'public', 'extensions'
+as $function$
+  select case r
+    when 'Buyer Agent' then 'buyer'
+    when 'Client-Buyer' then 'buyer'
+    when 'Buyer Agent TC' then 'buyer'
+    when 'Listing Agent' then 'seller'
+    when 'Client-Seller' then 'seller'
+    when 'Listing Agent TC' then 'seller'
+    when 'Tamper' then 'buyer'
+  end
+$function$;
+SQL
+set +e
+q -f "$MIG" > /tmp/dir-tamper.out 2>&1
+tamper_code=$?
+set -e
+[[ "$tamper_code" -ne 0 ]] || { echo "FAIL tampered side_of was applied"; exit 1; }
+grep -q "drift: private.side_of" /tmp/dir-tamper.out || { echo "FAIL tamper error was not the side_of guard"; cat /tmp/dir-tamper.out; exit 1; }
+echo "tamper refused: $(grep -o 'drift: private.side_of[^ ]*' /tmp/dir-tamper.out | head -1)"
+q -f /tmp/dir-side-of.sql
+restored=$(qa -c "select md5(pg_get_functiondef('private.side_of(text)'::regprocedure))")
+[[ "$restored" == "8eca3a5777251129badd0f1309fb0867" ]] || { echo "FAIL side_of was not restored ($restored)"; exit 1; }
+echo "side_of restored; untampered apply follows"
+
 echo "seed"
 q <<'SQL'
 insert into public.profiles (id, first_name, last_name, role, status, is_admin, is_demo) values
