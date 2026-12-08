@@ -261,7 +261,7 @@ const want = new Map([
   ['js/data/adapter.js', '202612080610'],
   ['js/pages/crm-dashboards.js', '202612080470'],
   ['js/pages/crm.js', '202612080470'],
-  ['js/app.js', '202612080610'],
+  ['js/app.js', '202612080660'],
 ]);
 function walkDir(dir, out = []) {
   for (const name of readdirSync(dir)) {
