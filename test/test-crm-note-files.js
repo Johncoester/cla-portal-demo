@@ -2,8 +2,8 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createMockAdapter } from '../js/data/mock-adapter.js?v=202612080470';
-import { crmSupabase } from '../js/data/supabase-crm.js?v=202612080400';
+import { createMockAdapter } from '../js/data/mock-adapter.js?v=202612080490';
+import { crmSupabase } from '../js/data/supabase-crm.js?v=202612080470';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 let fail = 0;
@@ -291,15 +291,15 @@ for (const file of walk(path.join(root, 'js')).concat(readdirSync(root).filter((
 const dual = [...hits.entries()].filter(([, stamps]) => stamps.size > 1);
 ok(dual.length === 0, 'dual-stamp scan ' + dual.length + (dual.length ? ': ' + dual.map(([t, s]) => t + ' ' + [...s].join(',')).join('; ') : ''));
 const chain = [
-  ['js/pages/crm-forms.js', '202612072300'],
-  ['js/pages/crm-home.js', '202612072300'],
-  ['js/pages/crm.js', '202612080400'],
-  ['js/data/mock-part-crm.js', '202612072300'],
-  ['js/data/mock-adapter.js', '202612080470'],
-  ['js/data/supabase-crm.js', '202612080400'],
-  ['js/data/supabase-adapter.js', '202612080470'],
-  ['js/data/adapter.js', '202612080470'],
-  ['js/app.js', '202612080470'],
+  ['js/pages/crm-forms.js', '202612080470'],
+  ['js/pages/crm-home.js', '202612080470'],
+  ['js/pages/crm.js', '202612080470'],
+  ['js/data/mock-part-crm.js', '202612080470'],
+  ['js/data/mock-adapter.js', '202612080490'],
+  ['js/data/supabase-crm.js', '202612080470'],
+  ['js/data/supabase-adapter.js', '202612080490'],
+  ['js/data/adapter.js', '202612080490'],
+  ['js/app.js', '202612080480'],
 ];
 const issues = [];
 for (const [target, stamp] of chain) {
@@ -307,7 +307,7 @@ for (const [target, stamp] of chain) {
   if (stamps.length !== 1 || stamps[0] !== stamp) issues.push(target + ' ' + (stamps.join(',') || 'none'));
 }
 ok(issues.length === 0, 'cache stamps agree' + (issues.length ? ': ' + issues.join('; ') : ''));
-ok(read('index.html').includes('js/app.js?v=202612080470'), 'index.html loads the shell at 202612041300');
+ok(read('index.html').includes('js/app.js?v=202612080490'), 'index.html loads the shell at 202612041300');
 console.log('cache-stamp issues', issues.length);
 console.log('dual-stamp', dual.length);
 console.log(fail ? fail + ' failed' : 'crm note files passed');

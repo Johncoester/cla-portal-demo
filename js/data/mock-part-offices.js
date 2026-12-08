@@ -5,7 +5,7 @@
  * a real location is retired.
  * Rules (same as SQL): CLA staff read, Admins / Super admins write; NO deletes (an office is retired; a county taken off an office keeps its row
  * with removedAt); at most one active main office per state (setting a new one moves the flag); a county is served by one active office at most. */
-import { SAMPLE_OFFICES, cleanOffice, canManageOffices, OFFICE_ADMIN_ONLY, officeAddress, officeSort, normCounty, nearestOffice, OFFICE_LOCATION, geoPoint } from './offices.js?v=202612031300';
+import { SAMPLE_OFFICES, cleanOffice, canManageOffices, OFFICE_ADMIN_ONLY, officeAddress, officeSort, normCounty, nearestOffice, OFFICE_LOCATION, geoPoint } from './offices.js?v=202612080470';
 import { zipCentroid } from './zip-centroids.js?v=202611101215';
 import { useZipCenters } from './zip-centers.js?v=202612031300';
 useZipCenters(zipCentroid);   // the mock (fake data in this browser) keeps the whole ZIP table from the start

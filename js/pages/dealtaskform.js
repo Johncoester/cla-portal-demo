@@ -1,17 +1,18 @@
 // One intake task (form). Save partial work, validate, mark complete. ID-type fields upload a file into the order's "IDs & personal" folder.
 import { html, raw, $, $$, toast, fmtDate, fmtDateTime, pill } from '../ui.js?v=202611161500';
 import { downloadNamed } from '../data/file-open.js?v=202611091030';
-import { fieldActive, fieldsForRole, fieldsForFile, withWireSettlementLine, accountHolderMessage, mortgageSummaryLines, totalCommissionAmount, formatCommissionMoney, moneyAmountOrZero, CITIZENSHIP_OPTS } from '../data/templates.js?v=202612041730';
-import { AGENT_NOTE_LABEL, AGENT_NOTE_STAFF_LABEL, AGENT_NOTE_HINT, AGENT_NOTE_MAX, AGENT_NOTE_FIELD, prepareAgentNote, cleanAgentNote } from '../data/agent-task-note.js?v=202612080470';
+import { fieldActive, fieldsForRole, fieldsForFile, withWireSettlementLine, accountHolderMessage, mortgageSummaryLines, totalCommissionAmount, formatCommissionMoney, moneyAmountOrZero, CITIZENSHIP_OPTS } from '../data/templates.js?v=202612080470';
+import { AGENT_NOTE_LABEL, AGENT_NOTE_STAFF_LABEL, AGENT_NOTE_HINT, AGENT_NOTE_MAX, AGENT_NOTE_FIELD, prepareAgentNote, cleanAgentNote } from '../data/agent-task-note.js?v=202612080490';
 import { withCommissionNotesUnderAmounts } from '../data/commission-notes-order.js?v=202612080430';
 import { ssnStaff } from '../data/buyer-ssn.js?v=202611120200';
-import { spouseSectionHtml, spouseSectionHidden, spousePayload, spousePhoneError, loadSpouseRows, applySpouse, bindSsnDash, showSsnMask } from './spouse.js?v=202612041830';
-import { MAX_UPLOAD_BYTES, ALLOWED_UPLOAD_EXT, isRefi } from '../data/constants.js?v=202611302300';
+import { spouseSectionHtml, spouseSectionHidden, spousePayload, spousePhoneError, loadSpouseRows, applySpouse, bindSsnDash, showSsnMask } from './spouse.js?v=202612080470';
+import { MAX_UPLOAD_BYTES, ALLOWED_UPLOAD_EXT, isRefi } from '../data/constants.js?v=202612080470';
 import { formatUploadMax, assertUploadSize } from '../data/upload-limit.js?v=202611312900';
-import { CLS, LABEL } from './dealtasks.js?v=202612080470';
-import { bindAddressFill } from '../data/address-fill.js?v=202611247700';
+import { CLS, LABEL } from './dealtasks.js?v=202612080490';
+import { bindAddressFill } from '../data/address-fill.js?v=202612080470';
+import { brokerMailPrompt, fillMailFromBroker, isFedExOvernightPayout } from '../data/broker-mail-address.js?v=202612080460';
 import { AGENT_ROLE_SIDE } from '../data/agent-fees.js?v=202611246500';
-import { prepareCommissionEdit, saveCommissionFromTask, parseCommissionTyped, parseBrokerFeeTyped, COMMISSION_EDIT_HINT, COMMISSION_READONLY_HINT } from '../data/commission-task-edit.js?v=202612072330';
+import { prepareCommissionEdit, saveCommissionFromTask, parseCommissionTyped, parseBrokerFeeTyped, COMMISSION_EDIT_HINT, COMMISSION_READONLY_HINT } from '../data/commission-task-edit.js?v=202612080470';
 import { nameTasks, taskRoleLabel } from '../data/task-party-names.js?v=202611300600';
 const readFile = (f) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(new Error('Could not read the file.')); r.readAsDataURL(f); });
 
@@ -139,6 +140,7 @@ export function mountIntakeForm(root, { api, t, afterSave }) {
   const named = (n) => form.querySelector(`[name="${n}"]`);
   if (named('street') && named('city')) bindAddressFill(form);
   if (named('mail_street') && named('mail_city')) bindAddressFill(form, { prefix: 'mail_' });
+  bindBrokerMailAddress(form, { api });
   $$('[data-plus]', form).forEach((b) => b.addEventListener('click', () => { const cb = form.elements[b.dataset.plus]; cb.checked = !cb.checked;
     b.textContent = cb.checked ? '\u2212 Remove entity' : '+ Add entity'; b.setAttribute('aria-pressed', String(cb.checked)); sync(); }));
   $$('[data-help]', form).forEach((b) => b.addEventListener('click', () => { const pnl = $(`[data-help-panel="${b.dataset.help}"]`, form); pnl.hidden = !pnl.hidden; b.setAttribute('aria-expanded', String(!pnl.hidden)); }));
@@ -320,4 +322,57 @@ function signView({ api, deal, t, refresh, go }) {
 }
 
 // Francis, Nov 3: agent tasks (kind 'agent') have their own page
-async function ctx0(c) { const t = await c.api.getTask(c.params.sub).catch(() => null); if (!t || t.kind !== 'agent') return null; const m = await import('./dealagenttask.js?v=202612080470'); return m.render(c); }
+async function ctx0(c) { const t = await c.api.getTask(c.params.sub).catch(() => null); if (!t || t.kind !== 'agent') return null; const m = await import('./dealagenttask.js?v=202612080490'); return m.render(c); }
+
+/* MF-129: when FedEx overnight is selected, offer the Broker address from the agent profile. */
+async function bindBrokerMailAddress(form, { api } = {}) {
+  if (!form || !form.querySelector('[name="mail_street"]') || !form.querySelector('[name="payout_method"]')) return;
+  if (form.dataset.brokerMailBound === '1') return;
+  form.dataset.brokerMailBound = '1';
+  const mailFld = form.querySelector('.fld[data-k="mail_street"]');
+  const payoutFld = form.querySelector('.fld[data-k="payout_method"]');
+  const box = document.createElement('div');
+  box.className = 'span2 fld';
+  box.setAttribute('data-broker-mail', '1');
+  box.hidden = true;
+  if (mailFld && mailFld.parentNode) mailFld.parentNode.insertBefore(box, mailFld);
+  else if (payoutFld && payoutFld.parentNode) payoutFld.parentNode.insertBefore(box, payoutFld.nextSibling);
+  else form.appendChild(box);
+  let prompt = { type: 'hide' };
+  if (api && api.getMyAgentProfile) {
+    try { prompt = brokerMailPrompt(await api.getMyAgentProfile()); } catch (e) { prompt = { type: 'hide' }; }
+  }
+  const draw = () => {
+    const on = isFedExOvernightPayout(form);
+    box.hidden = !on || prompt.type === 'hide';
+    if (box.hidden) return;
+    box.textContent = '';
+    const p = document.createElement('p');
+    p.className = 'muted small';
+    if (prompt.type === 'fill') {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'ghost';
+      btn.setAttribute('data-use-broker-address', '1');
+      btn.textContent = 'Use the Broker address';
+      const a = prompt.addr;
+      p.append(btn, ' ' + a.street + ', ' + a.city + ', ' + a.state + ' ' + a.zip);
+    } else {
+      p.setAttribute('data-broker-address-missing', '1');
+      p.append('Add the Broker address on your ');
+      const link = document.createElement('a');
+      link.href = '#/profile';
+      link.textContent = 'Profile';
+      p.append(link, ' so you can fill it in here.');
+    }
+    box.append(p);
+  };
+  box.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-use-broker-address]');
+    if (!btn || prompt.type !== 'fill') return;
+    fillMailFromBroker(form, prompt.addr);
+  });
+  form.addEventListener('change', (e) => { if (!e.target || e.target.name === 'payout_method') draw(); });
+  draw();
+}
+

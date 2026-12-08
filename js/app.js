@@ -1,29 +1,29 @@
 // app.js : hash router + role-aware layout (topbar, sidebar, welcome title, footer).
 import { openNotification } from './data/bell-open.js?v=202611162100';
-import { getAdapter } from './data/adapter.js?v=202612080470';
+import { getAdapter } from './data/adapter.js?v=202612080490';
 import { createNotificationLive, paintNotificationBadge, bellNum, keepBellCount, keptBellCount } from './data/notif-live.js?v=202612041430';
 import { importWithRetry } from './data/import-retry.js?v=202611242200';
-import { prefetchDealTab } from './pages/deal-tab.js?v=202612080470';
+import { prefetchDealTab } from './pages/deal-tab.js?v=202612080490';
 import { html, raw, toText, esc, $, $$, toast, closeModal, fmtDate, fmtMoney } from './ui.js?v=202611161500';
-import { fileDatesHtml, fileDateCanEdit, mountFileDates } from './pages/file-dates.js?v=202611300430';
-import { runsOrders, isProcessor, isStaff, isClient, isAgent, isOutside, roleLabel, fileRolesLabel, accountTypeLabel, isClientOnlyUser, phoneTyping, formatMoneyInput, localDate } from './data/constants.js?v=202611302300';
+import { fileDatesHtml, fileDateCanEdit, mountFileDates } from './pages/file-dates.js?v=202612080470';
+import { runsOrders, isProcessor, isStaff, isClient, isAgent, isOutside, roleLabel, fileRolesLabel, accountTypeLabel, isClientOnlyUser, phoneTyping, formatMoneyInput, localDate } from './data/constants.js?v=202612080470';
 import { canUseCrm } from './data/crm.js?v=202612022100';
 import { canManageRoleAccess } from './data/role-access.js?v=202611100100';
 import { canUseGmail } from './data/gmail-email.js?v=202611191000';
 import { canSeeGmailStatus } from './data/gmail-status.js?v=202611314630';
 import { gmailAlertApplies, loadGmailProblem, gmailAlertBanner } from './data/gmail-alert.js?v=202611314620';
-import { readSavedFileReturn, dismissOpenTasksBanner, shouldLoadOpenTasksBanner, cachedOpenTaskSummary, loadAgentOpenTaskSummary, agentAfterLoginHash, hideBannerOnThisPage, openTasksBannerCopy } from './data/agent-open-tasks.js?v=202612080450';
+import { readSavedFileReturn, dismissOpenTasksBanner, shouldLoadOpenTasksBanner, cachedOpenTaskSummary, loadAgentOpenTaskSummary, agentAfterLoginHash, hideBannerOnThisPage, openTasksBannerCopy } from './data/agent-open-tasks.js?v=202612080470';
 import { acctCanRead } from './data/accounting.js?v=202611247900';
-import { setModuleMap, modOn, modBeta, moduleById, canManageModules, BETA_LABEL } from './data/modules.js?v=202611247700';
-import { phaseOf } from './data/agent-portal.js?v=202611247700';
-import { scheduleNavLines } from './data/scheduling-details.js?v=202611247700';
+import { setModuleMap, modOn, modBeta, moduleById, canManageModules, BETA_LABEL } from './data/modules.js?v=202612080470';
+import { phaseOf } from './data/agent-portal.js?v=202612080470';
+import { scheduleNavLines } from './data/scheduling-details.js?v=202612080470';
 import { applyTheme, themeOn } from './theme.js?v=202611070139';   // CARD THEME MOCKUP (opt-in, ?theme=cards); off = unchanged
-import { icon } from './pages/theme-cards.js?v=202612031300';
-import { canInviteAgents } from './data/agent-profile.js?v=202611312900';
-import { yourAgentHtml, withContactPhone } from './pages/your-agent.js?v=202611312900';
+import { icon } from './pages/theme-cards.js?v=202612080470';
+import { canInviteAgents } from './data/agent-profile.js?v=202612080470';
+import { yourAgentHtml, withContactPhone } from './pages/your-agent.js?v=202612080470';
 import { fwpCanRead } from './data/funding-wire-policy.js?v=202611070139';
-import { titleCanRead } from './data/title.js?v=202611247700';
-import { LOCK_KEY, lockForToken, readLock, safeLanding, sectionHash, routeAllowed, canViewAs, effectiveLockUser, canReachPayoffs, canOpenTaskSetup, legacyTemplatesHash } from './data/locked-links.js?v=202612031300';   // John, Nov 4: one locked login link per fake user
+import { titleCanRead } from './data/title.js?v=202612080470';
+import { LOCK_KEY, lockForToken, readLock, safeLanding, sectionHash, routeAllowed, canViewAs, effectiveLockUser, canReachPayoffs, canOpenTaskSetup, legacyTemplatesHash } from './data/locked-links.js?v=202612080470';   // John, Nov 4: one locked login link per fake user
 import { isFeedbackPilot } from './data/staff-feedback.js?v=202611312900';
 import { syncStaffFeedbackWidget, openStaffFeedbackPanel, hideStaffFeedbackPanel } from './pages/staff-feedback-widget.js?v=202611312900';
 import { botRegistry } from './data/bot-registry.js?v=202611080400';
@@ -31,7 +31,7 @@ import { canRequestVoice, voiceRouteOk } from './data/voice-demo.js?v=2026111021
 import { mountVoiceChrome, prepareVoiceShell, stopVoiceNow, voiceMenuHtml } from './pages/voice-panel.js?v=202611161500';
 import { orderPin, mainPin, homeSearch, moreWrap, noteRecent, wireSideSearch } from './sidebar-search.js?v=202611161500';   // John, Nov 4 call: sidebar search + pinned order nav
 import { staffDealNav, wireFileFolds } from './file-sidebar.js?v=202611289950';
-import { WORKSPACES, wsById, usesWorkspaces, currentWs, lastWs, setWs, clearSessionWs, routeWs, navInWs, hrVisible, hrOnly } from './workspace.js?v=202611314800';
+import { WORKSPACES, wsById, usesWorkspaces, currentWs, lastWs, setWs, clearSessionWs, routeWs, navInWs, hrVisible, hrOnly } from './workspace.js?v=202612080470';
 import { hrCanManage, hrIsSuper, HR_HEARTBEAT_MS } from './data/hr.js?v=202611314800';   // HR workspace (John + Francis, Nov 4)   // John, Nov 4: Workspace dropdown (Admin / Super admin)
 // PHONE FORMAT (Matt, Oct 31): every phone input (data-phone, or a form field of type tel) formats itself as xxx-xxx-xxxx while typing
 document.addEventListener('input', (e) => { const el = e.target; if (!(el instanceof HTMLInputElement) || !(el.type === 'tel' || el.hasAttribute('data-phone'))) return;
@@ -48,35 +48,35 @@ export function useRouteLoader(next) {
 }
 const loadRoute = (load) => importWithRetry(() => fetchRoute(load));
 const pages = {
-  login: () => loadRoute(() => import('./pages/entry.js?v=202612080450')),
-  dashboard: () => loadRoute(() => import('./pages/dashboard.js?v=202612080470')),
-  orders: () => loadRoute(() => import('./pages/orders.js?v=202612080410')),
-  'orders/new': () => loadRoute(() => import('./pages/ordernew.js?v=202612080420')),
-  deal: () => loadRoute(() => import('./pages/deal.js?v=202612080470')),
-  users: () => loadRoute(() => import('./pages/users.js?v=202612072100')),
-  profile: () => loadRoute(() => import('./pages/profile.js?v=202612080440')),
+  login: () => loadRoute(() => import('./pages/entry.js?v=202612080470')),
+  dashboard: () => loadRoute(() => import('./pages/dashboard.js?v=202612080490')),
+  orders: () => loadRoute(() => import('./pages/orders.js?v=202612080470')),
+  'orders/new': () => loadRoute(() => import('./pages/ordernew.js?v=202612080480')),
+  deal: () => loadRoute(() => import('./pages/deal.js?v=202612080490')),
+  users: () => loadRoute(() => import('./pages/users.js?v=202612080470')),
+  profile: () => loadRoute(() => import('./pages/profile.js?v=202612080470')),
   'contact-us': () => loadRoute(() => import('./pages/contact.js?v=202611161500')),
   teams: () => loadRoute(() => import('./pages/teams.js?v=202611161500')),
-  templates: () => loadRoute(() => import('./pages/templates.js?v=202612041730')),
-  'admin/templates': () => loadRoute(() => import('./pages/templates.js?v=202612041730')),
-  library: () => loadRoute(() => import('./pages/library.js?v=202611312900')),
+  templates: () => loadRoute(() => import('./pages/templates.js?v=202612080470')),
+  'admin/templates': () => loadRoute(() => import('./pages/templates.js?v=202612080470')),
+  library: () => loadRoute(() => import('./pages/library.js?v=202612080470')),
   activity: () => loadRoute(() => import('./pages/activity.js?v=202611161500')),
-  outbox: () => loadRoute(() => import('./pages/outbox.js?v=202611310100')),
-  tasks: () => loadRoute(() => import('./pages/tasks.js?v=202612080470')),            // Matt, Nov 2: all tasks across files (filters, sort, Buyer / Seller / Agent groups)
-  'task-grid': () => loadRoute(() => import('./pages/taskgrid.js?v=202611314500')),   // Matt, Nov 2: files down the side. MF-053: File No, Property, Closing Date, then the four party columns.
-  schedule: () => loadRoute(() => import('./pages/schedule.js?v=202612031300')),   // public closing-time link (no sign-in needed)
-  'schedule-party': () => loadRoute(() => import('./pages/schedule-party.js?v=202611247700')),   // MF-056 buyer / seller scheduling link (no sign-in)
-  crm: () => loadRoute(() => import('./pages/crm.js?v=202612080400')),   // John, Nov 2: the CRM. Only reachable when the `crm` feature flag is on (features.js)
-  modules: () => loadRoute(() => import('./pages/modules.js?v=202611247700')),
+  outbox: () => loadRoute(() => import('./pages/outbox.js?v=202612080470')),
+  tasks: () => loadRoute(() => import('./pages/tasks.js?v=202612080490')),            // Matt, Nov 2: all tasks across files (filters, sort, Buyer / Seller / Agent groups)
+  'task-grid': () => loadRoute(() => import('./pages/taskgrid.js?v=202612080470')),   // Matt, Nov 2: files down the side. MF-053: File No, Property, Closing Date, then the four party columns.
+  schedule: () => loadRoute(() => import('./pages/schedule.js?v=202612080470')),   // public closing-time link (no sign-in needed)
+  'schedule-party': () => loadRoute(() => import('./pages/schedule-party.js?v=202612080470')),   // MF-056 buyer / seller scheduling link (no sign-in)
+  crm: () => loadRoute(() => import('./pages/crm.js?v=202612080470')),   // John, Nov 2: the CRM. Only reachable when the `crm` feature flag is on (features.js)
+  modules: () => loadRoute(() => import('./pages/modules.js?v=202612080470')),
   'role-access': () => loadRoute(() => import('./pages/role-access.js?v=202611161500')),   // John, Nov 9: Admin / Settings > Role access (Super admin only)
-  'agent-invites': () => loadRoute(() => import('./pages/agent-invites.js?v=202611312900')),   // John, Nov 4: invite agents; Create and Resend email from the inviter's Gmail
-  'agent-invite': () => loadRoute(() => import('./pages/agent-signup.js?v=202611312900')),     // the agent's one-time setup link (no sign-in)
+  'agent-invites': () => loadRoute(() => import('./pages/agent-invites.js?v=202612080470')),   // John, Nov 4: invite agents; Create and Resend email from the inviter's Gmail
+  'agent-invite': () => loadRoute(() => import('./pages/agent-signup.js?v=202612080470')),     // the agent's one-time setup link (no sign-in)
   underwriters: () => loadRoute(() => import('./pages/underwriters.js?v=202611247900')),
-  'tax-rates': () => loadRoute(() => import('./pages/tax-rates.js?v=202611247700')),
-  hr: () => loadRoute(() => import('./pages/hr.js?v=202611314800')),                   // HR workspace (John + Francis, Nov 4; Zoho People style)
+  'tax-rates': () => loadRoute(() => import('./pages/tax-rates.js?v=202612080470')),
+  hr: () => loadRoute(() => import('./pages/hr.js?v=202612080470')),                   // HR workspace (John + Francis, Nov 4; Zoho People style)
   'hr-invite': () => loadRoute(() => import('./pages/hr-invite.js?v=202611310300')),   // the employee's one-time login setup link (no sign-in; nothing sent)   // John, Nov 3 call: per-state underwriter split (Admin / Super admin)
-  offices: () => loadRoute(() => import('./pages/offices.js?v=202612031300')),   // John, Nov 4: Admin > Offices (the closing office picker reads them)
-  'admin/email-templates': () => loadRoute(() => import('./pages/email-templates.js?v=202611312900')),   // John, Nov 9: Admin > Email Templates (file Email tab)
+  offices: () => loadRoute(() => import('./pages/offices.js?v=202612080470')),   // John, Nov 4: Admin > Offices (the closing office picker reads them)
+  'admin/email-templates': () => loadRoute(() => import('./pages/email-templates.js?v=202612080470')),   // John, Nov 9: Admin > Email Templates (file Email tab)
   'admin/gmail': () => loadRoute(() => import('./pages/gmail-status.js?v=202611314630')),   // GMAIL-ONLY-C: Admin > Gmail Status
   'task-builder': () => loadRoute(() => import('./pages/task-builder.js?v=202611310000')),   // John, Nov 13: Admin > Task Builder (Admin / Super admin; TB-1 list of flows)
   demo: () => loadRoute(() => import('./pages/demo-view.js?v=202611161500')),   // permanent Demo mode: Super admin views a seeded demo user
@@ -798,8 +798,8 @@ function wireChrome(u) {
   if (demoTimer) clearTimeout(demoTimer);
   if (DEMO_VIEW && DEMO_VIEW.active && DEMO_VIEW.expiresAt) { const ms = new Date(DEMO_VIEW.expiresAt).getTime() - Date.now(); demoTimer = setTimeout(() => render(), Math.min(Math.max(ms + 250, 1000), 30 * 60 * 1000)); }
   getAdapter().then((api) => { if (crmSearchOn(u, api) && $('[data-global-search]')) {
-    importWithRetry(() => import('./pages/crm-search.js?v=202612072300')).then((m) => m.wireHeaderSearch(api)).catch(() => {});
-    importWithRetry(() => import('./pages/crm-janine.js?v=202612072300')).then((m) => m.mountHeaderCreate(u)).catch(() => {});
+    importWithRetry(() => import('./pages/crm-search.js?v=202612080470')).then((m) => m.wireHeaderSearch(api)).catch(() => {});
+    importWithRetry(() => import('./pages/crm-janine.js?v=202612080470')).then((m) => m.mountHeaderCreate(u)).catch(() => {});
   } });
   const btn = $('[data-usermenu]'); const dd = $('.user-dd');
   if (btn) btn.addEventListener('click', (e) => { e.stopPropagation(); dd.hidden = !dd.hidden; });

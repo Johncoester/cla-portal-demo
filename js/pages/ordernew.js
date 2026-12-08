@@ -11,31 +11,31 @@
 // wires never shown to agents.
 import { html, raw, $, $$, guard, formData, options, toast, fmtSize, toText, fmtDate, fmtMoney } from '../ui.js?v=202611161500';
 import { occSelects, yesNo } from './occ-fields.js?v=202611242860';
-import { fmtPhone, TX_TYPES, runsOrders, US_STATE_NAMES, DOC_TYPES, MAX_UPLOAD_BYTES, ALLOWED_UPLOAD_EXT, visibilityChoices, visibilityLabel, CONTACT_TYPES, contactTypeForRole, isRefi, REFI_BLOCKED_ROLES, moneyAmount, AGENT_TC_TYPE_NOTE } from '../data/constants.js?v=202611302300';
+import { fmtPhone, TX_TYPES, runsOrders, US_STATE_NAMES, DOC_TYPES, MAX_UPLOAD_BYTES, ALLOWED_UPLOAD_EXT, visibilityChoices, visibilityLabel, CONTACT_TYPES, contactTypeForRole, isRefi, REFI_BLOCKED_ROLES, moneyAmount, AGENT_TC_TYPE_NOTE } from '../data/constants.js?v=202612080470';
 import { formatUploadMax, uploadTooLargeMessage, isOverUploadLimit, mapUploadError } from '../data/upload-limit.js?v=202611312900';
 import { officeDate } from '../data/office-date.js?v=202611102100';
-import { pickerHtml, mountPicker, personLabel, splitPersonName } from './person-picker.js?v=202611247700';
+import { pickerHtml, mountPicker, personLabel, splitPersonName } from './person-picker.js?v=202612080470';
 import { salesMultiHtml, mountSalesMulti } from './sales-multi.js?v=202611243801';
-import { buyerSellerEntry, manualPartyEntry, directoryModel, directoryChoice, directoryGroups, companyOnlyContact } from '../data/file-party.js?v=202611247700';
-import { ENTITY_TYPES } from '../data/templates.js?v=202612041730';
-import { showMdQuestions, processorChoices, referralPartyByRole, encodeReferral, referralFromForm } from '../data/place-order.js?v=202611247700';
-import { closerChoices, resolveCloser } from '../data/closer.js?v=202611247700';
-import { preprocessorChoices, paintPreprocessorSelect, NO_PREPROCESSOR_HOWTO } from '../data/preprocessor-pick.js?v=202611314800';
-import { duplicateNotice } from '../data/order-duplicates.js?v=202611247700';
+import { buyerSellerEntry, manualPartyEntry, directoryModel, directoryChoice, directoryGroups, companyOnlyContact } from '../data/file-party.js?v=202612080470';
+import { ENTITY_TYPES } from '../data/templates.js?v=202612080470';
+import { showMdQuestions, processorChoices, referralPartyByRole, encodeReferral, referralFromForm } from '../data/place-order.js?v=202612080470';
+import { closerChoices, resolveCloser } from '../data/closer.js?v=202612080470';
+import { preprocessorChoices, paintPreprocessorSelect, NO_PREPROCESSOR_HOWTO } from '../data/preprocessor-pick.js?v=202612080470';
+import { duplicateNotice } from '../data/order-duplicates.js?v=202612080470';
 import { CLA_REPRESENTATION, claRepresentationLabel, claRepresentationWritesEnabled, draftKeepsUnrecordedRepresentation, representationPayload } from '../data/cla-representation.js?v=202611090950';
 import { orderDraftKey, readOrderDraft, writeOrderDraft, collectOrderFields, rememberedFiles, applyOrderDraft, claimOrderDraft, releaseOrderClaim, tombstoneOrderDraft } from '../data/order-draft.js?v=202611242810';
-import { looksLikeEntityName, entityIdentity, newPartyContact, lenderCompanyContact, lenderExtras, readLenderContactRows, brokerageContact, brokerageContactError } from '../data/lender-file.js?v=202611247700';
-import { bindAddressFill } from '../data/address-fill.js?v=202611247700';
+import { looksLikeEntityName, entityIdentity, newPartyContact, lenderCompanyContact, lenderExtras, readLenderContactRows, brokerageContact, brokerageContactError } from '../data/lender-file.js?v=202612080470';
+import { bindAddressFill } from '../data/address-fill.js?v=202612080470';
 import { countyFieldHtml, mountCountySelect, paintCountyOptions } from './county-field.js?v=202611247900';
-import { parcelFieldsHtml, mountParcelFields, parcelsFromForm } from './parcel-fields.js?v=202611247700';
+import { parcelFieldsHtml, mountParcelFields, parcelsFromForm } from './parcel-fields.js?v=202612080470';
 import { readEarnest } from '../data/earnest-commission.js?v=202611246500';
 import { emdHolderSelect, wireEmdHolderFields, applyNoEmdToForm, isNoEmd, emdDueDisplay } from '../data/emd-holder.js?v=202611312000';
-import { placeOrderFeesHtml, mountPlaceOrderFees, readPlaceOrderFees } from './agent-fees-box.js?v=202611247700';
+import { placeOrderFeesHtml, mountPlaceOrderFees, readPlaceOrderFees } from './agent-fees-box.js?v=202612080470';
 import { SIDE_LABEL as AF_SIDE_LABEL, PAYER_LABEL } from '../data/agent-fees.js?v=202611246500';
 import { partyDisplayName } from '../data/party-name.js?v=202611102000';
-import { AGENT_TC_PICK, BUYER_AGENT_TC, LISTING_AGENT_TC, agentTcLabel, coordinatorContactType, isAgentTcPick, isAgentTcRole, isAlreadyTcMessage, linkedAgentIdsFor, partyProblemLine, placeOrderTcChoices, roleForPartyField, selfTcOnOrderProblem, tcRolesFromLinks, tcRolesToSave, tcSideProblem, uniqueProblems } from '../data/agent-tc.js?v=202611301500';
-import { lenderFieldsHtml, lenderContactRowHtml, mountLossPayee, mountCplSame } from './lender-section.js?v=202611247700';
-import { sameUploadId } from '../data/supabase-nov5.js?v=202612031300';
+import { BUYER_AGENT_TC, LISTING_AGENT_TC, agentTcLabel, coordinatorContactType, isAgentTcPick, isAgentTcRole, isAlreadyTcMessage, partyProblemLine, roleForPartyField, selfTcOnOrderProblem, uniqueProblems } from '../data/agent-tc.js?v=202612080470';
+import { lenderFieldsHtml, lenderContactRowHtml, mountLossPayee, mountCplSame } from './lender-section.js?v=202612080470';
+import { sameUploadId } from '../data/supabase-nov5.js?v=202612080470';
 // John, Nov 2 (a real contract had two buyers and two sellers): Buyer and Seller take one or more people. Each row is the same type-to-search picker;
 // "+ Add another buyer / seller" adds a row, rows can be removed before the order is created. Row 1 keeps the field name p:<role>, row n is p:<role>:<n>.
 // Each person becomes their own deal_participants row, so each buyer / seller gets their own copy of the client intake tasks (existing per-person behaviour).
@@ -76,11 +76,15 @@ const agentCard = (role, label) => html`<div class="agent-card party-dir" data-a
   <label>Role<select data-agent-role aria-label="${label} role"><option value="Buyer Agent" ${role === 'Buyer Agent' ? raw('selected') : ''}>Buyer agent</option><option value="Listing Agent" ${role === 'Listing Agent' ? raw('selected') : ''}>Listing agent</option></select></label>
   <input type="hidden" name="p:${role}" value="">
   <p class="muted small">Choose a company or agent, or type the person and company. No portal login is created, and no invite is sent.</p></div>`;
-const agentTcCard = () => html`<div class="agent-card party-dir" data-agent-tc="${AGENT_TC_PICK}" data-dir="p:${AGENT_TC_PICK}">${dirSelect('Transaction coordinator — existing contact')}
-  ${dirFields('Transaction coordinator')}
-  <input type="hidden" name="p:${AGENT_TC_PICK}" value="">
-  <label data-tc-which hidden>Which agent are they linked to?<select data-tc-agent aria-label="Which agent are they linked to?"><option value="">Choose…</option></select></label>
-  <p class="muted small">Choose someone already saved, or type the person. No portal login is created, and no invite is sent.</p></div>`;
+// MF-121 (Matt, Dec 7): each side has its own Transaction coordinator box, under its own agent card. The stored role follows the box:
+// Buyer Agent TC under the buyer agent, Listing Agent TC under the listing agent. Both are optional.
+const TC_SIDES = [BUYER_AGENT_TC, LISTING_AGENT_TC];
+const tcSideAgentRole = (role) => (role === LISTING_AGENT_TC ? 'Listing Agent' : 'Buyer Agent');
+const tcBoxLabel = (role) => (role === LISTING_AGENT_TC ? "Listing agent's transaction coordinator" : "Buyer agent's transaction coordinator");
+const agentTcCard = (role) => html`<div class="agent-card party-dir" data-agent-tc="${role}" data-dir="p:${role}">${dirSelect(`${tcBoxLabel(role)} — existing contact`)}
+  ${dirFields(tcBoxLabel(role))}
+  <input type="hidden" name="p:${role}" value="">
+  <p class="muted small">Optional. Choose someone already saved, or type the person. No portal login is created, and no invite is sent.</p></div>`;
 const partyBlock = (role, label) => html`<fieldset class="span2 multi-party" data-multi="${role}"><legend>${label}s</legend>
   <div class="multi-rows" data-rows>${Array.from({ length: MIN_ROWS }, (_, i) => partyRow(role, label, i + 1))}</div><button type="button" class="ghost" data-add-row="${role}">+ Add another ${MULTI[role]}</button></fieldset>`;
 
@@ -127,7 +131,7 @@ export async function render({ api, user, go }) {
   // the file's Processor: Unassigned is the default. Any active staff login (including Super admin) can be picked.
   const today = officeDate();
   // "Add new user" roles. Salesperson creates a staff login, which is Admin-only (John's earlier decision), so only Admins / Super admins see it.
-  const NEW_ROLES = [['Client-Buyer', 'Buyer'], ['Client-Seller', 'Seller'], ['Buyer Agent', 'Buyer Agent'], ['Listing Agent', 'Listing Agent'], ['Lender', 'Lender'], [AGENT_TC_PICK, 'Transaction coordinator'], ...(user.isAdmin ? [['Sales Person', 'Salesperson']] : [])];
+  const NEW_ROLES = [['Client-Buyer', 'Buyer'], ['Client-Seller', 'Seller'], ['Buyer Agent', 'Buyer Agent'], ['Listing Agent', 'Listing Agent'], ['Lender', 'Lender'], [BUYER_AGENT_TC, tcBoxLabel(BUYER_AGENT_TC)], [LISTING_AGENT_TC, tcBoxLabel(LISTING_AGENT_TC)], ...(user.isAdmin ? [['Sales Person', 'Salesperson']] : [])];
   const visOpts = visibilityChoices(user.role, user.isAdmin);
   const N = STEPS.length;
   const panel = (key, inner, intro) => { const i = STEPS.findIndex((s) => s[0] === key); const [, title] = STEPS[i];
@@ -200,10 +204,9 @@ export async function render({ api, user, go }) {
           <p class="muted small">Each person is a Loan Officer or a Lender TC (the lender's processor). More than one is allowed. Leave this blank to save the company with no contact person.</p></div>
         <p class="muted small">Choose a company or loan officer, or type the company and the person. No portal login is created, and no invite is sent. Company name, phone and email fill in when you choose someone (change them for this order if needed). The loss payee clause lists clauses already used for that company, and you can edit the text.</p></div></div>`,
         'Money is typed with commas (485,000). Every amount is optional and can be filled in later.')}
-      ${panel('agents', html`<div class="form-grid agents-grid">${agentCard('Buyer Agent', 'Buyer agent')}${agentCard('Listing Agent', 'Listing agent')}
-        ${agentTcCard()}</div>
-        <p class="muted small">The transaction coordinator is optional. Agents never see wire instructions.</p>`,
-        'The realtors on each side, who referred the file, and the transaction coordinator.')}
+      ${panel('agents', html`<div class="form-grid agents-grid">${agentCard('Buyer Agent', 'Buyer agent')}${agentTcCard(BUYER_AGENT_TC)}${agentCard('Listing Agent', 'Listing agent')}${agentTcCard(LISTING_AGENT_TC)}</div>
+        <p class="muted small">Each agent can have their own transaction coordinator. Both are optional. Agents never see wire instructions.</p>`,
+        'The realtors on each side, who referred the file, and each side\'s transaction coordinator.')}
       ${panel('team', html`<div class="form-grid">
         <label>Processor<select name="processorId" data-processor-select><option value="">Unassigned</option></select> <button type="button" class="ghost" data-refresh-processors>Refresh list</button><span class="field-hint">Leave Unassigned to save the file now. A Processor added after you opened this page appears when you refresh the list. Nothing else on the form is cleared.</span></label><label>Preprocessor <button type="button" class="ghost" data-refresh-preprocessors>Refresh list</button><select name="preprocessorUserId" data-preprocessor-select>${options(preproc.options, preproc.value, (o) => o.label, (o) => o.value)}</select><span class="field-hint" data-no-preproc ${preproc.empty ? '' : raw('hidden')}>No preprocessor is available for this login. ${NO_PREPROCESSOR_HOWTO}</span></label>
         <label class="span2">Closer<input name="closerName" list="place-closer-staff" maxlength="120" autocomplete="off" aria-label="Closer" data-closer-input><datalist id="place-closer-staff">${closers.map((c) => html`<option value="${c.label}"></option>`)}</datalist><span class="field-hint">Pick an active CLA staff member, or type a name. Same field as Edit order details.</span></label>
@@ -389,7 +392,7 @@ export async function render({ api, user, go }) {
         },
       };
     };
-    const pickers = { 'Buyer Agent': mountDir('Buyer Agent'), 'Listing Agent': mountDir('Listing Agent'), Lender: mountDir('Lender'), [AGENT_TC_PICK]: mountDir(AGENT_TC_PICK) };
+    const pickers = { 'Buyer Agent': mountDir('Buyer Agent'), 'Listing Agent': mountDir('Listing Agent'), Lender: mountDir('Lender'), [BUYER_AGENT_TC]: mountDir(BUYER_AGENT_TC), [LISTING_AGENT_TC]: mountDir(LISTING_AGENT_TC) };
     const placeAgents = () => {
       const one = (role, side) => {
         const snap = pickers[role].snapshot();
@@ -399,41 +402,6 @@ export async function render({ api, user, go }) {
       };
       return { buyer: one('Buyer Agent', 'buyer'), listing: one('Listing Agent', 'listing') };
     };
-    let tcRefresh = Promise.resolve();
-    let tcGen = 0;
-    const refreshTcSide = async () => {
-      const gen = ++tcGen;
-      const slot = pickers[AGENT_TC_PICK];
-      if (!slot) return;
-      const read = slot.read();
-      const has = !!(String(read.contactId || '').trim() || [read.person, read.company, read.email, read.phone].some((v) => String(v || '').trim()));
-      const wrap = $('[data-tc-which]', slot.el);
-      const sel = $('[data-tc-agent]', slot.el);
-      const agents = placeAgents();
-      const choices = placeOrderTcChoices(agents.buyer, agents.listing);
-      if (gen !== tcGen) return;
-      if (!has || !wrap || !sel) { if (wrap) wrap.hidden = true; slot.el.dataset.tcSides = ''; return; }
-      let roles = [];
-      if (read.contactId) {
-        const linked = await linkedAgentIdsFor(api, read.contactId, [agents.buyer, agents.listing].filter((a) => a.contactId));
-        roles = tcRolesFromLinks([agents.buyer, agents.listing].filter((a) => a.contactId), linked);
-      }
-      if (gen !== tcGen) return;
-      slot.el.dataset.tcSides = roles.join(',');
-      if (roles.length || !choices.length) { wrap.hidden = true; return; }
-      const keep = sel.value;
-      sel.replaceChildren();
-      const blank = document.createElement('option'); blank.value = ''; blank.textContent = 'Choose…'; sel.appendChild(blank);
-      for (const c of choices) { const opt = document.createElement('option'); opt.value = c.value; opt.textContent = c.label; sel.appendChild(opt); }
-      if ([...sel.options].some((o) => o.value === keep)) sel.value = keep;
-      wrap.hidden = false;
-    };
-    const queueTc = () => { tcRefresh = refreshTcSide().catch(() => {}); };
-    ['Buyer Agent', 'Listing Agent', AGENT_TC_PICK].forEach((role) => {
-      const el = pickers[role].el;
-      el.addEventListener('input', queueTc);
-      el.addEventListener('change', queueTc);
-    });
     const moveAgent = (from, to) => {
       const card = $(`[data-agent-card="${from}"]`, root);
       const snap = pickers[from].snapshot();
@@ -506,7 +474,7 @@ export async function render({ api, user, go }) {
       const legend = $('legend', add); const openBtn = $('#an-open', root);
       if (cur === 'loan') { legend.textContent = 'Add lender'; openBtn.textContent = '+ Add lender'; }
       else { legend.textContent = 'Add new user'; openBtn.textContent = '+ Add new user'; }
-      const rolePick = $('#an-role', root); const allowed = cur === 'loan' ? ['Lender'] : cur === 'agents' ? ['Buyer Agent', 'Listing Agent', AGENT_TC_PICK, 'Sales Person'] : ['Client-Buyer', 'Client-Seller', 'Sales Person'];
+      const rolePick = $('#an-role', root); const allowed = cur === 'loan' ? ['Lender'] : cur === 'agents' ? ['Buyer Agent', 'Listing Agent', ...TC_SIDES, 'Sales Person'] : ['Client-Buyer', 'Client-Seller', 'Sales Person'];
       if (rolePick) [...rolePick.options].forEach((o) => { if (!o.value) return; const hide = !allowed.includes(o.value) || (refi() && blockedOnRefi(o.value)); o.hidden = hide; o.disabled = hide; if (o.value === 'Client-Buyer') o.textContent = refi() ? 'Borrower' : 'Buyer'; });
       if (rolePick && rolePick.value && rolePick.selectedOptions[0] && rolePick.selectedOptions[0].disabled) rolePick.value = cur === 'loan' ? 'Lender' : '';
       $('[data-wiz-back]', root).hidden = i <= 0; const nx = $('[data-wiz-next]', root); nx.hidden = cur === 'review';
@@ -564,27 +532,20 @@ export async function render({ api, user, go }) {
         if (!ALLOWED_UPLOAD_EXT.includes((file.name.split('.').pop() || '').toLowerCase())) errs.push({ el: input, msg: `${file.name}: that file type is not allowed.` }); } };
       if (k === 'transaction') fileErr(txIn);
       if (k === 'team') fileErr(fileIn);
-      if (k === 'agents') ['Buyer Agent', 'Listing Agent', AGENT_TC_PICK].filter(counts).forEach((role) => {
+      if (k === 'agents') ['Buyer Agent', 'Listing Agent', ...TC_SIDES].filter(counts).forEach((role) => {
         const entry = manualPartyEntry(pickers[role].read());
         if (!entry.ok) errs.push({ el: $(`[data-dir="p:${role}"] [data-dir-field="email"]`, p) || $(`[data-dir="p:${role}"] [data-dir-field="phone"]`, p), msg: entry.error });
-        if (role !== AGENT_TC_PICK || !entry.ok || entry.action === 'skip') return;
-        const slot = pickers[AGENT_TC_PICK];
-        const sides = (slot.el.dataset.tcSides || '').split(',').filter(Boolean);
-        const choice = ($('[data-tc-agent]', slot.el) || {}).value || '';
+        if (!isAgentTcRole(role) || !entry.ok || entry.action === 'skip') return;
+        const slot = pickers[role];
         const agents = placeAgents();
-        const choices = placeOrderTcChoices(agents.buyer, agents.listing);
-        const problem = tcSideProblem({ hasPerson: true, linkedRoles: sides, choice, choices });
-        if (problem) errs.push({ el: $('[data-tc-agent]', slot.el) || $(`[data-dir="p:${role}"] [data-dir-field="person"]`, p), msg: problem });
+        const sideAgent = role === LISTING_AGENT_TC ? agents.listing : agents.buyer;
+        if (!sideAgent || !sideAgent.present) { errs.push({ el: $(`[data-dir="p:${role}"] [data-dir-field="person"]`, p), msg: `Add the ${role === LISTING_AGENT_TC ? 'listing' : "buyer's"} agent first. Then you can add their transaction coordinator.` }); return; }
         const read = slot.read();
         const savedTc = read.contactId ? people.find((pp) => pp.id === read.contactId) : null;
         const person = { contactId: read.contactId || '', email: (savedTc && savedTc.email) || read.email || '' };
-        const onForm = ['buyer', 'listing'].map((side) => {
-          const a = agents[side];
-          if (!a || !a.present) return null;
-          const saved = a.contactId ? people.find((pp) => pp.id === a.contactId) : null;
-          return { contactId: a.contactId, email: (saved && saved.email) || a.email || '', role: a.role };
-        }).filter(Boolean);
-        const self = selfTcOnOrderProblem(person, onForm, tcRolesToSave({ linkedRoles: sides, choice, choices }));
+        const saved = sideAgent.contactId ? people.find((pp) => pp.id === sideAgent.contactId) : null;
+        const onForm = [{ contactId: sideAgent.contactId, email: (saved && saved.email) || sideAgent.email || '', role: sideAgent.role }];
+        const self = selfTcOnOrderProblem(person, onForm, [role]);
         if (self) errs.push({ el: $(`[data-dir="p:${role}"] [data-dir-field="email"]`, p) || $(`[data-dir="p:${role}"] [data-dir-field="person"]`, p), msg: self });
       });
       return errs; };
@@ -598,7 +559,7 @@ export async function render({ api, user, go }) {
     // after an error, fix-as-you-go: re-check the current step when a field changes (only once it has been flagged)
     form.addEventListener('change', () => { if (bad.has(cur)) validate(cur); });
     wireEmdHolderFields(form);
-    const next = async () => { if (cur === 'agents') await refreshTcSide(); const list = active(); const errs = validate(cur);
+    const next = async () => { const list = active(); const errs = validate(cur);
       if (errs.length) { toast(errs.map((e) => e.msg).join(' | '), 'err'); const first = errs.find((e) => e.el); if (first) first.el.focus(); return; }
       show(list[list.indexOf(cur) + 1]); };
     $('[data-wiz-next]', root).addEventListener('click', next);
@@ -647,7 +608,7 @@ export async function render({ api, user, go }) {
                     ['Lender', cashNoLoan() ? dash : (pickers.Lender.value || f.lenderName || ($('[data-lender-person]', root) && $('[data-lender-person]', root).value)) ? html`${f.lenderName ? html`<strong>${f.lenderName}</strong>` : ''}${pickers.Lender.value ? html`${f.lenderName ? ' · ' : ''}${nameOf(pickers.Lender.value)}` : (($('[data-lender-person]', root) && $('[data-lender-person]', root).value.trim()) ? html`${f.lenderName ? ' · ' : ''}${$('[data-lender-person]', root).value.trim()} <span class="muted small">(typed on this file)</span>` : '')}${f.lenderPhone || f.lenderEmail || f.lossPayeeName || f.mortgageBrokerName || f.cplAddress ? html`<br><span class="muted small">${[f.lenderPhone, f.lenderEmail, f.mortgageBrokerName && ('Brokerage: ' + f.mortgageBrokerName), f.mortgageBrokerContact && ('Broker contact: ' + f.mortgageBrokerContact), f.mortgageBrokerPhone, f.mortgageBrokerEmail, f.mortgageBrokerAddress, f.lossPayeeName && ('Loss payee: ' + f.lossPayeeName), f.cplAddress && ('CPL: ' + f.cplAddress)].filter(Boolean).join(' · ')}</span>` : ''}` : dash],
           ['Lender contacts', cashNoLoan() ? dash : readLenderContactRows(form).length ? readLenderContactRows(form).map((row) => html`<div>${[row.firstName, row.lastName].filter(Boolean).join(' ')} <span class="muted small">${row.lenderRole === 'lender_tc' ? 'Lender TC' : row.lenderRole === 'loan_officer' ? 'Loan Officer' : ''}</span></div>`) : dash]])}
         ${section('parties', 'Source of business', [['Source of business', val((() => { const picked = $$('[name=referralSource]', root).find((el) => el.checked && el.value); return picked ? (picked.getAttribute('aria-label') || '').replace(/^Source of business:\s*/, '') : ''; })())]])}
-        ${r ? '' : section('agents', 'Agents', [['Buyer agent', agentReview('Buyer Agent')], ['Listing agent', agentReview('Listing Agent')], ['Transaction coordinator', agentReview(AGENT_TC_PICK)]])}
+        ${r ? '' : section('agents', 'Agents', [['Buyer agent', agentReview('Buyer Agent')], ["Buyer agent's transaction coordinator", agentReview(BUYER_AGENT_TC)], ['Listing agent', agentReview('Listing Agent')], ["Listing agent's transaction coordinator", agentReview(LISTING_AGENT_TC)]])}
         ${section('team', 'Team & Notes', [['Processor', val(selText($('[name=processorId]', root)).replace(/^Choose the Processor.*$/, ''))], ['Preprocessor', val(selText($('[name=preprocessorUserId]', root)))], ['Closer', val(f.closerName)], ['Sales Rep', sales.length ? sales.join(', ') : dash],
           ['Notes', f.notes ? html`<span class="review-notes">${f.notes.length > 240 ? f.notes.slice(0, 240) + '\u2026' : f.notes}</span>` : dash],
           ['Documents', files.length ? html`${files.map((x, i) => html`<div>${x.name} <span class="muted small">${fmtSize(x.size)}${($(`[data-doctype="${i}"]`, root) || {}).value ? ' \u00b7 ' + $(`[data-doctype="${i}"]`, root).value : ''}</span></div>`)}<span class="muted small">${selText($('#nof-vis', root))}${$('#nof-wire', root).checked ? ' \u00b7 wire instructions (never shown to agents)' : ''}</span>` : dash]])}
@@ -664,7 +625,7 @@ export async function render({ api, user, go }) {
       $('[data-refi-note]', root).hidden = !on;
       $('[data-multi="Client-Seller"]', root).hidden = on;
       ['Buyer Agent', 'Listing Agent'].forEach((r) => { const card = $(`[data-agent-card="${r}"]`, root); if (card) card.hidden = on; });
-      const tcCard = $(`[data-agent-tc="${AGENT_TC_PICK}"]`, root); if (tcCard) tcCard.hidden = on;
+      TC_SIDES.forEach((r) => { const tcCard = $(`[data-agent-tc="${r}"]`, root); if (tcCard) tcCard.hidden = on; });
       const bf = $('[data-multi="Client-Buyer"]', root); bf.dataset.refi = String(on);
       $('legend', bf).textContent = on ? 'Borrowers' : 'Buyers'; $('[data-add-row="Client-Buyer"]', bf).textContent = on ? '+ Add another borrower' : '+ Add another buyer';
       const docLabel = $('[data-tx-doc-label]', root); if (docLabel) docLabel.textContent = on ? 'Upload title request' : 'Upload sales contract';
@@ -719,7 +680,7 @@ export async function render({ api, user, go }) {
     const place = (role, c) => {
       if (role === 'Sales Person') salesUi.addAndSelect({ id: c.profileId || c.id, firstName: c.firstName, lastName: c.lastName, role: 'Sales Person' });
       else if (MULTI[role]) placeParty(role, c);
-      else if (pickers[role]) { pickers[role].set(c); if (isAgentTcPick(role)) queueTc(); }
+      else if (pickers[role]) { pickers[role].set(c); }
       toast(`${personLabel(c)} added as ${NEW_ROLES.find((x) => x[0] === role)[1]}`); reset(); anForm.hidden = true; };
     $('#an-create', root).addEventListener('click', guard(async () => {
       const role = anRole.value; if (!role) throw new Error('Choose the role first.');
@@ -756,7 +717,7 @@ export async function render({ api, user, go }) {
     const syncPickers = () => { $$('[data-picker]', root).forEach((el) => { const hid = $('input[type=hidden]', el); const person = people.find((p) => p.id === (hid && hid.value));
       if (!person) return; const q = $('.picker-q', el); const chosen = $('[data-chosen]', el);
       if (q) q.value = personLabel(person); if (chosen) chosen.textContent = `Selected: ${personLabel(person)}`; el.setAttribute('data-selected', ''); });
-      for (const role of ['Buyer Agent', 'Listing Agent', 'Lender', AGENT_TC_PICK]) { const slot = pickers[role]; const hid = slot && $('input[type=hidden]', slot.el); if (hid && hid.value) slot.applySnapshot({ id: hid.value, person: '', company: '', email: '', phone: '' }); } };
+      for (const role of ['Buyer Agent', 'Listing Agent', 'Lender', ...TC_SIDES]) { const slot = pickers[role]; const hid = slot && $('input[type=hidden]', slot.el); if (hid && hid.value) slot.applySnapshot({ id: hid.value, person: '', company: '', email: '', phone: '' }); } };
     const persistDraft = () => {
       if (sealed || !draftStore || !draftKey || placing) return false;
       const body = collectOrderFields(form);
@@ -821,7 +782,7 @@ export async function render({ api, user, go }) {
         const id = await saveTypedContact(buyerSellerEntry(readBuyer(r, role)), labelOf(role));
         if (id) { const c = people.find((p) => p.id === id); if (c) r.pk.set(c); }
       }
-      for (const role of ['Buyer Agent', 'Listing Agent', 'Lender', AGENT_TC_PICK]) {
+      for (const role of ['Buyer Agent', 'Listing Agent', 'Lender', ...TC_SIDES]) {
         if (!counts(role)) continue;
         const slot = pickers[role]; if (!slot || slot.value) continue;
         const id = await saveTypedContact(manualPartyEntry(slot.read()), slot.read().label);
@@ -831,7 +792,6 @@ export async function render({ api, user, go }) {
     const commitOrder = async ({ asDraft }) => {
       if (placing) return;
       if (!asDraft && cur !== 'review') { next(); return; }
-      await refreshTcSide();
       for (const k of active().filter((x) => x !== 'review')) { const errs = validate(k); if (errs.length) { if (asDraft) persistDraft(); show(k); throw new Error(errs.map((x) => x.msg).join(' | ')); } }
       const e = { target: form };
       const f = formData(form);
@@ -851,17 +811,7 @@ export async function render({ api, user, go }) {
       const files = [...fileIn.files]; const txFiles = [...txIn.files];
       const pickedReferral = $$('[name=referralSource]', root).find((el) => el.checked);
       const hiddenName = (pk) => (($('input[type=hidden]', pk.el) || {}).name) || '';
-      await refreshTcSide();
-      const tcSlot = pickers[AGENT_TC_PICK];
-      let tcRoles = [];
-      if (tcSlot && tcSlot.value && counts(AGENT_TC_PICK)) {
-        const agents = placeAgents();
-        const onForm = [agents.buyer, agents.listing].filter((a) => a.contactId);
-        const fromLinks = tcRolesFromLinks(onForm, await linkedAgentIdsFor(api, tcSlot.value, onForm));
-        const choice = ($('[data-tc-agent]', tcSlot.el) || {}).value || '';
-        tcRoles = tcRolesToSave({ linkedRoles: fromLinks, choice, choices: placeOrderTcChoices(agents.buyer, agents.listing) });
-      }
-      const picks = [...Object.entries(pickers).filter(([role, pk]) => pk && pk.value && counts(role) && role !== AGENT_TC_PICK && !(cashNoLoan() && role === 'Lender')).map(([role, pk]) => ({ role, contactId: pk.value, name: hiddenName(pk) })), ...tcRoles.map((role) => ({ role, contactId: tcSlot.value, name: `p:${role}` })), ...Object.keys(MULTI).filter(counts).flatMap((role) => rows[role].filter((r) => r.pk.value).map((r) => ({ role, contactId: r.pk.value, name: hiddenName(r.pk) })))];
+      const picks = [...Object.entries(pickers).filter(([role, pk]) => pk && pk.value && counts(role) && !(cashNoLoan() && role === 'Lender')).map(([role, pk]) => ({ role, contactId: pk.value, name: hiddenName(pk) })), ...Object.keys(MULTI).filter(counts).flatMap((role) => rows[role].filter((r) => r.pk.value).map((r) => ({ role, contactId: r.pk.value, name: hiddenName(r.pk) })))];
       const referral = referralFromForm({ value: pickedReferral ? pickedReferral.value : '', picks, refinance: refi() });
       f.sourceOfBusiness = ''; delete f.sourceContactId;
       if (!showMdQuestions(f.state, refi())) { f.primaryResidence = ''; f.firstTimeBuyer = ''; }

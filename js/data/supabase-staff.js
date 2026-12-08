@@ -3,11 +3,11 @@
  * and does not contain a service-role key. Nothing is emailed. */
 import { uploadBytes as blobOf, uploadFileName } from './upload-bytes.js?v=202611141400';
 import { assertUploadSize, mapUploadError } from './upload-limit.js?v=202611312900';
-import { MAX_UPLOAD_BYTES } from './constants.js?v=202611302300';
+import { MAX_UPLOAD_BYTES } from './constants.js?v=202612080470';
 import { idUploadStoredName } from './id-upload-name.js?v=202611311000';
-import { SALES_PICK_ROLES, tidyPersonName } from './place-order.js?v=202611247700';
-import { parseMilestones, toggleMilestone, derivedStage } from './milestones.js?v=202611312200';
-import { shapeTeams } from './admin-overview.js?v=202612040400';
+import { SALES_PICK_ROLES, tidyPersonName } from './place-order.js?v=202612080470';
+import { parseMilestones, toggleMilestone, derivedStage, MILESTONE_COUNT } from './milestones.js?v=202612080470';
+import { shapeTeams } from './admin-overview.js?v=202612080470';
 const day = (d) => new Date(d).toISOString().slice(0, 10);
 const plusDays = (n) => { const d = new Date(); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const full = (p) => tidyPersonName(p).name;
@@ -162,11 +162,11 @@ export function staffSupabase({ sb, ok, camel, me, api }) {
       return rows.map((t) => ({ ...t, agentRoles: t.agentRoles || [], locked: !!t.clientOnly, copies: n[t.id] || 0, publishedByName: '', fields: t.fields || [] }));
     },
     async setStage(id, stage) {
-      const s = Number(stage); if (!Number.isInteger(s) || s < 0 || s > 9) throw new Error('Unknown stage.');
+      const s = Number(stage); if (!Number.isInteger(s) || s < 0 || s >= MILESTONE_COUNT) throw new Error('Unknown stage.');
       const cur = camel(ok(await sb.from('deals').select('status,stage,milestones_done').eq('id', id).single()));
       const next = toggleMilestone(parseMilestones(cur.milestonesDone, cur.stage, cur.status), s);
       const row = { stage: derivedStage(next), milestones_done: next };
-      if (s === 9 && next[9] && cur.status === 'Open') row.status = 'Closed';
+      if (s === MILESTONE_COUNT - 1 && next[s] && cur.status === 'Open') row.status = 'Closed';
       ok(await sb.from('deals').update(row).eq('id', id));
       return api.getDeal(id);
     },

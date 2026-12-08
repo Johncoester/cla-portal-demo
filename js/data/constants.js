@@ -79,9 +79,9 @@ export function fileTitleOf(participants) {
 // Which side of the deal a role sits on ('buyer' | 'seller' | null = neutral/staff)
 export const sideOf = (role) => ({ 'Buyer Agent': 'buyer', 'Client-Buyer': 'buyer', 'Listing Agent': 'seller', 'Client-Seller': 'seller' }[role] || null);
 
-// Same ten steps as the existing portal's stage tracker.
+// Same eleven steps as the existing portal's stage tracker (MF-123 adds Seller Info Received after Buyer Info).
 export const STAGES = [
-  'Opened', 'EMD Receipt', 'Buyer Info Received', 'Schedule Closing', 'Wire/Cash to Close Awareness',
+  'Opened', 'EMD Receipt', 'Buyer Info Received', 'Seller Info Received', 'Schedule Closing', 'Wire/Cash to Close Awareness',
   'Processing', 'Buyer Final Doc Review', 'Closing Date', 'Funding auth', 'Disbursed Funds',
 ];
 export const DEAL_STATUSES = ['Open', 'Closed', 'On Hold', 'Cancelled'];

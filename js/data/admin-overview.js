@@ -4,7 +4,7 @@
  * (three more) and a 300-row activity log twice, then keep a few counts and eight rows. This reads what the page shows, all at once:
  * one narrow profiles read (counts and every name), teams, team members, and the eight newest user-change rows. Same data, same access:
  * every read goes through row security, and an Admin check still comes first (the caller). */
-import { tidyPersonName } from './place-order.js?v=202611247700';
+import { tidyPersonName } from './place-order.js?v=202612080470';
 import { nameOfProfile } from './processor-assign.js?v=202611091600';
 import { applyActivityFilters, matchesActivity, withActors } from './activity-filter.js?v=202611162000';
 

@@ -1,65 +1,65 @@
 /* [SUPABASE] Skeleton of the real adapter. NOT connected to any project and NOT tested against one.
  * Implemented: sign-in/out/session and a few reads/writes to show the pattern (RLS in supabase/migrations does the access control).
  * Everything else throws "not implemented yet" and is the next piece of work (see docs/PLAN.md). Method names match mock-adapter.js. */
-import { buildTaskGrid, groupOfRole, GRID_ROLES } from './task-board.js?v=202611314800';
-import { localDate, fileRoleLabel, moneyAmount, viewOnly } from './constants.js?v=202611302300';
+import { buildTaskGrid, groupOfRole, GRID_ROLES } from './task-board.js?v=202612080470';
+import { localDate, fileRoleLabel, moneyAmount, viewOnly } from './constants.js?v=202612080470';
 import { textToHtml } from './gmail-email.js?v=202611191000';
-import { agentTcAlreadyMessage, isAgentTcRole, selfTcOnOrderProblem } from './agent-tc.js?v=202611301500';
+import { agentTcAlreadyMessage, isAgentTcRole, selfTcOnOrderProblem } from './agent-tc.js?v=202612080470';
 import { cleanFileNumber, FILE_NUMBER_TAKEN } from './file-number.js?v=202611222500';
 import { officeDate } from './office-date.js?v=202611102100';
 import { clientActivityFrom } from './client-activity.js?v=202611102100';
-import { assertRecipients, messageText } from './portal-message.js?v=202611247700';
-import { planDocumentBatch } from './document-batch.js?v=202611314550';
-import { cleanAgentNote } from './agent-task-note.js?v=202612080470';
+import { assertRecipients, messageText } from './portal-message.js?v=202612080470';
+import { planDocumentBatch } from './document-batch.js?v=202612080470';
+import { cleanAgentNote } from './agent-task-note.js?v=202612080490';
 import { featureFlags } from './features.js?v=202611070139';
-import { accountingSupabase } from './supabase-accounting.js?v=202611313600';
+import { accountingSupabase } from './supabase-accounting.js?v=202612080470';
 import { ACCOUNTING_OFF, ACCOUNTING_STAFF_ONLY, ACCOUNTING_READ_ONLY } from './accounting.js?v=202611247900';
-import { taxRatesSupabase } from './supabase-tax-rates.js?v=202611247700';
+import { taxRatesSupabase } from './supabase-tax-rates.js?v=202612080470';
 import { payoffsSupabase } from './supabase-payoffs.js?v=202611247900';
 import { agentFeesSupabase } from './supabase-agent-fees.js?v=202611247900';
-import { titleSupabase } from './supabase-title.js?v=202611247700';
+import { titleSupabase } from './supabase-title.js?v=202612080470';
 import { tcOnlySupabase } from './supabase-tc-only.js?v=202611300545';
 import { policySupabase } from './supabase-policy.js?v=202611112100';
 import { fundingSupabase } from './supabase-funding.js?v=202611247900';
 import { postClosingSupabase } from './supabase-postclosing.js?v=202611111900';
 import { wiresSupabase } from './supabase-wires.js?v=202611111800';
-import { modulesSupabase } from './supabase-modules.js?v=202612031300';
+import { modulesSupabase } from './supabase-modules.js?v=202612080470';
 import { roleAccessSupabase } from './supabase-role-access.js?v=202612032300';   // John, Nov 9: Admin > Role access
-import { taskSwitchesSupabase } from './supabase-task-switches.js?v=202612041730';
-import { callItemsSupabase } from './supabase-callitems.js?v=202612032300';
-import { automationPart } from './automation.js?v=202611247700';
-import { runsOrders as runsOrdersCI } from './constants.js?v=202611302300';
-import { crmSupabase } from './supabase-crm.js?v=202612080400';
-import { hrSupabase } from './supabase-hr.js?v=202612032300';
-import { feedbackNov4Supabase } from './supabase-feedback-nov4.js?v=202612041800';
-import { officesSupabase } from './supabase-offices.js?v=202612031300';
+import { taskSwitchesSupabase } from './supabase-task-switches.js?v=202612080470';
+import { callItemsSupabase } from './supabase-callitems.js?v=202612080470';
+import { automationPart } from './automation.js?v=202612080470';
+import { runsOrders as runsOrdersCI } from './constants.js?v=202612080470';
+import { crmSupabase } from './supabase-crm.js?v=202612080470';
+import { hrSupabase } from './supabase-hr.js?v=202612080470';
+import { feedbackNov4Supabase } from './supabase-feedback-nov4.js?v=202612080470';
+import { officesSupabase } from './supabase-offices.js?v=202612080470';
 import { taskBuilderSupabase } from './supabase-task-builder.js?v=202611310000';   // John, Nov 13: Admin > Task Builder (TB-1)
-import { closingLocationSupabase } from './supabase-closing-location.js?v=202612031300';
-import { tcSupabase } from './supabase-tc.js?v=202611247700';
-import { emailSendersSupabase } from './supabase-email-senders.js?v=202611247700';
+import { closingLocationSupabase } from './supabase-closing-location.js?v=202612080470';
+import { tcSupabase } from './supabase-tc.js?v=202612080470';
+import { emailSendersSupabase } from './supabase-email-senders.js?v=202612080470';
 import { gmailSupabase } from './supabase-gmail.js?v=202612032300';
-import { nov5Supabase } from './supabase-nov5.js?v=202612031300';
-import { orderOverviewSupabase, profileReadAllowed } from './supabase-order-overview.js?v=202612032300';
-import { agentInviteSupabase } from './supabase-agent-invite.js?v=202611312900';
-import { staffSupabase } from './supabase-staff.js?v=202612040400';
+import { nov5Supabase } from './supabase-nov5.js?v=202612080470';
+import { orderOverviewSupabase, profileReadAllowed } from './supabase-order-overview.js?v=202612080470';
+import { agentInviteSupabase } from './supabase-agent-invite.js?v=202612080470';
+import { staffSupabase } from './supabase-staff.js?v=202612080470';
 import { staffFeedbackSupabase } from './supabase-staff-feedback.js?v=202611312900';
 import { subscribeNotificationsChannel } from './notif-live.js?v=202612041430';
-import { withoutHiddenProfiles, PROCESSOR_PICK_ROLES, tidyPersonName } from './place-order.js?v=202611247700';
-import { CLOSER_STAFF_ROLES } from './closer.js?v=202611247700';
-import { coordinatorRoster, duplicateOrders } from './order-duplicates.js?v=202611247700';
+import { withoutHiddenProfiles, PROCESSOR_PICK_ROLES, tidyPersonName } from './place-order.js?v=202612080470';
+import { CLOSER_STAFF_ROLES } from './closer.js?v=202612080470';
+import { coordinatorRoster, duplicateOrders } from './order-duplicates.js?v=202612080470';
 import { processorFields, missingProcessorIds, nameOfProfile } from './processor-assign.js?v=202611091600';
-import { propertyAddressOf } from './nov5-rules.js?v=202612022100';
-import { HOSTED_TASK_COLUMNS, fetchHostedTask, fetchHostedTaskRows, mapHostedTaskList, viewerOnFile } from './task-actions.js?v=202612041730';
-import { fetchDashboard, indexDashboardExtras, decorateDashboardDeals, shapeDashboardTask, DASHBOARD_TASK_COLUMNS, ADMIN_DASHBOARD_OPTS } from './dashboard-load.js?v=202612040400';
-import { fetchAdminOverview } from './admin-overview.js?v=202612040400';
+import { propertyAddressOf } from './nov5-rules.js?v=202612080470';
+import { HOSTED_TASK_COLUMNS, fetchHostedTask, fetchHostedTaskRows, mapHostedTaskList, viewerOnFile } from './task-actions.js?v=202612080470';
+import { fetchDashboard, indexDashboardExtras, decorateDashboardDeals, shapeDashboardTask, DASHBOARD_TASK_COLUMNS, ADMIN_DASHBOARD_OPTS } from './dashboard-load.js?v=202612080470';
+import { fetchAdminOverview } from './admin-overview.js?v=202612080470';
 import { partyTaskCopiesStillOpen, PARTY_TASK_ROLES } from './party-task-completion.js?v=202611314500';
 import { readHostedAgentTask, submitHostedAgentTask, hostedAgentTaskView } from './agent-task-host.js?v=202611091050';
-import { contactInsertRow, contactTypeSaveError } from './contact-insert.js?v=202611247700';
+import { contactInsertRow, contactTypeSaveError } from './contact-insert.js?v=202612080470';
 import { existingContactByEmail, isUniqueEmailError, normContactEmail } from './contact-reuse.js?v=202611249950';
 import { assertContactSaved, contactSaveMiss, duplicatePartyMessage, sameParty } from './contact-save.js?v=202611101130';
-import { lenderExtras, lenderColumnsTouched, lenderColumnWrite, lossPayeeSuggestions, cleanLenderRole, brokerageContact, brokerageContactError, brokerageWrite, brokerageColumnMiss } from './lender-file.js?v=202611247700';
+import { lenderExtras, lenderColumnsTouched, lenderColumnWrite, lossPayeeSuggestions, cleanLenderRole, brokerageContact, brokerageContactError, brokerageWrite, brokerageColumnMiss } from './lender-file.js?v=202612080470';
 import { fileTitleOf } from './party-name.js?v=202611102000';
-import { parcelInput } from './parcels.js?v=202611247700';
+import { parcelInput } from './parcels.js?v=202612080470';
 import { earnestDealPatch, earnestTouched } from './earnest-commission.js?v=202611246500';
 import { claRepresentationCode, claRepresentationLabel } from './cla-representation.js?v=202611090950';
 import { withMyAcknowledgements } from './agreement-link.js?v=202611091030';
@@ -690,7 +690,7 @@ export async function createSupabaseAdapter(cfg) {
     async createDeal(input) {
       // Refinance (John, Nov 3): no purchase price / EMD; migration 32 (private.deal_refi_guard) refuses them, and sellers / realtors / a TC on the file
       const refi = input.transactionType === 'Refinance';
-      if (!String(input.county || '').trim()) { const { autoCounty } = await import('./county-auto.js?v=202611247700'); input = { ...input, county: (await autoCounty(input)).county }; }   // live40: county from the ZIP when left blank (no schema change)
+      if (!String(input.county || '').trim()) { const { autoCounty } = await import('./county-auto.js?v=202612080470'); input = { ...input, county: (await autoCounty(input)).county }; }   // live40: county from the ZIP when left blank (no schema change)
       const { data: { user } } = await sb.auth.getUser();
       const row = { street: input.street, city: input.city, state: String(input.state || '').toUpperCase(), zip: input.zip || '', county: String(input.county || '').trim(), transaction_type: input.transactionType || 'Purchase',
         open_date: input.openDate || officeDate(), closing_date: input.closingDate || null, ...(input.disbursementDate ? { disbursement_date: input.disbursementDate } : {}), purchase_price: refi ? null : moneyAmount(input.purchasePrice), loan_amount: moneyAmount(input.loanAmount),

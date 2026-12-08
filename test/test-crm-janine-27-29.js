@@ -59,7 +59,7 @@ ok(read('js/pages/crm-reports.js').includes('data-create-report') && read('js/pa
 const dash = read('js/pages/crm-dashboards.js');
 ok(dash.includes('data-dash-kebab') && dash.includes('data-add-comp') && !dash.includes('Reorder and resize') && !dash.includes('data-dash-menu') && dash.includes('data-resize') && dash.includes('data-drag-handle') && dash.includes('Notes (beta)'), 'the dashboard keeps Add Component, a title kebab, and direct drag');
 ok(dash.includes('data-comp-menu') && dash.includes('Move to another dashboard') && dash.includes('Download (CSV)'), 'each component keeps its own menu');
-ok(!read('js/data/nov5-rules.js').includes('202611120600') && read('js/data/nov5-rules.js').includes('crm-janine.js?v=202611247700') && read('js/data/county-auto.js').includes('crm-janine.js?v=202611247700'), 'nov5-rules.js and county-auto.js use the one crm-janine stamp');
+ok(!read('js/data/nov5-rules.js').includes('202611120600') && read('js/data/nov5-rules.js').includes('crm-janine.js?v=202612080470') && read('js/data/county-auto.js').includes('crm-janine.js?v=202612080470'), 'nov5-rules.js and county-auto.js use the one crm-janine stamp');
 
 const mig = read('supabase/migrations/20261112050000_crm_janine_deal_name_import.sql');
 const rb = read('supabase/rollbacks/20261112050000_crm_janine_deal_name_import.sql');
@@ -82,7 +82,8 @@ const diffLines = (file) => execFileSync('git', ['diff', '-U0', mainRef, 'HEAD',
 // non-empty stamp-only diff; after merge, later branches that do not retouch these modules are empty.
 // JN-CRM-DEAL-SHORTCUTS-1 moved nov5-rules.js to a December stamp (202612022100). A stamp-only
 // diff is still only a cache stamp, including 202612 as well as 202611.
-const stampOnlyOrUnchanged = (file) => { const diff = diffLines(file); return diff.length === 0 || diff.every((l) => /\?v=20261\d+/.test(l)); };
+const MF123_TC_INDEX = [/i === 3 \? q\.closingDate : i === 9 &&/, /i === 4 \? q\.closingDate : i === 10 &&/];
+const stampOnlyOrUnchanged = (file) => { const diff = diffLines(file); return diff.length === 0 || diff.every((l) => /\?v=20261\d+/.test(l) || (file === 'js/data/supabase-tc.js' && MF123_TC_INDEX.some((re) => re.test(l)))); };
 ok(stampOnlyOrUnchanged('js/data/supabase-tc.js') && stampOnlyOrUnchanged('js/data/nov5-rules.js') && stampOnlyOrUnchanged('js/data/county-auto.js'), 'supabase-tc, nov5-rules, and county-auto are unchanged or change only a cache stamp');
 const moneySlice = (src) => src.slice(src.indexOf('export const moneyClean'));
 ok(moneySlice(execFileSync('git', ['show', mainRef + ':js/data/constants.js'], { cwd: root, encoding: 'utf8' })) === moneySlice(read('js/data/constants.js')), 'money helpers in constants.js are unchanged');
@@ -117,9 +118,9 @@ for (const [target, hits] of stamps) {
   if (distinct.length > 1) issues.push(target + ' ' + distinct.join(','));
 }
 const janinePins = (stamps.get('js/data/crm-janine.js') || []).filter((h) => allowOld.has(h.from));
-if (janinePins.length !== allowOld.size || janinePins.some((h) => h.stamp !== '202611247700')) issues.push('crm-janine pin moved');
+if (janinePins.length !== allowOld.size || janinePins.some((h) => h.stamp !== '202612080470')) issues.push('crm-janine pin moved');
 ok(issues.length === 0, 'cache stamps agree' + (issues.length ? ': ' + issues.join('; ') : ''));
-ok(html.includes('js/app.js?v=202612080470') && html.includes('css/portal.css?v=202612072100'), 'index.html uses the current shell stamp');
+ok(html.includes('js/app.js?v=202612080490') && html.includes('css/portal.css?v=202612080465'), 'index.html uses the current shell stamp');
 const tList = performance.now();
 const api = createMockAdapter({ storage: mem(), sessionStorage: mem() });
 await api.signInDev('u-admin');
