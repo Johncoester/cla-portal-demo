@@ -1,9 +1,9 @@
 // app.js : hash router + role-aware layout (topbar, sidebar, welcome title, footer).
 import { openNotification } from './data/bell-open.js?v=202611162100';
-import { getAdapter } from './data/adapter.js?v=202612080660';
+import { getAdapter } from './data/adapter.js?v=202612080670';
 import { createNotificationLive, paintNotificationBadge, bellNum, keepBellCount, keptBellCount } from './data/notif-live.js?v=202612041430';
 import { importWithRetry } from './data/import-retry.js?v=202611242200';
-import { prefetchDealTab } from './pages/deal-tab.js?v=202612080610';
+import { prefetchDealTab } from './pages/deal-tab.js?v=202612080660';
 import { html, raw, toText, esc, $, $$, toast, closeModal, fmtDate, fmtMoney } from './ui.js?v=202611161500';
 import { fileDatesHtml, fileDateCanEdit, mountFileDates } from './pages/file-dates.js?v=202612080470';
 import { runsOrders, isProcessor, isStaff, isClient, isAgent, isOutside, roleLabel, fileRolesLabel, accountTypeLabel, isClientOnlyUser, phoneTyping, formatMoneyInput, localDate } from './data/constants.js?v=202612080470';
@@ -52,7 +52,7 @@ const pages = {
   dashboard: () => loadRoute(() => import('./pages/dashboard.js?v=202612080610')),
   orders: () => loadRoute(() => import('./pages/orders.js?v=202612080600')),
   'orders/new': () => loadRoute(() => import('./pages/ordernew.js?v=202612080550')),
-  deal: () => loadRoute(() => import('./pages/deal.js?v=202612080610')),
+  deal: () => loadRoute(() => import('./pages/deal.js?v=202612080660')),
   users: () => loadRoute(() => import('./pages/users.js?v=202612080470')),
   profile: () => loadRoute(() => import('./pages/profile.js?v=202612080540')),
   'contact-us': () => loadRoute(() => import('./pages/contact.js?v=202611161500')),
@@ -66,7 +66,7 @@ const pages = {
   'task-grid': () => loadRoute(() => import('./pages/taskgrid.js?v=202612080470')),   // Matt, Nov 2: files down the side. MF-053: File No, Property, Closing Date, then the four party columns.
   schedule: () => loadRoute(() => import('./pages/schedule.js?v=202612080470')),   // public closing-time link (no sign-in needed)
   'schedule-party': () => loadRoute(() => import('./pages/schedule-party.js?v=202612080470')),   // MF-056 buyer / seller scheduling link (no sign-in)
-  crm: () => loadRoute(() => import('./pages/crm.js?v=202612080660')),   // John, Nov 2: the CRM. Only reachable when the `crm` feature flag is on (features.js)
+  crm: () => loadRoute(() => import('./pages/crm.js?v=202612080670')),   // John, Nov 2: the CRM. Only reachable when the `crm` feature flag is on (features.js)
   modules: () => loadRoute(() => import('./pages/modules.js?v=202612080470')),
   'role-access': () => loadRoute(() => import('./pages/role-access.js?v=202611161500')),   // John, Nov 9: Admin / Settings > Role access (Super admin only)
   'agent-invites': () => loadRoute(() => import('./pages/agent-invites.js?v=202612080470')),   // John, Nov 4: invite agents; Create and Resend email from the inviter's Gmail

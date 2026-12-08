@@ -9,8 +9,6 @@ export const KNOWN_FAILURES = [
   // Dec 8 2026, found by the Matt-queue specs (specs/mf-matt-*.spec.js). Each row is a real app problem on TEST, not a test problem.
   // Delete the row when the app is fixed. The spec then has to pass. While the row is here the run shows "expected-fail", and
   // a spec that starts passing shows "unexpected-pass", so nobody forgets to delete the row.
-  // MF-123: the Transaction Coordinator ring on the file overview still reads "0/10 steps done" (tc-overview.js hard-codes 10 and 9).
-  { id: 'MF-123-ring', targets: ['test'] },
   // MF-130: the profile saves and masks the wire default, but the Commission task never asks for it (the page does not even read it).
   { id: 'MF-130', targets: ['test'] },
 ];
