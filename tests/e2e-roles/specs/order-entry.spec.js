@@ -47,18 +47,19 @@ test('Place Order, edit details, parties, referral source, and the file-number p
   await expect(page.locator('[data-wiz-step="loan"] input[name="af.listing.amount"]')).toHaveValue('12000.00');
   await page.locator('[data-wiz-step="loan"] input[name="af.buyer.admin"]').fill('395');
   await advance(page, 'agents');
-  // TC-5: one Transaction coordinator. With no linked agent, the side is chosen from the agents on this order.
+  // MF-121 (Dec 8): a Transaction coordinator box under each agent card. The box under the buyer agent is the
+  // buyer agent's coordinator, so there is no "Which agent are they linked to?" choice any more.
   const buyerTcName = `Zzqe2e${run.slice(-4)} BuyerTC`;
   const agentName = `Zzqe2e${run.slice(-4)} Agent`;
   await page.locator('[data-agent-card="Buyer Agent"] [data-dir-field="person"]').fill(agentName);
-  const buyerTc = page.locator('[data-agent-tc="Transaction coordinator"]');
+  const buyerTc = page.locator('[data-agent-tc="Buyer Agent TC"]');
   await expect(buyerTc.locator('[data-dir-field="person"]')).toBeVisible();
-  await expect(page.locator('[data-agent-tc="Buyer Agent TC"]')).toHaveCount(0);
+  await expect(page.locator('[data-agent-tc="Listing Agent TC"] [data-dir-field="person"]')).toBeVisible();
+  await expect(page.locator('[data-agent-tc="Transaction coordinator"]')).toHaveCount(0);
   await buyerTc.locator('[data-dir-field="person"]').fill(buyerTcName);
   await buyerTc.locator('[data-dir-field="email"]').fill(`zzqe2e${run.slice(-4)}-buyertc@example.test`);
   await buyerTc.locator('[data-dir-field="phone"]').fill('301-555-0142');
-  await expect(buyerTc.locator('[data-tc-which]')).toBeVisible();
-  await buyerTc.locator('[data-tc-agent]').selectOption('buyer');
+  await expect(page.locator('[data-tc-which]')).toHaveCount(0);
   await advance(page, 'team');
   await expect(page.locator('[data-wiz-step="team"] input[name="closerName"]')).toBeVisible();
   // FF-092: salespeople are a search box with chips. The checkbox list is gone. The saved field is still salesIds.
