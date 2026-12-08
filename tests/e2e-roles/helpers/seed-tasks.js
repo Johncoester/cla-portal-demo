@@ -120,3 +120,25 @@ export async function clearSeedE2EBrokerage() {
   return { cleared };
 }
 
+
+/* MF-125 and MF-129 need the E2E Buyer Agent and Listing Agent to have an agent profile (the My Agent Profile form).
+ * seed-accounts made the logins without one, so their Profile page was the plain "Profile Setting" with no agent form.
+ * An agent who signs up from an invite gets the row from the app; this does the same for the two E2E agents, by calling
+ * the same public update_my_agent_profile function the Profile page calls, as that agent, with the phone already on their
+ * profile. Only when the row is missing. Fake data, TEST only, no service-role key. Returns how many it created. */
+export async function ensureSeedAgentProfiles() {
+  if (targetMode() !== 'test') return 0;
+  const key = publishableKey();
+  let made = 0;
+  for (const name of ['buyerAgent', 'listingAgent']) {
+    const agent = await signInRest(key, PEOPLE[name]);
+    if (!agent.id) throw new Error(`The seeded ${name} sign-in returned no user.`);
+    const have = await call('GET', `/rest/v1/agent_profiles?profile_id=eq.${agent.id}&select=profile_id`, { key, token: agent.token });
+    if (Array.isArray(have) && have.length) continue;
+    const prof = await call('GET', `/rest/v1/profiles?id=eq.${agent.id}&select=phone`, { key, token: agent.token });
+    const phone = prof && prof[0] && /^\D*(\d\D*){10}$/.test(String(prof[0].phone || '')) ? prof[0].phone : '301-555-0148';
+    await call('POST', '/rest/v1/rpc/update_my_agent_profile', { key, token: agent.token, body: { p: { cellPhone: phone } } });
+    made += 1;
+  }
+  return made;
+}
