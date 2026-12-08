@@ -76,6 +76,9 @@ export async function render({ api, user }) {
     <table class="tbl striped" id="otable"><thead><tr><th></th>${COLS.filter(([k]) => showRole || k !== 'role').map(([k, label]) => html`<th data-sort="${k}" ${k === 'openDate' ? raw('aria-sort="descending"') : ''}><button type="button" class="th-sort" title="Sort by ${label}">${label} <span class="sort-arrows" aria-hidden="true"><span class="up">&#9650;</span><span class="dn ${k === 'openDate' ? 'on' : ''}">&#9660;</span></span></button></th>`)}</tr></thead>
     <tbody>${rows.length ? [...rows, html`<tr data-nomatch hidden><td colspan="9" class="muted center">No ${NOUN[tab] ? NOUN[tab] + ' ' : ''}orders match your search.</td></tr>`] : html`<tr data-empty><td colspan="9" class="muted center">No ${NOUN[tab] ? NOUN[tab] + ' ' : ''}orders.</td></tr>`}</tbody></table></div>`;
   return { title: 'Orders', crumbs: [['Your Orders']], body, mount(root) {
+    // Speed (Dec 8 2026): a Processor or Admin on Orders is often about to press + Place Order. Once the list has drawn, the people list that page opens with is read
+    // in the background (one start per 90 seconds), so the click finds it ready.
+    if (runsOrders(user) && api.readPlaceOrderPeopleEarly) setTimeout(() => { try { const p = api.readPlaceOrderPeopleEarly(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* the page reads it itself */ } }, 800);
     // Matt, Nov 2: filters + sort run in the browser on the orders already loaded for this tab (task-board.js filterDeals / sortDeals)
     const form = $('#ofilters', root); const tbody = $('tbody', root); let sort = 'openDate'; let dir = 'desc';
     const marks = () => $$('th[data-sort]', root).forEach((th) => { const on = th.dataset.sort === sort; if (on) th.setAttribute('aria-sort', dir === 'asc' ? 'ascending' : 'descending'); else th.removeAttribute('aria-sort');
