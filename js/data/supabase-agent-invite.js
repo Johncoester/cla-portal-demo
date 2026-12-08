@@ -2,7 +2,7 @@
  * NOT run against a hosted project (best effort; the mock adapter is the tested one). NOTHING IS SENT: the invite RPC returns the token and the page
  * shows the link. Photos go to the private 'agent-photos' bucket at <uid>/avatar.jpg and are shown through short-lived signed URLs. */
 import { cleanAgentProfile, canInviteAgents, cardOf, PHOTO_STORED_MAX } from './agent-profile.js?v=202611312900';
-import { cleanWireDefault } from './wire-default.js?v=202612080500';
+import { cleanWireDefault } from './wire-default.js?v=202612080480';
 import { assertUploadSize, mapUploadError } from './upload-limit.js?v=202611312900';
 import { acceptInviteRemote } from './accept-invite-client.js?v=202611070139';
 import { canEditAgentProfiles, cleanAdminAgentPatch, AGENT_EDIT_DENIED, AGENT_EDIT_NOT_FOUND } from './agent-profile-admin.js?v=202611312900';

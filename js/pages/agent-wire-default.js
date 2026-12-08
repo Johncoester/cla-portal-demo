@@ -1,6 +1,6 @@
 /* MF-130: the agent's saved commission wire instructions, on My Agent Profile. Shown to an agent only. */
 import { html, $, guard, toast } from '../ui.js?v=202611161500';
-import { cleanWireDefault, wireDefaultSummary } from '../data/wire-default.js?v=202612080500';
+import { cleanWireDefault, wireDefaultSummary } from '../data/wire-default.js?v=202612080480';
 
 export function wireDefaultSectionHtml() {
   return html`<section class="card" data-wire-default-card>
