@@ -2,6 +2,7 @@ import { raw, html, $, guard, options, esc } from '../ui.js?v=202611161500';
 import { roleLabel, fileRolesLabel, isOutside, accountTypeLabel } from '../data/constants.js?v=202611302300';
 import { devPickerOn, PLAIN_URL_NOTICE } from '../data/locked-links.js?v=202612031300';
 import { clearSessionWs } from '../workspace.js?v=202611314800';
+import { readSavedFileReturn, agentAfterLoginHash } from '../data/agent-open-tasks.js?v=202612080450';
 import { enhancePasswordFields } from '../data/password-toggle.js?v=202611310300';
 
 export async function render({ api, go }) {
@@ -26,13 +27,21 @@ export async function render({ api, go }) {
   return { title: 'Welcome', body, mount: (root) => wire(root, api, go) };
 }
 
+async function goAfterLogin(api, go, signed) {
+  const user = (signed && signed.role) ? signed : (api.getSession ? await api.getSession() : signed);
+  const dest = (await agentAfterLoginHash(api, user, readSavedFileReturn({ consume: true }))) || '#/dashboard';
+  go(dest.startsWith('#') ? dest.slice(1) : dest);
+}
+
 function wireLogin(root, api, go) {
   enhancePasswordFields(root);
   const login = $('#login-form', root);
   if (login) login.addEventListener('submit', guard(async (e) => {
     e.preventDefault(); const f = new FormData(e.target); const err = $('[data-form-err]', root); err.textContent = '';
-    try { await api.signIn(String(f.get('email') || ''), String(f.get('password') || '')); } catch (ex) { err.textContent = ex.message; throw ex; }
-    clearSessionWs(); go('/dashboard');
+    let signed;
+    try { signed = await api.signIn(String(f.get('email') || ''), String(f.get('password') || '')); } catch (ex) { err.textContent = ex.message; throw ex; }
+    clearSessionWs();
+    await goAfterLogin(api, go, signed);
   }));
   const forgot = $('[data-forgot]', root); const reset = $('#reset-form', root);
   if (forgot && reset) forgot.addEventListener('click', () => { reset.hidden = !reset.hidden; });
@@ -44,8 +53,10 @@ function wireLogin(root, api, go) {
   const fresh = $('#new-password', root);
   if (fresh) fresh.addEventListener('submit', guard(async (e) => {
     e.preventDefault(); const err = $('[data-form-err]', root); err.textContent = '';
-    try { await api.updatePassword(new FormData(e.target).get('password')); } catch (ex) { err.textContent = ex.message; throw ex; }
-    sessionStorage.removeItem('cla-portal-recovery'); clearSessionWs(); go('/dashboard');
+    let signed;
+    try { signed = await api.updatePassword(new FormData(e.target).get('password')); } catch (ex) { err.textContent = ex.message; throw ex; }
+    sessionStorage.removeItem('cla-portal-recovery'); clearSessionWs();
+    await goAfterLogin(api, go, signed);
   }));
 }
 
@@ -54,9 +65,8 @@ function wire(root, api, go) {
     e.preventDefault();
     const who = new FormData(e.target).get('who');
     if (!who) throw new Error('Choose a sample person first.');
-    await api.pickPerson(who); clearSessionWs();   // John, Nov 4: every new sign-in lands on the neutral Home first
-    // invite deep link ("Complete Requests Now"): go back to the order page that was asked for, if any
-    const back = sessionStorage.getItem('cla-portal-new:return'); sessionStorage.removeItem('cla-portal-new:return');
-    go(back && /^#\/deals\/[\w-]+(\/[\w-]+)?$/.test(back) ? back.slice(1) : '/dashboard');
+    const signed = await api.pickPerson(who); clearSessionWs();   // John, Nov 4: every new sign-in lands on the neutral Home first
+    // invite deep link ("Complete Requests Now"): go back to the order page that was asked for, if any. MF-126 does not steal that return.
+    await goAfterLogin(api, go, signed);
   }));
 }
