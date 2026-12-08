@@ -103,6 +103,8 @@ api.getTask = realGet; delete api.listTaskParties;
 // hosted adapter: one cached parties read, warmed when the Tasks tab opens
 const ad = readFileSync(new URL('../js/data/supabase-adapter.js', import.meta.url), 'utf8');
 ok(/async listTaskParties\(dealId\)[\s\S]{0,200}fileRead\('taskparties:'/.test(ad) && ad.includes("sb.rpc('deal_contacts', { p_deal: dealId })") && ad.includes("sb.rpc('deal_entities', { p_deal: dealId })"), 'hosted: names come from the existing deal_contacts / deal_entities reads, cached per file');
-ok(/tab === 'tasks'\) \{ fileRead\('taskrows:'[^\n]*a\.listTaskParties\(id\)/.test(ad), 'hosted: the parties read starts with the task rows when the Tasks tab opens (no extra wait)');
+// Rule 5 (round four, stamp 0720): on ONE task page (tasks/<id>) the route no longer starts the whole task list or the parties ahead of the task (that read tasks twice);
+// the Tasks tab itself (no task id) still starts both. The check now matches that condition.
+ok(/tab === 'tasks' && !hint\.sub\) \{ fileRead\('taskrows:'[^\n]*a\.listTaskParties\(id\)/.test(ad), 'hosted: the parties read starts with the task rows when the Tasks tab opens (no extra wait)');
 console.log(fail ? `FAIL ${fail}` : 'all task party name checks passed');
 process.exit(fail ? 1 : 0);

@@ -81,7 +81,15 @@ export function clientNav(d, user, active, n = {}) {
 export async function clientTabChrome({ api, user }, d, active) {
   const pure = isPureClient(user);
   const [ov, tasks, ag] = await Promise.all([(api.readOverview ? api.readOverview(d.id) : api.getOrderOverview(d.id)).catch(() => ({ counts: {} })), pure ? api.listTasks(d.id).catch(() => []) : [], api.listAgreements(d.id).then((a) => agreementsForViewer(user, a)).catch(() => null)]);
-  const todo = pure ? tasksWithLenderOnFile(tasks, d).filter((t) => t.mine && OPEN.includes(t.status)).length + (isPureSeller(user) ? sellerAgreementLink(d, ag) : agreementTasks(d, ag)).length : 0; const cnt = ov.counts || {};
+  // Round four (stamp 0720): a buyer or seller on ONE task page opens on the file header, which has no party rows (participants []). The lender may be only a
+  // contact on the file, so when the rows are missing the file's parties are read (shared with the task page's own parties read) before the lender check,
+  // and the To-do count is the same as with the full file read.
+  let lenderDeal = d;
+  if (pure && active === 'tasks' && !((d && d.participants) || []).length && api.listTaskParties) {
+    const parties = await api.listTaskParties(d.id).catch(() => null);
+    if (Array.isArray(parties)) lenderDeal = { ...d, participants: parties };
+  }
+  const todo = pure ? tasksWithLenderOnFile(tasks, lenderDeal).filter((t) => t.mine && OPEN.includes(t.status)).length + (isPureSeller(user) ? sellerAgreementLink(d, ag) : agreementTasks(d, ag)).length : 0; const cnt = ov.counts || {};
   const msgN = d.unread || cnt.inbox || 0;
   const what = isRefi(d) ? 'refinance' : clientSide(user) === 'buyer' ? 'home purchase' : 'home sale';
   return html`<h1 class="co-greet co-greet-sm" data-co-greet>Your ${what}</h1><p class="co-sub co-file" data-co-file>${d.street}, ${d.city}, ${d.state} ${d.zip} \u00b7 Order ${d.fileNumber}</p>

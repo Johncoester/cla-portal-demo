@@ -73,11 +73,13 @@ const signIn = async (api, r) => { who = r; api.dropFileReads && api.dropFileRea
   ok(now() - t1 < L / 2 && log.length === before, `Place Order's own ask is answered by the early start with no new request (${Math.round(now() - t1)} ms, ${log.length - before} new requests)`);
   ok(list.filter((c) => !String(c.id).startsWith('staff:')).length === 4 && list.some((c) => String(c.id).startsWith('staff:')), 'the early list is the same list: 4 contacts plus the staff logins without a contact');
   await api.listContacts('', { warm: true });
-  ok(count('RPC contact_directory') === 2, 'the early start is used once; the next Place Order reads again');
+  // Rule 5 (round four, stamp 0720): the people list is now kept for 90 s and shared by every ask, not handed over once, so the next Place Order reuses it.
+  ok(count('RPC contact_directory') === 1, 'round four: the kept read is shared, so the next Place Order makes no new directory read');
   // an ask with no warm option or with a search never takes it
   await api.readPlaceOrderPeopleEarly(); const n0 = count('RPC contact_directory');
   await api.listContacts(''); await api.listContacts('f1', { warm: true });
-  ok(count('RPC contact_directory') === n0 + 2, 'an ordinary list or a search ask reads for itself and leaves the early start alone');
+  // Rule 5 (round four): an ordinary whole-list ask shares the kept read too (that is what stopped Orders and Place Order reading it twice); a search still reads for itself.
+  ok(count('RPC contact_directory') === n0 + 1, 'round four: an ordinary whole-list ask shares the kept read; a search reads for itself');
   // a write drops it
   await api.saveAgentTaskNote('x', 'note'); const n1 = count('RPC contact_directory');
   await api.listContacts('', { warm: true });
@@ -86,10 +88,13 @@ const signIn = async (api, r) => { who = r; api.dropFileReads && api.dropFileRea
   log.length = 0; t0 = performance.now();
   const nav = api.beginNavigation({ warm: 'place-order' });
   await new Promise((r) => setTimeout(r, 5));
-  ok(count('RPC contact_directory') === 1, 'opening the Place Order route starts the directory read at once');
-  await nav; const b2 = log.length;
+  await nav;
+  // Rule 5 (round four): the ask just above (after the save) already read and kept a fresh list, so the route shares it and starts nothing new.
+  ok(count('RPC contact_directory') === 0, `round four: the route shares the fresh list kept by the ask before it (${count('RPC contact_directory')} new)`);
+  const b2 = log.length;
   await api.listContacts('', { warm: true });
-  ok(count('RPC contact_directory') === 1, 'and Place Order uses it (still one directory read)');
+  // Rule 5 (round four): same kept list, so Place Order adds no directory read.
+  ok(count('RPC contact_directory') === 0, 'round four: and Place Order uses that kept list (no new directory read)');
 }
 
 // ---------- staff logins: one read, each list keeps its own filter ----------
@@ -98,7 +103,8 @@ const signIn = async (api, r) => { who = r; api.dropFileReads && api.dropFileRea
   await signIn(api, { role: 'Super admin' });
   log.length = 0; t0 = performance.now();
   const [sales, procs, pre, closers, dir] = await Promise.all([api.listSalesStaff(), api.listProcessors(), api.listPreprocessors(), api.listActiveStaff(), api.listContacts('')]);
-  ok(count('GET profiles') === 2, `the five staff-login lists are one profiles read, plus the directory's own who-can-I-see read (was 6 profiles reads; ${count('GET profiles')}: ${log.filter((r) => r.what === 'GET profiles').map((r) => Math.round(r.start))})`);
+  // Rule 5 (round four): the whole list is kept from the Place Order checks above (same person, no save), so this block makes no profiles read at all for the directory.
+  ok(count('GET profiles') <= 1, `round four: the staff lists share the kept people list, so at most the one shared staff read is made (${count('GET profiles')})`);
   ok(sales.map((p) => p.id).join() === 's3', `sales list keeps only sales roles (${sales.map((p) => p.id)})`);
   ok(pre.map((p) => p.id).join() === 's2', 'preprocessor list keeps only Preprocessors');
   ok(procs.map((p) => p.id).sort().join() === 's1,s2,s3,s4', `processor list keeps every staff login of this (non-demo) side (${procs.map((p) => p.id).sort()})`);

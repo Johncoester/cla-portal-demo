@@ -5693,3 +5693,12 @@ Matt Landsberg, Portal Feedback Nov 25 2026. Tracker item MF-068.
 
 - A signed-in TEST re-measure after merge. `contact_directory` itself (about 1.95 s on TEST) is not changed here; a server-side speed-up is a database change (rule 27) and is a follow-up.
 - Decisions not taken: whether Cancel clears the saved Place Order draft (deliberate since a0a14368, Matt's call) and whether the file sidebar counts load later.
+
+## Place Order and Commission task speed, round four (stamp 0720)
+- Test Bot at 0670: Place Order click 1.93 s (contact_directory 1.27 s is the whole wait); hover did not warm; Orders called contact_directory twice; the Listing Commission task read the file twice and ran file-wide background loads next to the form.
+- Place Order: the whole people list is one kept read (90 s, same person, View-as state and write count). The Orders idle start, the button hover, the route and Place Order itself share it. The route no longer starts a separate raw directory read.
+- Cause of the Orders double read: the Orders unread-mail badges (`orderMailUnread`, and other badge/TC-only reads) were treated as writes by the write wrapper, which dropped the early people list. They are read-only now.
+- Place Order reload: the "who can I see" profiles read and contact_types start as soon as the directory answers, overlapping the sign-in check. They need the directory rows, so they cannot start before it without a database change (PR 585).
+- One task page (tasks/<id>), every role: the route and app.js no longer start the whole task list or the file header ahead of the task; an outside user opens on the file header like staff (the task page reads its own parties). File-wide background loads (tab-count overview, fee fill-in check) wait until the form is painted.
+- Test: `test/test-speed-0720.js`. `test/test-speed-0670.js` expectations changed for the kept (shared) people list (rule 5, explained in the PR). No SQL.
+- Follow-up before merge (Dec 8 2026): a buyer or seller on one task page now gets the file's parties for the client tab header's lender check when the header has none, so a lender that is only a contact on the file is detected and the To-do count matches main. Test in `test/test-speed-0720.js` (fails without the fix: To-do 1 vs 0). Also checks that the kept people list is read fresh after a contact edit, add, View-as start/stop and sign-out with another person.
