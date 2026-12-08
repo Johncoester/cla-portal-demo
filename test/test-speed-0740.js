@@ -184,7 +184,7 @@ for (const [name, r] of [['Super admin', { role: 'Super admin' }], ['Admin', { r
   authId = 'me';
 }
 // 3) Place Order's script files are fetched ahead of the click
-ok(/function warmPlaceOrderModules\(\)/.test(app) && /pages\['orders\/new'\]\(\)/.test(app), 'app.js: Place Order\'s script files can be fetched ahead of the click');
+ok(/function warmPlaceOrderModules\(\)/.test(app) && /import\('\.\/pages\/ordernew\.js\?v=\d+'\)/.test(app) && !/pages\['orders\/new'\]\(\)/.test(app), 'app.js: Place Order\'s script files can be fetched ahead of the click');
 ok(/if \(link\) \{ warmPlaceOrderModules\(\);/.test(app), 'app.js: pointing at, touching or focusing the Place Order button fetches them');
 ok(/runsOrders\(u\) && !placeOrderModules && route\.page !== 'orders\/new'\) afterPaint\(warmPlaceOrderModules\)/.test(app), 'app.js: after a page paints, a person who can place orders fetches them once');
 

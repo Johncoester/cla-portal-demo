@@ -46,7 +46,7 @@ let placeOrderModules = false;
 function warmPlaceOrderModules() {
   if (placeOrderModules) return;
   placeOrderModules = true;
-  try { const p = pages['orders/new'](); if (p && p.catch) p.catch(() => { placeOrderModules = false; }); } catch (e) { placeOrderModules = false; }
+  try { import('./pages/ordernew.js?v=202612080670').catch(() => { placeOrderModules = false; }); } catch (e) { placeOrderModules = false; }   // the plain import, not the route loader: a failed fetch here must not look like a page open
 }
 // PHONE FORMAT (Matt, Oct 31): every phone input (data-phone, or a form field of type tel) formats itself as xxx-xxx-xxxx while typing
 document.addEventListener('input', (e) => { const el = e.target; if (!(el instanceof HTMLInputElement) || !(el.type === 'tel' || el.hasAttribute('data-phone'))) return;
