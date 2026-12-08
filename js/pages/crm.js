@@ -2,30 +2,30 @@
 // tasks/<id>, meetings/<id>, calls (the list) and calls/<id>; followups (older link) shows Home. Labels follow John's Zoho (Clients / Companies); internal names stay contacts / accounts.
 // Reachable only when the `crm` feature flag is on (app.js never loads this module otherwise) and only for CLA staff (adapter refuses others).
 import { html, raw, $, $$, guard, formData, toast, fmtDate, fmtDateTime, modal, closeModal, pill } from '../ui.js?v=202611161500';
-import { CONTACT_TYPES, contactTypeLabel, US_STATES, US_STATE_NAMES, AGENT_TC_TYPE } from '../data/constants.js?v=202612080330';
-import { tcAgentsSectionHtml, mountTcAgentsSection } from './tc-agents-panel.js?v=202612080330';
-import { agentTcSectionHtml, mountAgentTcSection } from './agent-tc-panel.js?v=202612080330';
-import { LEAD_SOURCES, RELATIONSHIP_STATUSES, ROLES_IN_COMPANY, ACCOUNT_KINDS, accountKindLabel, accountKindForType } from '../data/crm.js?v=202612080330';
+import { CONTACT_TYPES, contactTypeLabel, US_STATES, US_STATE_NAMES, AGENT_TC_TYPE } from '../data/constants.js?v=202611302300';
+import { tcAgentsSectionHtml, mountTcAgentsSection } from './tc-agents-panel.js?v=202611289960';
+import { agentTcSectionHtml, mountAgentTcSection } from './agent-tc-panel.js?v=202612072100';
+import { LEAD_SOURCES, RELATIONSHIP_STATUSES, ROLES_IN_COMPANY, ACCOUNT_KINDS, accountKindLabel, accountKindForType } from '../data/crm.js?v=202612022100';
 import { canChangeCrmRecord } from '../data/crm-visibility.js?v=202611247100';
 import { display, moduleFields } from '../data/crm-analytics.js?v=202612022100';
 import { allListBuiltInKeys, allListCatalogKeys } from '../data/crm-all-columns.js?v=202612072300';
-import { tabs, head, sel, pairs, ownerSel, ctype, money, listView, ordersCard, wireArchive, setCrmAdmin, setCrmMe, editControl, archiveControl, lockNote, archiveBtn, changedFields, syncSelects } from './crm-kit.js?v=202612080330';
-import { newActivityPage, importPage, wireCompanyDup, dupHtml } from './crm-janine.js?v=202612080330';
+import { tabs, head, sel, pairs, ownerSel, ctype, money, listView, ordersCard, wireArchive, setCrmAdmin, setCrmMe, editControl, archiveControl, lockNote, archiveBtn, changedFields, syncSelects, mergeActivityFields, takeList } from './crm-kit.js?v=202612080400';
+import { newActivityPage, importPage, wireCompanyDup, dupHtml } from './crm-janine.js?v=202612072300';
 import { flattenCustom, defaultOption, fieldsInSection } from '../data/crm-config.js?v=202612022100';
-import { optSel, lbl, fopts, hiddenField, cfInputs, cfRows, cfCols, cfFilters, cfSorts, cfSearch, cfExtraSections, wireCfFiles } from './crm-custom.js?v=202612080330';
-import { settingsPage } from './crm-settings.js?v=202612080330';
-import { personModal, personView, relatedHtml, wireRelated, taskModal, meetingModal } from './crm-forms.js?v=202612080330';
-import { pipelinePage, reportsPage } from './crm-more.js?v=202612080330';
-import { homePage, taskPage, meetingPage, tasksPage, startHomeCharts } from './crm-home.js?v=202612080330';
-import { templatesPage, signaturePage, composeBtn, wireCompose } from './crm-templates.js?v=202612080330';
+import { optSel, lbl, fopts, hiddenField, cfInputs, cfRows, cfCols, cfFilters, cfSorts, cfSearch, cfExtraSections, wireCfFiles } from './crm-custom.js?v=202612072300';
+import { settingsPage } from './crm-settings.js?v=202612072300';
+import { personModal, personView, relatedHtml, wireRelated, taskModal, meetingModal } from './crm-forms.js?v=202612072300';
+import { pipelinePage, reportsPage } from './crm-more.js?v=202612072300';
+import { homePage, taskPage, meetingPage, tasksPage, startHomeCharts } from './crm-home.js?v=202612072300';
+import { templatesPage, signaturePage, composeBtn, wireCompose } from './crm-templates.js?v=202612072300';
 import { sendEmailBtn, wireSendEmail, emailsCard, wireEmails } from './crm-compose.js?v=202612022100';
-import { searchPage } from './crm-search.js?v=202612080330';
-import { dashboardsPage } from './crm-dashboards.js?v=202612080330';
-import { reportsHome } from './crm-reports.js?v=202612080330';
-import { dealsPage } from './crm-deals.js?v=202612080330';
+import { searchPage } from './crm-search.js?v=202612072300';
+import { dashboardsPage } from './crm-dashboards.js?v=202612072300';
+import { reportsHome } from './crm-reports.js?v=202612072300';
+import { dealsPage } from './crm-deals.js?v=202612080400';
 import { recordShell, wireShortcuts } from './crm-shortcuts.js?v=202612041400';
-import { callPage, callModal, callsList } from './crm-calls.js?v=202612080330';
-import { viewPage, viewsBar, wireViewsBar } from './crm-views.js?v=202612080330';
+import { callPage, callModal, callsList } from './crm-calls.js?v=202612072300';
+import { viewPage, viewsBar, wireViewsBar } from './crm-views.js?v=202612072300';
 
 const crumbs = (label, extra) => [['CRM', '#/crm'], ...(extra ? [[label, extra[0]], [extra[1]]] : [[label]])];
 const archivedOpts = [['only', 'Archived only'], ['all', 'Active + archived']];
@@ -240,17 +240,29 @@ function openContactForm(vals, { api, me, owners, cfg, edit = false, blank, save
     if (note) note.textContent = 'The company list did not load. Close this and try again.';
   });
 }
+// The list read settles on its own. Last Activity is remembered when it arrives, including a failure.
+function watchLater(p) {
+  const box = { state: p ? 'wait' : 'none', value: null, promise: p || null };
+  if (p && typeof p.then === 'function') p.then((v) => { if (box.state === 'wait') { box.state = 'ready'; box.value = v; } }, () => { if (box.state === 'wait') box.state = 'fail'; });
+  return box;
+}
 // ---------------- CLIENTS (Zoho list: Client Name, Company Name, Role in Company, Email, Mobile, Lead Source, Status, Client Owner) ----------------
 async function contactsList({ api, me, owners, assignees, go, cfg, refresh, openCreate = false }) {
   // The views bar does not need the client rows, so it leaves with the list. A failed list still wins, and a views read that already started is ignored.
+  // Last Activity is not needed to paint the rows. It fills the column when it arrives.
   const swallow = (p) => { if (p && typeof p.catch === 'function') p.catch(() => {}); };
-  const contactsP = api.listCrmContacts();
+  let early = null;
+  try { if (api && typeof api.openCrmContactList === 'function') early = api.openCrmContactList(); } catch { early = null; }
+  const opened = takeList(early, () => api.listCrmContacts());
   const viewsP = viewsBar(api, 'contacts');
+  const stamps = watchLater(opened.stamped);
   swallow(viewsP);
   let raw;
-  try { raw = await contactsP; }
+  try { raw = await opened.rows; }
   catch (e) { swallow(viewsP); throw e; }
   const rows = raw.map((r) => { const row = flattenCustom(cfg, 'contact', r); return { ...row, modifiedAt: row.modifiedAt || row.createdAt || null }; });
+  if (stamps.state === 'ready') mergeActivityFields(rows, stamps.value);
+  const activityPending = stamps.state === 'wait';
   const H = (k) => hiddenField(cfg, 'person', k);
   const bar = await viewsP;
   const contactBuilt = [['name', 'Client Name', (r) => html`${link('contacts', r)}${r.archived ? html` ${pill('Archived')}` : ''}${r.hasLogin ? html` <span class="muted small">(portal login)</span>` : ''}`, (r) => r.name],
@@ -259,14 +271,19 @@ async function contactsList({ api, me, owners, assignees, go, cfg, refresh, open
       ['ownerName', 'Client Owner', (r) => r.ownerName || muted('Unassigned'), (r) => r.ownerName], ...CLIENT_TIME_COLS,
       ...(H('county') ? [] : [['county', 'County']]), ...(H('contactType') ? [] : [['contactType', 'Contact type', (r) => ctype(r.contactType), (r) => contactTypeLabel(r.contactType) || '']]), ['orders', 'Orders'], ['volume', 'Volume', (r) => money(r.volume), (r) => r.volume], ...cfCols(cfg, 'contact')];
   const contactCols = colsInOrder('contacts', cfg, contactBuilt);
-  const lv = listView({ bar, saved: { api, listKey: 'contacts' }, dates: true, headerSort: true, key: 'contacts', userId: me.id, rows, cols: contactCols.slice(0, 10), catalog: catalogInOrder('contacts', cfg, contactCols), bulk: { module: 'contact', api, me, owners, assignees, cfg, refresh }, fields: ['name', 'email', 'companyName', 'phone', 'mobile', 'tags', 'county', 'city', 'roleInCompany', ...cfSearch(cfg, 'contact')], csv: me.canConfigure ? 'crm-clients.csv' : '', exporter: (cols, out) => api.exportCrmList('contacts', cols, out),   // John, Nov 3: CSV = Admin / Super admin only
+  const lv = listView({ bar, saved: { api, listKey: 'contacts' }, dates: true, headerSort: true, activityPending, key: 'contacts', userId: me.id, rows, cols: contactCols.slice(0, 10), catalog: catalogInOrder('contacts', cfg, contactCols), bulk: { module: 'contact', api, me, owners, assignees, cfg, refresh }, fields: ['name', 'email', 'companyName', 'phone', 'mobile', 'tags', 'county', 'city', 'roleInCompany', ...cfSearch(cfg, 'contact')], csv: me.canConfigure ? 'crm-clients.csv' : '', exporter: (cols, out) => api.exportCrmList('contacts', cols, out),   // John, Nov 3: CSV = Admin / Super admin only
     filters: [['ownerId', 'Client Owner', ownerOpts(owners), 'Any owner'], ['roleInCompany', 'Role in Company', fopts(cfg, 'roleInCompany'), 'Any role'], ['relationshipStatus', 'Status', [...fopts(cfg, 'relationshipStatus'), ['none', 'Not set']], 'Any status'],
       ['leadSource', 'Lead Source', fopts(cfg, 'leadSource'), 'Any source'], ['county', 'County', countyOpts(rows), 'Any county'], ['state', 'State', stateOpts(rows), 'Any state'], ['contactType', 'Contact type', ctOpts, 'Any type'], ['archived', 'Archived', archivedOpts, 'Hide archived'], ...cfFilters(cfg, 'contact')],
     sorts: [['name', 'Client Name'], ['companyName', 'Company Name'], ['relationshipStatus', 'Status'], ['county', 'County'], ['lastContactedOn', 'Last contacted'], ['orders', 'Orders'], ['volume', 'Volume'], ['ownerName', 'Client Owner'], ...TIME_SORTS, ...cfSorts(cfg, 'contact')] });
   const body = html`${head('CRM: Clients', me, importBtns(me, 'contacts'))}${tabs('contacts')}
     <p class="muted small">Clients are the portal's own contacts (one person per email). CLA staff are not listed.</p>${lv.body}`;
   const openClient = () => openContactForm(blankPerson(me), { api, me, owners, cfg, blank: () => blankPerson(me), save: (v) => api.createCrmContact(v), done: (r) => go('/crm/contacts/' + r.id) });
-  return { title: 'CRM Clients', crumbs: crumbs('Clients'), body, mount(root) { lv.mount(root); wireViewsBar(root, api); if (openCreate) openClient(); } };
+  return { title: 'CRM Clients', crumbs: crumbs('Clients'), body, mount(root) {
+    lv.mount(root); wireViewsBar(root, api); if (openCreate) openClient();
+    if (!activityPending || !stamps.promise) return;
+    const live = () => root && root.isConnected !== false;
+    stamps.promise.then((stamped) => { if (live()) lv.updateRows(stamped); }).catch(() => { if (live()) lv.updateRows(null); });
+  } };
 }
 async function contactPage({ api, me, owners, assignees, params, refresh, cfg }) {
   const c = await api.getCrmContact(params.id); const emails = await recordEmails(api, 'contact', c.id); noteRecent(api, 'contact', c.id); const nav = await contactNav(api, c.id);

@@ -90,7 +90,7 @@ export async function render({ api, refresh, go }) {
       const queueAutoSave = () => { clearTimeout(timer); timer = setTimeout(() => { void runAutoSave(); }, 800); };
       async function runAutoSave() {
         let vals;
-        try { vals = ctl.values(); } catch (er) { return; }
+        try { vals = ctl.values(); } catch (er) { setStatus(''); ctl.showErr(er.message); return; }
         const key = JSON.stringify(vals);
         if (key === lastKey) return;
         setStatus('Saving…');

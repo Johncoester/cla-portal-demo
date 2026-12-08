@@ -1,19 +1,19 @@
 /* crm-deals.js : DEALS in the CRM (Zoho's Deals module) = the portal's orders you can already see. #/crm/deals[/<id>]. The order itself is run
  * in the portal. A deal has the same related lists as a client (Notes, Open Activities, Closed Activities, Emails, Attachments), saved on this deal. Function only. */
 import { html, raw, toText, $, $$, fmtDate, formData, modal, closeModal, guard, toast } from '../ui.js?v=202611161500';
-import { crmSort } from '../data/crm.js?v=202612080330';
+import { crmSort } from '../data/crm.js?v=202612022100';
 import { DEAL_COLS } from '../data/crm-deal-cols.js?v=202612021200';
 import { display, moduleFields, DEAL_STAGES, dealStageOf, statusForDealStage } from '../data/crm-analytics.js?v=202612022100';
-import { runsOrders, fmtPhone } from '../data/constants.js?v=202612080330';
+import { runsOrders, fmtPhone } from '../data/constants.js?v=202611302300';
 import { crmDealName, beginColumnPrefs, schedulePageSizeSave } from '../data/crm-columns.js?v=202612072300';
 import { allListCatalogKeys, allListDefaultKeys, allListFirstPaint } from '../data/crm-all-columns.js?v=202612072300';
 import { columnChooserHtml, wireColumnChooser } from './crm-columns.js?v=202612072300';
-import { tabs, head, money, wireRowOpen, pageSizeControl, pageNav, dateOpControl, wireDateOps } from './crm-kit.js?v=202612080330';
+import { tabs, head, money, wireRowOpen, pageSizeControl, pageNav, dateOpControl, wireDateOps, activityUses, mergeActivityFields, takeList } from './crm-kit.js?v=202612080400';
 import { matchesDateWindow } from '../data/crm-date-filter.js?v=202611141300';
 import { sendEmailBtn, wireSendEmail, emailsCard, wireEmails } from './crm-compose.js?v=202612022100';
-import { relatedHtml, wireRelated } from './crm-forms.js?v=202612080330';
+import { relatedHtml, wireRelated } from './crm-forms.js?v=202612072300';
 import { recordShell, wireShortcuts } from './crm-shortcuts.js?v=202612041400';
-import { viewsBar, wireViewsBar } from './crm-views.js?v=202612080330';
+import { viewsBar, wireViewsBar } from './crm-views.js?v=202612072300';
 import { savedFiltersHtml, wireSavedFilters } from './crm-saved-filters.js?v=202611161500';
 import { DISBURSEMENT_FIELDS } from '../data/crm-disbursement.js?v=202611070139';
 import { pageOf, selectionState, selectPage, loadPageSize } from '../data/crm-bulk.js?v=202612072300';
@@ -47,14 +47,28 @@ async function dealsList(c) {
   swallow(filtersP);
   const viewsP = viewsBar(api, 'deals');
   swallow(viewsP);
+  const watchLater = (p) => {
+    const box = { state: p ? 'wait' : 'none', value: null, promise: p || null };
+    if (p && typeof p.then === 'function') p.then((v) => { if (box.state === 'wait') { box.state = 'ready'; box.value = v; } }, () => { if (box.state === 'wait') box.state = 'fail'; });
+    return box;
+  };
+  const packOf = (filters) => {
+    let early = null;
+    try { if (api && typeof api.openCrmDealList === 'function') early = api.openCrmDealList(filters); } catch { early = null; }
+    return takeList(early, () => api.listCrmDeals(filters));
+  };
   const open = { status, ownerId: '', clientId: '', source };
-  const earlyDeals = (ownerQ || clientQ) ? null : api.listCrmDeals(open);
-  swallow(earlyDeals);
+  const early = (ownerQ || clientQ) ? null : packOf(open);
   const fl = await filtersP; const all = fl.scope === 'all';
   const cur = { status, ownerId: all ? ownerQ : '', clientId: all ? clientQ : '', source };
+  const sameOpen = !!(early && cur.status === open.status && cur.ownerId === open.ownerId && cur.clientId === open.clientId && cur.source === open.source);
+  const pack = sameOpen ? early : packOf(cur);
+  const stamps = watchLater(pack.stamped);
   let rows;
-  try { rows = earlyDeals ? await earlyDeals : await api.listCrmDeals(cur); }
+  try { rows = await pack.rows; }
   catch (e) { swallow(viewsP); throw e; }
+  if (stamps.state === 'ready') mergeActivityFields(rows, stamps.value);
+  const activityPendingStart = stamps.state === 'wait';
   const bar = await viewsP;
   const storage = typeof localStorage !== 'undefined' ? localStorage : null;
   const cell = { actualRevenue: (r) => money(r.actualRevenue), disbursementDate: (r) => fmtDate(r.disbursementDate), name: (r) => html`<a href="${r._link}" data-open="${r.id}">${crmDealName(r)}</a>`, amount: (r) => money(r.amount), loanAmount: (r) => money(r.loanAmount), closingDate: (r) => fmtDate(r.closingDate), openDate: (r) => fmtDate(r.openDate),
@@ -82,34 +96,76 @@ async function dealsList(c) {
     </form>${savedFiltersHtml('deals')}
     ${canBulk ? bulkBar('deal') : ''}${canBulk ? html`<p class="notice" data-match-banner hidden></p>` : ''}
     <div class="table-tools"><span class="muted" data-count></span> <span data-bulk-pager></span> ${pageSizeControl(loadPageSize(storage, me.id || '', 'deals'))} ${columnChooserHtml('deals', catalog.map(([k, l]) => ({ key: k, label: l })), visible)}</div>
+    <p class="muted small" data-activity-note hidden></p>
     <table class="tbl" id="crm-t-deals" data-deals-table><thead></thead><tbody></tbody></table>`;
   function mount(root) {
     const f = $('#deal-filters', root); const tb = $('[data-deals-table] tbody', root); let sort = 'closingDate'; let dir = 'desc';
+    let appliedSort = sort; let appliedDir = dir; let activityPending = activityPendingStart;
     let selected = new Set(); let page = 1; let sig = ''; let viewRows = []; let allMatching = false; let matchFilter = {}; let matchCount = 0;
     let pageSize = loadPageSize(storage, me.id || '', 'deals');
     // a changed Status / Owner / Client / Source asks the adapter again (it applies the access rule); the URL keeps them so Back / refresh keep the view
     $$('[data-deal-filter]', f).forEach((s) => s.addEventListener('change', () => { const p = new URLSearchParams(); const v = formData(f);
       if (v.status && v.status !== 'Open') p.set('status', v.status); ['owner', 'client', 'source'].forEach((k) => { if (v[k]) p.set(k, v[k]); });
       const qs = p.toString(); location.hash = '#/crm/deals' + (qs ? '?' + qs : ''); }));
+    const ACTIVITY_COLS = new Set(['lastActivityAt', 'lastActivityBy', 'lastActivityByName']);
+    const cellShown = (k, r) => { const field = dealFields.find((z) => z.key === k); return cell[k] ? cell[k](r) : field ? (display(field, r, cfg) || '') : (r[k] ?? ''); };
+    const paintNote = (v) => {
+      const note = $('[data-activity-note]', root); const table = $('[data-deals-table]', root);
+      if (table) table.setAttribute('data-activity', activityPending ? 'pending' : 'ready');
+      if (!note) return;
+      if (!activityPending) { note.hidden = true; note.textContent = ''; return; }
+      note.hidden = false;
+      note.textContent = activityUses(sort, v).any
+        ? 'Last Activity is still loading. Sorting and filtering by it will apply when it arrives.'
+        : 'Last Activity is still loading.';
+    };
+    const patchActivity = () => {
+      const cols = useCols().filter(([k]) => ACTIVITY_COLS.has(k));
+      if (!cols.length || !tb) return;
+      const by = new Map(rows.map((r) => [String(r && r.id), r]));
+      $$('tr[data-row]', tb).forEach((tr) => {
+        const row = by.get(tr.getAttribute('data-row')); if (!row) return;
+        cols.forEach(([k]) => {
+          const td = [...tr.querySelectorAll('td[data-col]')].find((el) => el.getAttribute('data-col') === k);
+          if (td) td.innerHTML = toText(cellShown(k, row));
+        });
+      });
+    };
     const head = () => { const cols = useCols(); $('[data-deals-table] thead', root).innerHTML = toText(html`<tr>${canBulk ? html`<th><input type="checkbox" data-bulk-page aria-label="Select all on this page"></th>` : ''}${cols.map(([k, l]) => html`<th data-col="${k}" data-sort="${k}"><button type="button" class="th-sort" title="Sort by ${l}">${l} ${arrows}</button></th>`)}</tr>`);
       $$('th[data-sort] button', root).forEach((b) => b.addEventListener('click', () => { const k = b.closest('th').dataset.sort; dir = k === sort ? (dir === 'asc' ? 'desc' : 'asc') : 'asc'; sort = k; apply(); })); };
     const apply = () => { const words = String(f.q.value || '').toLowerCase().split(/\s+/).filter(Boolean); const v = formData(f);
+      const holdSort = activityPending && ACTIVITY_COLS.has(sort);
+      const sortKey = holdSort ? appliedSort : sort;
+      const sortDir = holdSort ? appliedDir : dir;
+      if (!holdSort && !ACTIVITY_COLS.has(sort)) { appliedSort = sort; appliedDir = dir; }
       const nextSig = JSON.stringify({ ...v, sort, dir }); if (nextSig !== sig) { if (sig) { selected = new Set(); allMatching = false; page = 1; } sig = nextSig; }
       matchFilter = filterFromValues({ ...v, ownerId: v.owner || '', clientId: v.client || '', source: v.source || '', status: v.status || '' }); matchCount = 0;
+      const dateRows = activityPending ? (matchFilter.dates || []).filter((d) => d && d.field !== 'lastActivityAt' && d.field !== 'lastActivityBy') : (matchFilter.dates || []);
+      matchFilter = { ...matchFilter, dates: dateRows };
       const list = crmSort(rows.filter((r) => { const hay = dealHay(r);
-        return words.every((w) => hay.includes(w)) && (matchFilter.dates || []).every((d) => matchesDateWindow(r[d.field], d)); }), sort, dir);
+        return words.every((w) => hay.includes(w)) && dateRows.every((d) => matchesDateWindow(r[d.field], d)); }), sortKey, sortDir);
       const view = pageOf(list, page, pageSize); page = view.page; viewRows = view.rows; matchCount = list.length;
       const cols = useCols(); const span = cols.length + (canBulk ? 1 : 0);
       head();
-      tb.innerHTML = toText(view.rows.length ? view.rows.map((r) => html`<tr data-row="${r.id}">${canBulk ? html`<td><input type="checkbox" data-bulk-row value="${r.id}" aria-label="Select ${crmDealName(r) || 'deal'}" ${selected.has(r.id) ? raw('checked') : ''}></td>` : ''}${cols.map(([k]) => { const f = dealFields.find((z) => z.key === k); const shown = cell[k] ? cell[k](r) : f ? (display(f, r, cfg) || '') : (r[k] ?? ''); return html`<td data-col="${k}">${shown}</td>`; })}</tr>`) : html`<tr><td colspan="${span}" class="muted">Nothing matches.</td></tr>`);
+      tb.innerHTML = toText(view.rows.length ? view.rows.map((r) => html`<tr data-row="${r.id}">${canBulk ? html`<td><input type="checkbox" data-bulk-row value="${r.id}" aria-label="Select ${crmDealName(r) || 'deal'}" ${selected.has(r.id) ? raw('checked') : ''}></td>` : ''}${cols.map(([k]) => html`<td data-col="${k}">${cellShown(k, r)}</td>`)}</tr>`) : html`<tr><td colspan="${span}" class="muted">Nothing matches.</td></tr>`);
       $('[data-count]', root).textContent = view.pages > 1 ? `${view.rows.length} on this page, ${list.length} of ${rows.length} match` : `${list.length} of ${rows.length} shown`;
       const box = $('[data-bulk-page]', root); if (box) { const st = selectionState(selected, view.rows); box.checked = st.allOnPage; box.indeterminate = st.someOnPage; }
       const pg = $('[data-bulk-pager]', root); if (pg) pg.innerHTML = toText(pageNav(view));
       const sizeSel = $('[data-page-size]', root); if (sizeSel && String(sizeSel.value) !== String(pageSize)) sizeSel.value = String(pageSize);
       const barEl = $('[data-bulk-bar]', root); if (barEl) { const n = allMatching ? list.length : selected.size; barEl.hidden = n === 0; const label = $('[data-bulk-count]', barEl); if (label) label.textContent = allMatching ? `${n} matching records selected` : `${n} selected`; }
       const banner = $('[data-match-banner]', root); if (banner) { const st = selectionState(selected, view.rows); const state = matchBannerState({ allOnPage: st.allOnPage, pageCount: view.rows.length, matchCount: list.length, allMatching }); banner.hidden = !state; banner.innerHTML = toText(state ? (state.mode === 'all' ? html`All ${state.matchCount} matching records are selected. <button type="button" data-clear-matching>Clear selection</button>` : html`All ${state.pageCount} on this page are selected. <button type="button" data-select-all-matching>Select all ${state.matchCount} matching records</button>`) : html``); }
-      $$('th[data-sort]', root).forEach((th) => { const on = th.dataset.sort === sort; if (on) th.setAttribute('aria-sort', dir === 'asc' ? 'ascending' : 'descending'); else th.removeAttribute('aria-sort');
-        $('.up', th).classList.toggle('on', on && dir === 'asc'); $('.dn', th).classList.toggle('on', on && dir === 'desc'); }); };
+      $$('th[data-sort]', root).forEach((th) => { const on = th.dataset.sort === sortKey; if (on) th.setAttribute('aria-sort', sortDir === 'asc' ? 'ascending' : 'descending'); else th.removeAttribute('aria-sort');
+        const up = $('.up', th); const dn = $('.dn', th); if (up) up.classList.toggle('on', on && sortDir === 'asc'); if (dn) dn.classList.toggle('on', on && sortDir === 'desc'); });
+      paintNote(v); };
+    const fillActivity = (next) => {
+      if (tb && tb.isConnected === false) { activityPending = false; return; }
+      if (Array.isArray(next)) mergeActivityFields(rows, next);
+      const v = formData(f);
+      const needsApply = activityUses(sort, v).any;
+      activityPending = false;
+      if (needsApply) apply();
+      else { patchActivity(); paintNote(v); }
+    };
     f.q.addEventListener('input', apply); f.addEventListener('change', apply); wireDateOps(f);
     wireRowOpen(tb, (id) => `#/crm/deals/${id}`);
     const reset = $('[data-crm-reset]', f); if (reset) reset.addEventListener('click', () => {
@@ -144,6 +200,10 @@ async function dealsList(c) {
     const sizeSel = $('[data-page-size]', root);
     if (sizeSel) sizeSel.addEventListener('change', () => { pageSize = schedulePageSizeSave({ api, storage, userId: dealUser, module: 'deals', pageSize: sizeSel.value }); page = 1; apply(); });
     apply();
+    if (activityPendingStart && stamps.promise) {
+      const live = () => root && root.isConnected !== false;
+      stamps.promise.then((stamped) => { if (live()) fillActivity(stamped); }).catch(() => { if (live()) fillActivity(null); });
+    }
     if (canBulk) {
       $('[data-deals-table]', root).addEventListener('change', (e) => {
         const el = e.target; if (!el.matches) return;

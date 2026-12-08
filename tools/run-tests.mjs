@@ -14,18 +14,28 @@ import { join } from 'node:path';
 
 const LOADERS = [[], ['--import', './test/register-supabase-fake.mjs'],
   ['--import', './test/delay-tab-load.mjs', '--import', './test/register-supabase-fake.mjs']];
+const BASE_RECHECK_TIMEOUT_MS = Number(process.env.BASE_RECHECK_TIMEOUT_MS) > 0 ? Number(process.env.BASE_RECHECK_TIMEOUT_MS) : 180000;
 const tests = process.argv.slice(2).length ? process.argv.slice(2)
   : readdirSync('test').filter((f) => /^test-.*\.(js|sh)$/.test(f)).sort().map((f) => `test/${f}`);
-const sh = (cmd, args, cwd) => spawnSync(cmd, args, { cwd, encoding: 'utf8', timeout: 600000, env: { ...process.env, CI: '1' } });
-function runTest(t, cwd = process.cwd()) {
+const sh = (cmd, args, cwd, timeout = 600000) => {
+  // detached: the test leads its own process group, so a timeout can kill the whole group (the test plus any psql or
+  // Postgres it started) instead of leaving children running.
+  const r = spawnSync(cmd, args, { cwd, encoding: 'utf8', timeout, killSignal: 'SIGKILL', detached: true, env: { ...process.env, CI: '1' } });
+  if (r.error && r.error.code === 'ETIMEDOUT' && r.pid) {
+    try { process.kill(-r.pid, 'SIGKILL'); } catch { /* already gone */ }
+    r.timedOut = true;
+  }
+  return r;
+};
+function runTest(t, cwd = process.cwd(), timeout = 600000) {
   if (!existsSync(join(cwd, t))) return { ok: false, missing: true, out: '' };
   let out = null;
   for (const hooks of t.endsWith('.sh') ? [null] : LOADERS) {
     const t0 = Date.now();
-    out = hooks ? sh(process.execPath, [...hooks, t], cwd) : sh('bash', [t], cwd);
-    if (out.status === 0 || Date.now() - t0 > 20000) break;
+    out = hooks ? sh(process.execPath, [...hooks, t], cwd, timeout) : sh('bash', [t], cwd, timeout);
+    if (out.status === 0 || out.timedOut || Date.now() - t0 > 20000) break;
   }
-  return { ok: out.status === 0, out: `${out.stdout || ''}${out.stderr || ''}` };
+  return { ok: out.status === 0, timedOut: Boolean(out.timedOut), out: `${out.stdout || ''}${out.stderr || ''}` };
 }
 const reason = (out) => out.split('\n').filter((l) => /^FAIL|Error|failed/.test(l)).slice(0, 3).join(' | ').slice(0, 300);
 
@@ -50,9 +60,13 @@ const broken = []; const already = [];
 try {
   console.log(`\nre-running the ${failed.length} failing test(s) on the base ${base.slice(0, 7)}`);
   for (const r of failed) {
-    const b = runTest(r.t, wt);
-    (b.ok ? broken : already).push(r);
-    console.log(`  ${r.t}: ${b.missing ? 'new in this change' : b.ok ? 'passes on main, BROKEN here' : 'also fails on main'}`);
+    // The base re-check gets a short per-test limit (default 3 min, BASE_RECHECK_TIMEOUT_MS overrides). The full suite
+    // takes about 40 min of the 45-min job, so one base re-check that hangs used to push the job past its limit and get
+    // it cancelled. A base re-check that times out counts as "base also fails/unknown" and does not block.
+    const b = runTest(r.t, wt, BASE_RECHECK_TIMEOUT_MS);
+    const timedOut = b.timedOut && !b.missing;
+    (b.ok && !timedOut ? broken : already).push(r);
+    console.log(`  ${r.t}: ${b.missing ? 'new in this change' : timedOut ? `base re-check timed out after ${BASE_RECHECK_TIMEOUT_MS / 1000}s: base also fails/unknown (not blocking)` : b.ok ? 'passes on main, BROKEN here' : 'also fails on main'}`);
     if (b.missing) { already.pop(); broken.push(r); }
   }
 } finally { sh('git', ['worktree', 'remove', '--force', wt]); rmSync(wt, { recursive: true, force: true }); }

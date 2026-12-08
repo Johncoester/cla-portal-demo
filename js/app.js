@@ -1,28 +1,29 @@
 // app.js : hash router + role-aware layout (topbar, sidebar, welcome title, footer).
 import { openNotification } from './data/bell-open.js?v=202611162100';
-import { getAdapter } from './data/adapter.js?v=202612080330';
+import { getAdapter } from './data/adapter.js?v=202612080400';
 import { createNotificationLive, paintNotificationBadge, bellNum, keepBellCount, keptBellCount } from './data/notif-live.js?v=202612041430';
 import { importWithRetry } from './data/import-retry.js?v=202611242200';
-import { prefetchDealTab } from './pages/deal-tab.js?v=202612080330';
+import { prefetchDealTab } from './pages/deal-tab.js?v=202612080460';
 import { html, raw, toText, esc, $, $$, toast, closeModal, fmtDate, fmtMoney } from './ui.js?v=202611161500';
-import { fileDatesHtml, fileDateCanEdit, mountFileDates } from './pages/file-dates.js?v=202612080330';
-import { runsOrders, isProcessor, isStaff, isClient, isAgent, isOutside, roleLabel, fileRolesLabel, accountTypeLabel, isClientOnlyUser, phoneTyping, formatMoneyInput, localDate } from './data/constants.js?v=202612080330';
-import { canUseCrm } from './data/crm.js?v=202612080330';
+import { fileDatesHtml, fileDateCanEdit, mountFileDates } from './pages/file-dates.js?v=202611300430';
+import { runsOrders, isProcessor, isStaff, isClient, isAgent, isOutside, roleLabel, fileRolesLabel, accountTypeLabel, isClientOnlyUser, phoneTyping, formatMoneyInput, localDate } from './data/constants.js?v=202611302300';
+import { canUseCrm } from './data/crm.js?v=202612022100';
 import { canManageRoleAccess } from './data/role-access.js?v=202611100100';
 import { canUseGmail } from './data/gmail-email.js?v=202611191000';
 import { canSeeGmailStatus } from './data/gmail-status.js?v=202611314630';
 import { gmailAlertApplies, loadGmailProblem, gmailAlertBanner } from './data/gmail-alert.js?v=202611314620';
+import { readSavedFileReturn, dismissOpenTasksBanner, shouldLoadOpenTasksBanner, cachedOpenTaskSummary, loadAgentOpenTaskSummary, agentAfterLoginHash, hideBannerOnThisPage, openTasksBannerCopy } from './data/agent-open-tasks.js?v=202612080450';
 import { acctCanRead } from './data/accounting.js?v=202611247900';
-import { setModuleMap, modOn, modBeta, moduleById, canManageModules, BETA_LABEL } from './data/modules.js?v=202612080330';
-import { phaseOf } from './data/agent-portal.js?v=202612080330';
-import { scheduleNavLines } from './data/scheduling-details.js?v=202612080330';
+import { setModuleMap, modOn, modBeta, moduleById, canManageModules, BETA_LABEL } from './data/modules.js?v=202611247700';
+import { phaseOf } from './data/agent-portal.js?v=202611247700';
+import { scheduleNavLines } from './data/scheduling-details.js?v=202611247700';
 import { applyTheme, themeOn } from './theme.js?v=202611070139';   // CARD THEME MOCKUP (opt-in, ?theme=cards); off = unchanged
-import { icon } from './pages/theme-cards.js?v=202612080330';
-import { canInviteAgents } from './data/agent-profile.js?v=202612080330';
-import { yourAgentHtml, withContactPhone } from './pages/your-agent.js?v=202612080330';
+import { icon } from './pages/theme-cards.js?v=202612031300';
+import { canInviteAgents } from './data/agent-profile.js?v=202611312900';
+import { yourAgentHtml, withContactPhone } from './pages/your-agent.js?v=202611312900';
 import { fwpCanRead } from './data/funding-wire-policy.js?v=202611070139';
-import { titleCanRead } from './data/title.js?v=202612080330';
-import { LOCK_KEY, lockForToken, readLock, safeLanding, sectionHash, routeAllowed, canViewAs, effectiveLockUser, canReachPayoffs, canOpenTaskSetup, legacyTemplatesHash } from './data/locked-links.js?v=202612080330';   // John, Nov 4: one locked login link per fake user
+import { titleCanRead } from './data/title.js?v=202611247700';
+import { LOCK_KEY, lockForToken, readLock, safeLanding, sectionHash, routeAllowed, canViewAs, effectiveLockUser, canReachPayoffs, canOpenTaskSetup, legacyTemplatesHash } from './data/locked-links.js?v=202612031300';   // John, Nov 4: one locked login link per fake user
 import { isFeedbackPilot } from './data/staff-feedback.js?v=202611312900';
 import { syncStaffFeedbackWidget, openStaffFeedbackPanel, hideStaffFeedbackPanel } from './pages/staff-feedback-widget.js?v=202611312900';
 import { botRegistry } from './data/bot-registry.js?v=202611080400';
@@ -30,8 +31,8 @@ import { canRequestVoice, voiceRouteOk } from './data/voice-demo.js?v=2026111021
 import { mountVoiceChrome, prepareVoiceShell, stopVoiceNow, voiceMenuHtml } from './pages/voice-panel.js?v=202611161500';
 import { orderPin, mainPin, homeSearch, moreWrap, noteRecent, wireSideSearch } from './sidebar-search.js?v=202611161500';   // John, Nov 4 call: sidebar search + pinned order nav
 import { staffDealNav, wireFileFolds } from './file-sidebar.js?v=202611289950';
-import { WORKSPACES, wsById, usesWorkspaces, currentWs, lastWs, setWs, clearSessionWs, routeWs, navInWs, hrVisible, hrOnly } from './workspace.js?v=202612080330';
-import { hrCanManage, hrIsSuper, HR_HEARTBEAT_MS } from './data/hr.js?v=202612080330';   // HR workspace (John + Francis, Nov 4)   // John, Nov 4: Workspace dropdown (Admin / Super admin)
+import { WORKSPACES, wsById, usesWorkspaces, currentWs, lastWs, setWs, clearSessionWs, routeWs, navInWs, hrVisible, hrOnly } from './workspace.js?v=202611314800';
+import { hrCanManage, hrIsSuper, HR_HEARTBEAT_MS } from './data/hr.js?v=202611314800';   // HR workspace (John + Francis, Nov 4)   // John, Nov 4: Workspace dropdown (Admin / Super admin)
 // PHONE FORMAT (Matt, Oct 31): every phone input (data-phone, or a form field of type tel) formats itself as xxx-xxx-xxxx while typing
 document.addEventListener('input', (e) => { const el = e.target; if (!(el instanceof HTMLInputElement) || !(el.type === 'tel' || el.hasAttribute('data-phone'))) return;
   const v = phoneTyping(el.value); if (v !== el.value) el.value = v; });
@@ -47,35 +48,35 @@ export function useRouteLoader(next) {
 }
 const loadRoute = (load) => importWithRetry(() => fetchRoute(load));
 const pages = {
-  login: () => loadRoute(() => import('./pages/entry.js?v=202612080330')),
-  dashboard: () => loadRoute(() => import('./pages/dashboard.js?v=202612080330')),
-  orders: () => loadRoute(() => import('./pages/orders.js?v=202612080330')),
-  'orders/new': () => loadRoute(() => import('./pages/ordernew.js?v=202612080330')),
-  deal: () => loadRoute(() => import('./pages/deal.js?v=202612080330')),
-  users: () => loadRoute(() => import('./pages/users.js?v=202612080330')),
-  profile: () => loadRoute(() => import('./pages/profile.js?v=202612080330')),
+  login: () => loadRoute(() => import('./pages/entry.js?v=202612080450')),
+  dashboard: () => loadRoute(() => import('./pages/dashboard.js?v=202612080460')),
+  orders: () => loadRoute(() => import('./pages/orders.js?v=202612080410')),
+  'orders/new': () => loadRoute(() => import('./pages/ordernew.js?v=202612080420')),
+  deal: () => loadRoute(() => import('./pages/deal.js?v=202612080460')),
+  users: () => loadRoute(() => import('./pages/users.js?v=202612072100')),
+  profile: () => loadRoute(() => import('./pages/profile.js?v=202612080440')),
   'contact-us': () => loadRoute(() => import('./pages/contact.js?v=202611161500')),
   teams: () => loadRoute(() => import('./pages/teams.js?v=202611161500')),
-  templates: () => loadRoute(() => import('./pages/templates.js?v=202612080330')),
-  'admin/templates': () => loadRoute(() => import('./pages/templates.js?v=202612080330')),
-  library: () => loadRoute(() => import('./pages/library.js?v=202612080330')),
+  templates: () => loadRoute(() => import('./pages/templates.js?v=202612041730')),
+  'admin/templates': () => loadRoute(() => import('./pages/templates.js?v=202612041730')),
+  library: () => loadRoute(() => import('./pages/library.js?v=202611312900')),
   activity: () => loadRoute(() => import('./pages/activity.js?v=202611161500')),
-  outbox: () => loadRoute(() => import('./pages/outbox.js?v=202612080330')),
-  tasks: () => loadRoute(() => import('./pages/tasks.js?v=202612080330')),            // Matt, Nov 2: all tasks across files (filters, sort, Buyer / Seller / Agent groups)
-  'task-grid': () => loadRoute(() => import('./pages/taskgrid.js?v=202612080330')),   // Matt, Nov 2: files down the side. MF-053: File No, Property, Closing Date, then the four party columns.
-  schedule: () => loadRoute(() => import('./pages/schedule.js?v=202612080330')),   // public closing-time link (no sign-in needed)
-  'schedule-party': () => loadRoute(() => import('./pages/schedule-party.js?v=202612080330')),   // MF-056 buyer / seller scheduling link (no sign-in)
-  crm: () => loadRoute(() => import('./pages/crm.js?v=202612080330')),   // John, Nov 2: the CRM. Only reachable when the `crm` feature flag is on (features.js)
-  modules: () => loadRoute(() => import('./pages/modules.js?v=202612080330')),
+  outbox: () => loadRoute(() => import('./pages/outbox.js?v=202611310100')),
+  tasks: () => loadRoute(() => import('./pages/tasks.js?v=202612080460')),            // Matt, Nov 2: all tasks across files (filters, sort, Buyer / Seller / Agent groups)
+  'task-grid': () => loadRoute(() => import('./pages/taskgrid.js?v=202611314500')),   // Matt, Nov 2: files down the side. MF-053: File No, Property, Closing Date, then the four party columns.
+  schedule: () => loadRoute(() => import('./pages/schedule.js?v=202612031300')),   // public closing-time link (no sign-in needed)
+  'schedule-party': () => loadRoute(() => import('./pages/schedule-party.js?v=202611247700')),   // MF-056 buyer / seller scheduling link (no sign-in)
+  crm: () => loadRoute(() => import('./pages/crm.js?v=202612080400')),   // John, Nov 2: the CRM. Only reachable when the `crm` feature flag is on (features.js)
+  modules: () => loadRoute(() => import('./pages/modules.js?v=202611247700')),
   'role-access': () => loadRoute(() => import('./pages/role-access.js?v=202611161500')),   // John, Nov 9: Admin / Settings > Role access (Super admin only)
-  'agent-invites': () => loadRoute(() => import('./pages/agent-invites.js?v=202612080330')),   // John, Nov 4: invite agents; Create and Resend email from the inviter's Gmail
-  'agent-invite': () => loadRoute(() => import('./pages/agent-signup.js?v=202612080330')),     // the agent's one-time setup link (no sign-in)
+  'agent-invites': () => loadRoute(() => import('./pages/agent-invites.js?v=202611312900')),   // John, Nov 4: invite agents; Create and Resend email from the inviter's Gmail
+  'agent-invite': () => loadRoute(() => import('./pages/agent-signup.js?v=202611312900')),     // the agent's one-time setup link (no sign-in)
   underwriters: () => loadRoute(() => import('./pages/underwriters.js?v=202611247900')),
-  'tax-rates': () => loadRoute(() => import('./pages/tax-rates.js?v=202612080330')),
-  hr: () => loadRoute(() => import('./pages/hr.js?v=202612080330')),                   // HR workspace (John + Francis, Nov 4; Zoho People style)
+  'tax-rates': () => loadRoute(() => import('./pages/tax-rates.js?v=202611247700')),
+  hr: () => loadRoute(() => import('./pages/hr.js?v=202611314800')),                   // HR workspace (John + Francis, Nov 4; Zoho People style)
   'hr-invite': () => loadRoute(() => import('./pages/hr-invite.js?v=202611310300')),   // the employee's one-time login setup link (no sign-in; nothing sent)   // John, Nov 3 call: per-state underwriter split (Admin / Super admin)
-  offices: () => loadRoute(() => import('./pages/offices.js?v=202612080330')),   // John, Nov 4: Admin > Offices (the closing office picker reads them)
-  'admin/email-templates': () => loadRoute(() => import('./pages/email-templates.js?v=202612080330')),   // John, Nov 9: Admin > Email Templates (file Email tab)
+  offices: () => loadRoute(() => import('./pages/offices.js?v=202612031300')),   // John, Nov 4: Admin > Offices (the closing office picker reads them)
+  'admin/email-templates': () => loadRoute(() => import('./pages/email-templates.js?v=202611312900')),   // John, Nov 9: Admin > Email Templates (file Email tab)
   'admin/gmail': () => loadRoute(() => import('./pages/gmail-status.js?v=202611314630')),   // GMAIL-ONLY-C: Admin > Gmail Status
   'task-builder': () => loadRoute(() => import('./pages/task-builder.js?v=202611310000')),   // John, Nov 13: Admin > Task Builder (Admin / Super admin; TB-1 list of flows)
   demo: () => loadRoute(() => import('./pages/demo-view.js?v=202611161500')),   // permanent Demo mode: Super admin views a seeded demo user
@@ -117,10 +118,7 @@ export const go = (path) => { if (location.hash === '#' + path) render(); else l
 export const homeFor = (u) => (u && u.role === 'Employee' ? '/hr' : isClientOnlyUser(u) ? '/orders' : '/dashboard');   // live40: clients land on Open Orders   // an HR-only login lives in HR
 const RETURN_KEY = 'cla-portal-new:return';
 export function savedFileReturn() {
-  let back = '';
-  try { back = sessionStorage.getItem(RETURN_KEY) || ''; } catch (e) { back = ''; }
-  try { sessionStorage.removeItem(RETURN_KEY); } catch (e) { /* already gone */ }
-  return /^#\/deals\/[\w-]+(\/[\w-]+)?$/.test(back) ? back : '';
+  return readSavedFileReturn({ consume: true });
 }
 export const dashLabel = (u) => isClientOnlyUser(u) ? 'Open Orders' : u.isAdmin ? 'Admin' : ({ 'Processor': 'Work Queue', 'Preprocessor': 'Work Queue', 'Sales Person': 'Team Dashboard', 'Sales Team': 'Team Dashboard', 'Transaction Coordinator': 'Dashboard', 'Buyer Agent': 'Transactions', 'Listing Agent': 'Transactions', 'Client-Buyer': 'My Closing', 'Client-Seller': 'My Closing', 'Outside user': 'Dashboard' }[u.role]);
 
@@ -192,12 +190,16 @@ async function layout(u, view, route, ws = 'everything', prep = {}) {
     const paint = () => { if (token === layoutToken && $('#app') && $('#app').getAttribute('data-route-user') === u.id) paintNotificationBadge(document, v); };
     paint(); setTimeout(paint, 0);
   }, () => {});
-  const [unreadAtDraw, deal, agentsLoaded, gmailProblem] = await Promise.all([
+  const openTasksP = shouldLoadOpenTasksBanner(u)
+    ? (cachedOpenTaskSummary() || loadAgentOpenTaskSummary(api, u).catch(() => null))
+    : null;
+  const [unreadAtDraw, deal, agentsLoaded, gmailProblem, openTasksSummary] = await Promise.all([
     known === null ? unreadSrc : known,
     dealRead,
     prep.agents !== undefined && isOutside(u.role) ? prep.agents : (isOutside(u.role) && api.listMyAgents ? api.listMyAgents(dealId ? { dealId } : {}).catch(() => []) : []),
     // GMAIL-ONLY-A: one cached call (2 min) for staff, in parallel with the bell count
     PORTAL_MODE === 'supabase' && gmailAlertApplies(u, { outside: isOutside(u.role), demo: !!(DEMO_VIEW && DEMO_VIEW.active) }) ? loadGmailProblem(api, u, { force: route.page === 'profile' }) : null,
+    openTasksP,
   ]);
   const unread = freshUnread !== null ? freshUnread : unreadAtDraw;
   if (token === layoutToken) shellDeal = deal;   // voice panel: the order header already on screen
@@ -277,7 +279,7 @@ async function layout(u, view, route, ws = 'everything', prep = {}) {
     <div class="right-bar">
       <h1 class="welcome-title" data-site-name="CLA Portal Live Test">Welcome ${u.firstName} ${u.lastName} to CLA Portal Live Test</h1>
       ${view.crumbs ? html`<ol class="breadcrumb"><li><a href="#${homeFor(u)}"><img src="assets/img/bread-home.png" alt="">Home</a></li>${view.crumbs.map(([label, href], i) => html`<li class="${i === view.crumbs.length - 1 ? 'active' : ''}">${href ? html`<a href="${href}">${label}</a>` : label}</li>`)}</ol>` : ''}
-      ${demoBanner()}${gmailAlertBanner(gmailProblem, route)}
+      ${demoBanner()}${gmailAlertBanner(gmailProblem, route)}${openTasksBanner(openTasksSummary, route, deal)}
       ${deal && !view.noOrderHeader ? orderHeader(deal, u) : ''}${sideSearchOn && route.page === 'dashboard' ? homeSearch() : ''}
       ${betaBanner(route)}
       ${agentCard ? (deal ? html`<div class="with-agent" data-with-agent><div id="view">${view.body}</div>${agentCard}</div>` : html`<div class="with-agent agent-inline" data-with-agent data-agent-inline>${agentCard}<div id="view">${view.body}</div></div>`) : html`<div id="view">${view.body}</div>`}
@@ -369,6 +371,13 @@ let rendering = 0; let VIEW_AS = null; let DEMO_VIEW = null; let PORTAL_MODE = '
 let shellDeal = null; let layoutToken = 0;
 function voiceMenuOn() { return VOICE_OK && PORTAL_MODE === 'supabase' && !(DEMO_VIEW && DEMO_VIEW.active); }
 function voiceDeal(deal) { return deal ? { ...deal, phase: phaseOf(deal).badge } : null; }   // header fields only; voice-file.js picks the allowed ones
+function openTasksBanner(summary, route, deal) {
+  if (!summary || hideBannerOnThisPage(summary, { hash: location.hash || '', dealId: (deal && deal.id) || (route && route.page === 'deal' && route.params.id) || '' })) return '';
+  const copy = openTasksBannerCopy(summary, { dealId: (deal && deal.id) || '' });
+  if (!copy) return '';
+  return html`<div class="notice warn" data-open-tasks-banner role="status"><span>${copy.message} <a href="${copy.href}" data-open-tasks-complete>${copy.action}</a></span> <button type="button" class="linkish" data-open-tasks-dismiss>Dismiss</button></div>`;
+}
+
 function demoBanner() {
   if (!DEMO_VIEW || !DEMO_VIEW.active) return '';
   const who = DEMO_VIEW.targetName || 'a demo user'; const role = DEMO_VIEW.portalRole || DEMO_VIEW.role || '';
@@ -586,7 +595,7 @@ export async function render() {
   if (!u && !PUBLIC.has(route.page)) { syncFeedback(null); stopVoiceNow(); stopNotificationLive(); if (route.page === 'deal') { try { sessionStorage.setItem(RETURN_KEY, location.hash); } catch (e) { /* the next signed-in render stays on home */ } } location.hash = '#/login'; return; }   // invite deep link: back to the order after sign-in
   const recovery = api.mode === 'supabase' && sessionStorage.getItem('cla-portal-recovery') === '1';
   if (recovery && route.page !== 'login') { location.hash = '#/login'; return; }
-  if (u && route.page === 'login' && !recovery) { const back = savedFileReturn(); location.hash = back || ('#' + homeFor(u)); return; }
+  if (u && route.page === 'login' && !recovery) { const back = savedFileReturn(); const dest = back || (await agentAfterLoginHash(api, u, '')) || ('#' + homeFor(u)); location.hash = dest; return; }
   if (u && hrOnly(u) && route.page === 'dashboard') { location.hash = '#/hr'; return; }   // HR-only login: HR is home
   if (u && isClientOnlyUser(u) && route.page === 'dashboard') { location.replace('#/orders'); return; }   // live40 (John, Nov 5): clients land on Open Orders, no My files page   // HR-only login: HR is home
   if (route.page === 'templates') { const moved = legacyTemplatesHash(location.hash); if (moved) { location.replace(moved); return; } }   // old Task Templates links, including ?tab=switches and ?tab=admin
@@ -777,6 +786,8 @@ function syncFeedback(person) {
   syncStaffFeedbackWidget({ user: person || null, demoActive: !!(DEMO_VIEW && DEMO_VIEW.active), viewingAs: !!(VIEW_AS && VIEW_AS.viewing), getApi: getAdapter });
 }
 function wireChrome(u) {
+  const dismissBanner = $('[data-open-tasks-dismiss]');
+  if (dismissBanner) dismissBanner.addEventListener('click', () => { dismissOpenTasksBanner(); const bar = $('[data-open-tasks-banner]'); if (bar) bar.remove(); });
   syncFeedback(u);
   wireBots();
   prepareVoiceShell({ userId: u && u.id, dealId: shellDeal && shellDeal.id });   // another file, person or role stops the microphone
@@ -787,8 +798,8 @@ function wireChrome(u) {
   if (demoTimer) clearTimeout(demoTimer);
   if (DEMO_VIEW && DEMO_VIEW.active && DEMO_VIEW.expiresAt) { const ms = new Date(DEMO_VIEW.expiresAt).getTime() - Date.now(); demoTimer = setTimeout(() => render(), Math.min(Math.max(ms + 250, 1000), 30 * 60 * 1000)); }
   getAdapter().then((api) => { if (crmSearchOn(u, api) && $('[data-global-search]')) {
-    importWithRetry(() => import('./pages/crm-search.js?v=202612080330')).then((m) => m.wireHeaderSearch(api)).catch(() => {});
-    importWithRetry(() => import('./pages/crm-janine.js?v=202612080330')).then((m) => m.mountHeaderCreate(u)).catch(() => {});
+    importWithRetry(() => import('./pages/crm-search.js?v=202612072300')).then((m) => m.wireHeaderSearch(api)).catch(() => {});
+    importWithRetry(() => import('./pages/crm-janine.js?v=202612072300')).then((m) => m.mountHeaderCreate(u)).catch(() => {});
   } });
   const btn = $('[data-usermenu]'); const dd = $('.user-dd');
   if (btn) btn.addEventListener('click', (e) => { e.stopPropagation(); dd.hidden = !dd.hidden; });

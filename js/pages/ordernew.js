@@ -173,8 +173,9 @@ export async function render({ api, user, go }) {
           <p class="muted small" data-referral-status>Source of business: Not set. Mark one buyer, seller, buyer agent, listing agent, or lender. Nobody is selected for you. This is not the CLA salesperson and it does not change a contact's Lead Source.</p></fieldset></div>
         <div class="form-grid">${partyBlock('Client-Buyer', 'Buyer')}${partyBlock('Client-Seller', 'Seller')}</div>`,
         'Type the name, email and phone. A buyer or seller that is an LLC, corporation, partnership or trust: use + Add entity and enter the entity name. A representative is optional. Picking an existing contact is optional.')}
-      ${panel('loan', html`<h4 class="wiz-sub">Amounts and dates</h4><div class="form-grid">
-        <label data-refi-hide="purchasePrice">Purchase price<input name="purchasePrice" inputmode="decimal" placeholder="485,000" data-money autocomplete="off"></label><label>Loan amount<input name="loanAmount" inputmode="decimal" placeholder="388,000" data-money autocomplete="off"></label>
+      ${panel('loan', html`<label class="check" data-refi-hide="cashNoLoan"><input type="checkbox" name="cashNoLoan" value="1" data-cash-no-loan> Cash/No Loan</label>
+        <h4 class="wiz-sub">Amounts and dates</h4><div class="form-grid">
+        <label data-refi-hide="purchasePrice">Purchase price<input name="purchasePrice" inputmode="decimal" placeholder="485,000" data-money autocomplete="off"></label><label data-loan-only>Loan amount<input name="loanAmount" inputmode="decimal" placeholder="388,000" data-money autocomplete="off"></label>
         <label data-refi-hide="emdAmount">EMD amount<input name="emdAmount" inputmode="decimal" placeholder="10,000" aria-label="EMD amount (earnest money deposit)" data-money autocomplete="off"></label><label data-refi-hide="emdDueDate">EMD due date<input name="emdDueDate" type="date"></label>
         <label>Closing date<input name="closingDate" type="date"></label>
         <label>Disbursement date<input name="disbursementDate" type="date" data-disbursement-input><span class="field-hint">Leave blank for the automatic date: the closing date for a purchase, the 4th business day after closing for a refinance.</span></label></div>
@@ -183,6 +184,7 @@ export async function render({ api, user, go }) {
           ${emdHolderSelect(html, raw, '', { name: 'emdHeldBy', label: 'EMD held by', aria: 'EMD held by' })}
           ${placeOrderFeesHtml()}
         </div>
+        <div data-loan-only>
         <h4 class="wiz-sub">Lender <span class="muted small">(optional)</span></h4>
         <div class="lender-block party-dir" data-lender-block data-dir="p:Lender">${dirSelect('Lender — existing company or loan officer')}
         ${referralSlot('Lender')}
@@ -196,7 +198,7 @@ export async function render({ api, user, go }) {
         <div data-lender-contacts><h4 class="wiz-sub">Lender contacts <span class="muted small">(optional)</span></h4><div data-lender-contact-rows></div>
           <button type="button" class="ghost" data-add-lender-contact>+ Add lender contact</button>
           <p class="muted small">Each person is a Loan Officer or a Lender TC (the lender's processor). More than one is allowed. Leave this blank to save the company with no contact person.</p></div>
-        <p class="muted small">Choose a company or loan officer, or type the company and the person. No portal login is created, and no invite is sent. Company name, phone and email fill in when you choose someone (change them for this order if needed). The loss payee clause lists clauses already used for that company, and you can edit the text.</p></div>`,
+        <p class="muted small">Choose a company or loan officer, or type the company and the person. No portal login is created, and no invite is sent. Company name, phone and email fill in when you choose someone (change them for this order if needed). The loss payee clause lists clauses already used for that company, and you can edit the text.</p></div></div>`,
         'Money is typed with commas (485,000). Every amount is optional and can be filled in later.')}
       ${panel('agents', html`<div class="form-grid agents-grid">${agentCard('Buyer Agent', 'Buyer agent')}${agentCard('Listing Agent', 'Listing agent')}
         ${agentTcCard()}</div>
@@ -260,6 +262,9 @@ export async function render({ api, user, go }) {
       if ($('[name=street]', form).value !== keepStreet || ($('[name="p:Client-Buyer"]', form) && $('[name="p:Client-Buyer"]', form).value) !== keepParty) throw new Error('Refreshing the Preprocessor list must not clear the form.');
       toast(painted.dropped ? 'Preprocessor list updated. That person is no longer an active Preprocessor, so this is set to (none). Nothing else was cleared.' : 'Preprocessor list updated. Nothing else on this form was changed.'); }));
     const txSel = $('[name=transactionType]', root); const refi = () => isRefi(txSel.value);
+    const cashBox = $('[data-cash-no-loan]', root);
+    const cashNoLoan = () => !!(cashBox && cashBox.checked && !refi());
+    const applyCashNoLoan = () => { $$('[data-loan-only]', root).forEach((el) => { el.hidden = cashNoLoan(); }); };
     const labelOf = (role) => (role === 'Client-Buyer' && refi() ? 'Borrower' : SEARCH.find((x) => x[0] === role)[1]);
     // Matt, Nov 3 (b): picking a lender fills Lender phone / email (only boxes still empty; the processor can change them for this order)
     const fillLender = (c) => { if (!c) return; const ph = $('[name=lenderPhone]', root); const em = $('[name=lenderEmail]', root); const co = $('[name=lenderName]', root); const lp = $('[name=lossPayeeName]', root);
@@ -491,7 +496,7 @@ export async function render({ api, user, go }) {
         tab.classList.toggle('is-current', k === cur); tab.classList.toggle('is-done', visited.has(k) && k !== cur && !bad.has(k)); tab.classList.toggle('is-error', bad.has(k));
         if (k === cur) tab.setAttribute('aria-current', 'step'); else tab.removeAttribute('aria-current'); });
       $$('[data-wiz-step]', root).forEach((p) => { p.hidden = p.dataset.wizStep !== cur; const n = list.indexOf(p.dataset.wizStep); $('[data-wiz-stepno]', p).textContent = `Step ${n + 1} of ${list.length}`; $('h3', p).textContent = stepTitle(p.dataset.wizStep); });
-      const add = $('#addnew', root); add.hidden = !PEOPLE_STEPS.includes(cur);
+      const add = $('#addnew', root); add.hidden = !PEOPLE_STEPS.includes(cur) || (cur === 'loan' && cashNoLoan());
       if (PEOPLE_STEPS.includes(cur)) { const head = $(`[data-wiz-step="${cur}"] .wiz-panel-head`, root); if (head) head.after(add); }
       const bar = $('#sob-block', root);
       if (bar && PEOPLE_STEPS.includes(cur)) {
@@ -544,13 +549,15 @@ export async function render({ api, user, go }) {
       if (k === 'loan') {
         // A blank or incomplete extra lender row is ignored when the order is saved. It does not block the company.
         const refused = (v) => { try { moneyAmount(v); return false; } catch (err) { return true; } };
+        const cash = cashNoLoan();
         if (!refi() && refused(f.emdAmount)) errs.push({ el: $('[name=emdAmount]', p), msg: 'EMD amount must be a number of 0 or more.' });
         if (!refi()) { applyNoEmdToForm(f); try { readEarnest(f); } catch (err) { errs.push({ el: $('[name=emdHeldBy]', p), msg: err.message }); } }
         if (!refi()) { try { readPlaceOrderFees(form, refused(f.purchasePrice) ? null : moneyAmount(f.purchasePrice)); } catch (err) { errs.push({ el: $('[name="af.listing.percent"]', p), msg: err.message }); } }
-        if (counts('Lender')) { const entry = manualPartyEntry(pickers.Lender.read()); if (!entry.ok) errs.push({ el: $('[data-lender-person]', p) || $('[name=lenderEmail]', p), msg: entry.error }); }
-        const brokerErr = brokerageContactError({ mortgageBrokerName: f.mortgageBrokerName, mortgageBrokerContact: f.mortgageBrokerContact, mortgageBrokerPhone: f.mortgageBrokerPhone, mortgageBrokerEmail: f.mortgageBrokerEmail, mortgageBrokerAddress: f.mortgageBrokerAddress });
-        if (brokerErr) errs.push({ el: $('[name=mortgageBrokerPhone]', p) || $('[name=mortgageBrokerEmail]', p) || $('[name=mortgageBrokerName]', p), msg: brokerErr });
+        if (!cash && counts('Lender')) { const entry = manualPartyEntry(pickers.Lender.read()); if (!entry.ok) errs.push({ el: $('[data-lender-person]', p) || $('[name=lenderEmail]', p), msg: entry.error }); }
+        if (!cash) { const brokerErr = brokerageContactError({ mortgageBrokerName: f.mortgageBrokerName, mortgageBrokerContact: f.mortgageBrokerContact, mortgageBrokerPhone: f.mortgageBrokerPhone, mortgageBrokerEmail: f.mortgageBrokerEmail, mortgageBrokerAddress: f.mortgageBrokerAddress });
+          if (brokerErr) errs.push({ el: $('[name=mortgageBrokerPhone]', p) || $('[name=mortgageBrokerEmail]', p) || $('[name=mortgageBrokerName]', p), msg: brokerErr }); }
         for (const [key, l] of [['purchasePrice', 'Purchase price'], ['loanAmount', 'Loan amount']]) { if (key === 'purchasePrice' && refi()) continue;
+          if (key === 'loanAmount' && cash) continue;
           if (refused(f[key])) errs.push({ el: $(`[name=${key}]`, p), msg: `${l} must be a number of 0 or more.` }); }
       }
       const fileErr = (input) => { for (const file of [...(input.files || [])]) { if (isOverUploadLimit(file.size, MAX_UPLOAD_BYTES)) errs.push({ el: input, msg: `${file.name}: ${uploadTooLargeMessage(MAX_UPLOAD_BYTES)}` });
@@ -635,10 +642,10 @@ export async function render({ api, user, go }) {
         ${section('transaction', 'Transaction', [['Transaction type', html`<strong>${f.transactionType}</strong>`], ...(repOn ? [['Who CLA represents', html`<strong data-review-representation>${claRepresentationLabel(f.claRepresentation)}</strong>`]] : []), ['Open date', val(fmtDate(f.openDate))], ['Contract / title request', txFiles.length ? txFiles.map((x) => html`<div>${x.name} <span class="muted small">${fmtSize(x.size)}</span></div>`) : dash]])}
         ${section('property', 'Property', [['Address', f.street ? html`${f.street}<br>${[f.city, f.state].filter(Boolean).join(', ')} ${f.zip || ''}` : dash], ['County', val(f.county)], ['Parcel ID', val(f.parcelId)], ...(mdOn ? [['Primary residence', yesNo(f.primaryResidence)], ['First-time buyer', yesNo(f.firstTimeBuyer)]] : [])])}
         ${section('parties', r ? 'Borrowers' : 'Buyers & Sellers', [[r ? 'Borrowers' : 'Buyers', partyList('Client-Buyer')], ...(r ? [] : [['Sellers', partyList('Client-Seller')]])])}
-        ${section('loan', 'Lender & Loan', [...(r ? [] : [['Purchase price', val(fmtMoney(moneyAmount(f.purchasePrice)))]]), ['Loan amount', val(fmtMoney(moneyAmount(f.loanAmount)))],
+        ${section('loan', 'Lender & Loan', [...(r ? [] : [['Purchase price', val(fmtMoney(moneyAmount(f.purchasePrice)))]]), ['Loan amount', cashNoLoan() ? html`<strong data-review-cash>Cash/No Loan</strong>` : val(fmtMoney(moneyAmount(f.loanAmount)))],
           ...(r ? [] : [['EMD amount', val(isNoEmd(f.emdHeldBy) ? fmtMoney(0) : fmtMoney(moneyAmount(f.emdAmount)))], ['EMD due date', val(emdDueDisplay(f.emdDueDate, f.emdHeldBy, fmtDate) || fmtDate(f.emdDueDate))], ['EMD held by', val(f.emdHeldBy)], ['Agent fees', (() => { try { const fees = readPlaceOrderFees(form, moneyAmount(f.purchasePrice)); const paid = (c) => (c.payer === 'split' ? `split buyer ${fmtMoney(c.splitBuyer)} / seller ${fmtMoney(c.splitSeller)}` : `paid by ${PAYER_LABEL[c.payer] || c.payer}`); const parts = Object.entries(fees).filter(([, v]) => v).map(([k, v]) => `${AF_SIDE_LABEL[k]}: ${[v.commission ? `${Number(v.commission.percent.toFixed(4))}% / ${fmtMoney(v.commission.amount)} (${paid(v.commission)})` : '', v.admin ? `admin fee ${fmtMoney(v.admin.amount)}` : ''].filter(Boolean).join(', ')}`); return parts.length ? html`<span data-review-agent-fees>${parts.join(' · ')}</span>` : dash; } catch (err) { return err.message; } })()]]), ['Closing date', val(fmtDate(f.closingDate))], ['Disbursement date', f.disbursementDate ? val(fmtDate(f.disbursementDate)) : html`<span class="muted" data-review-disbursement-auto>Automatic</span>`],
-                    ['Lender', (pickers.Lender.value || f.lenderName || ($('[data-lender-person]', root) && $('[data-lender-person]', root).value)) ? html`${f.lenderName ? html`<strong>${f.lenderName}</strong>` : ''}${pickers.Lender.value ? html`${f.lenderName ? ' · ' : ''}${nameOf(pickers.Lender.value)}` : (($('[data-lender-person]', root) && $('[data-lender-person]', root).value.trim()) ? html`${f.lenderName ? ' · ' : ''}${$('[data-lender-person]', root).value.trim()} <span class="muted small">(typed on this file)</span>` : '')}${f.lenderPhone || f.lenderEmail || f.lossPayeeName || f.mortgageBrokerName || f.cplAddress ? html`<br><span class="muted small">${[f.lenderPhone, f.lenderEmail, f.mortgageBrokerName && ('Brokerage: ' + f.mortgageBrokerName), f.mortgageBrokerContact && ('Broker contact: ' + f.mortgageBrokerContact), f.mortgageBrokerPhone, f.mortgageBrokerEmail, f.mortgageBrokerAddress, f.lossPayeeName && ('Loss payee: ' + f.lossPayeeName), f.cplAddress && ('CPL: ' + f.cplAddress)].filter(Boolean).join(' · ')}</span>` : ''}` : dash],
-          ['Lender contacts', readLenderContactRows(form).length ? readLenderContactRows(form).map((row) => html`<div>${[row.firstName, row.lastName].filter(Boolean).join(' ')} <span class="muted small">${row.lenderRole === 'lender_tc' ? 'Lender TC' : row.lenderRole === 'loan_officer' ? 'Loan Officer' : ''}</span></div>`) : dash]])}
+                    ['Lender', cashNoLoan() ? dash : (pickers.Lender.value || f.lenderName || ($('[data-lender-person]', root) && $('[data-lender-person]', root).value)) ? html`${f.lenderName ? html`<strong>${f.lenderName}</strong>` : ''}${pickers.Lender.value ? html`${f.lenderName ? ' · ' : ''}${nameOf(pickers.Lender.value)}` : (($('[data-lender-person]', root) && $('[data-lender-person]', root).value.trim()) ? html`${f.lenderName ? ' · ' : ''}${$('[data-lender-person]', root).value.trim()} <span class="muted small">(typed on this file)</span>` : '')}${f.lenderPhone || f.lenderEmail || f.lossPayeeName || f.mortgageBrokerName || f.cplAddress ? html`<br><span class="muted small">${[f.lenderPhone, f.lenderEmail, f.mortgageBrokerName && ('Brokerage: ' + f.mortgageBrokerName), f.mortgageBrokerContact && ('Broker contact: ' + f.mortgageBrokerContact), f.mortgageBrokerPhone, f.mortgageBrokerEmail, f.mortgageBrokerAddress, f.lossPayeeName && ('Loss payee: ' + f.lossPayeeName), f.cplAddress && ('CPL: ' + f.cplAddress)].filter(Boolean).join(' · ')}</span>` : ''}` : dash],
+          ['Lender contacts', cashNoLoan() ? dash : readLenderContactRows(form).length ? readLenderContactRows(form).map((row) => html`<div>${[row.firstName, row.lastName].filter(Boolean).join(' ')} <span class="muted small">${row.lenderRole === 'lender_tc' ? 'Lender TC' : row.lenderRole === 'loan_officer' ? 'Loan Officer' : ''}</span></div>`) : dash]])}
         ${section('parties', 'Source of business', [['Source of business', val((() => { const picked = $$('[name=referralSource]', root).find((el) => el.checked && el.value); return picked ? (picked.getAttribute('aria-label') || '').replace(/^Source of business:\s*/, '') : ''; })())]])}
         ${r ? '' : section('agents', 'Agents', [['Buyer agent', agentReview('Buyer Agent')], ['Listing agent', agentReview('Listing Agent')], ['Transaction coordinator', agentReview(AGENT_TC_PICK)]])}
         ${section('team', 'Team & Notes', [['Processor', val(selText($('[name=processorId]', root)).replace(/^Choose the Processor.*$/, ''))], ['Preprocessor', val(selText($('[name=preprocessorUserId]', root)))], ['Closer', val(f.closerName)], ['Sales Rep', sales.length ? sales.join(', ') : dash],
@@ -666,6 +673,8 @@ export async function render({ api, user, go }) {
       [...anRole.options].forEach((o) => { if (blockedOnRefi(o.value)) { o.hidden = on; o.disabled = on; } if (o.value === 'Client-Buyer') o.textContent = on ? 'Borrower' : 'Buyer'; });
       if (on && blockedOnRefi(anRole.value)) { anRole.value = ''; anRole.dispatchEvent(new Event('change')); }
       ['agents'].forEach((k) => { if (on) { bad.delete(k); } });
+      if (on && cashBox) cashBox.checked = false;
+      applyCashNoLoan();
       paint(); };
     // "Add new user" / "Select existing person" with role Buyer or Seller APPENDS: fills the first empty row, else adds a row
     const placeParty = (role, c) => { const free = rows[role].find((r) => !r.pk.value && !r.pk.typed); (free || addRow(role)).pk.set(c); };
@@ -734,7 +743,7 @@ export async function render({ api, user, go }) {
       people.push(c); place(role, c); if (built.entity) fillEntity(role, built.entity); }));
     const fillEntity = (role, ent) => { const row = (rows[role] || []).find((r) => r.pk.value); if (!row) return; const pnl = $('[data-entity-panel]', row.el); if (!pnl) return; pnl.hidden = false; const btn = $('[data-ent-toggle]', row.el); if (btn) { btn.setAttribute('aria-pressed', 'true'); btn.textContent = '\u2212 Remove entity'; }
       const set = (k, val) => { const el = $(`[data-ent="${k}"]`, pnl); if (el && val) el.value = val; }; set('name', ent.name); set('type', ent.type); set('repName', ent.repName); set('repEmail', ent.repEmail); set('repPhone', ent.repPhone); };
-    txSel.addEventListener('change', applyRefi); applyRefi();
+    txSel.addEventListener('change', applyRefi); if (cashBox) cashBox.addEventListener('change', () => { applyCashNoLoan(); paint(); }); applyRefi();
     mountLossPayee(form, api); mountCplSame(form);
     let lcSeq = 0;
     const addLc = (i) => { const n = i == null ? lcSeq : i; lcSeq = Math.max(lcSeq, n + 1); const box = $('[data-lender-contact-rows]', root); if (!box) return;
@@ -852,7 +861,7 @@ export async function render({ api, user, go }) {
         const choice = ($('[data-tc-agent]', tcSlot.el) || {}).value || '';
         tcRoles = tcRolesToSave({ linkedRoles: fromLinks, choice, choices: placeOrderTcChoices(agents.buyer, agents.listing) });
       }
-      const picks = [...Object.entries(pickers).filter(([role, pk]) => pk && pk.value && counts(role) && role !== AGENT_TC_PICK).map(([role, pk]) => ({ role, contactId: pk.value, name: hiddenName(pk) })), ...tcRoles.map((role) => ({ role, contactId: tcSlot.value, name: `p:${role}` })), ...Object.keys(MULTI).filter(counts).flatMap((role) => rows[role].filter((r) => r.pk.value).map((r) => ({ role, contactId: r.pk.value, name: hiddenName(r.pk) })))];
+      const picks = [...Object.entries(pickers).filter(([role, pk]) => pk && pk.value && counts(role) && role !== AGENT_TC_PICK && !(cashNoLoan() && role === 'Lender')).map(([role, pk]) => ({ role, contactId: pk.value, name: hiddenName(pk) })), ...tcRoles.map((role) => ({ role, contactId: tcSlot.value, name: `p:${role}` })), ...Object.keys(MULTI).filter(counts).flatMap((role) => rows[role].filter((r) => r.pk.value).map((r) => ({ role, contactId: r.pk.value, name: hiddenName(r.pk) })))];
       const referral = referralFromForm({ value: pickedReferral ? pickedReferral.value : '', picks, refinance: refi() });
       f.sourceOfBusiness = ''; delete f.sourceContactId;
       if (!showMdQuestions(f.state, refi())) { f.primaryResidence = ''; f.firstTimeBuyer = ''; }
@@ -863,8 +872,8 @@ export async function render({ api, user, go }) {
       const agentFees = refi() ? {} : readPlaceOrderFees(form, moneyAmount(f.purchasePrice));   // checked again here, before the order exists
       const placedCloser = resolveCloser(f.closerName, closers, {});
       const parcels = parcelsFromForm(form);
-      const input = representationPayload(api, { ...f, closerName: placedCloser.closerName, closerProfileId: placedCloser.closerProfileId, parcelId: parcels.parcelId, parcelIds: parcels.parcelIds, emdHeldBy: earnest.emdHeldBy || '', emdAmount: amt, purchasePrice: refi() ? '' : moneyAmount(f.purchasePrice), ...(refi() ? { emdDueDate: '' } : {}), loanAmount: moneyAmount(f.loanAmount), salesIds: new FormData(form).getAll('salesIds'),
-        lenderName: (f.lenderName || (lender && lender.company) || '').trim(),
+      const input = representationPayload(api, { ...f, closerName: placedCloser.closerName, closerProfileId: placedCloser.closerProfileId, parcelId: parcels.parcelId, parcelIds: parcels.parcelIds, emdHeldBy: earnest.emdHeldBy || '', emdAmount: amt, purchasePrice: refi() ? '' : moneyAmount(f.purchasePrice), ...(refi() ? { emdDueDate: '' } : {}), loanAmount: cashNoLoan() ? 0 : moneyAmount(f.loanAmount), salesIds: new FormData(form).getAll('salesIds'),
+        lenderName: cashNoLoan() ? '' : (f.lenderName || (lender && lender.company) || '').trim(),
         lenderContact: lender ? personLabel(lender) : '',
         lenderPhone: (f.lenderPhone || '').trim(),
         lenderEmail: (f.lenderEmail || '').trim(),
@@ -876,6 +885,9 @@ export async function render({ api, user, go }) {
       if (!extras.cplAddress) delete input.cplAddress;
       if (!extras.cplSameAsLender) delete input.cplSameAsLender;
       if (!extras.mortgageBrokerName) delete input.mortgageBrokerName;
+      if (cashNoLoan()) {
+        for (const k of ['lenderName', 'lenderContact', 'lenderPhone', 'lenderEmail', 'lossPayeeName', 'lenderAddress', 'cplAddress', 'cplSameAsLender', 'mortgageBrokerName', 'mortgageBrokerContact', 'mortgageBrokerPhone', 'mortgageBrokerEmail', 'mortgageBrokerAddress']) delete input[k];
+      }
       if (draftStore && draftKey) { const claim = claimOrderDraft(draftStore, draftKey); if (!claim.ok) throw new Error(claim.message); }
       placing = true; const btn = $('[data-place-order]', root); if (btn) { btn.disabled = true; btn.textContent = asDraft ? 'Saving draft\u2026' : 'Placing order\u2026'; }
       let deal; try { deal = await api.createDeal(input); } catch (err) { placing = false; if (btn) { btn.disabled = false; btn.textContent = 'Place order'; } if (draftStore && draftKey) releaseOrderClaim(draftStore, draftKey); throw err; }
@@ -885,7 +897,7 @@ export async function render({ api, user, go }) {
       // Buyer 1, Buyer 2, ..., Seller 1, Seller 2, ..., agents, lender, TC, sales team (p:<role> or p:<role>:<n>); the same order as the one-page form.
       // Empty extra buyer / seller rows (the form starts with two of each) are ignored: a blank value is not a person.
       // People come from the picker state. FormData alone misses a party when the hidden id was cleared.
-      const formParts = [...new FormData(e.target).entries()].filter(([k, x]) => k.startsWith('p:') && String(x || '').trim()).map(([k, x]) => ({ name: k, contactId: String(x).trim(), role: roleForPartyField(k) }));
+      const formParts = [...new FormData(e.target).entries()].filter(([k, x]) => k.startsWith('p:') && String(x || '').trim()).map(([k, x]) => ({ name: k, contactId: String(x).trim(), role: roleForPartyField(k) })).filter((row) => !(cashNoLoan() && row.role === 'Lender'));
       const entries = partyEntries(formParts, picks);
       for (const { name, contactId, role } of entries) { if (!counts(role) || isAgentTcPick(role)) continue;   // refinance: hidden seller / realtor / TC boxes are not saved
         try { const res = await api.addParticipant(deal.id, contactId, role, entities[name] ? { entity: entities[name] } : undefined); tasks += (res && res.tasksCreated) || 0; added[role] = (added[role] || 0) + 1; }

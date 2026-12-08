@@ -169,7 +169,46 @@ export function wireDateOps(root) {
   $$('[data-date-op]', root).forEach((el) => sync(el.getAttribute('data-date-op')));
   root.addEventListener('change', (e) => { const t = e.target; if (t && t.matches && t.matches('[data-date-op]')) sync(t.getAttribute('data-date-op')); });
 }
-export function listView({ key, rows, cols, catalog = null, userId = '', filters = [], sorts = [], fields, dflt = {}, sortDefault = 'name:asc', csv = '', exporter = null, bar = '', saved = null, dates = false, bulk = null, headerSort = false }) {
+// Last Activity is filled from crm_activities after the list rows are already on screen.
+const ACTIVITY_FIELDS = new Set(['lastActivityAt', 'lastActivityBy', 'lastActivityByName']);
+export function activityUses(sortKey, values) {
+  const v = values || {};
+  const sort = ACTIVITY_FIELDS.has(String(sortKey || ''));
+  const filter = !!(v.lastActivityAtOp || v.activityFrom || v.activityTo);
+  return { sort, filter, any: sort || filter };
+}
+// Copy the stamp fields onto the rows already painted. The row objects stay put, so a sort that
+// does not use Last Activity does not move them.
+export function mergeActivityFields(rows, next) {
+  if (!Array.isArray(rows) || !Array.isArray(next)) return rows || [];
+  const by = new Map();
+  next.forEach((r) => { if (r && r.id != null && r.id !== '') by.set(String(r.id), r); });
+  rows.forEach((r) => {
+    if (!r || r.id == null || !by.has(String(r.id))) return;
+    const n = by.get(String(r.id));
+    r.lastActivityAt = n.lastActivityAt == null || n.lastActivityAt === '' ? null : n.lastActivityAt;
+    r.lastActivityBy = n.lastActivityBy == null || n.lastActivityBy === '' ? null : n.lastActivityBy;
+    if (Object.prototype.hasOwnProperty.call(n, 'lastActivityByName')) r.lastActivityByName = n.lastActivityByName || '';
+  });
+  return rows;
+}
+// A real list hands back { rows, stamped }. A stand-in that answers every call with the rows
+// (or a promise of the rows) is not that shape, so the page paints those rows and does not wait.
+export function takeList(opened, fallback) {
+  if (opened && opened.rows && typeof opened.rows.then === 'function') {
+    const stamped = opened.stamped && typeof opened.stamped.then === 'function' ? opened.stamped : null;
+    return { rows: opened.rows, stamped };
+  }
+  if (opened && typeof opened.then === 'function') return { rows: opened, stamped: null };
+  if (Array.isArray(opened)) return { rows: Promise.resolve(opened), stamped: null };
+  return { rows: Promise.resolve().then(fallback), stamped: null };
+}
+const datesForList = (dates, pending) => {
+  const list = dates || [];
+  if (!pending) return list;
+  return list.filter((d) => d && d.field !== 'lastActivityAt' && d.field !== 'lastActivityBy');
+};
+export function listView({ key, rows, cols, catalog = null, userId = '', filters = [], sorts = [], fields, dflt = {}, sortDefault = 'name:asc', csv = '', exporter = null, bar = '', saved = null, dates = false, bulk = null, headerSort = false, activityPending: activityPendingArg = false }) {
   const all = catalog && catalog.length ? catalog : cols;
   const known = all.map(([k]) => k);
   const defaults = cols.map(([k]) => k).filter((k) => known.includes(k));
@@ -187,27 +226,74 @@ export function listView({ key, rows, cols, catalog = null, userId = '', filters
     </form>${saved ? savedFiltersHtml(saved.listKey) : ''}
     ${bulk ? bulkBar(bulk.module) : ''}${bulk ? html`<p class="notice" data-match-banner hidden></p>` : ''}
     <div class="table-tools"><span class="muted" data-count></span> <span data-bulk-pager></span> ${pageSizeControl(loadPageSize(typeof localStorage !== 'undefined' ? localStorage : null, userId, key))}${columnChooserHtml(key, fieldMeta, visible)}${csv ? html` <button class="ghost" type="button" data-list-csv="${key}">Export CSV</button>` : exporter ? html` <span class="muted small" data-csv-admin-only>CSV download: Admins only</span>` : ''}</div>
+    <p class="muted small" data-activity-note hidden></p>
     <table class="tbl" id="crm-t-${key}"><thead>${headRow()}</thead><tbody></tbody></table>`;
+  let queuedBefore;
+  let sendRows = (next) => { queuedBefore = next; };
   function mount(root) {
     const f = $(`#crm-f-${key}`, root); const tb = $(`#crm-t-${key} tbody`, root); const thead = $(`#crm-t-${key} thead`, root); let shown = rows;
     let storage = null; try { storage = typeof localStorage !== 'undefined' ? localStorage : null; } catch (e) { storage = null; }
     let selected = new Set(); let page = 1; let sig = ''; let pageSize = loadPageSize(storage, userId, key); let allMatching = false; let matchFilter = {};
     const openedSort = String(sortDefault || 'name:asc').split(':');
     let sort = openedSort[0] || 'name'; let dir = openedSort[1] === 'desc' ? 'desc' : 'asc';
+    // A list that opens already sorted by Last Activity stays in name order until the stamps arrive.
+    let appliedSort = ACTIVITY_FIELDS.has(sort) ? 'name' : sort;
+    let appliedDir = ACTIVITY_FIELDS.has(sort) ? 'asc' : dir;
+    let activityPending = !!activityPendingArg;
+    let markReady = () => {};
+    const activityReady = activityPending ? new Promise((resolve) => { markReady = resolve; }) : Promise.resolve();
     const sortAllowed = new Set([...(sorts || []).map(([k]) => k), ...known]);
+    const askedSort = () => {
+      const v = formData(f);
+      const askedKey = headerSort ? sort : String(v.sort || sortDefault).split(':')[0];
+      const askedDir = headerSort ? dir : (String(v.sort || sortDefault).split(':')[1] === 'desc' ? 'desc' : 'asc');
+      return { v, askedKey, askedDir };
+    };
+    const paintNote = (v, askedKey) => {
+      const note = $('[data-activity-note]', root);
+      const table = $(`#crm-t-${key}`, root);
+      if (table) table.setAttribute('data-activity', activityPending ? 'pending' : 'ready');
+      if (!note) return;
+      if (!activityPending) { note.hidden = true; note.textContent = ''; return; }
+      note.hidden = false;
+      note.textContent = activityUses(askedKey, v).any
+        ? 'Last Activity is still loading. Sorting and filtering by it will apply when it arrives.'
+        : 'Last Activity is still loading.';
+    };
+    const patchActivity = () => {
+      const use = active().filter(([k]) => ACTIVITY_FIELDS.has(k));
+      if (!use.length || !tb) return;
+      const by = new Map(rows.map((r) => [String(r && r.id), r]));
+      $$('tr[data-row]', tb).forEach((tr) => {
+        const row = by.get(tr.getAttribute('data-row'));
+        if (!row) return;
+        use.forEach(([c, , fn]) => {
+          const td = [...tr.querySelectorAll('td[data-col]')].find((cell) => cell.getAttribute('data-col') === c);
+          if (td) td.innerHTML = toText(fn ? fn(row) : (row[c] ?? ''));
+        });
+      });
+    };
     const paintBar = () => { const barEl = $('[data-bulk-bar]', root); if (!barEl) return; const n = allMatching ? shown.length : selected.size; barEl.hidden = n === 0; const label = $('[data-bulk-count]', barEl); if (label) label.textContent = allMatching ? `${n} matching records selected` : `${n} selected`; };
     const paintHead = () => { if (thead) thead.innerHTML = toText(headRow()); if (!headerSort) return;
       $$('th[data-sort] button', root).forEach((b) => b.addEventListener('click', () => { const k = b.closest('th').dataset.sort; dir = k === sort ? (dir === 'asc' ? 'desc' : 'asc') : 'asc'; sort = k; apply(); })); };
-    const apply = () => { const v = formData(f); const sortKey = headerSort ? sort : String(v.sort || sortDefault).split(':')[0]; const sortDir = headerSort ? dir : (String(v.sort || sortDefault).split(':')[1] === 'desc' ? 'desc' : 'asc');
-      const nextSig = JSON.stringify(headerSort ? { ...v, sort: sortKey, dir: sortDir } : v); if (nextSig !== sig) { if (sig) { selected = new Set(); allMatching = false; page = 1; } sig = nextSig; } matchFilter = filterFromValues(v);
+    const apply = () => { const { v, askedKey, askedDir } = askedSort();
+      const holdSort = activityPending && ACTIVITY_FIELDS.has(askedKey);
+      const sortKey = holdSort ? appliedSort : askedKey;
+      const sortDir = holdSort ? appliedDir : askedDir;
+      if (!holdSort && !ACTIVITY_FIELDS.has(askedKey)) { appliedSort = askedKey; appliedDir = askedDir; }
+      const nextSig = JSON.stringify(headerSort ? { ...v, sort: askedKey, dir: askedDir } : v); if (nextSig !== sig) { if (sig) { selected = new Set(); allMatching = false; page = 1; } sig = nextSig; }
+      matchFilter = filterFromValues(v);
+      const dateRows = datesForList(matchFilter.dates, activityPending);
+      matchFilter = { ...matchFilter, dates: dateRows };
       let list = crmSort(crmFilter(rows, v, fields), sortKey, sortDir);
-      list = list.filter((r) => (matchFilter.dates || []).every((d) => matchesDateWindow(r[d.field], d))); shown = list;
+      list = list.filter((r) => dateRows.every((d) => matchesDateWindow(r[d.field], d))); shown = list;
       const view = pageOf(list, page, pageSize); page = view.page;
       const use = active(); const span = use.length + (bulk ? 1 : 0);
       paintHead();
       tb.innerHTML = toText(view.rows.length ? view.rows.map((r) => html`<tr data-row="${r.id}">${bulk ? html`<td><input type="checkbox" data-bulk-row value="${r.id}" aria-label="Select ${r.name || 'record'}" ${selected.has(r.id) ? raw('checked') : ''}></td>` : ''}${use.map(([c, , fn]) => html`<td data-col="${c}">${fn ? fn(r) : r[c] ?? ''}</td>`)}</tr>`) : html`<tr><td colspan="${span}" class="muted">Nothing matches.</td></tr>`);
-      if (headerSort) $$('th[data-sort]', root).forEach((th) => { const on = th.dataset.sort === sort; if (on) th.setAttribute('aria-sort', dir === 'asc' ? 'ascending' : 'descending'); else th.removeAttribute('aria-sort');
-        $('.up', th).classList.toggle('on', on && dir === 'asc'); $('.dn', th).classList.toggle('on', on && dir === 'desc'); });
+      if (headerSort) $$('th[data-sort]', root).forEach((th) => { const on = th.dataset.sort === sortKey; if (on) th.setAttribute('aria-sort', sortDir === 'asc' ? 'ascending' : 'descending'); else th.removeAttribute('aria-sort');
+        const up = $('.up', th); const dn = $('.dn', th); if (up) up.classList.toggle('on', on && sortDir === 'asc'); if (dn) dn.classList.toggle('on', on && sortDir === 'desc'); });
+      paintNote(v, askedKey);
       $('[data-count]', root).textContent = view.pages > 1 ? `${view.rows.length} on this page, ${list.length} of ${rows.length} match` : `${list.length} of ${rows.length} shown`;
       const box = $('[data-bulk-page]', root); if (box) { const st = selectionState(selected, view.rows); box.checked = st.allOnPage; box.indeterminate = st.someOnPage; }
       const pg = $('[data-bulk-pager]', root); if (pg) pg.innerHTML = toText(pageNav(view));
@@ -238,7 +324,19 @@ export function listView({ key, rows, cols, catalog = null, userId = '', filters
       [...f.elements].forEach((el) => { if (!el.name) return; el.value = el.name === 'sort' ? sortDefault : (dflt[el.name] || ''); });
       apply();
     });
+    const finish = (next) => {
+      if (tb && tb.isConnected === false) { activityPending = false; markReady(); return; }
+      if (Array.isArray(next)) mergeActivityFields(rows, next);
+      const { v, askedKey } = askedSort();
+      const needsApply = activityUses(askedKey, v).any;
+      activityPending = false;
+      if (needsApply) apply();
+      else { patchActivity(); paintNote(v, askedKey); }
+      markReady();
+    };
+    sendRows = (next) => finish(next);
     apply();
+    if (queuedBefore !== undefined) { const waiting = queuedBefore; queuedBefore = undefined; finish(waiting); }
     if (bulk) {
       $(`#crm-t-${key}`, root).addEventListener('change', (e) => {
         const el = e.target; if (!el.matches) return;
@@ -256,6 +354,9 @@ export function listView({ key, rows, cols, catalog = null, userId = '', filters
       setValues: (o) => { [...f.elements].forEach((el) => { if (!el.name || el.name === 'sort') return; el.value = o[el.name] != null ? o[el.name] : ''; }); apply(); },
       count: (o) => crmFilter(rows, o, fields).length });
     const cb = $(`[data-list-csv="${key}"]`, root); if (cb) cb.addEventListener('click', guard(async () => {
+      const { v, askedKey } = askedSort();
+      const showsActivity = active().some(([k]) => ACTIVITY_FIELDS.has(k));
+      if (activityPending && (showsActivity || activityUses(askedKey, v).any)) await activityReady;
       const text = (c, r) => { const [k, , fn, csvFn] = c; if (csvFn) return csvFn(r); const v = r[k]; if (fn && (v == null || typeof v === 'object')) return toText(fn(r)).replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").trim(); return v; };
       const use = active();
       const out = shown.map((r) => Object.fromEntries(use.map((c) => [c[0], text(c, r)])));
@@ -263,7 +364,7 @@ export function listView({ key, rows, cols, catalog = null, userId = '', filters
       else downloadCsv(csv, use.map(([k2, l]) => [k2, l]), out);
       toast('CSV downloaded'); }));
   }
-  return { body, mount };
+  return { body, mount, updateRows: (next) => sendRows(next) };
 }
 
 // orders linked to a contact / account (from the portal), with totals
