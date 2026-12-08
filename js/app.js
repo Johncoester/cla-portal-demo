@@ -53,7 +53,7 @@ const pages = {
   'orders/new': () => loadRoute(() => import('./pages/ordernew.js?v=202612041730')),
   deal: () => loadRoute(() => import('./pages/deal.js?v=202612072330')),
   users: () => loadRoute(() => import('./pages/users.js?v=202612072100')),
-  profile: () => loadRoute(() => import('./pages/profile.js?v=202612080320')),
+  profile: () => loadRoute(() => import('./pages/profile.js?v=202612080440')),
   'contact-us': () => loadRoute(() => import('./pages/contact.js?v=202611161500')),
   teams: () => loadRoute(() => import('./pages/teams.js?v=202611161500')),
   templates: () => loadRoute(() => import('./pages/templates.js?v=202612041730')),
