@@ -10,6 +10,10 @@ on:
         description: Create the E2E auth users on TEST from repo secrets
         type: boolean
         default: false
+      spec_filter:
+        description: Optional. Run only the spec files whose path contains this text, for example mf-matt. Empty runs everything.
+        type: string
+        default: ''
   workflow_run:
     workflows: ["pages-build-deployment"]
     types: [completed]
@@ -155,7 +159,8 @@ jobs:
         env:
           SUPABASE_URL: https://aqcervntopidtcazcmlv.supabase.co
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-        run: npx playwright test --config tests/e2e-roles/playwright.config.js
+          E2E_SPEC_FILTER: ${{ github.event.inputs.spec_filter }}
+        run: npx playwright test --config tests/e2e-roles/playwright.config.js ${E2E_SPEC_FILTER:+"$E2E_SPEC_FILTER"}
 
       # Rows a run creates (uploads, E2E-RUN threads and orders, their task copies) are deleted again, pass or fail.
       # A cleanup problem shows in the log and the summary, and does not turn a passing smoke red.
@@ -190,3 +195,13 @@ jobs:
             tests/e2e-roles/test-results
             tests/e2e-roles/playwright-report
           if-no-files-found: ignore
+
+      # Pictures of passing steps (helpers/shots.js writes them). The failure artifact above keeps only failed tests.
+      - name: Screenshots of passing steps
+        if: always() && steps.clock.outputs.skip != '1' && steps.fresh.outputs.skip != '1'
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-roles-screenshots
+          path: tests/e2e-roles/artifacts
+          if-no-files-found: ignore
+          retention-days: 14
