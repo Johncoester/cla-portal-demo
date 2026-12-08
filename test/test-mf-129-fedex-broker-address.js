@@ -32,7 +32,7 @@ ok(fillMailFromBroker(form, full) === true && fields.mail_street.value === '100 
 
 const src = read('js/pages/dealtaskform.js');
 ok(src.includes('bindBrokerMailAddress') && src.includes('broker-mail-address.js') && src.includes('data-use-broker-address') && src.includes('href = \'#/profile\''), 'the commission form offers the Broker address when FedEx overnight is selected');
-ok(!src.includes('templates.js?v=202612080470'), 'templates.js is not restamped for this change');
+ok(!src.includes('templates.js?v=202612080350'), 'templates.js is not restamped for this change');
 
 console.log(fail ? fail + ' failed' : 'mf-129 fedex broker address passed');
 if (fail) process.exit(1);
