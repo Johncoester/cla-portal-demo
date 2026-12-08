@@ -13,6 +13,35 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Place Order contact list speed
+
+**How it should work.** On Place Order, the list of people already saved (buyers, sellers, agents, lenders, and their companies) should open with the rest of the page, not after a long wait. A Super admin, a Processor, and an outside agent still see the same people, the same email and phone, and the same hidden-contact flag as they do today. Nobody gains a person they could not see before.
+
+**Status: In progress.** Asked Dec 8 2026. The contact list on Place Order was the slowest read on that page (about 2 seconds for a Super admin on TEST). No tracker row was named. Pull request: opened with this change. Not Live until the database file is applied on TEST. Do not apply it to production.
+
+**What's built**
+
+- The contact list reads who is signed in once, then reads the people in one pass. It no longer looks up the caller's role again for every person.
+- The list still returns the same columns Place Order uses: name, company, email, phone, whether the contact is hidden, and the login link.
+- A scratch copy of the database, with about ten times as many contacts as TEST, checks that every role still gets the same rows.
+- Spec: [docs/specs/contact-directory-fast.md](docs/specs/contact-directory-fast.md).
+
+**What's still missing**
+
+- The database file is not applied on TEST. Not Live until that, and until someone opens Place Order there.
+- A direct read of the contacts table (not the list Place Order uses) still checks visibility one person at a time. Place Order does not use that read.
+
+**Links**
+
+- Spec: [docs/specs/contact-directory-fast.md](docs/specs/contact-directory-fast.md)
+
+**Decisions**
+
+- The list keeps the same people and the same email and phone rules. It does not add a column, drop a column, or open the list to a role that could not see it.
+- Test data in the scratch database is fake. Production is not touched.
+
+---
+
 ## CRM Clients list speed (fix A)
 
 **How it should work.** The Clients list should not wait for every company, or for the views bar, after the clients are already in. The company picker loads when Create or Edit opens, and it is not blank. Last Activity Time still comes from the same activity rows, with more of those reads at once. Leads, Companies, and Deals look the same.
