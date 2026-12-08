@@ -93,14 +93,16 @@ if (process.env.PGDATABASE) {
     values
       ('f1000000-0000-4000-8000-000000000001','Ann','Active','ann@fuzz.test','(301) 555-0100','Harbor','Rockville','MD','20850','Montgomery','Agent','Broker','Active','Google',array['vip','golf'],'private note',null,'${customSql}'::jsonb,10,2,50,'2026-03-01 15:00:00+00'),
       ('f1000000-0000-4000-8000-000000000002','Bea','Cold','bea@fuzz.test','','','','','','','','','Cold','',array[]::text[],'', '2026-02-01 15:00:00+00', '{}'::jsonb, null, null, null, '2020-01-01 15:00:00+00'),
-      ('f1000000-0000-4000-8000-00000000000a','Blank','Fields','','','','','','','','','','','',array[]::text[],'', null, '{}'::jsonb, null, null, null, '2026-04-01 15:00:00+00')
+      ('f1000000-0000-4000-8000-00000000000a','Blank','Fields','','','','','','','','','','','',array[]::text[],'', null, '{}'::jsonb, null, null, null, '2026-04-01 15:00:00+00'),
+      ('f1000000-0000-4000-8000-00000000000b','','','noname@fuzz.test','','','','','','','','','','',array[]::text[],'', null, '{}'::jsonb, null, null, null, '2026-05-01 15:00:00+00')
     on conflict (id) do nothing;
     update public.contacts set mobile = '240-555-0101', crm_owner_id = '55555555-5555-4555-8555-555555555555' where id = 'f1000000-0000-4000-8000-00000000000a';
     update public.contacts set crm_archived_at = '2026-02-01 15:00:00+00' where id = 'f1000000-0000-4000-8000-000000000002';
     insert into public.deals (id, street, city, state, zip, file_number, purchase_price, loan_amount, status, closing_date, open_date, county, transaction_type, created_at, is_demo, lender_name, lender_contact)
     values
       ('d2000000-0000-4000-8000-000000000001','9 Hay','Rockville','MD','20850','FZ-1',1000,10,'Open','2026-12-20','2026-01-02','Montgomery','Purchase','2026-01-02 15:00:00+00',false,'','Lou Officer'),
-      ('d2000000-0000-4000-8000-000000000002','2 Blank','','MD','','FZ-2',null,null,'Closed',null,'2026-02-02','','','2020-01-01 15:00:00+00',false,null,null)
+      ('d2000000-0000-4000-8000-000000000002','2 Blank','','MD','','FZ-2',null,null,'Closed',null,'2026-02-02','','','2020-01-01 15:00:00+00',false,null,null),
+      ('d2000000-0000-4000-8000-000000000003','','','','','',null,null,'Open',null,'2026-03-02','','','2026-03-02 15:00:00+00',false,null,null)
     on conflict (id) do nothing;
     insert into public.contacts (id, first_name, last_name, email, company, lender_role) values
       ('f1000000-0000-4000-8000-000000000003','Tina','Coord','tina@fuzz.test','',null),
@@ -229,28 +231,45 @@ if (process.env.PGDATABASE) {
   }
   ok(cfDiffs === 0, 'client search matches cfSearch (' + cfCases + ' words, ' + cfDiffs + ' diffs)');
 
-  let sortDiffs = 0;
-  for (const key of ['county', 'city']) {
-    const got = JSON.parse(asAdmin(`select public.crm_deal_page('${JSON.stringify({ status: 'All', limit: 500, sort: key, dir: 'asc' })}'::jsonb)::text`));
-    let blank = false;
-    for (const row of got.rows || []) {
-      const v = row[key] == null ? '' : String(row[key]).trim();
-      if (!v) blank = true;
-      else if (blank) { sortDiffs += 1; console.log('FAIL sort', key, 'a blank is ahead of', row.id); break; }
-    }
-    const vals = (got.rows || []).map((row) => (row[key] == null ? '' : String(row[key]).trim()));
-    if (!vals.some((v) => v === '')) { sortDiffs += 1; console.log('FAIL sort', key, 'no blank row'); }
-  }
-  ok(sortDiffs === 0, 'deal county and city put blanks last (' + sortDiffs + ' diffs)');
-
-  const textCf = CF.filter((f) => ['text', 'textarea', 'email', 'url', 'phone'].includes(f.type)).map((f) => cfKey(f.id));
-  const contactSorts = ['county', 'city', 'state', 'zip', 'phone', 'mobile', 'title', 'leadSource', 'roleInCompany', 'relationshipStatus', 'companyName', 'ownerName', 'tags', 'email', ...textCf];
   const rank = (v) => {
     if (Array.isArray(v)) return v.length ? v.join(',') : null;
     if (v == null || v === '') return null;
     return String(v);
   };
   const cmp = (a, b) => String(a).localeCompare(String(b), 'en', { numeric: true, sensitivity: 'base' });
+  const dealSorts = ['name', 'fileNumber', 'status', 'county', 'city', 'transactionType', 'stage'];
+  const dealRank = (row, key) => {
+    if (key === 'name') {
+      const street = String(row.propertyAddress || '').split(',')[0].trim();
+      return street ? street : null;
+    }
+    return rank(row[key]);
+  };
+  let sortCases = 0;
+  let sortDiffs = 0;
+  for (const key of dealSorts) {
+    for (const dir of ['asc', 'desc']) {
+      sortCases += 1;
+      const got = JSON.parse(asAdmin(`select public.crm_deal_page('${JSON.stringify({ status: 'All', limit: 500, sort: key, dir })}'::jsonb)::text`));
+      const rows = got.rows || [];
+      const vals = rows.map((row) => dealRank(row, key));
+      const sign = dir === 'desc' ? -1 : 1;
+      let blank = false;
+      let why = null;
+      for (let i = 0; i < vals.length; i++) {
+        if (vals[i] == null) blank = true;
+        else if (blank) { why = 'a blank is ahead of a value'; break; }
+        if (i && vals[i - 1] != null && vals[i] != null && cmp(vals[i - 1], vals[i]) * sign > 0) { why = 'out of order'; break; }
+      }
+      const mustBlank = key !== 'status' && key !== 'stage';
+      if (mustBlank && (!vals.some((v) => v == null) || !vals.some((v) => v != null))) why = why || 'needs a blank and a value';
+      if (why) { sortDiffs += 1; console.log('FAIL deal sort', key, dir, why); }
+    }
+  }
+  ok(sortDiffs === 0, 'deal text sorts put blanks last (' + sortCases + ' cases, ' + sortDiffs + ' diffs)');
+
+  const textCf = CF.filter((f) => ['text', 'textarea', 'email', 'url', 'phone'].includes(f.type)).map((f) => cfKey(f.id));
+  const contactSorts = ['name', 'county', 'city', 'state', 'zip', 'phone', 'mobile', 'title', 'leadSource', 'roleInCompany', 'relationshipStatus', 'companyName', 'ownerName', 'tags', 'email', ...textCf];
   let clientSortCases = 0;
   let clientSortDiffs = 0;
   for (const key of contactSorts) {

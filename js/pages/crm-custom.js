@@ -5,7 +5,7 @@ import { COMPUTED_TYPES, FILE_TYPES, ADDRESS_PARTS, IMAGE_EXT, sectionsOf } from
 import { maskValue } from '../data/crm-analytics.js?v=202612022100';
 import { safeHref } from '../data/crm.js?v=202612022100';
 import { activeFields, fieldsInSection, customDisplay, selectOptions, filterOptions, optLabel, cfKey, builtinHidden } from '../data/crm-config.js?v=202612022100';
-import { sameLookup, sel } from './crm-kit.js?v=202612080740';
+import { sameLookup, sel } from './crm-kit.js?v=202612080750';
 
 const v0 = (v) => (v == null ? '' : v);
 const dash = () => html`<span class="muted">&mdash;</span>`;
