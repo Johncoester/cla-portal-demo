@@ -1,9 +1,9 @@
 // app.js : hash router + role-aware layout (topbar, sidebar, welcome title, footer).
 import { openNotification } from './data/bell-open.js?v=202611162100';
-import { getAdapter } from './data/adapter.js?v=202612080670';
+import { getAdapter } from './data/adapter.js?v=202612080720';
 import { createNotificationLive, paintNotificationBadge, bellNum, keepBellCount, keptBellCount } from './data/notif-live.js?v=202612041430';
 import { importWithRetry } from './data/import-retry.js?v=202611242200';
-import { prefetchDealTab } from './pages/deal-tab.js?v=202612080700';
+import { prefetchDealTab } from './pages/deal-tab.js?v=202612080720';
 import { html, raw, toText, esc, $, $$, toast, closeModal, fmtDate, fmtMoney } from './ui.js?v=202611161500';
 import { fileDatesHtml, fileDateCanEdit, mountFileDates } from './pages/file-dates.js?v=202612080470';
 import { runsOrders, isProcessor, isStaff, isClient, isAgent, isOutside, roleLabel, fileRolesLabel, accountTypeLabel, isClientOnlyUser, phoneTyping, formatMoneyInput, localDate } from './data/constants.js?v=202612080470';
@@ -55,10 +55,10 @@ export function useRouteLoader(next) {
 const loadRoute = (load) => importWithRetry(() => fetchRoute(load));
 const pages = {
   login: () => loadRoute(() => import('./pages/entry.js?v=202612080650')),
-  dashboard: () => loadRoute(() => import('./pages/dashboard.js?v=202612080670')),
+  dashboard: () => loadRoute(() => import('./pages/dashboard.js?v=202612080720')),
   orders: () => loadRoute(() => import('./pages/orders.js?v=202612080670')),
   'orders/new': () => loadRoute(() => import('./pages/ordernew.js?v=202612080670')),
-  deal: () => loadRoute(() => import('./pages/deal.js?v=202612080700')),
+  deal: () => loadRoute(() => import('./pages/deal.js?v=202612080720')),
   users: () => loadRoute(() => import('./pages/users.js?v=202612080470')),
   profile: () => loadRoute(() => import('./pages/profile.js?v=202612080540')),
   'contact-us': () => loadRoute(() => import('./pages/contact.js?v=202611161500')),
@@ -68,7 +68,7 @@ const pages = {
   library: () => loadRoute(() => import('./pages/library.js?v=202612080470')),
   activity: () => loadRoute(() => import('./pages/activity.js?v=202611161500')),
   outbox: () => loadRoute(() => import('./pages/outbox.js?v=202612080470')),
-  tasks: () => loadRoute(() => import('./pages/tasks.js?v=202612080670')),            // Matt, Nov 2: all tasks across files (filters, sort, Buyer / Seller / Agent groups)
+  tasks: () => loadRoute(() => import('./pages/tasks.js?v=202612080720')),            // Matt, Nov 2: all tasks across files (filters, sort, Buyer / Seller / Agent groups)
   'task-grid': () => loadRoute(() => import('./pages/taskgrid.js?v=202612080470')),   // Matt, Nov 2: files down the side. MF-053: File No, Property, Closing Date, then the four party columns.
   schedule: () => loadRoute(() => import('./pages/schedule.js?v=202612080470')),   // public closing-time link (no sign-in needed)
   'schedule-party': () => loadRoute(() => import('./pages/schedule-party.js?v=202612080470')),   // MF-056 buyer / seller scheduling link (no sign-in)
@@ -470,6 +470,12 @@ function nextPaint() {
     else setTimeout(resolve, 0);
   });
 }
+// Round four: run `fn` after the browser has painted the page that is on screen now (two frames, then an idle moment).
+function afterPaint(fn) {
+  const idle = () => (typeof requestIdleCallback === 'function' ? requestIdleCallback(() => fn(), { timeout: 1500 }) : setTimeout(fn, 250));
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => requestAnimationFrame(idle));
+  else setTimeout(idle, 0);
+}
 // countsSeq: only the newest count read writes the badges, so a slower read started before a thread was marked read cannot put the old number back.
 let countsSeq = 0;
 function rememberCounts(api, dealId, userId, token) {
@@ -631,11 +637,17 @@ export async function render() {
     // Francis, Nov 9: Contacts needs participants; shell would paint an empty Contacts tab.
     const staffShell = tab !== 'overview' && tab !== 'contacts' && api.readFileShell && u.role !== 'Outside user';
     if (staffShell) {
-      api.readFileShell(id).catch(() => null);
-      if (tab === 'tasks' && api.listTasks) api.listTasks(id).catch(() => null);
+      // Speed (Dec 8 2026, round four): one task page (tasks/<id>) reads only that task; the whole task list is for the Tasks tab.
+      const oneTask = tab === 'tasks' && !!route.params.sub;
+      if (!oneTask) api.readFileShell(id).catch(() => null);
+      if (tab === 'tasks' && !oneTask && api.listTasks) api.listTasks(id).catch(() => null);
       // Documents speed: the Documents tab reads one page at a time; warm the first page, not every row.
       if (tab === 'documents' && api.listDocumentsPage) api.listDocumentsPage(id, { userId: u.id, limit: 100 }).catch(() => null);
       else if (tab === 'documents' && api.listDocuments) api.listDocuments(id).catch(() => null);
+    } else if (tab === 'tasks' && route.params.sub && api.readFileShell) {
+      // Round four: an outside user on one task page gets the file header (shell), as staff does. The full file read (people, entities, sales,
+      // source, contact types) was read here and again by the page, and the task page only needs the header and the task's own parties.
+      api.readFileShell(id).catch(() => null);
     } else if (api.readDeal) {
       api.readDeal(id).catch(() => null);
       if (tab === 'overview' && api.readOverview) api.readOverview(id).catch(() => null);
@@ -704,7 +716,13 @@ export async function render() {
     else if (!failed && samePerson && gridReady) root.setAttribute('data-content-ready', 'task-grid');
     else if (!failed && samePerson && drew && (tab === 'tasks' || tab === 'documents')) root.setAttribute('data-content-ready', tab);
     if (u && u.id) root.setAttribute('data-route-user', u.id); else root.removeAttribute('data-route-user');
-    if (u && route.page === 'deal') { root.setAttribute('data-route-deal', route.params.id); rememberCounts(api, route.params.id, u.id, my); } else root.removeAttribute('data-route-deal');
+    if (u && route.page === 'deal') {
+      root.setAttribute('data-route-deal', route.params.id);
+      // Round four: on one task page the file-wide tab counts (overview: tasks, documents, threads, emails, the full file) wait until the task form
+      // has been painted, so they no longer compete with the form's own reads.
+      if ((route.params.tab || '') === 'tasks' && route.params.sub) { const did = route.params.id, uid = u.id; afterPaint(() => { if (my === rendering) rememberCounts(api, did, uid, my); }); }
+      else rememberCounts(api, route.params.id, u.id, my);
+    } else root.removeAttribute('data-route-deal');
   };
   if (voiceBlocked || !routeAllowed(u, route, { locked: !!lockedId, demo: DEMO_VIEW })) {   // not part of this user's portal: refused for menu AND typed URLs
     if (!u) { location.hash = '#/login'; return; }

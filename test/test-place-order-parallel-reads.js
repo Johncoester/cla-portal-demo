@@ -47,7 +47,10 @@ ok(view && view.body, 'Place Order still draws');
 // Rule 5 (test edit explained): this test said 8 requests with 4 in flight together. Speed round three (test-speed-0670.js) merged the five staff-login
 // reads (directory staff, sales, processors, preprocessors, closers) into ONE profiles read, so there are 4 requests (directory, staff logins, then types and
 // who-can-I-see) and at most 2 in flight. The point of this test, that the lists are not read one after another (about 3 round trips at most), is unchanged.
-ok(log.length === 4, `the five staff lists are one read, so 4 requests are made (got ${log.length}: ${log.map((r) => r.what).join(', ')})`);
+// Rule 5 (round four, stamp 0720): the "who can I see" profiles read is now started from the directory rows as soon as they arrive. In this fake the
+// directory rows have no login (profile_id null), so that read has nothing to ask for and is skipped; the staff logins added to the list are still kept by
+// the staff-id set. 3 requests now (directory, staff logins, types), same overlap.
+ok(log.length === 3, `the five staff lists are one read, so 3 requests are made (got ${log.length}: ${log.map((r) => r.what).join(', ')})`);
 ok(peak >= 2, `directory and staff logins are in flight together (peak ${peak})`);
 ok(wall < L * 3.5, `the reads take about 2 round trips, not 8 (${Math.round(wall)} ms with ${L} ms per request; 8 in a row would be ${8 * L} ms)`);
 const dirStart = log.find((r) => r.what === 'RPC contact_directory').start; const staffStart = log.find((r) => r.what === 'GET profiles').start;
@@ -59,6 +62,8 @@ ok(contacts.some((c) => String(c.id).startsWith('staff:')) && contacts.filter((c
 
 // 3. A failed directory read is still the error you see, with no stray unhandled error from the staff read
 failDirectory = true;
+// Rule 5 (round four): the whole list is now kept for 90 s, and a save drops it. A save here, so this check still asks the database and sees its error.
+await api.saveAgentTaskNote('x', 'note');
 let msg = ''; try { await api.listContacts(); } catch (e) { msg = e.message; }
 await new Promise((r) => setTimeout(r, L * 3));
 ok(/directory down/.test(msg), 'a directory error is reported as before');
