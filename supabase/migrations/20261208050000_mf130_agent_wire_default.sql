@@ -3,7 +3,7 @@
 -- task, when they choose Wire, the saved bank name, name on the account, routing and account number fill in,
 -- with the question "Send to the wire instructions previously provided?".
 -- One new table, public.agent_wire_default, with RLS on and NO policy and no grant: nobody reads or writes it
--- directly. It is reached only through the three functions below, each of which uses private.effective_uid()
+-- directly. It is reached only through the four functions below, each of which uses private.effective_uid()
 -- and works only for a signed-in real estate agent (an active outside login whose contact is a realtor, or who already has an agent profile).
 -- They return or change the caller's own row only.
 -- A staff member who is viewing as an agent (private.is_viewing_as) cannot save or clear: View as is read-only.

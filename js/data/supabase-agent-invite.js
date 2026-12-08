@@ -47,7 +47,7 @@ export function agentInviteSupabase({ sb, ok, me }) {
       const b = ok(await sb.from('agent_private').select('birth_month,birth_day,birthdate').eq('profile_id', u.id).maybeSingle()) || {};
       return { profileId: u.id, firstName: u.firstName, lastName: u.lastName, email: u.email, cellPhone: a.cell_phone, officePhone: a.office_phone, brokerage: a.brokerage, licenseNumber: a.license_number, street: a.street, city: a.city, state: a.state, zip: a.zip,
         otherContact: a.other_contact, photo: await signed(a.photo_path), photoShape: a.photo_shape, birthMonth: b.birth_month || (b.birthdate ? Number(b.birthdate.slice(5, 7)) : null), birthDay: b.birth_day || (b.birthdate ? Number(b.birthdate.slice(8, 10)) : null) }; },
-    // MF-130: saved commission wire instructions. The table has no direct access; these three functions return or change the caller's own row only.
+    // MF-130: saved commission wire instructions. The table has no direct access; these four functions return or change the caller's own row only.
     async getMyWireDefault() { const r = ok(await sb.rpc('get_my_wire_default')); return r ? { bankName: r.bankName, accountName: r.accountName, routing: r.routing, account: r.account, updatedAt: r.updatedAt } : null; },
     // MF-130 masked read (profile page): last 4 digits only, so the profile never fetches the full numbers (public.get_my_wire_default_masked).
     async getMyWireDefaultMasked() { const r = ok(await sb.rpc('get_my_wire_default_masked')); return r ? { bankName: r.bankName, accountName: r.accountName, routing: r.routing, account: r.account, masked: true, updatedAt: r.updatedAt } : null; },
