@@ -34,7 +34,7 @@ export async function render({ api, deal, refresh, go, user }) {
     // MF-103 (Matt, Dec 2): the SELLER who just acknowledged the last agreement goes straight to My Tasks (no button). Buyers, agents and staff stay here as before.
     $$('form.ackf', root).forEach((f) => f.addEventListener('submit', guard(async (e) => { e.preventDefault(); const lastOne = $$('form.ackf', root).length === 1;
       await api.acknowledgeAgreement(deal.id, f.dataset.code);
-      if (lastOne && user && typeof go === 'function' && (await import('./client-overview.js?v=202612080660')).isPureSeller(user)) { toast('Thank you. Your agreements are done. Here are your tasks.'); go(`/deals/${deal.id}/tasks?mine=1`); return; }
+      if (lastOne && user && typeof go === 'function' && (await import('./client-overview.js?v=202612080720')).isPureSeller(user)) { toast('Thank you. Your agreements are done. Here are your tasks.'); go(`/deals/${deal.id}/tasks?mine=1`); return; }
       toast('Thank you. Your acknowledgement is recorded.'); refresh(); })));
   } };
 }

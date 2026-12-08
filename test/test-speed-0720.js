@@ -11,6 +11,7 @@ const wait = async (what) => { const rec = { what, start: now() }; log.push(rec)
 const count = (w) => log.filter((r) => r.what === w).length;
 const TID = '11111111-2222-4333-8444-555555555555';
 const DID = 'dddddddd-2222-4333-8444-555555555555';
+let authId = 'me';
 let who = { role: 'Super admin', assigned: 'Listing Agent', accountRole: null };
 const taskRow = () => ({ id: TID, deal_id: DID, title: 'Commission', description: '', assigned_role: who.assigned, status: 'todo', kind: 'form', participant_id: 'pp1', owner_profile_id: 'ag', template_id: 'tpl1', template_code: 'commissions', template_version: 3 });
 const dealRow = () => ({ id: DID, file_number: 'MD-1', street: 's', city: 'c', state: 'MD', zip: '1', transaction_type: 'Purchase', status: 'Open' });
@@ -25,9 +26,9 @@ const q = (t) => { let single = false; const o = {};
     if (t === 'profiles') data = [];
     return { data, error: null }; })().then(a, b);
   return o; };
-const sb = { auth: { onAuthStateChange(fn) { sb.cb = fn; }, getUser: async () => ({ data: { user: { id: 'me' } }, error: null }), getSession: async () => ({ data: { session: { access_token: 'T', user: { id: 'me' } } } }), async signOut() { return { error: null }; } }, from: q,
+const sb = { auth: { onAuthStateChange(fn) { sb.cb = fn; }, getUser: async () => ({ data: { user: { id: authId } }, error: null }), getSession: async () => ({ data: { session: { access_token: 'T', user: { id: authId } } } }), async signOut() { return { error: null }; } }, from: q,
   async rpc(name) {
-    if (name === 'my_profile') return { data: { id: 'me', role: who.role, is_admin: who.role === 'Super admin', is_demo: false, status: 'active' }, error: null };
+    if (name === 'my_profile') return { data: { id: authId, role: who.role, is_admin: who.role === 'Super admin', is_demo: false, status: 'active' }, error: null };
     if (name === 'demo_view_status') return { data: { active: false }, error: null };
     await wait('RPC ' + name);
     if (name === 'contact_directory') return { data: DIR, error: null };
@@ -142,6 +143,65 @@ for (const [name, r] of taskRoles) {
 // background loads wait for the paint on one task page
 ok(/afterPaint\(\(\) => \{ if \(my === rendering\) rememberCounts\(api, did, uid, my\); \}\)/.test(app), 'app.js: on one task page the tab-count overview waits until the form is painted');
 ok(/const later = !!\(ctx\.params && ctx\.params\.tab === 'tasks' && ctx\.params\.sub\);/.test(dealPage), 'deal.js: on one task page the fee fill-in check waits until the form is painted');
+
+
+// ---------- buyer / seller on one task page: the lender is only a contact on the file, not on the order row ----------
+// Round four opens one task page on the file header (participants []). The client tab header counts the To-do list with the lender check,
+// so it must still see a lender that is only a contact. Compared with the full file read (what main gave the client).
+{
+  const { clientTabChrome } = await import('../js/pages/client-overview.js');
+  const lenderRow = { participant_id: 'pl', contact_id: 'cl', profile_id: null, role: 'Lender', first_name: '', last_name: '', company: 'Fake Bank' };
+  for (const [name, role] of [['buyer (client)', 'Client-Buyer'], ['seller (client)', 'Client-Seller']]) {
+    const calls = [];
+    const parties = [{ id: 'pl', role: 'Lender', contactId: 'cl', entity: null, contact: { id: 'cl', firstName: '', lastName: '', company: 'Fake Bank' } }];
+    const lenderTask = { id: 'tl', dealId: DID, title: 'Lender information', templateCode: 'lender_info', status: 'todo', mine: true, kind: 'form', assignedRole: role };
+    const api = {
+      readOverview: async () => ({ counts: {} }),
+      listTasks: async () => [lenderTask],
+      listAgreements: async () => [],
+      listTaskParties: async () => { calls.push('parties'); return parties; },
+    };
+    const user = { id: 'me', role, roles: [role], accountRole: 'Outside user' };
+    const shell = { id: DID, fileNumber: 'MD-1', street: 's', city: 'c', state: 'MD', zip: '1', participants: [], lenderName: '', lenderContact: '' };
+    const full = { ...shell, participants: [{ id: 'pl', role: 'Lender', contact: { id: 'cl', company: 'Fake Bank' } }] };
+    const shellHtml = String(await clientTabChrome({ api, user }, shell, 'tasks'));
+    const fullHtml = String(await clientTabChrome({ api, user }, full, 'tasks'));
+    const todoOf = (h) => { const m = h.match(/data-co-tab="To-do list"[^>]*>(?:(?!<\/a>)[\s\S])*?<span class="n">(\d+)<\/span>/); return m ? m[1] : '0'; };
+    ok(shellHtml === fullHtml, `${name}, one task page, lender only a contact: the tab header (To-do count) is the same as with the full file read (badges ${todoOf(shellHtml)} vs ${todoOf(fullHtml)})`);
+    ok(calls.length === 1, `${name}: the parties are read once for that check (${calls.length})`);
+  }
+}
+
+// ---------- the kept people list: no leak across users or View-as; refresh after contact edits ----------
+{
+  const api = await createSupabaseAdapter({ url: 'https://fake.invalid', anonKey: 'FAKE-NOT-A-KEY' });
+  await signIn(api, { role: 'Super admin' });
+  log.length = 0;
+  await api.listContacts(''); const n0 = count('RPC contact_directory');
+  await api.listContacts('');
+  ok(n0 === 1 && count('RPC contact_directory') === 1, 'same person: the kept list is reused');
+  await api.updateContact('c1', { phone: '5550100' }).catch(() => null);
+  let n1 = count('RPC contact_directory'); await api.listContacts('');
+  ok(count('RPC contact_directory') === n1 + 1, `after a contact edit (updateContact) the Contacts list is read fresh (${count('RPC contact_directory') - n1} new)`);
+  await api.createContact({ firstName: 'New', lastName: 'Person', email: 'new@example.test' }).catch(() => null);
+  n1 = count('RPC contact_directory'); await api.listContacts('');
+  ok(count('RPC contact_directory') === n1 + 1, `after adding a contact (createContact) the list is read fresh (${count('RPC contact_directory') - n1} new)`);
+  if (api.startDemoView) { await api.startDemoView('other').catch(() => null); }
+  n1 = count('RPC contact_directory'); await api.listContacts('');
+  ok(count('RPC contact_directory') === n1 + 1, `after starting View-as the list is read fresh, not the earlier view's (${count('RPC contact_directory') - n1} new)`);
+  if (api.stopDemoView) { await api.stopDemoView().catch(() => null); }
+  n1 = count('RPC contact_directory'); await api.listContacts('');
+  ok(count('RPC contact_directory') === n1 + 1, `after stopping View-as the list is read fresh (${count('RPC contact_directory') - n1} new)`);
+  // sign-out, then another person signs in on the same page
+  await api.signOut().catch(() => null);
+  sb.cb('SIGNED_OUT', null);
+  authId = 'other'; who = { role: 'Processor' };
+  sb.cb('SIGNED_IN', { user: { id: 'other' }, access_token: 'T2' });
+  await api.beginNavigation(null);
+  n1 = count('RPC contact_directory'); await api.listContacts('').catch(() => null);
+  ok(count('RPC contact_directory') === n1 + 1, `after sign-out and another person signing in, the list is read for that person (${count('RPC contact_directory') - n1} new)`);
+  authId = 'me';
+}
 
 await settle(L * 2);
 ok(unhandled.length === 0, 'no unhandled rejection');
