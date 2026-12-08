@@ -37,9 +37,10 @@ export async function prepareWireDefault({ api, user, t }) {
   try {
     // MF-130 fix 2: on a file, the deal shell rewrites an outside user's role to their role on that file (e.g. 'Buyer Agent') and keeps
     // the account role in user.accountRole. Check the account role, or the task page never asks the database for the saved default.
-    const accountRole = user ? (user.accountRole || user.role) : null;
+    // An outside account is one whose role is 'Outside user', or whose accountRole is 'Outside user' after that rewrite.
+    const outsideAccount = !!user && (user.role === 'Outside user' || user.accountRole === 'Outside user');
     // Buyers only: the question is for the Buyer Agent's Commission task, never the Listing Agent's.
-    if (t.templateCode !== 'commissions' || t.assignedRole !== 'Buyer Agent' || !t.canFill || t.formHidden || !api.getMyWireDefault || accountRole !== 'Outside user') return t;
+    if (t.templateCode !== 'commissions' || t.assignedRole !== 'Buyer Agent' || !t.canFill || t.formHidden || !api.getMyWireDefault || !outsideAccount) return t;
     if (!(t.fields || []).some((f) => f.k === 'payout_method')) return t;
     const d = await api.getMyWireDefault();
     // MF-130 follow-up: during View as the database returns masked numbers (d.masked). Do not offer them, so no bullets land in the boxes.

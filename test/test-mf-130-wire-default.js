@@ -81,6 +81,12 @@ ok(!proc.t.wireDefault && !toText(intakeFormHtml(proc.t, { page: true, state: 'M
   const onFile = { id: 'u-bagent', role: 'Buyer Agent', accountRole: 'Outside user' };
   const tb = await prepareWireDefault({ api: fullApi, user: onFile, t: { ...base } });
   ok(calls === 1 && !!tb.wireDefault && toText(intakeFormHtml(tb, { page: true, state: 'MD' })).includes('data-wire-default-prompt'), 'on a file, the buyer agent (role Buyer Agent, account Outside user) gets the wire question');
+  // MF-130 fix 2 (CI on ffd230a9): test-commission-task-reads.js builds the agent as role 'Outside user' with accountRole 'Buyer Agent'.
+  // That shape must still get the saved wire default read, so the check accepts 'Outside user' in either field.
+  calls = 0;
+  const swapped = { id: 'u-bagent', role: 'Outside user', accountRole: 'Buyer Agent' };
+  const tsw = await prepareWireDefault({ api: fullApi, user: swapped, t: { ...base } });
+  ok(calls === 1 && !!tsw.wireDefault, 'the buyer agent as role Outside user with accountRole Buyer Agent still gets the saved wire default read');
   calls = 0;
   const lFile = { id: 'u-lagent', role: 'Listing Agent', accountRole: 'Outside user' };
   const tl = await prepareWireDefault({ api: fullApi, user: lFile, t: { ...base, assignedRole: 'Listing Agent' } });
