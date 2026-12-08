@@ -3,7 +3,7 @@
  * bar, the step count and the phase label, no connector lines), MF-121 (a Transaction coordinator box under the Listing
  * Agent too, and re-picking a coordinator replaces every box). Fake data only. The order the MF-121 test places is cancelled
  * at the end, as order-entry does, and carries the E2E-RUN tag so the run cleanup removes it. */
-import { test, expect, signIn, openMockFile, runId } from '../fixtures.js';
+import { test, expect, signIn, openMockFile, runId, onTest } from '../fixtures.js';
 import { advance, officeToday } from '../helpers/portal.js';
 import { targetMode } from '../helpers/gate.js';
 import { shot, note } from '../helpers/shots.js';
@@ -43,6 +43,7 @@ test.describe('MF-123: Seller Info Received on the milestone bar', () => {
   });
 
   test('MF-123: the Transaction Coordinator progress ring counts out of 11', async ({ page, issues }) => {
+    onTest('MF-123-ring');
     await signIn(page, 'coordinator');
     await openMockFile(page);
     await page.locator('[data-tc-overview]').waitFor();
