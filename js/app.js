@@ -1,9 +1,9 @@
 // app.js : hash router + role-aware layout (topbar, sidebar, welcome title, footer).
 import { openNotification } from './data/bell-open.js?v=202611162100';
-import { getAdapter } from './data/adapter.js?v=202612080610';
+import { getAdapter } from './data/adapter.js?v=202612080670';
 import { createNotificationLive, paintNotificationBadge, bellNum, keepBellCount, keptBellCount } from './data/notif-live.js?v=202612041430';
 import { importWithRetry } from './data/import-retry.js?v=202611242200';
-import { prefetchDealTab } from './pages/deal-tab.js?v=202612080660';
+import { prefetchDealTab } from './pages/deal-tab.js?v=202612080670';
 import { html, raw, toText, esc, $, $$, toast, closeModal, fmtDate, fmtMoney } from './ui.js?v=202611161500';
 import { fileDatesHtml, fileDateCanEdit, mountFileDates } from './pages/file-dates.js?v=202612080470';
 import { runsOrders, isProcessor, isStaff, isClient, isAgent, isOutside, roleLabel, fileRolesLabel, accountTypeLabel, isClientOnlyUser, phoneTyping, formatMoneyInput, localDate } from './data/constants.js?v=202612080470';
@@ -33,6 +33,12 @@ import { orderPin, mainPin, homeSearch, moreWrap, noteRecent, wireSideSearch } f
 import { staffDealNav, wireFileFolds } from './file-sidebar.js?v=202611289950';
 import { WORKSPACES, wsById, usesWorkspaces, currentWs, lastWs, setWs, clearSessionWs, routeWs, navInWs, hrVisible, hrOnly } from './workspace.js?v=202612080470';
 import { hrCanManage, hrIsSuper, HR_HEARTBEAT_MS } from './data/hr.js?v=202611314800';   // HR workspace (John + Francis, Nov 4)   // John, Nov 4: Workspace dropdown (Admin / Super admin)
+// Speed (Dec 8 2026): pointing at, touching or focusing a Place Order button starts the people list Place Order opens with, so it is already
+// on its way when the click lands. The data layer keeps one start for 90 seconds, so repeating this costs nothing.
+['pointerover', 'touchstart', 'focusin'].forEach((type) => document.addEventListener(type, (e) => {
+  const link = e.target && e.target.closest ? e.target.closest('a[href="#/orders/new"]') : null;
+  if (link) getAdapter().then((api) => { if (api && api.readPlaceOrderPeopleEarly) api.readPlaceOrderPeopleEarly(); }).catch(() => {});
+}, { passive: true }));
 // PHONE FORMAT (Matt, Oct 31): every phone input (data-phone, or a form field of type tel) formats itself as xxx-xxx-xxxx while typing
 document.addEventListener('input', (e) => { const el = e.target; if (!(el instanceof HTMLInputElement) || !(el.type === 'tel' || el.hasAttribute('data-phone'))) return;
   const v = phoneTyping(el.value); if (v !== el.value) el.value = v; });
@@ -49,10 +55,10 @@ export function useRouteLoader(next) {
 const loadRoute = (load) => importWithRetry(() => fetchRoute(load));
 const pages = {
   login: () => loadRoute(() => import('./pages/entry.js?v=202612080650')),
-  dashboard: () => loadRoute(() => import('./pages/dashboard.js?v=202612080610')),
-  orders: () => loadRoute(() => import('./pages/orders.js?v=202612080600')),
-  'orders/new': () => loadRoute(() => import('./pages/ordernew.js?v=202612080550')),
-  deal: () => loadRoute(() => import('./pages/deal.js?v=202612080660')),
+  dashboard: () => loadRoute(() => import('./pages/dashboard.js?v=202612080670')),
+  orders: () => loadRoute(() => import('./pages/orders.js?v=202612080670')),
+  'orders/new': () => loadRoute(() => import('./pages/ordernew.js?v=202612080670')),
+  deal: () => loadRoute(() => import('./pages/deal.js?v=202612080670')),
   users: () => loadRoute(() => import('./pages/users.js?v=202612080470')),
   profile: () => loadRoute(() => import('./pages/profile.js?v=202612080540')),
   'contact-us': () => loadRoute(() => import('./pages/contact.js?v=202611161500')),
@@ -62,7 +68,7 @@ const pages = {
   library: () => loadRoute(() => import('./pages/library.js?v=202612080470')),
   activity: () => loadRoute(() => import('./pages/activity.js?v=202611161500')),
   outbox: () => loadRoute(() => import('./pages/outbox.js?v=202612080470')),
-  tasks: () => loadRoute(() => import('./pages/tasks.js?v=202612080610')),            // Matt, Nov 2: all tasks across files (filters, sort, Buyer / Seller / Agent groups)
+  tasks: () => loadRoute(() => import('./pages/tasks.js?v=202612080670')),            // Matt, Nov 2: all tasks across files (filters, sort, Buyer / Seller / Agent groups)
   'task-grid': () => loadRoute(() => import('./pages/taskgrid.js?v=202612080470')),   // Matt, Nov 2: files down the side. MF-053: File No, Property, Closing Date, then the four party columns.
   schedule: () => loadRoute(() => import('./pages/schedule.js?v=202612080470')),   // public closing-time link (no sign-in needed)
   'schedule-party': () => loadRoute(() => import('./pages/schedule-party.js?v=202612080470')),   // MF-056 buyer / seller scheduling link (no sign-in)
@@ -533,7 +539,8 @@ export async function render() {
     if (personMoved()) { render(); return false; }
     return true;
   };
-  const fileHint = route.page === 'deal' ? { dealId: route.params.id, tab: route.params.tab || 'overview', gated: !!routeModule(route) } : null;
+  const fileHint = route.page === 'deal' ? { dealId: route.params.id, tab: route.params.tab || 'overview', sub: route.params.sub || '', gated: !!routeModule(route) } : null;
+  const navHint = fileHint || (route.page === 'orders/new' ? { warm: 'place-order' } : null);   // Speed (Dec 8 2026): Place Order's people directory starts with the route
   const tabFlight = fileHint && !fileHint.gated ? prefetchDealTab(fileHint.tab, route.params.sub) : null;
   if (tabFlight) tabFlight.catch(() => {});
   watchIdentity(api);
@@ -545,7 +552,7 @@ export async function render() {
   let navStart = null;
   let u = null;
   if (api.beginNavigation) {
-    navStart = api.beginNavigation(fileHint);
+    navStart = api.beginNavigation(navHint);
     const started = await navStart;
     if (my !== rendering) return;
     u = started && started.user || null;
@@ -558,7 +565,7 @@ export async function render() {
     if (my !== rendering) return;
   }
   if (u && DEMO_VIEW && DEMO_VIEW.active) {
-    if (api.beginNavigation) { const again = await api.beginNavigation(fileHint); if (my !== rendering) return; u = again && again.user || null; navStart = Promise.resolve(again); }
+    if (api.beginNavigation) { const again = await api.beginNavigation(navHint); if (my !== rendering) return; u = again && again.user || null; navStart = Promise.resolve(again); }
     else { u = await api.getSession(); if (my !== rendering) return; }
   }
   // LOCKED LOGIN LINK (John, Nov 4): ?as=<token> signs in as that one fake user and locks this tab to them (data/locked-links.js)

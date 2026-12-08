@@ -44,9 +44,12 @@ log.length = 0; peak = 0; t0 = performance.now();
 const view = await render({ api, user, go() {} });
 const wall = now();
 ok(view && view.body, 'Place Order still draws');
-ok(log.length === 8, `the same 8 requests are made (got ${log.length}: ${log.map((r) => r.what).join(', ')})`);
-ok(peak >= 4, `at least 4 requests are in flight together (peak ${peak})`);
-ok(wall < L * 5.5, `the reads take about 3 round trips, not 8 (${Math.round(wall)} ms with ${L} ms per request; 8 in a row would be ${8 * L} ms)`);
+// Rule 5 (test edit explained): this test said 8 requests with 4 in flight together. Speed round three (test-speed-0670.js) merged the five staff-login
+// reads (directory staff, sales, processors, preprocessors, closers) into ONE profiles read, so there are 4 requests (directory, staff logins, then types and
+// who-can-I-see) and at most 2 in flight. The point of this test, that the lists are not read one after another (about 3 round trips at most), is unchanged.
+ok(log.length === 4, `the five staff lists are one read, so 4 requests are made (got ${log.length}: ${log.map((r) => r.what).join(', ')})`);
+ok(peak >= 2, `directory and staff logins are in flight together (peak ${peak})`);
+ok(wall < L * 3.5, `the reads take about 2 round trips, not 8 (${Math.round(wall)} ms with ${L} ms per request; 8 in a row would be ${8 * L} ms)`);
 const dirStart = log.find((r) => r.what === 'RPC contact_directory').start; const staffStart = log.find((r) => r.what === 'GET profiles').start;
 ok(Math.abs(dirStart - staffStart) < L / 2, 'inside the directory read, the staff logins are asked for at the same time as the directory');
 
@@ -64,7 +67,7 @@ failDirectory = false;
 
 // 4. Source shape: one Promise.all for the lists, each optional list still falls back to an empty list
 const src = readFileSync(new URL('../js/pages/ordernew.js', import.meta.url), 'utf8');
-ok(src.includes('await Promise.all([api.listContacts(), optional(() => api.listSalesStaff()), optional(() => api.listProcessors()), optional(() => api.listPreprocessors()), optional(() => api.listActiveStaff())])'), 'Place Order reads the five lists together');
+ok(src.includes("await Promise.all([api.listContacts('', { warm: true }), optional(() => api.listSalesStaff()), optional(() => api.listProcessors()), optional(() => api.listPreprocessors()), optional(() => api.listActiveStaff())])"), 'Place Order reads the five lists together');
 ok(src.includes('const optional = async (fn) => { try { return (await fn()) || []; } catch (e) { return []; } };'), 'a failing optional list is still just empty');
 
 if (fail) { console.log(fail + ' failed'); process.exit(1); }
