@@ -56,6 +56,20 @@ ok(htmlText.indexOf('name="payout_method"') < htmlText.indexOf('data-wire-defaul
 const other = await open('u-lagent');
 ok(!other.t.wireDefault && !toText(intakeFormHtml(other.t, { page: true, state: 'MD' })).includes('data-wire-default-prompt'), 'another agent gets no question');
 const proc = await open('u-proc');
+
+// MF-130 follow-up: a masked read (View as) is not offered on the Commission task, so no bullets go into the boxes
+{
+  const user = await asUser('u-bagent');
+  const base = { id: taskId, templateCode: 'commissions', assignedRole: 'Buyer Agent', canFill: true, fields: [{ k: 'payout_method' }] };
+  const maskedApi = { getMyWireDefault: async () => ({ ...GOOD, routing: '\u2022\u2022\u2022\u20220021', account: '\u2022\u2022\u2022\u20226789', masked: true }) };
+  const tm = await prepareWireDefault({ api: maskedApi, user, t: { ...base } });
+  ok(!tm.wireDefault && !toText(intakeFormHtml(tm, { page: true, state: 'MD' })).includes('data-wire-default-prompt'), 'a masked (View as) wire default is not offered on the Commission task');
+  const fullApi = { getMyWireDefault: async () => ({ ...GOOD }) };
+  const tf = await prepareWireDefault({ api: fullApi, user, t: { ...base } });
+  ok(!!tf.wireDefault && tf.wireDefault.account === '123456789', 'a full wire default is still offered on the Commission task');
+  const sbSrc = src0('../js/data/supabase-agent-invite.js');
+  ok(/async getMyWireDefault\(\) \{[^\n]*\.\.\.\(r\.masked \? \{ masked: true \} : \{\}\)/.test(sbSrc), 'the Supabase adapter passes the masked flag through from get_my_wire_default');
+}
 ok(!proc.t.wireDefault && !toText(intakeFormHtml(proc.t, { page: true, state: 'MD' })).includes('data-wire-default-prompt'), 'the processor gets no question');
 
 await asUser('u-bagent');
