@@ -40,7 +40,7 @@ import { emailSendersSupabase } from './supabase-email-senders.js?v=202612080470
 import { gmailSupabase } from './supabase-gmail.js?v=202612032300';
 import { nov5Supabase } from './supabase-nov5.js?v=202612080470';
 import { orderOverviewSupabase, profileReadAllowed } from './supabase-order-overview.js?v=202612080470';
-import { agentInviteSupabase } from './supabase-agent-invite.js?v=202612080560';
+import { agentInviteSupabase } from './supabase-agent-invite.js?v=202612080570';
 import { staffSupabase } from './supabase-staff.js?v=202612080470';
 import { staffFeedbackSupabase } from './supabase-staff-feedback.js?v=202611312900';
 import { subscribeNotificationsChannel } from './notif-live.js?v=202612041430';
@@ -864,9 +864,19 @@ export async function createSupabaseAdapter(cfg) {
       if (!u || !runsOrdersCI(u)) throw new Error('Only a Processor or Admin can do this.');
       const st = String(state || '').trim().toUpperCase();
       if (!String(street || '').trim() || !String(city || '').trim() || !st) return [];
-      const deals = camel(ok(await sb.from('deals').select('id, file_number, street, city, state, zip, status').eq('state', st).neq('status', 'Cancelled'))) || [];
-      const ids = deals.map((d) => d.id);
-      const parts = ids.length ? camel(ok(await sb.from('deal_participants').select('deal_id, contact_id, role').in('deal_id', ids).in('role', ['Client-Buyer', 'Client-Seller']))) || [] : [];
+      // Speed (Dec 8 2026, round two): the files and their buyers and sellers come back in one read. If the database refuses that shape, the old two reads run instead.
+      const PARTY_ROLES = ['Client-Buyer', 'Client-Seller'];
+      let deals; let parts;
+      const joined = await sb.from('deals').select('id, file_number, street, city, state, zip, status, deal_participants(deal_id, contact_id, role)').eq('state', st).neq('status', 'Cancelled').in('deal_participants.role', PARTY_ROLES);
+      if (joined && !joined.error && Array.isArray(joined.data)) {
+        const rows = camel(joined.data) || [];
+        parts = rows.flatMap((d) => (d.dealParticipants || []).map((p) => ({ dealId: d.id, contactId: p.contactId, role: p.role })));
+        deals = rows.map(({ dealParticipants, ...d }) => d);
+      } else {
+        deals = camel(ok(await sb.from('deals').select('id, file_number, street, city, state, zip, status').eq('state', st).neq('status', 'Cancelled'))) || [];
+        const ids = deals.map((d) => d.id);
+        parts = ids.length ? camel(ok(await sb.from('deal_participants').select('deal_id, contact_id, role').in('deal_id', ids).in('role', PARTY_ROLES))) || [] : [];
+      }
       const orders = deals.map((d) => ({ id: d.id, fileNumber: d.fileNumber, street: d.street, city: d.city, state: d.state, zip: d.zip, status: d.status,
         buyerIds: parts.filter((p) => p.dealId === d.id && p.role === 'Client-Buyer').map((p) => p.contactId),
         sellerIds: parts.filter((p) => p.dealId === d.id && p.role === 'Client-Seller').map((p) => p.contactId) }));
@@ -924,10 +934,15 @@ export async function createSupabaseAdapter(cfg) {
         });
       }
       const wanted = [...new Set(cs.map((c) => c.profileId).filter(Boolean))];
-      const visible = new Set(wanted.length ? (camel(ok(await sb.from('profiles').select('id').in('id', wanted))) || []).map((p) => p.id) : []);
+      // Speed (Dec 8 2026, round two): the "who can I see" read and the contact types are asked together. Types are read for every directory row,
+      // then only the rows that stay on the list use theirs, so the list is the same as before and one round trip is gone.
+      const [visibleRows, t] = await Promise.all([
+        wanted.length ? sb.from('profiles').select('id').in('id', wanted) : [],
+        types(cs.map((c) => c.id).filter((id) => id && !String(id).startsWith('staff:'))),
+      ]);
+      const visible = new Set(wanted.length ? (camel(ok(visibleRows)) || []).map((p) => p.id) : []);
       const staffIds = new Set(cs.filter((c) => String(c.id || '').startsWith('staff:')).map((c) => c.profileId));
       const real = withoutHiddenProfiles(cs, new Set([...visible, ...staffIds]));
-      const t = await types(real.map((c) => c.id).filter((id) => id && !String(id).startsWith('staff:')));
       return real.map((c) => ({ ...c, contactType: t.get(c.id) || null }));
     },
     // messaging (migration 13): recipients = CLA staff + own side for outside users; a conversation never mixes the two sides
