@@ -124,10 +124,11 @@ const zipOk = (z) => !z || /^\d{5}(-\d{4})?$/.test(z);   // same rule as the dat
 export async function render({ api, user, go }) {
   const repOn = claRepresentationWritesEnabled(api);
   if (!runsOrders(user)) throw new Error('Only a Processor or Admin can place orders.');
-  const contacts = await api.listContacts();
   const optional = async (fn) => { try { return (await fn()) || []; } catch (e) { return []; } };
-  const staff = await optional(() => api.listSalesStaff()); const procs = await optional(() => api.listProcessors()); const preprocs = await optional(() => api.listPreprocessors()); const preproc = preprocessorChoices(preprocs, '', '');
-  const closers = closerChoices(await optional(() => api.listActiveStaff()));
+  // Speed (Dec 8 2026): the people lists are read at the same time, not one after another (eight round trips in a row became three).
+  const [contacts, staff, procs, preprocs, activeStaff] = await Promise.all([api.listContacts(), optional(() => api.listSalesStaff()), optional(() => api.listProcessors()), optional(() => api.listPreprocessors()), optional(() => api.listActiveStaff())]);
+  const preproc = preprocessorChoices(preprocs, '', '');
+  const closers = closerChoices(activeStaff);
   // the file's Processor: Unassigned is the default. Any active staff login (including Super admin) can be picked.
   const today = officeDate();
   // "Add new user" roles. Salesperson creates a staff login, which is Admin-only (John's earlier decision), so only Admins / Super admins see it.
