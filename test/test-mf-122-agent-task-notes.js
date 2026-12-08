@@ -83,7 +83,7 @@ const src = (f) => readFileSync(new URL(f, import.meta.url), 'utf8');
 ok(src('../js/pages/dealtasks.js').includes('prepareAgentNote({ api, user, t: full })'), 'the Tasks tab expander loads the note too');
 const sql = src('../supabase/migrations/20261208060000_mf122_agent_task_notes.sql');
 ok(/enable row level security/.test(sql) && !/create policy/i.test(sql) && /revoke all on table public\.agent_task_note from public, anon, authenticated/.test(sql), 'the table has RLS on, no policy and no direct grant');
-ok(/t\.owner_profile_id is distinct from pid/.test(sql) && /private\.is_staffish\(\) and private\.can_access_deal/.test(sql), 'only the owner writes; only the owner or staff on the file read');
+ok(/t\.owner_profile_id is distinct from pid/.test(sql) && /if not \(private\.can_access_deal\(t\.deal_id\) and \(t\.owner_profile_id is not distinct from pid or private\.is_staffish\(\)\)\) then return null; end if;/.test(sql), 'only the owner writes; a read needs can_access_deal for the file and the owner or staff');
 ok(!/emails?|outbox|notify/i.test(src('../js/data/agent-task-note.js')), 'notes are never emailed or notified');
 
 if (fail) { console.log(fail + ' failed'); process.exit(1); }

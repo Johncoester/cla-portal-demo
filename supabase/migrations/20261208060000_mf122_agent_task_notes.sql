@@ -42,7 +42,7 @@ begin
   if pid is null then raise exception 'Not available' using errcode = '42501'; end if;
   select * into t from public.tasks where id = p_task;
   if not found or t.assigned_role not in ('Buyer Agent', 'Listing Agent') then return null; end if;
-  if not (t.owner_profile_id is not distinct from pid or (private.is_staffish() and private.can_access_deal(t.deal_id))) then return null; end if;
+  if not (private.can_access_deal(t.deal_id) and (t.owner_profile_id is not distinct from pid or private.is_staffish())) then return null; end if;
   select * into n from public.agent_task_note where task_id = p_task;
   if not found then return jsonb_build_object('note', '', 'updatedAt', null); end if;
   return jsonb_build_object('note', n.note, 'updatedAt', n.updated_at);
