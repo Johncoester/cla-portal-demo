@@ -9,7 +9,7 @@ import { ssnStaff } from '../data/buyer-ssn.js?v=202611120200';
 import { spouseSectionHtml, spouseSectionHidden, spousePayload, spousePhoneError, loadSpouseRows, applySpouse, bindSsnDash, showSsnMask } from './spouse.js?v=202612080470';
 import { MAX_UPLOAD_BYTES, ALLOWED_UPLOAD_EXT, isRefi } from '../data/constants.js?v=202612080470';
 import { formatUploadMax, assertUploadSize } from '../data/upload-limit.js?v=202611312900';
-import { CLS, LABEL } from './dealtasks.js?v=202612080610';
+import { CLS, LABEL } from './dealtasks.js?v=202612080620';
 import { bindAddressFill } from '../data/address-fill.js?v=202612080470';
 import { brokerMailPrompt, fillMailFromBroker, isFedExOvernightPayout } from '../data/broker-mail-address.js?v=202612080460';
 import { AGENT_ROLE_SIDE } from '../data/agent-fees.js?v=202611246500';
@@ -287,11 +287,13 @@ export function agentFilledNote(t, viewerId) {
 }
 
 export async function render(c0) {
-  { const t0 = await ctx0(c0); if (t0) return t0; }
   const { api, deal, params, refresh, go } = c0;
+  // Speed (Dec 8 2026, round two): the task is read ONCE. The agent-task check and this page both used to read it (tasks, deal_contacts, task_templates, get_task_form twice).
+  const taskP = Promise.resolve().then(() => api.getTask(params.sub));
+  { const t0 = await ctx0(c0, taskP); if (t0) return t0; }
   // MF-061 (Matt, Nov 22): "For Bob Smith (Seller)", not "Client-Seller". The page opens on the file shell, so the parties are read on their own.
   const partiesP = (deal.participants && deal.participants.length) || !api.listTaskParties ? Promise.resolve(deal.participants || []) : api.listTaskParties(deal.id).catch(() => []);
-  const [got, parties] = await Promise.all([api.getTask(params.sub), partiesP]);
+  const [got, parties] = await Promise.all([taskP, partiesP]);
   const t = Object.assign(got, nameTasks([got], parties)[0]);
   if (t.kind === 'sign') return signView({ api, deal, t, refresh, go });
   if (t.templateCode === 'personal_info' && (t.assignedRole === 'Client-Buyer' || t.assignedRole === 'Client-Seller') && !t.formHidden && api.readBuyerSsn) {
@@ -300,22 +302,28 @@ export async function render(c0) {
     t.dealId = deal.id;
     applySpouse(t, await loadSpouseRows(api, deal.id), c0.user);
   }
-  // FF-101b (hosted): fill Commission ($) from Agent fees when the mock adapter did not already set it
-  if (t.templateCode === 'commissions' && (t.fields || []).some((f) => f.k === 'broker_fee') && t.commissionFromFees == null && api.getAgentFees) {
-    try {
-      const side = AGENT_ROLE_SIDE[t.assignedRole];
-      const view = await api.getAgentFees(deal.id);
-      const amt = side && view && view.fees && view.fees[side] && view.fees[side].commission ? view.fees[side].commission.amount : null;
-      t.commissionFromFees = amt;
-      if (t.canFill && !t.formHidden) {
-        t.formData = { ...(t.formData || {}), commission_shown: formatCommissionMoney(moneyAmountOrZero(amt)),
-          total_commission: totalCommissionAmount(amt, (t.formData || {}).broker_fee) };
-      }
-    } catch (e) { t.commissionFromFees = null; }
-  }
-  await prepareCommissionEdit({ api, deal, user: c0.user, t });   // MF-127
-  await prepareAgentNote({ api, user: c0.user, t });   // MF-122
-  await prepareWireDefault({ api, user: c0.user, t });   // MF-130
+  // Speed (Dec 8 2026, round two): the Agent fees read is made once and shared by the two steps that use it, and the fees steps, the private note
+  // and the saved wire default are read together (they fill different parts of the task and do not use each other's answers).
+  let feesRead = null;
+  const feesOnce = () => { if (!feesRead) { feesRead = Promise.resolve().then(() => api.getAgentFees(deal.id)); feesRead.catch(() => { feesRead = null; }); } return feesRead; };   // a failed read is not kept: the next step asks again, as before
+  const feesApi = api.getAgentFees ? Object.assign(Object.create(api), { getAgentFees: feesOnce }) : api;
+  const feesSteps = async () => {
+    // FF-101b (hosted): fill Commission ($) from Agent fees when the mock adapter did not already set it
+    if (t.templateCode === 'commissions' && (t.fields || []).some((f) => f.k === 'broker_fee') && t.commissionFromFees == null && api.getAgentFees) {
+      try {
+        const side = AGENT_ROLE_SIDE[t.assignedRole];
+        const view = side ? await feesOnce() : null;   // a buyer or seller task has no agent side: the answer was always empty, so the read is skipped
+        const amt = side && view && view.fees && view.fees[side] && view.fees[side].commission ? view.fees[side].commission.amount : null;
+        t.commissionFromFees = amt;
+        if (t.canFill && !t.formHidden) {
+          t.formData = { ...(t.formData || {}), commission_shown: formatCommissionMoney(moneyAmountOrZero(amt)),
+            total_commission: totalCommissionAmount(amt, (t.formData || {}).broker_fee) };
+        }
+      } catch (e) { t.commissionFromFees = null; }
+    }
+    await prepareCommissionEdit({ api: feesApi, deal, user: c0.user, t });   // MF-127
+  };
+  await Promise.all([feesSteps(), prepareAgentNote({ api, user: c0.user, t }) /* MF-122 */, prepareWireDefault({ api, user: c0.user, t }) /* MF-130 */]);
   const tplLabel = t.template ? html`${t.template.code} v${t.template.version}` : (t.templateCode ? html`${t.templateCode} v${t.templateVersion}` : 'n/a');
   const outside = !!(c0.user && (c0.user.accountRole || c0.user.role === 'Outside user'));   // buyers, sellers and agents (staff unchanged)
   const doneReadOnly = outside && t.status === 'done';
@@ -354,7 +362,7 @@ function signView({ api, deal, t, refresh, go }) {
 }
 
 // Francis, Nov 3: agent tasks (kind 'agent') have their own page
-async function ctx0(c) { const t = await c.api.getTask(c.params.sub).catch(() => null); if (!t || t.kind !== 'agent') return null; const m = await import('./dealagenttask.js?v=202612080610'); return m.render(c); }
+async function ctx0(c, taskP) { const t = await (taskP || c.api.getTask(c.params.sub)).catch(() => null); if (!t || t.kind !== 'agent') return null; const m = await import('./dealagenttask.js?v=202612080620'); return m.render(c); }
 
 /* MF-129: when FedEx overnight is selected, offer the Broker address from the agent profile. */
 async function bindBrokerMailAddress(form, { api } = {}) {

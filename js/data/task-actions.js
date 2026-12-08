@@ -145,11 +145,18 @@ export async function fetchHostedTaskList(sb, dealId, user) {
 export async function fetchHostedTask(sb, id, user) {
   const res = await sb.from('tasks').select(HOSTED_TASK_COLUMNS).eq('id', id).single();
   if (res.error) throw new Error(res.error.message);
-  const onFile = await viewerOnFile(sb, res.data.deal_id, user);
+  // Speed (Dec 8 2026, round two): the file's people, the template and the saved answers need only the task row, not each other,
+  // so they are read together (four requests in a row became two). The kind and the template id are on the row itself.
+  const head = camelHosted(res.data) || {};
+  const rowKind = head.kind || (head.templateId ? 'form' : 'simple');
+  const [onFile, tp, formRpc0] = await Promise.all([
+    viewerOnFile(sb, res.data.deal_id, user),
+    head.templateId ? sb.from('task_templates').select('id, code, version, title, fields').eq('id', head.templateId).maybeSingle() : null,
+    rowKind === 'form' ? sb.rpc('get_task_form', { p_task: id }) : null,
+  ]);
   const preview = mapHostedTaskList([res.data], user, [], { myParticipantIds: onFile.participantIds, fileRoles: onFile.roles })[0];
   let template = null;
   if (preview.templateId) {
-    const tp = await sb.from('task_templates').select('id, code, version, title, fields').eq('id', preview.templateId).maybeSingle();
     if (tp.error) throw new Error(tp.error.message);
     template = tp.data || null;
   }
@@ -159,7 +166,6 @@ export async function fetchHostedTask(sb, id, user) {
     const rpc = await sb.rpc('get_task_template', { p_task: id });
     if (rpc && !rpc.error && rpc.data && rpc.data.id) template = rpc.data;
   }
-  let formRpc = null;
-  if (preview.kind === 'form') formRpc = await sb.rpc('get_task_form', { p_task: id });
+  const formRpc = preview.kind === 'form' ? formRpc0 : null;
   return assembleHostedTask(res.data, user, { template, formRpc, myParticipantIds: onFile.participantIds, fileRoles: onFile.roles });
 }

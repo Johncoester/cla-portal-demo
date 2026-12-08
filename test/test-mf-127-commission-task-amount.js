@@ -109,7 +109,7 @@ ok(!tt.commissionEdit, 'refinance: stays read-only');
 import { readFileSync } from 'node:fs';
 const form = readFileSync(new URL('../js/pages/dealtaskform.js', import.meta.url), 'utf8');
 const tasks = readFileSync(new URL('../js/pages/dealtasks.js', import.meta.url), 'utf8');
-ok(form.includes('await prepareCommissionEdit({ api, deal, user: c0.user, t })') && form.includes('await saveCommissionFromTask(api, t, data.commission_shown)'), 'the task page prepares the box and saves the amount before the task');
+ok(form.includes('await prepareCommissionEdit({ api: feesApi, deal, user: c0.user, t })') && form.includes('await saveCommissionFromTask(api, t, data.commission_shown)'), 'the task page prepares the box and saves the amount before the task');
 ok(form.includes('parseCommissionTyped(box ? box.value') && form.includes("addEventListener('blur'"), 'Save checks the amount before any request, and blur shows the same message');
 ok(tasks.includes('prepareCommissionEdit({ api, deal, user, t: full })'), 'the Tasks tab "Expand all" form does the same');
 
