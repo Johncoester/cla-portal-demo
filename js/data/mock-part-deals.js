@@ -1,21 +1,21 @@
 /* mock adapter, part 1: auth, profile, dashboard, deals. See mock-adapter.js. */
-import { autoCounty } from './county-auto.js?v=202611247700';
-import { checkSource } from './mock-part-nov3b.js?v=202612041730';
-import { isRefi, REFI_BLOCKED_FIELDS, STAFF_ACCOUNT_ROLES } from './constants.js?v=202611302300';
-import { closerChoices, resolveCloser } from './closer.js?v=202611247700';
-import { PROCESSOR_PICK_ROLES, SALES_PICK_ROLES, tidyPersonName, referralWriteError } from './place-order.js?v=202611247700';
-import { assignProcessorParty, clearProcessorParties } from './processor-party.js?v=202611247700';
-import { coordinatorRoster, duplicateOrders } from './order-duplicates.js?v=202611247700';
+import { autoCounty } from './county-auto.js?v=202612080470';
+import { checkSource } from './mock-part-nov3b.js?v=202612080470';
+import { isRefi, REFI_BLOCKED_FIELDS, STAFF_ACCOUNT_ROLES } from './constants.js?v=202612080470';
+import { closerChoices, resolveCloser } from './closer.js?v=202612080470';
+import { PROCESSOR_PICK_ROLES, SALES_PICK_ROLES, tidyPersonName, referralWriteError } from './place-order.js?v=202612080470';
+import { assignProcessorParty, clearProcessorParties } from './processor-party.js?v=202612080470';
+import { coordinatorRoster, duplicateOrders } from './order-duplicates.js?v=202612080470';
 import { claRepresentationCode } from './cla-representation.js?v=202611090950';
 import { buildFileNumber, retagFileNumber, sentOutside, cleanFileNumber, FILE_NUMBER_TAKEN } from './file-number.js?v=202611222500';
 import { officeDate } from './office-date.js?v=202611102100';
-import { lenderExtras, lenderColumnsTouched, lossPayeeSuggestions, brokerageContact, brokerageContactError, brokerageWrite } from './lender-file.js?v=202611247700';
-import { parcelInput } from './parcels.js?v=202611247700';
+import { lenderExtras, lenderColumnsTouched, lossPayeeSuggestions, brokerageContact, brokerageContactError, brokerageWrite } from './lender-file.js?v=202612080470';
+import { parcelInput } from './parcels.js?v=202612080470';
 import { earnestDealPatch, earnestTouched, OLD_COMMISSION_KEYS, OLD_COMMISSION_REFUSED, withoutOldCommission } from './earnest-commission.js?v=202611246500';
 import { cleanFee, feeChanges } from './accounting.js?v=202611247900';
 import { waterEscrowFeeInput } from './prorate-defaults.js?v=202611223100';
 import { partyTaskCopiesStillOpen, PARTY_TASK_ROLES, staffTaskCounts } from './party-task-completion.js?v=202611314500';
-import { parseMilestones, toggleMilestone, derivedStage } from './milestones.js?v=202611312200';
+import { parseMilestones, toggleMilestone, derivedStage } from './milestones.js?v=202612080470';
 // Refinance (John, Nov 3): purchase price and EMD must stay empty (the screen hides them and sends nothing). Mirrored by private.deal_refi_guard (migration 32).
 const refiNoPrice = (inp, fail) => { for (const [k, l] of REFI_BLOCKED_FIELDS) if (inp[k] != null && String(inp[k]).trim() !== '') fail(`A refinance has no ${l === 'Purchase price' ? 'purchase price' : l}. Leave it empty.`); };
 // John, Nov 3 call: the buyer's First-time buyer / Primary residence answers on the order ('yes' | 'no' | '' = not asked yet). Purchases only

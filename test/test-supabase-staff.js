@@ -57,7 +57,7 @@ const { sb, calls } = fake((q) => {
   if (q.op === 'delete') return null;
   return [];
 });
-const api = { getDeal: async (id) => ({ id, stage: 9 }), listDeals: async () => [{ id: 'd1', status: 'Open', closingDate: new Date().toISOString().slice(0, 10) }] };
+const api = { getDeal: async (id) => ({ id, stage: 10 }), listDeals: async () => [{ id: 'd1', status: 'Open', closingDate: new Date().toISOString().slice(0, 10) }] };
 const s = staffSupabase({ sb, ok: okFn, camel, me, api });
 const sales = await s.listSalesStaff();
 const salesRoles = (calls.find((c) => c.table === 'profiles' && c.filters.some((f) => f[0] === 'in' && f[1] === 'role')) || { filters: [] }).filters.find((f) => f[0] === 'in');
@@ -81,8 +81,8 @@ const task = await s.createTask('d1', { title: 'Call the lender', assignedRole: 
 check(task.title === 'Call the lender' && task.kind === 'simple', 'createTask inserts a simple task');
 const tpls = await s.listTaskTemplates();
 check(tpls[0].code === 'id_upload' && tpls[0].copies === 1 && tpls[0].locked === true, 'listTaskTemplates counts copies and locks client-only forms');
-const staged = await s.setStage('d1', 9);
-check(staged.stage === 9 && calls.some((c) => c.table === 'deals' && c.op === 'update' && c.row.status === 'Closed'), 'setStage updates the stage and closes a disbursed order');
+const staged = await s.setStage('d1', 10);
+check(staged.stage === 10 && calls.some((c) => c.table === 'deals' && c.op === 'update' && c.row.status === 'Closed'), 'setStage updates the stage and closes a disbursed order');
 await s.setDealStatus('d1', 'On Hold');
 check(calls.some((c) => c.table === 'deals' && c.row && c.row.status === 'On Hold'), 'setDealStatus updates the order status');
 check(await s.removeParticipant('d1', 'p1') === true && calls.some((c) => c.table === 'tasks' && c.op === 'update' && c.row.status === 'cancelled') && calls.some((c) => c.table === 'deal_participants' && c.op === 'delete'), 'removeParticipant cancels open copies then unlinks');

@@ -3,8 +3,8 @@
 // mail sent from Gmail, and files added from the computer while composing are saved to Documents for CLA staff only, once. A file picked
 // from Documents is not saved again. The server never emails wire details. Any address can be emailed (John, Nov 13: no test-address list on TEST).
 import { html, raw, esc, toText, $, $$, guard, modal, closeModal, toast, fmtDateTime, fmtSize, pill } from '../ui.js?v=202611161500';
-import { editorHtml, mountEditor } from './compose.js?v=202611312900';
-import { MAX_UPLOAD_BYTES } from '../data/constants.js?v=202611302300';
+import { editorHtml, mountEditor } from './compose.js?v=202612080470';
+import { MAX_UPLOAD_BYTES } from '../data/constants.js?v=202612080470';
 import { assertUploadSize, mapUploadError } from '../data/upload-limit.js?v=202611312900';
 import { canUseGmail, introRecipients, introTemplate, hasSignature, fileTag } from '../data/gmail-email.js?v=202611191000';
 import { partyRecipientLabel, fileEmailParties } from '../data/mail-to-parties.js?v=202611311100';
