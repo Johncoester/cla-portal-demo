@@ -38,7 +38,8 @@ export async function prepareWireDefault({ api, user, t }) {
     if (t.templateCode !== 'commissions' || !AGENT_ROLES.includes(t.assignedRole) || !t.canFill || t.formHidden || !api.getMyWireDefault || !user || user.role !== 'Outside user') return t;
     if (!(t.fields || []).some((f) => f.k === 'payout_method')) return t;
     const d = await api.getMyWireDefault();
-    if (d && d.bankName) t.wireDefault = d;
+    // MF-130 follow-up: during View as the database returns masked numbers (d.masked). Do not offer them, so no bullets land in the boxes.
+    if (d && d.bankName && !d.masked) t.wireDefault = d;
   } catch (e) { /* no saved default: the form works as before */ }
   return t;
 }
