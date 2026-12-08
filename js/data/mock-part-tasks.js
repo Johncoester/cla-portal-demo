@@ -7,6 +7,7 @@ import { senderFor } from './email-senders.js?v=202611247700';
 import { taskEnabled, taskSwitchedOff } from './task-switches.js?v=202612041730';   // Task switch OFF: no new copy (existing copies kept)
 import { templateGenerates, audienceAllowsRole, TASK_AUDIENCES } from './nov5-rules.js?v=202612022100';
 import { maskAccount } from './constants.js?v=202611302300';
+import { cleanAgentNote } from './agent-task-note.js?v=202612080600';
 import { taskDueDate } from './due-date.js?v=202611110300';
 import { COMMISSION_TASK_REFUSED, AGENT_ROLE_SIDE } from './agent-fees.js?v=202611246500';
 export function tasksAndForms(x) {
@@ -174,6 +175,22 @@ export function tasksAndForms(x) {
       else { if (t.status !== 'blocked') t.status = 'in_progress'; t.completedAt = null; t.completedBy = null; log(t.dealId, u.id, 'task.saved', 'task', t.id, `${t.title}: progress saved${note}`); }
       if (forClient) notify([owner], { kind: 'task', dealId: t.dealId, title: `${nameOf(u.id)} ${complete ? 'completed' : 'started'} ${t.title} for you - please check the answers`, link }, u.id);
       save(); return clone(out(u, t));
+    },
+    // MF-122: a private note on an agent task. The task's agent writes it; they and CLA staff on the file read it. Mirrors public.get_agent_task_note / save_agent_task_note (migration 20261208060000).
+    async getAgentTaskNote(id) {
+      const u = needUser(); const t = load().tasks.find((z) => z.id === id);
+      if (!t || !AGENT_ROLES.includes(t.assignedRole)) return null;
+      try { onDeal(u, t.dealId); } catch (e) { return null; }
+      if (!(ownerOf(t) === u.id || isManager(u))) return null;
+      const n = (load().agentTaskNotes || {})[id]; return { note: n ? n.note : '', updatedAt: n ? n.updatedAt : null };
+    },
+    async saveAgentTaskNote(id, text) {
+      const u = needUser(); const t = load().tasks.find((z) => z.id === id);
+      if (!t || !AGENT_ROLES.includes(t.assignedRole) || t.status === 'cancelled' || ownerOf(t) !== u.id) fail('Not available.');
+      try { onDeal(u, t.dealId); } catch (e) { fail('Not available.'); }
+      const txt = cleanAgentNote(text); const d = load(); d.agentTaskNotes = d.agentTaskNotes || {};
+      if (!txt) delete d.agentTaskNotes[id]; else d.agentTaskNotes[id] = { note: txt, updatedBy: u.id, updatedAt: now() };
+      log(t.dealId, u.id, 'task.agent_note', 'task', t.id, 'Agent note updated'); save();
     },
     // Full SSN stays out of formData, notifications, and the activity detail. Staff read the whole number; the buyer reads the last 4.
     async saveBuyerSsn(id, raw, subject = 'self') { return this.savePartySsn(id, subject, raw); },

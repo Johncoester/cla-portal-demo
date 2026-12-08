@@ -10,6 +10,7 @@ import { officeDate } from './office-date.js?v=202611102100';
 import { clientActivityFrom } from './client-activity.js?v=202611102100';
 import { assertRecipients, messageText } from './portal-message.js?v=202611247700';
 import { planDocumentBatch } from './document-batch.js?v=202611314550';
+import { cleanAgentNote } from './agent-task-note.js?v=202612080600';
 import { featureFlags } from './features.js?v=202611070139';
 import { accountingSupabase } from './supabase-accounting.js?v=202611313600';
 import { ACCOUNTING_OFF, ACCOUNTING_STAFF_ONLY, ACCOUNTING_READ_ONLY } from './accounting.js?v=202611247900';
@@ -1050,6 +1051,9 @@ export async function createSupabaseAdapter(cfg) {
       return out;
     },
     async getTask(id) { return fetchHostedTask(sb, id, await me()); },
+    // MF-122: a private note on an agent task. The table has no direct access; these two functions make the checks (owner writes; owner and CLA staff on the file read).
+    async getAgentTaskNote(id) { const r = ok(await sb.rpc('get_agent_task_note', { p_task: id })); return r ? { note: r.note || '', updatedAt: r.updatedAt || null } : null; },
+    async saveAgentTaskNote(id, text) { ok(await sb.rpc('save_agent_task_note', { p_task: id, p_note: cleanAgentNote(text) })); },
     async getAgentTask(id) {
       const user = await me();
       const row = await readHostedAgentTask(sb, id);
