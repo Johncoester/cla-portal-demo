@@ -8,16 +8,18 @@ import { runsOrders, fmtPhone } from '../data/constants.js?v=202612080470';
 import { crmDealName, beginColumnPrefs, schedulePageSizeSave } from '../data/crm-columns.js?v=202612080470';
 import { allListCatalogKeys, allListDefaultKeys, allListFirstPaint } from '../data/crm-all-columns.js?v=202612080470';
 import { columnChooserHtml, wireColumnChooser } from './crm-columns.js?v=202612080470';
-import { tabs, head, money, wireRowOpen, pageSizeControl, pageNav, dateOpControl, wireDateOps, activityUses, mergeActivityFields, takeList } from './crm-kit.js?v=202612080470';
+import { tabs, head, money, wireRowOpen, pageSizeControl, pageNav, dateOpControl, wireDateOps, activityUses, mergeActivityFields, takeList } from './crm-kit.js?v=202612080740';
 import { matchesDateWindow } from '../data/crm-date-filter.js?v=202611141300';
 import { sendEmailBtn, wireSendEmail, emailsCard, wireEmails } from './crm-compose.js?v=202612022100';
-import { relatedHtml, wireRelated } from './crm-forms.js?v=202612080470';
+import { relatedHtml, wireRelated } from './crm-forms.js?v=202612080740';
 import { recordShell, wireShortcuts } from './crm-shortcuts.js?v=202612041400';
-import { viewsBar, wireViewsBar } from './crm-views.js?v=202612080470';
+import { viewsBar, wireViewsBar } from './crm-views.js?v=202612080740';
+import { sortServed } from '../data/crm-page-criteria.js?v=202612080740';
 import { savedFiltersHtml, wireSavedFilters } from './crm-saved-filters.js?v=202611161500';
 import { DISBURSEMENT_FIELDS } from '../data/crm-disbursement.js?v=202611070139';
 import { pageOf, selectionState, selectPage, loadPageSize } from '../data/crm-bulk.js?v=202612080470';
 import { filterFromValues, matchBannerState } from '../data/crm-match.js?v=202612080470';
+import { applyOrderFields } from '../data/crm-deal-order-fields.js?v=202612021300';
 import { bulkBar, wireBulk } from './crm-bulk.js?v=202612080470';
 
 export async function dealsPage(c) { return c.params.id ? dealPage(c) : dealsList(c); }
@@ -52,7 +54,12 @@ async function dealsList(c) {
     if (p && typeof p.then === 'function') p.then((v) => { if (box.state === 'wait') { box.state = 'ready'; box.value = v; } }, () => { if (box.state === 'wait') box.state = 'fail'; });
     return box;
   };
-  const packOf = (filters) => {
+  const dealPageSize = loadPageSize(typeof localStorage !== 'undefined' ? localStorage : null, me.id, 'deals');
+  const missingFn = (e) => /PGRST202|42883|could not find the function|schema cache/i.test(String(e && e.message || e || ''));
+  const packOf = (filters, page) => {
+    if (api && typeof api.openCrmDealPage === 'function') {
+      try { return api.openCrmDealPage(filters, page || { limit: dealPageSize, offset: 0, sort: 'closingDate', dir: 'desc' }); } catch { /* the full list is the fallback */ }
+    }
     let early = null;
     try { if (api && typeof api.openCrmDealList === 'function') early = api.openCrmDealList(filters); } catch { early = null; }
     return takeList(early, () => api.listCrmDeals(filters));
@@ -62,11 +69,31 @@ async function dealsList(c) {
   const fl = await filtersP; const all = fl.scope === 'all';
   const cur = { status, ownerId: all ? ownerQ : '', clientId: all ? clientQ : '', source };
   const sameOpen = !!(early && cur.status === open.status && cur.ownerId === open.ownerId && cur.clientId === open.clientId && cur.source === open.source);
-  const pack = sameOpen ? early : packOf(cur);
-  const stamps = watchLater(pack.stamped);
+  let pack = sameOpen ? early : packOf(cur);
+  const pageShape = !!(pack && pack.pack && typeof pack.pack.then === 'function');
+  const listShape = !!(pack && pack.rows && typeof pack.rows.then === 'function');
+  if (!pageShape && !listShape) pack = takeList(null, () => api.listCrmDeals(cur));
+  let stamps = watchLater(pack.stamped);
   let rows;
-  try { rows = await pack.rows; }
-  catch (e) { swallow(viewsP); throw e; }
+  let paged = false;
+  let serverTotal = 0;
+  try {
+    if (pack.paged && pack.pack) {
+      const got = await pack.pack;
+      rows = got.rows;
+      serverTotal = got.total;
+      paged = true;
+    } else rows = await pack.rows;
+  }
+  catch (e) {
+    if (!(pack.paged && missingFn(e))) { swallow(viewsP); throw e; }
+    let early = null;
+    try { if (api && typeof api.openCrmDealList === 'function') early = api.openCrmDealList(cur); } catch { early = null; }
+    const again = takeList(early, () => api.listCrmDeals(cur));
+    stamps = watchLater(again.stamped);
+    rows = await again.rows;
+    paged = false;
+  }
   if (stamps.state === 'ready') mergeActivityFields(rows, stamps.value);
   const activityPendingStart = stamps.state === 'wait';
   const bar = await viewsP;
@@ -89,7 +116,7 @@ async function dealsList(c) {
       <label>Search<input name="q" type="search" placeholder="Deal, file number, address, client" data-crm-search></label>
       ${sel('status', 'Status', fl.statuses.map((s) => [s, s === 'All' ? 'All (incl. closed / cancelled)' : s === 'Open' ? 'Open deals' : s]), cur.status)}
       ${all ? sel('owner', 'Deal Owner / salesperson', [...fl.owners.map((o) => [o.id, `${o.name} (${o.role})`]), ['none', '(no salesperson)']], cur.ownerId, 'All deal owners') : ''}
-      ${all ? sel('client', 'Client', fl.clients.map((x) => [x.id, x.name]), cur.clientId, 'All clients') : ''}
+      ${all && api && typeof api.crmDealClientSearch === 'function' && !(fl.clients && fl.clients.length) ? html`<label>Client<input name="clientQ" data-client-search type="search" placeholder="Type a client name" autocomplete="off" aria-label="Client"></label><input type="hidden" name="client" data-deal-filter="client" value="${cur.clientId}"><div data-client-results hidden></div>` : (all ? sel('client', 'Client', (fl.clients || []).map((x) => [x.id, x.name]), cur.clientId, 'All clients') : '')}
       ${sel('source', 'Source (who sent the deal)', [...fl.sources.map((o) => [o.value, o.label]), ['none', '(not set)']], cur.source, 'All sources')}
       ${dateOpControl('createdAt', 'Created Time')}${dateOpControl('lastActivityAt', 'Last Activity Time')}${dateOpControl('openDate', 'Open Date')}${dateOpControl('closingDate', 'Closing Date')}
       <button type="button" class="ghost" data-crm-reset>Reset</button>
@@ -131,9 +158,59 @@ async function dealsList(c) {
         });
       });
     };
-    const head = () => { const cols = useCols(); $('[data-deals-table] thead', root).innerHTML = toText(html`<tr>${canBulk ? html`<th><input type="checkbox" data-bulk-page aria-label="Select all on this page"></th>` : ''}${cols.map(([k, l]) => html`<th data-col="${k}" data-sort="${k}"><button type="button" class="th-sort" title="Sort by ${l}">${l} ${arrows}</button></th>`)}</tr>`);
+    const head = () => { const cols = useCols(); $('[data-deals-table] thead', root).innerHTML = toText(html`<tr>${canBulk ? html`<th><input type="checkbox" data-bulk-page aria-label="Select all on this page"></th>` : ''}${cols.map(([k, l]) => (paged && !sortServed('deals', k) ? html`<th data-col="${k}">${l}</th>` : html`<th data-col="${k}" data-sort="${k}"><button type="button" class="th-sort" title="Sort by ${l}">${l} ${arrows}</button></th>`))}</tr>`);
       $$('th[data-sort] button', root).forEach((b) => b.addEventListener('click', () => { const k = b.closest('th').dataset.sort; dir = k === sort ? (dir === 'asc' ? 'desc' : 'asc') : 'asc'; sort = k; apply(); })); };
-    const apply = () => { const words = String(f.q.value || '').toLowerCase().split(/\s+/).filter(Boolean); const v = formData(f);
+    let loadedSig = JSON.stringify({ q: '', dates: [], sort: 'closingDate', dir: 'desc', page: 1, pageSize });
+    let fetchToken = 0;
+    const paintServer = (list) => {
+      viewRows = list; matchCount = serverTotal;
+      const pages = Math.max(1, Math.ceil(serverTotal / pageSize) || 1);
+      if (page > pages) page = pages;
+      const view = { page, pages, rows: list };
+      const cols = useCols(); const span = cols.length + (canBulk ? 1 : 0);
+      head();
+      tb.innerHTML = toText(list.length ? list.map((r) => html`<tr data-row="${r.id}">${canBulk ? html`<td><input type="checkbox" data-bulk-row value="${r.id}" aria-label="Select ${crmDealName(r) || 'deal'}" ${selected.has(r.id) || allMatching ? raw('checked') : ''}></td>` : ''}${cols.map(([k]) => html`<td data-col="${k}">${cellShown(k, r)}</td>`)}</tr>`) : html`<tr><td colspan="${span}" class="muted">Nothing matches.</td></tr>`);
+      $('[data-count]', root).textContent = pages > 1 ? `${list.length} on this page, ${serverTotal} match` : `${serverTotal} shown`;
+      const box = $('[data-bulk-page]', root); if (box) { const st = selectionState(selected, list); box.checked = allMatching || st.allOnPage; box.indeterminate = !allMatching && st.someOnPage; }
+      const pg = $('[data-bulk-pager]', root); if (pg) pg.innerHTML = toText(pageNav(view));
+      const sizeSel = $('[data-page-size]', root); if (sizeSel && String(sizeSel.value) !== String(pageSize)) sizeSel.value = String(pageSize);
+      const barEl = $('[data-bulk-bar]', root); if (barEl) { const n = allMatching ? serverTotal : selected.size; barEl.hidden = n === 0; const label = $('[data-bulk-count]', barEl); if (label) label.textContent = allMatching ? `${n} matching records selected` : `${n} selected`; }
+      const banner = $('[data-match-banner]', root); if (banner) { const st = selectionState(selected, list); const state = matchBannerState({ allOnPage: allMatching || st.allOnPage, pageCount: list.length, matchCount: serverTotal, allMatching }); banner.hidden = !state; banner.innerHTML = toText(state ? (state.mode === 'all' ? html`All ${state.matchCount} matching records are selected. <button type="button" data-clear-matching>Clear selection</button>` : html`All ${state.pageCount} on this page are selected. <button type="button" data-select-all-matching>Select all ${state.matchCount} matching records</button>`) : html``); }
+      $$('th[data-sort]', root).forEach((th) => { const on = th.dataset.sort === sort; if (on) th.setAttribute('aria-sort', dir === 'asc' ? 'ascending' : 'descending'); else th.removeAttribute('aria-sort');
+        const up = $('.up', th); const dn = $('.dn', th); if (up) up.classList.toggle('on', on && dir === 'asc'); if (dn) dn.classList.toggle('on', on && dir === 'desc'); });
+      paintNote(formData(f));
+    };
+    const applyServer = () => {
+      const v = formData(f);
+      matchFilter = filterFromValues({ ...v, ownerId: v.owner || '', clientId: v.client || '', source: v.source || '', status: v.status || '' });
+      const sig = JSON.stringify({ q: v.q || '', dates: matchFilter.dates || [], sort, dir, page, pageSize });
+      if (sig === loadedSig) { paintServer(rows); return; }
+      const mine = ++fetchToken;
+      loadedSig = sig;
+      const opened = api.openCrmDealPage(cur, { q: v.q || '', dates: matchFilter.dates || [], sort, dir, limit: pageSize, offset: (page - 1) * pageSize });
+      opened.pack.then((res) => {
+        if (mine !== fetchToken) return;
+        rows = res.rows || []; serverTotal = Number(res.total) || 0;
+        paintServer(rows);
+        if (opened.fields && typeof opened.fields.then === 'function') {
+          opened.fields.then((extra) => {
+            if (mine !== fetchToken) return;
+            const by = new Map((extra || []).map((e) => [e.id, e]));
+            rows.forEach((r) => applyOrderFields(r, by.get(r.id)));
+            paintServer(rows);
+          }).catch(() => {});
+        }
+        if (opened.stamped && typeof opened.stamped.then === 'function') {
+          opened.stamped.then((stamped) => {
+            if (mine !== fetchToken) return;
+            mergeActivityFields(rows, stamped);
+            activityPending = false;
+            paintServer(rows);
+          }).catch(() => {});
+        }
+      }).catch((err) => { if (mine === fetchToken && tb) tb.innerHTML = toText(html`<tr><td class="muted">${(err && err.message) || 'The list did not load. Try again.'}</td></tr>`); });
+    };
+    const apply = (opts) => { if (paged) { if (opts && opts.debounce) { clearTimeout(f._dealQ); f._dealQ = setTimeout(() => applyServer(), 200); return; } applyServer(); return; } const words = String(f.q.value || '').toLowerCase().split(/\s+/).filter(Boolean); const v = formData(f);
       const holdSort = activityPending && ACTIVITY_COLS.has(sort);
       const sortKey = holdSort ? appliedSort : sort;
       const sortDir = holdSort ? appliedDir : dir;
@@ -166,7 +243,32 @@ async function dealsList(c) {
       if (needsApply) apply();
       else { patchActivity(); paintNote(v); }
     };
-    f.q.addEventListener('input', apply); f.addEventListener('change', apply); wireDateOps(f);
+    f.q.addEventListener('input', () => apply(paged ? { debounce: true } : undefined)); f.addEventListener('change', () => apply()); wireDateOps(f);
+    const clientSearch = $('[data-client-search]', f);
+    if (clientSearch && api && typeof api.crmDealClientSearch === 'function') {
+      const box = $('[data-client-results]', root);
+      const hidden = f.client;
+      clientSearch.addEventListener('input', () => {
+        clearTimeout(clientSearch._t);
+        clientSearch._t = setTimeout(async () => {
+          const q = clientSearch.value.trim();
+          if (q.length < 1) { if (box) box.hidden = true; return; }
+          let hits = [];
+          try { hits = await api.crmDealClientSearch(q); } catch (err) { if (box) { box.hidden = false; box.textContent = (err && err.message) || 'The client search did not load. Try again.'; } return; }
+          if (!box) return;
+          box.hidden = !hits.length;
+          box.innerHTML = toText(hits.map((h) => html`<button type="button" class="ghost" data-client-pick="${h.id}">${h.name}</button>`));
+        }, 200);
+      });
+      root.addEventListener('click', (e) => {
+        const t = e.target; if (!(t && t.matches && t.matches('[data-client-pick]'))) return;
+        if (hidden) hidden.value = t.getAttribute('data-client-pick');
+        clientSearch.value = t.textContent.trim();
+        if (box) box.hidden = true;
+        if (hidden) hidden.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      if (cur.clientId) api.crmDealClientSearch(cur.clientId).then((hits) => { const hit = (hits || [])[0]; if (hit) clientSearch.value = hit.name; }).catch(() => {});
+    }
     wireRowOpen(tb, (id) => `#/crm/deals/${id}`);
     const reset = $('[data-crm-reset]', f); if (reset) reset.addEventListener('click', () => {
       const bare = (location.hash || '').split('?')[0] === '#/crm/deals' && !(location.hash || '').includes('?');
@@ -200,6 +302,12 @@ async function dealsList(c) {
     const sizeSel = $('[data-page-size]', root);
     if (sizeSel) sizeSel.addEventListener('change', () => { pageSize = schedulePageSizeSave({ api, storage, userId: dealUser, module: 'deals', pageSize: sizeSel.value }); page = 1; apply(); });
     apply();
+    if (paged && pack.fields && typeof pack.fields.then === 'function') pack.fields.then((extra) => {
+      if (tb && tb.isConnected === false) return;
+      const by = new Map((extra || []).map((e) => [e.id, e]));
+      rows.forEach((r) => applyOrderFields(r, by.get(r.id)));
+      apply();
+    }).catch(() => {});
     if (activityPendingStart && stamps.promise) {
       const live = () => root && root.isConnected !== false;
       stamps.promise.then((stamped) => { if (live()) fillActivity(stamped); }).catch(() => { if (live()) fillActivity(null); });

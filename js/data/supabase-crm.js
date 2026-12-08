@@ -315,6 +315,33 @@ export function crmSupabase({ sb, ok, camel, me, flags }) {
       const stamped = rows.then((list) => withActivity(list, 'contact'));
       return { rows, stamped };
     },
+    // One page of clients, plus the total. Last Activity is still a later read of just this page.
+    // Sort, filters, search, and a view's criteria go in the filter. The whole list is not loaded.
+    openCrmContactPage(input = {}) {
+      const limit = Math.min(500, Math.max(1, Number(input.limit) || 100));
+      const offset = Math.max(0, Number(input.offset) || 0);
+      const filter = { ...(input.filter || {}), sort: input.sort || 'name', dir: input.dir || 'asc' };
+      const pack = rpc('crm_contact_page', { p_limit: limit, p_offset: offset, p_filter: filter }).then((raw) => {
+        const obj = typeof raw === 'string' ? JSON.parse(raw) : raw;
+        if (!obj || Array.isArray(obj) || !Array.isArray(obj.rows)) throw new Error('could not find the function crm_contact_page');
+        const rows = obj.rows.map(contactRow);
+        return { rows, total: Number(obj.total) || 0, limit: Number(obj.limit) || limit, offset: Number(obj.offset) || offset };
+      });
+      const stamped = pack.then((p) => withActivity(p.rows, 'contact')).catch(() => []);
+      return { rows: pack.then((p) => p.rows).catch(() => []), total: pack.then((p) => p.total).catch(() => 0), pack, stamped, paged: true };
+    },
+    // The plain page read does not start Last Activity. The list screen uses openCrmContactPage when it wants that column.
+    async crmContactPage(input = {}) {
+      const limit = Math.min(input && input.filter && input.filter.idsOnly ? 5000 : 500, Math.max(1, Number(input.limit) || 100));
+      const offset = Math.max(0, Number(input.offset) || 0);
+      const filter = { ...(input.filter || {}), sort: input.sort || 'name', dir: input.dir || 'asc' };
+      const raw = await rpc('crm_contact_page', { p_limit: limit, p_offset: offset, p_filter: filter });
+      const obj = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      if (!obj || Array.isArray(obj) || !Array.isArray(obj.rows)) throw new Error('could not find the function crm_contact_page');
+      const rows = obj.rows.map((r) => (filter.idsOnly ? { id: r.id } : contactRow(r)));
+      return { rows, total: Number(obj.total) || 0, limit: Number(obj.limit) || limit, offset: Number(obj.offset) || offset };
+    },
+    async crmContactFacets() { return rpc('crm_contact_facets'); },
     async listCrmContacts() { return (await this.openCrmContactList()).stamped; },
     async getCrmContactNav(id) { return rpc('crm_contact_nav', { p_id: id }); },
     async getCrmContact(id) { const c = contactRow(await rpc('crm_contact_detail', { p_id: id })); const pairs = [['contact', id]]; if (c.fromLeadId) pairs.push(['lead', c.fromLeadId]);
@@ -540,6 +567,55 @@ export function crmSupabase({ sb, ok, camel, me, flags }) {
       ]).then(([raw, extra]) => withOrderFields((raw || []).map((r) => withDealName({ ...r, stage: dealStageOf(r.stage || r.status), _link: `#/crm/deals/${r.id}`, _portalLink: `#/deals/${r.id}`, _clientLink: '' })), extra));
       const stamped = rows.then((list) => withActivity(list, 'deal'));
       return { rows, stamped };
+    },
+    // One page of deals, same filters and the same row as the full list. Order fields for
+    // just these rows are a second read, so the names can paint before that read finishes.
+    openCrmDealPage(f = {}, page = {}) {
+      const filters = f || {};
+      const extra = page || {};
+      const body = {
+        status: filters.status || null, ownerId: filters.ownerId || null, clientId: filters.clientId || null, source: filters.source || null,
+        q: extra.q || '', dates: extra.dates || [], sort: extra.sort || 'closingDate', dir: extra.dir || 'desc',
+        limit: Math.min(500, Math.max(1, Number(extra.limit) || 100)), offset: Math.max(0, Number(extra.offset) || 0),
+        criteria: extra.criteria || [], logic: extra.logic || 'and',
+      };
+      const pack = rpc('crm_deal_page', { p_filter: body }).then((raw) => {
+        const obj = typeof raw === 'string' ? JSON.parse(raw) : raw;
+        if (!obj || Array.isArray(obj) || !Array.isArray(obj.rows)) throw new Error('could not find the function crm_deal_page');
+        const rows = obj.rows.map((r) => withDealName({ ...r, stage: dealStageOf(r.stage || r.status), _link: `#/crm/deals/${r.id}`, _portalLink: `#/deals/${r.id}`, _clientLink: '' }));
+        return { rows, total: Number(obj.total) || 0 };
+      });
+      const fields = pack.then((p) => this.crmDealOrderFields(p.rows.map((r) => r.id)).catch(() => [])).catch(() => []);
+      const stamped = pack.then((p) => withActivity(p.rows, 'deal')).catch(() => []);
+      return { rows: pack.then((p) => p.rows).catch(() => []), total: pack.then((p) => p.total).catch(() => 0), pack, fields, stamped, paged: true };
+    },
+    // The plain page read does not start order fields or Last Activity. The list uses openCrmDealPage for those.
+    async crmDealPage(f = {}, page = {}) {
+      const filters = f || {};
+      const extra = page || {};
+      const body = {
+        status: filters.status || null, ownerId: filters.ownerId || null, clientId: filters.clientId || null, source: filters.source || null,
+        q: extra.q || '', dates: extra.dates || [], sort: extra.sort || 'closingDate', dir: extra.dir || 'desc',
+        limit: Math.min(extra.idsOnly ? 5000 : 500, Math.max(1, Number(extra.limit) || 100)), offset: Math.max(0, Number(extra.offset) || 0),
+        criteria: extra.criteria || [], logic: extra.logic || 'and', idsOnly: !!extra.idsOnly,
+      };
+      const raw = await rpc('crm_deal_page', { p_filter: body });
+      const obj = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      if (!obj || Array.isArray(obj) || !Array.isArray(obj.rows)) throw new Error('could not find the function crm_deal_page');
+      const rows = obj.rows.map((r) => (extra.idsOnly ? { id: r.id } : withDealName({ ...r, stage: dealStageOf(r.stage || r.status), _link: `#/crm/deals/${r.id}`, _portalLink: `#/deals/${r.id}`, _clientLink: '' })));
+      return { rows, total: Number(obj.total) || 0 };
+    },
+    async crmDealClientSearch(q) {
+      const raw = await rpc('crm_deal_client_search', { p_q: String(q == null ? '' : q) });
+      const list = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      return Array.isArray(list) ? list : [];
+    },
+    async crmDealOrderFields(ids) {
+      const list = (Array.isArray(ids) ? ids : []).filter(Boolean);
+      if (!list.length) return [];
+      const raw = await rpc('crm_deal_order_fields', { p_ids: list });
+      const rows = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      return Array.isArray(rows) ? rows : [];
     },
     async listCrmDeals(f = {}) { return (await this.openCrmDealList(f)).stamped; },
     async listCrmDealFilters() { return rpc('crm_deal_filters'); },

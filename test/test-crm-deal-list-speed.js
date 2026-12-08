@@ -1,4 +1,5 @@
 /* Deal open and the Deals list should not wait out each read.
+ * The list now asks for one page (crm_deal_page). Order fields for those rows start after that page, so they are not in the first wave. The check follows that. It was not weakened.
  * A fixed delay per request. No hosted project and no secrets.
  * Run: unshare -rn node --import ./test/register-supabase-fake.mjs test/test-crm-deal-list-speed.js
  */
@@ -87,6 +88,7 @@ function client(opts = {}) {
       if (name === 'crm_deal_one') return args && args.p_id === DEAL ? { data: dealRow, error: null } : { data: null, error: null };
       if (name === 'crm_deal_filters') return { data: filters(opts.scope || 'all'), error: null };
       if (name === 'crm_deals') return { data: [dealRow], error: null };
+      if (name === 'crm_deal_page') return { data: { rows: [dealRow], total: 1, limit: 100, offset: 0 }, error: null };
       if (name === 'crm_deal_order_fields' || name === 'crm_deal_order_field') return { data: name === 'crm_deal_order_field' ? { id: DEAL, state: 'MD', lenderName: '', loanOfficerName: '', buyerAgentTcName: '', listingAgentTcName: '', processorName: '' } : [], error: null };
       if (name === 'crm_assignees') return { data: [{ id: 'u1', name: 'Ada Admin', role: 'Admin' }], error: null };
       if (name === 'deal_contacts') return { data: [], error: null };
@@ -149,35 +151,37 @@ const listClient = client();
 const tList = Date.now();
 const list = await dealsPage({ api: listClient.api, me: staff, params: {}, refresh() {}, cfg: { customFields: [] } });
 const listMs = Date.now() - tList;
+await sleep(HOP + 30);
 const listSpans = listClient.spans.map((s) => ({ ...s }));
 const listWaves = wavesOf(listSpans);
 const listHtml = toText(list.body);
 console.log('DEALS-LIST', JSON.stringify({ ms: listMs, hop: HOP, requests: listSpans.length, peak: listClient.peak(), waves: listWaves.map((w) => w.names) }));
 const filtersSpan = find(listSpans, 'rpc:crm_deal_filters');
-const dealsSpan = find(listSpans, 'rpc:crm_deals');
+const dealsSpan = find(listSpans, 'rpc:crm_deal_page');
 const orderSpan = find(listSpans, 'rpc:crm_deal_order_fields');
 const viewsSpan = find(listSpans, 'from:crm_views');
-check(count(listSpans, 'rpc:crm_deal_filters') === 1 && count(listSpans, 'rpc:crm_deals') === 1 && count(listSpans, 'rpc:crm_deal_order_fields') === 1 && count(listSpans, 'from:crm_views') === 1, 'the Deals list reads filters, deals, order fields, and views once each');
-check(overlap(filtersSpan, dealsSpan) && overlap(filtersSpan, orderSpan) && overlap(filtersSpan, viewsSpan), 'filters, deals, order fields, and the views bar leave together (' + listWaves.length + ' waves)');
+check(count(listSpans, 'rpc:crm_deal_filters') === 1 && count(listSpans, 'rpc:crm_deal_page') === 1 && count(listSpans, 'rpc:crm_deals') === 0 && count(listSpans, 'rpc:crm_deal_order_fields') === 1 && count(listSpans, 'from:crm_views') === 1, 'the Deals list reads filters, one page, order fields for that page, and views once each');
+check(overlap(filtersSpan, dealsSpan) && overlap(filtersSpan, viewsSpan) && dealsSpan && orderSpan && orderSpan.start >= dealsSpan.end - 15, 'filters, the page, and the views bar leave together, and order fields wait for that page (' + listWaves.length + ' waves)');
 check(listWaves.length <= 2, 'the Deals list stays within two waves (' + listWaves.length + ')');
+check(listMs < HOP * 2, 'the list returns before order fields and Last Activity finish (' + listMs + ' ms)');
 check(listHtml.includes('All Deals') && listHtml.includes('You see every deal owner'), 'the list body still has the views bar before the rows are drawn');
 const listHost = paint(list);
 check(!!listHost.querySelector('[data-open="' + DEAL + '"]') && listHost.textContent.includes('97386 Main St'), 'the list still shows the deal after it draws');
-check(dealsSpan.args && dealsSpan.args.p_status === 'Open' && dealsSpan.args.p_owner == null && dealsSpan.args.p_client == null, 'the usual list still asks for open deals and does not send an owner or a client');
+check(dealsSpan.args && dealsSpan.args.p_filter && dealsSpan.args.p_filter.status === 'Open' && !dealsSpan.args.p_filter.ownerId && !dealsSpan.args.p_filter.clientId, 'the usual list still asks for open deals and does not send an owner or a client');
 
 hash = '#/crm/deals?owner=' + OTHER + '&status=Open';
 const salesClient = client({ scope: 'own' });
 const sales = await dealsPage({ api: salesClient.api, me: { ...staff, role: 'Sales Person', isAdmin: false, canConfigure: false }, params: {}, refresh() {}, cfg: { customFields: [] } });
-const salesDeals = salesClient.spans.filter((s) => s.name === 'rpc:crm_deals');
+const salesDeals = salesClient.spans.filter((s) => s.name === 'rpc:crm_deal_page');
 const salesHtml = toText(sales.body);
-check(salesDeals.length === 1 && salesDeals[0].args && salesDeals[0].args.p_owner == null && salesDeals[0].args.p_client == null, 'a salesperson link that names another owner still asks only for their own deals');
+check(salesDeals.length === 1 && salesDeals[0].args && salesDeals[0].args.p_filter && !salesDeals[0].args.p_filter.ownerId && !salesDeals[0].args.p_filter.clientId, 'a salesperson link that names another owner still asks only for their own deals');
 check(salesHtml.includes('You see only your own deals.'), 'that salesperson still sees the own-deals note');
 
 hash = '#/crm/deals?owner=' + OTHER;
 const adminClient = client({ scope: 'all' });
 await dealsPage({ api: adminClient.api, me: staff, params: {}, refresh() {}, cfg: { customFields: [] } });
-const adminDeals = adminClient.spans.filter((s) => s.name === 'rpc:crm_deals');
-check(adminDeals.length === 1 && adminDeals[0].args && adminDeals[0].args.p_owner === OTHER, 'an admin link that names an owner still sends that owner');
+const adminDeals = adminClient.spans.filter((s) => s.name === 'rpc:crm_deal_page');
+check(adminDeals.length === 1 && adminDeals[0].args && adminDeals[0].args.p_filter && adminDeals[0].args.p_filter.ownerId === OTHER, 'an admin link that names an owner still sends that owner');
 
 console.log(fail ? fail + ' failed' : 'crm deal list speed passed');
 if (fail) process.exit(1);
