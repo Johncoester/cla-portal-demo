@@ -1,7 +1,7 @@
 // One intake task (form). Save partial work, validate, mark complete. ID-type fields upload a file into the order's "IDs & personal" folder.
 import { html, raw, $, $$, toast, fmtDate, fmtDateTime, pill } from '../ui.js?v=202611161500';
 import { downloadNamed } from '../data/file-open.js?v=202611091030';
-import { AGENT_ROLES, fieldActive, fieldsForRole, fieldsForFile, withWireSettlementLine, accountHolderMessage, mortgageSummaryLines, totalCommissionAmount, formatCommissionMoney, moneyAmountOrZero, CITIZENSHIP_OPTS } from '../data/templates.js?v=202612080470';
+import { STALE_WIRE_DEFAULT_SENTENCE, fieldActive, fieldsForRole, fieldsForFile, withWireSettlementLine, accountHolderMessage, mortgageSummaryLines, totalCommissionAmount, formatCommissionMoney, moneyAmountOrZero, CITIZENSHIP_OPTS } from '../data/templates.js?v=202612080700';
 import { AGENT_NOTE_LABEL, AGENT_NOTE_STAFF_LABEL, AGENT_NOTE_HINT, AGENT_NOTE_MAX, AGENT_NOTE_FIELD, prepareAgentNote, cleanAgentNote } from '../data/agent-task-note.js?v=202612080490';
 import { WIRE_DEFAULT_QUESTION, WIRE_DEFAULT_YES, WIRE_DEFAULT_NO, WIRE_DEFAULT_FIELDS, wireDefaultSummary, wireDefaultAnswers } from '../data/wire-default.js?v=202612080540';
 import { withCommissionNotesUnderAmounts } from '../data/commission-notes-order.js?v=202612080430';
@@ -9,7 +9,7 @@ import { ssnStaff } from '../data/buyer-ssn.js?v=202611120200';
 import { spouseSectionHtml, spouseSectionHidden, spousePayload, spousePhoneError, loadSpouseRows, applySpouse, bindSsnDash, showSsnMask } from './spouse.js?v=202612080470';
 import { MAX_UPLOAD_BYTES, ALLOWED_UPLOAD_EXT, isRefi } from '../data/constants.js?v=202612080470';
 import { formatUploadMax, assertUploadSize } from '../data/upload-limit.js?v=202611312900';
-import { CLS, LABEL } from './dealtasks.js?v=202612080670';
+import { CLS, LABEL } from './dealtasks.js?v=202612080700';
 import { bindAddressFill } from '../data/address-fill.js?v=202612080470';
 import { brokerMailPrompt, fillMailFromBroker, isFedExOvernightPayout } from '../data/broker-mail-address.js?v=202612080460';
 import { AGENT_ROLE_SIDE } from '../data/agent-fees.js?v=202611246500';
@@ -35,7 +35,12 @@ const wireDefaultPrompt = (d) => html`<fieldset class="span2 note-box" data-wire
   <label><input type="radio" name="wd_choice" value="yes"> ${WIRE_DEFAULT_YES}</label><br><label><input type="radio" name="wd_choice" value="no"> ${WIRE_DEFAULT_NO}</label></fieldset>`;
 export async function prepareWireDefault({ api, user, t }) {
   try {
-    if (t.templateCode !== 'commissions' || !AGENT_ROLES.includes(t.assignedRole) || !t.canFill || t.formHidden || !api.getMyWireDefault || !user || user.role !== 'Outside user') return t;
+    // MF-130 fix 2: on a file, the deal shell rewrites an outside user's role to their role on that file (e.g. 'Buyer Agent') and keeps
+    // the account role in user.accountRole. Check the account role, or the task page never asks the database for the saved default.
+    // An outside account is one whose role is 'Outside user', or whose accountRole is 'Outside user' after that rewrite.
+    const outsideAccount = !!user && (user.role === 'Outside user' || user.accountRole === 'Outside user');
+    // Buyers only: the question is for the Buyer Agent's Commission task, never the Listing Agent's.
+    if (t.templateCode !== 'commissions' || t.assignedRole !== 'Buyer Agent' || !t.canFill || t.formHidden || !api.getMyWireDefault || !outsideAccount) return t;
     if (!(t.fields || []).some((f) => f.k === 'payout_method')) return t;
     const d = await api.getMyWireDefault();
     // MF-130 follow-up: during View as the database returns masked numbers (d.masked). Do not offer them, so no bullets land in the boxes.
@@ -45,6 +50,9 @@ export async function prepareWireDefault({ api, user, t }) {
 }
 export function intakeFormHtml(t, { page = false, state = '', doneReadOnly = false, backHref = '' } = {}) {
   const fields = withCommissionNotesUnderAmounts(withWireSettlementLine(fieldsForFile(fieldsForRole(t.fields || [], t.assignedRole), { state }), t.templateCode));   // Matt, Nov 3: role-only fields (settlement type = sellers only); Maryland questions use the file state already on the page
+  // MF-130 fix 2: the hosted commissions v3 template still carries the old sentence 'that profile default is not built yet'. The saved
+  // wire default now exists on My Agent Profile (MF-130), so drop that sentence when the form is drawn. Display only; no database change.
+  for (const f of fields) if (f && f.k === 'agent_fees_note' && typeof f.text === 'string' && f.text.includes(STALE_WIRE_DEFAULT_SENTENCE)) f.text = f.text.replace(STALE_WIRE_DEFAULT_SENTENCE, '').trimEnd();
   t.fields = fields;
   const v = t.formData || {};
   const docName = (id) => ((t.documents || []).find((z) => z.id === id) || {}).name || '';

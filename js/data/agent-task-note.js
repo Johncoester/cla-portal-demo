@@ -1,7 +1,7 @@
 /* MF-122 (Matt Landsberg, Dec 6 2026; answer Dec 7: "for an agent task, the agent can write notes and CLA can also see them").
  * A private note on each agent task (the Tasks tab). The agent who owns the task writes it. They and CLA staff on the file read it.
  * Buyers, sellers and the other side's agent never get it. The database makes the same checks (migration 20261208060000). */
-import { AGENT_ROLES } from './templates.js?v=202612080470';
+import { AGENT_ROLES } from './templates.js?v=202612080700';
 
 export const AGENT_NOTE_LABEL = 'My notes';
 export const AGENT_NOTE_STAFF_LABEL = "Agent's notes";
