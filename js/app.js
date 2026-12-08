@@ -3,7 +3,7 @@ import { openNotification } from './data/bell-open.js?v=202611162100';
 import { getAdapter } from './data/adapter.js?v=202612080520';
 import { createNotificationLive, paintNotificationBadge, bellNum, keepBellCount, keptBellCount } from './data/notif-live.js?v=202612041430';
 import { importWithRetry } from './data/import-retry.js?v=202611242200';
-import { prefetchDealTab } from './pages/deal-tab.js?v=202612072330';
+import { prefetchDealTab } from './pages/deal-tab.js?v=202612080430';
 import { html, raw, toText, esc, $, $$, toast, closeModal, fmtDate, fmtMoney } from './ui.js?v=202611161500';
 import { fileDatesHtml, fileDateCanEdit, mountFileDates } from './pages/file-dates.js?v=202611300430';
 import { runsOrders, isProcessor, isStaff, isClient, isAgent, isOutside, roleLabel, fileRolesLabel, accountTypeLabel, isClientOnlyUser, phoneTyping, formatMoneyInput, localDate } from './data/constants.js?v=202611302300';
@@ -48,10 +48,10 @@ export function useRouteLoader(next) {
 const loadRoute = (load) => importWithRetry(() => fetchRoute(load));
 const pages = {
   login: () => loadRoute(() => import('./pages/entry.js?v=202612031300')),
-  dashboard: () => loadRoute(() => import('./pages/dashboard.js?v=202612072330')),
+  dashboard: () => loadRoute(() => import('./pages/dashboard.js?v=202612080430')),
   orders: () => loadRoute(() => import('./pages/orders.js?v=202612080410')),
   'orders/new': () => loadRoute(() => import('./pages/ordernew.js?v=202612080420')),
-  deal: () => loadRoute(() => import('./pages/deal.js?v=202612072330')),
+  deal: () => loadRoute(() => import('./pages/deal.js?v=202612080430')),
   users: () => loadRoute(() => import('./pages/users.js?v=202612072100')),
   profile: () => loadRoute(() => import('./pages/profile.js?v=202612072100')),
   'contact-us': () => loadRoute(() => import('./pages/contact.js?v=202611161500')),
@@ -61,7 +61,7 @@ const pages = {
   library: () => loadRoute(() => import('./pages/library.js?v=202611312900')),
   activity: () => loadRoute(() => import('./pages/activity.js?v=202611161500')),
   outbox: () => loadRoute(() => import('./pages/outbox.js?v=202611310100')),
-  tasks: () => loadRoute(() => import('./pages/tasks.js?v=202612072330')),            // Matt, Nov 2: all tasks across files (filters, sort, Buyer / Seller / Agent groups)
+  tasks: () => loadRoute(() => import('./pages/tasks.js?v=202612080430')),            // Matt, Nov 2: all tasks across files (filters, sort, Buyer / Seller / Agent groups)
   'task-grid': () => loadRoute(() => import('./pages/taskgrid.js?v=202611314500')),   // Matt, Nov 2: files down the side. MF-053: File No, Property, Closing Date, then the four party columns.
   schedule: () => loadRoute(() => import('./pages/schedule.js?v=202612031300')),   // public closing-time link (no sign-in needed)
   'schedule-party': () => loadRoute(() => import('./pages/schedule-party.js?v=202611247700')),   // MF-056 buyer / seller scheduling link (no sign-in)
