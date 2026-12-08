@@ -22,7 +22,7 @@ import { themeOn } from '../theme.js?v=202611070139';
 import { renderClientOverview, clientSide, isPureClient, clientTabChrome } from './client-overview.js?v=202612080660';
 import { renderTcOverview, tcTabChrome } from './tc-overview.js?v=202612080660';
 import { gatherReads } from '../data/read-batch.js?v=202611111200';
-import { prefetchDealTab, warmDealTabs } from './deal-tab.js?v=202612080670';
+import { prefetchDealTab, warmDealTabs } from './deal-tab.js?v=202612080720';
 import { placeText } from '../data/cla-offices.js?v=202612080470';
 import { CLA_REPRESENTATION, claRepresentationWritesEnabled } from '../data/cla-representation.js?v=202611090950';
 import { lenderRoleLabel } from '../data/lender-file.js?v=202612080470';
@@ -85,7 +85,15 @@ export async function render(ctx) {
   const v = await renderFile(ctx, after);
   if (!after.length || !v || typeof v !== 'object' || v.redirect) return v;
   const own = v.mount;
-  return { ...v, mount(root, c) { if (own) own.call(v, root, c); after.splice(0).forEach((fn) => { try { fn(); } catch (e) { /* best effort */ } }); } };
+  // Round four: on one task page the fee fill-in check (accounting access, fees, payoffs) waits until the task form has been painted.
+  const later = !!(ctx.params && ctx.params.tab === 'tasks' && ctx.params.sub);
+  const run = () => after.splice(0).forEach((fn) => { try { fn(); } catch (e) { /* best effort */ } });
+  return { ...v, mount(root, c) {
+    if (own) own.call(v, root, c);
+    if (!later) { run(); return; }
+    const idle = () => (typeof requestIdleCallback === 'function' ? requestIdleCallback(run, { timeout: 1500 }) : setTimeout(run, 250));
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => requestAnimationFrame(idle)); else setTimeout(idle, 0);
+  } };
 }
 async function renderFile(ctx, after) {
   const { api, params } = ctx; const tab = params.tab;
@@ -93,7 +101,10 @@ async function renderFile(ctx, after) {
   // Francis, Nov 9: Contacts (and Edit-order party lists) need deal.participants. readFileShell leaves participants [].
   // Keep the shell for tabs that only need the file header (tasks, documents, …).
   const NEEDS_PARTIES = tabName === 'overview' || tabName === 'contacts';
-  const staffShell = !NEEDS_PARTIES && api.readFileShell && ctx.user && ctx.user.role !== 'Outside user';
+  // Round four: an outside user on ONE task page (tasks/<id>) also gets the header only. The task page reads that task's parties itself
+  // (listTaskParties), so the full file read (people, entities, sales, source, contact types) is not needed there and was read twice.
+  const oneTaskPage = tabName === 'tasks' && !!params.sub;
+  const staffShell = !NEEDS_PARTIES && !!api.readFileShell && !!ctx.user && ctx.user.role !== 'Outside user' || (oneTaskPage && !!api.readFileShell);
   const staffOverview = tabName === 'overview' && ctx.user && !ctx.user.accountRole && ctx.user.role !== 'Outside user' && ctx.user.role !== 'Transaction Coordinator';
   const dealP = staffShell ? api.readFileShell(params.id) : (api.readDeal ? api.readDeal(params.id) : api.getDeal(params.id));
   const tabP = prefetchDealTab(tabName, params.sub);
