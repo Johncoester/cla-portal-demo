@@ -38,7 +38,7 @@ This file lists the portal's major features: how each one should work, how far a
 
 **Decisions**
 
-- No SQL and no permission change. Cache stamp 202612080000 on the CRM page, the CRM reader, the adapter chain, and the shell. Stylesheet pins stay as they are on main. Open pull request 550 uses 202612072300. The lead reserved 202612072330 through 202612072359.
+- No SQL and no permission change. Cache stamp 202612080000 on the CRM page, the CRM reader, the adapter chain, and the shell. Stylesheet pins stay as they are on main. PR 550 is on main at cache stamp 202612072300. Main's shell is 202612072400. This change stays at 202612080000, which is still above both. The lead reserved 202612072330 through 202612072359.
 - Estimated harness, not the TEST clock: 100 ms CORS preflight plus 100 ms per request, 3,600 fake clients (24 activity chunks, the size that matches the log's about 0.8 seconds of activity) and 180 fake deals. The Clients list data, after the shared owner and settings read, went from 8 serial hops to 3. With that shared read included, the harness measured 9 hops and 1,818 ms before, and 4 hops and 812 ms after. Deals stayed at 2 hops and 403 ms. The TEST log was 1.95 seconds, 8 hops, and 0.26 seconds in the database. This change does not alter the 110,000-client read.
 
 ---
@@ -68,9 +68,36 @@ This file lists the portal's major features: how each one should work, how far a
 
 **Decisions**
 
-- No SQL and no permission change. Cache stamp 202612080100 on the CRM page, the CRM reader, the adapter chain, and the shell. Stylesheet pins stay as they are on main. Fix A is 202612080000. Open pull request 550 uses 202612072300. The lead reserved 202612072330 through 202612072359. GitHub code search and the open pull requests did not use 202612080100.
+- No SQL and no permission change. Cache stamp 202612080400 on the CRM page, the CRM reader, the adapter chain, and the shell. Stylesheet pins stay as they are on main. Main's shell is 202612080200 after pull request 558, so 202612080100 is below it. Open Orders stays at 202612080200. Fix A is 202612080000. GitHub code search on main and the open pull requests did not use 202612080400.
 - If someone sorts or filters by Last Activity before the stamps arrive, the list keeps the previous correct rows and says the sort or filter will apply when Last Activity arrives. It does not show a blank-stamp order and then correct it. CSV that includes Last Activity waits for the same stamps. Mass update follows the rows on screen, so an activity filter is not part of it until those stamps are in.
 - Harness numbers, not the TEST clock. 100 ms for the CORS preflight plus 100 ms per request, 3,600 fake clients and 180 fake deals, including the shared owner and settings read. Clients before (fix A): rows visible and complete at 828 ms. Clients after: rows visible at 442 ms, complete at 809 ms. Deals before: rows visible and complete at 605 ms. Deals after: rows visible at 427 ms, complete at 610 ms. The rows do not reorder when the stamps fill a name or closing-date sort. Fix A's Deals figure of 403 ms left out that shared read (about 200 ms).
+
+## CRM mass update owners (JN-CRM-MASS-OWNER)
+
+**How it should work.** On Leads, Clients, and Companies, Update a field can set Lead Owner, Client Owner, or Company Owner. The list is the same one as Edit. It is everyone who can open the CRM, and it still includes anyone the previous rule already allowed. A salesperson can still change only a record they own, and can still assign a record only to themselves. A person who cannot open the CRM is refused unless they were already allowed by the tick.
+
+**Status: In progress.** Janine Santos, tracker row 570. The lead approved widening the live owner rule. Database file `supabase/migrations/20261207230000_crm_owner_crm_access.sql` (rollback in `supabase/rollbacks/`). Not applied. Not Live until the lead applies it on TEST and someone checks it.
+
+**What's built**
+
+- Update a field offers Lead Owner, Client Owner, and Company Owner. The choice shows the person's name and role, the same way Edit does. Names are escaped.
+- The owner list and the save use one rule: CRM access, or the previous tick or Sales Person rule. Deal Owner is unchanged.
+- A local timing at 110,000 leads, as a non-superuser with row security and the owner check on each row, is in the pull request.
+
+**What's still missing**
+
+- Apply the database file on TEST. Do not mark Live before that. Then sign in, open CRM, and set an owner from Update a field on a lead, a client, and a company.
+
+**Links**
+
+- Spec: [docs/specs/jn-crm-mass-owner.md](docs/specs/jn-crm-mass-owner.md)
+- Before definitions: [docs/specs/jn-crm-mass-owner-before.sql](docs/specs/jn-crm-mass-owner-before.sql)
+
+**Decisions**
+
+- CRM access is the rule already used to enter the CRM: `private.crm_module_user()` (`private.crm_user()` and `private.role_can('crm')`), and the shell's `canUseCrm`. It is an admin, or a Processor, Preprocessor, Sales Person, or Sales Team whose Role access row for CRM is on. The portal-wide CRM switch is not a property of the person, so it stays on the entry check (`crm_need`) and is not repeated on each candidate.
+- The previous owners stay, so this only adds people. A ticked user, and an active Sales Person, remain valid even if Role access later turns CRM off for that role.
+- Cache stamp 202612072300, above main's 202612072100 and the open pull requests, so a saved copy of the shell is not reused.
 
 ---
 
@@ -142,7 +169,7 @@ This file lists the portal's major features: how each one should work, how far a
 
 **What's built**
 
-- The Deals list still shows the same columns and the same deals. A salesperson still sees only their own deals unless they have been given every deal. A demo account still does not see a real file.
+- The Deals list still shows the same columns and the same deals. A Sales Person still sees only the deals they are on, not every deal. The old list worked the same way. A demo account still does not see a real file.
 - The database reads the signed-in person once and builds every row in one pass.
 - Spec: [docs/specs/crm-deals-list-fast.md](docs/specs/crm-deals-list-fast.md).
 
@@ -194,7 +221,7 @@ This file lists the portal's major features: how each one should work, how far a
 **Decisions**
 
 - No new table and no index. A page builds the row text only for the rows on screen, which is what made the full list slow and large. The shared checks and the deal permission rules are unchanged.
-- Cache stamp 202612080300. Stylesheet pins stay on main. Fix A is 202612080000. Fix B is 202612080100. Fix C has no stamp. The lead reserved 202612072330 through 202612072359. Pull request 550 is 202612072400.
+- Cache stamp 202612080520. Stylesheet pins stay on main. Fix A is 202612080000. Fix B is 202612080100. Fix C has no stamp. The lead reserved 202612072330 through 202612072359. Pull request 550 is 202612072400.
 - Scratch Postgres, signed in, row security on, two runs. Clients page at 110,000 contacts: 238 ms then 226 ms (the full list was about 10–14 s). Deals page at 22,000 deals: 35 ms then 32 ms (the full list after fix C was about 1.1 s). Deal filters: 1 ms then 0 ms, and the client list is empty. Client name search for "Scale" among 110,000 people, 40 of them clients on a deal: 1 ms then 1 ms, 20 names. Order fields for 100 deals: 3 ms then 2 ms (the full read was about 4 s). County and state list: 40 ms then 38 ms. Leads and Companies are still one full read; a local scan of 110,000 rows was about 9 ms before sending the rows to the browser. No index was added.
 - Cold-load harness, 100 ms preflight plus 100 ms per request. Clients at a TEST-sized server delay: rows visible about 339 ms, finished about 698 ms. Clients at a 110,000-client server delay (250 ms): rows visible about 464 ms, finished about 955 ms. Both are under a second to the first names.
 

@@ -8,6 +8,8 @@
 -- The lead applies this file, TEST only, after merge. Never production.
 -- Rollback: supabase/rollbacks/20261208020000_crm_deals_list_fast.sql
 -- Before-definition: docs/specs/crm-deals-list-fast-before.sql
+-- The visibility logic in public.crm_deals is copied from private.can_access_deal and
+-- private.crm_deal_visible. A later change to those helpers will not reach this list.
 begin;
 set local lock_timeout = '3s';
 

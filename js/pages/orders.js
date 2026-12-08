@@ -1,4 +1,4 @@
-// Orders list: tabs Open / Close / On Hold / Cancelled / All, search box. Same columns as the old portal.
+// Orders list: tabs Open / Closed / On Hold / Cancelled / All, search box. Same columns as the old portal.
 import { html, fmtDate, pill, $, $$, raw, options } from '../ui.js?v=202611161500';
 import { runsOrders, isClient, isAgent, isProcessor, isOutside, isClientOnlyUser, localDate, TX_TYPES, STAGES } from '../data/constants.js?v=202611302300';
 import { clientHomeFiles, clientHomeCards } from './client-home.js?v=202611313900';
@@ -6,7 +6,7 @@ import { filterDeals, sortDeals, DEAL_SORT_DIR } from '../data/task-board.js?v=2
 import { isUnassigned } from '../data/processor-assign.js?v=202611091600';
 import { orderMailCount } from '../data/file-email-unread.js?v=202611314520';
 
-const TABS = [['Open', 'Open'], ['Closed', 'Close'], ['On Hold', 'On Hold'], ['Cancelled', 'Cancelled'], ['All', 'All Orders']];
+const TABS = [['Open', 'Open'], ['Closed', 'Closed'], ['On Hold', 'On Hold'], ['Cancelled', 'Cancelled'], ['All', 'All Orders']];
 // what each tab is called in its heading / count / empty message, so switching tabs visibly changes the page even when a tab is empty
 const NOUN = { Open: 'open', Closed: 'closed', 'On Hold': 'on-hold', Cancelled: 'cancelled', All: '' };
 const HEAD = { Open: 'Open Orders', Closed: 'Closed Orders', 'On Hold': 'On-Hold Orders', Cancelled: 'Cancelled Orders', All: 'All Orders' };
@@ -65,9 +65,9 @@ export async function render({ api, user }) {
     <div class="table-tools"><span class="muted" data-tab-count>${deals.length} ${NOUN[tab] ? NOUN[tab] + ' ' : ''}order(s)</span><span class="muted" data-filter-count></span></div>
     <form class="filter-bar" id="ofilters">
       <label>Search<input id="osearch" name="q" type="search" placeholder="File no, address, name"></label>
-      <label>Closing from<input type="date" name="closingFrom"></label><label>Closing to<input type="date" name="closingTo"></label>
+      <label>Closing from<input type="date" name="closingFrom"></label>${isAgent(user.role) ? '' : html`<label>Closing to<input type="date" name="closingTo"></label>`}
       <label>${showRole ? 'Your role' : 'Parties'}<select name="role"><option value="">Any</option>${showRole ? options(Object.keys(SIDE), '', (r) => SIDE[r]) : html`<option value="agent-party">Agent is a party</option>`}</select></label>
-      <label>Type<select name="txType"><option value="">Any</option>${options(TX_TYPES, '')}</select></label>
+      ${isAgent(user.role) ? '' : html`<label>Type<select name="txType"><option value="">Any</option>${options(TX_TYPES, '')}</select></label>`}
       ${showRole ? '' : html`<label>Processor<select name="processor" data-processor-filter><option value="">Any</option><option value="unassigned" ${pf === 'unassigned' ? raw('selected') : ''}>Unassigned (${unassigned})</option><option value="assigned" ${pf === 'assigned' ? raw('selected') : ''}>Assigned</option></select></label>`}
       ${showRole ? '' : html`<label>Preprocessor<select name="preprocessor" data-preprocessor-filter><option value="">Any</option><option value="unassigned" ${ppf === 'unassigned' ? raw('selected') : ''}>Unassigned</option><option value="assigned" ${ppf === 'assigned' ? raw('selected') : ''}>Assigned</option></select></label>`}
       <label>Overdue tasks<select name="overdue"><option value="">Any</option><option value="on">Has overdue tasks</option></select></label>
