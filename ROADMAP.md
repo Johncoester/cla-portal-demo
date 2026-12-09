@@ -17,7 +17,7 @@ This file lists the portal's major features: how each one should work, how far a
 
 **How it should work.** On a CRM email template, Clone asks for a new name and a module (Leads, Clients, Companies, or Opportunities). Saving creates a new template with that name and module, copies the subject and the email as written, keeps the folder when it still fits, and opens the copy. The copy belongs to the person who cloned it. The original template is unchanged. A Processor does not see Clone and cannot clone.
 
-**Status: In progress.** Asked by Janine Santos. Tracker JN-CRM-TEMPLATES-1. No database file. Not Live until someone checks it on TEST.
+**Status: In progress.** Asked by Janine Santos. Tracker JN-CRM-TEMPLATES-1. Pull request: [PR 601](https://github.com/Johncoester/cla-portal-demo/pull/601). No database file. Not Live until someone checks it on TEST.
 
 **What's built**
 
@@ -35,6 +35,7 @@ This file lists the portal's major features: how each one should work, how far a
 **Links**
 
 - Spec: [docs/specs/jn-crm-templates-1.md](docs/specs/jn-crm-templates-1.md)
+- Pull request: [PR 601](https://github.com/Johncoester/cla-portal-demo/pull/601)
 
 **Decisions**
 

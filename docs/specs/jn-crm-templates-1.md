@@ -2,7 +2,7 @@
 
 **Requested by:** Janine Santos. Tracker JN-CRM-TEMPLATES-1.
 
-**Status:** In progress. Not Live until this is merged and someone checks it on TEST. No database file. See [ROADMAP.md](../../ROADMAP.md).
+**Status:** In progress. Pull request: [PR 601](https://github.com/Johncoester/cla-portal-demo/pull/601). Not Live until this is merged and someone checks it on TEST. No database file. See [ROADMAP.md](../../ROADMAP.md).
 
 ## What the user sees
 
