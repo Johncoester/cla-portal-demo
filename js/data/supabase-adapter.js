@@ -142,7 +142,33 @@ export async function createSupabaseAdapter(cfg) {
     if (miss.length && await profileReadAllowed(sb)) { try { const r = await sb.from('profiles').select('id, first_name, last_name').in('id', miss); (r.data || []).forEach((p) => names.set(p.id, nameOfProfile(p))); } catch (e) { /* names stay blank */ } }
     return names;
   };
-  const types = async (ids) => new Map(ids.length ? (ok(await sb.rpc('contact_types', { p_ids: [...new Set(ids)] })) || []).map((r) => [r.contact_id, r.contact_type]) : []);
+  // Round seven: contact_types(ids) asked for the type of EVERY contact on each reload (24 kB, about 350 ms on TEST). The answers are now kept in this tab (sessionStorage,
+  // so a reload finds them) for the same signed-in person and View-as state: used as they are for 2 minutes, then used while a fresh read runs in the background, and not
+  // used after 12 hours. A contact the kept list has never seen is asked for by itself. Any write through this adapter, a sign-out and a person change drop them.
+  const TYPES_KEY = 'cla-contact-types:v1'; const TYPES_FRESH_MS = 2 * 60 * 1000; const TYPES_KEEP_MS = 12 * 60 * 60 * 1000;
+  const typesStore = () => { try { return typeof sessionStorage !== 'undefined' ? sessionStorage : null; } catch (e) { return null; } };
+  function dropContactTypes() { try { const st = typesStore(); if (st) st.removeItem(TYPES_KEY); } catch (e) { /* nothing was kept */ } }
+  const typesOwner = () => { const who = nav.userId() || pendingAuthId || ''; return who ? ownerOf(who) : ''; };
+  const typesLoad = (owner) => {
+    try { const st = typesStore(); const o = st && owner ? JSON.parse(st.getItem(TYPES_KEY) || 'null') : null;
+      return o && o.owner === owner && o.map && typeof o.map === 'object' && Number.isFinite(o.at) && Date.now() - o.at < TYPES_KEEP_MS ? o : null; } catch (e) { return null; }
+  };
+  const typesSave = (owner, map, at) => { try { const st = typesStore(); if (st && owner) st.setItem(TYPES_KEY, JSON.stringify({ owner, at, map })); } catch (e) { /* storage full or blocked: the next read asks again */ } };
+  const typesFetch = async (ids) => new Map(ids.length ? (ok(await sb.rpc('contact_types', { p_ids: [...new Set(ids)] })) || []).map((r) => [r.contact_id, r.contact_type]) : []);
+  let typesRefreshing = false;
+  const types = async (ids) => {
+    const want = [...new Set(ids)];
+    if (!want.length) return new Map();
+    const owner = typesOwner(); const kept = typesLoad(owner); const wroteAt = writes;
+    if (!kept) { const m = await typesFetch(want); if (owner && wroteAt === writes && owner === typesOwner()) { const map = {}; want.forEach((id) => { map[id] = m.get(id) || ''; }); typesSave(owner, map, Date.now()); } return m; }
+    const missing = want.filter((id) => !(id in kept.map));
+    if (missing.length) { const m = await typesFetch(missing); missing.forEach((id) => { kept.map[id] = m.get(id) || ''; }); if (wroteAt === writes && owner === typesOwner()) typesSave(owner, kept.map, kept.at); }
+    if (Date.now() - kept.at > TYPES_FRESH_MS && !typesRefreshing) {
+      typesRefreshing = true;
+      typesFetch(want).then((m) => { if (wroteAt === writes && owner === typesOwner()) { const map = { ...kept.map }; want.forEach((id) => { map[id] = m.get(id) || ''; }); typesSave(owner, map, Date.now()); } }).catch(() => {}).finally(() => { typesRefreshing = false; });
+    }
+    const out = new Map(); want.forEach((id) => { if (kept.map[id]) out.set(id, kept.map[id]); }); return out;
+  };
   const withRole = (d, r, pm) => ({ ...d, myRole: r && r.role, myRoles: (r && r.roles) || [], myRoleLabel: r && r.label, selfRep: !!(r && r.self_rep), agentParties: pm.get(d.id) || [] });
   const profile = profileFlight();
   const nav = navigationReads();
@@ -343,7 +369,7 @@ export async function createSupabaseAdapter(cfg) {
     } catch (e) { /* keep; the next navigation tries again */ }
   }
   function dropAuth() {
-    dropHeld();
+    dropHeld(); dropContactTypes();
     dropEmailListFlight(); dropRoleAccessState();
     ident.invalidate();
     clearSessionCache();
@@ -395,6 +421,7 @@ export async function createSupabaseAdapter(cfg) {
     return { ...loaded, authId: user.id, authEmail: user.email || '', demoViewActive: true };
   }
   let pendingAuthId = '';
+  let lastAuthToken = ''; let lastAuthTokenId = '';
   sb.auth.onAuthStateChange((event, session) => {
     const token = session && session.access_token || '';
     if (token) signedOut = false;
@@ -402,7 +429,13 @@ export async function createSupabaseAdapter(cfg) {
     if (!token && event !== 'INITIAL_SESSION') dropHeld();   // a refresh that failed, or any event without a session
     const nextId = session && session.user && session.user.id || '';
     const held = ident.current();
-    const action = authEventAction(event, nextId, authIdOf(held), nav.userId(), pendingAuthId);
+    // Round seven: the browser's auth client says SIGNED_IN again with the SAME access token whenever the tab becomes visible again (switching tabs, a window coming
+    // forward). That is not a new sign-in, but it threw away the signed-in person, so the next page, hover or click asked for the whole startup (profile, HR role,
+    // demo status, module switches) and the people list again. The same person with the same token is now kept; a new token, another person, a sign-out and
+    // USER_UPDATED still drop exactly as before.
+    const repeatToken = event === 'SIGNED_IN' && !!token && !!nextId && token === lastAuthToken && nextId === lastAuthTokenId;
+    if (token && nextId) { lastAuthToken = token; lastAuthTokenId = nextId; } else if (event === 'SIGNED_OUT') { lastAuthToken = ''; lastAuthTokenId = ''; }
+    const action = authEventAction(repeatToken ? 'SIGNED_IN_SAME_TOKEN' : event, nextId, authIdOf(held), nav.userId(), pendingAuthId);
     if (event === 'SIGNED_OUT') pendingAuthId = '';
     else if (nextId) pendingAuthId = nextId;
     if (action === 'drop') dropAuth();
@@ -1711,7 +1744,7 @@ export async function createSupabaseAdapter(cfg) {
   // CARRY: every method that is not a read is treated as a write. It drops the carried order reads before it runs and again when it
   // settles, so the refresh after a save reads fresh. A read named like a write only costs a re-read; never the other way round.
   const READ_ONLY = /^(list|get|read|preview|search|find)[A-Z]|^(demoViewStatus|notificationCount|unreadCount|authGeneration|beginNavigation|sessionUser|crmMe|crmMergeFields|crmRelatedEmails|crmReport|hrMe|closingLocationFlags|closingLocationPrompt|writeSerial|watchIdentity|loadRoleAccess|fileEmailUnreadCount|orderMailUnread|filePortalUnread|emailReadCursor|emailReadIds|tcOnlyStatus|tcOnlyLoginEmails|gmailSendProblem|subscribeNotifications|requestVoicePass)$/;
-  const wrote = () => { writes += 1; carry.clear(); dropEmailListFlight(); dropWarm(); };
+  const wrote = () => { writes += 1; carry.clear(); dropEmailListFlight(); dropWarm(); dropContactTypes(); };
   // Tab speed (Dec 3 2026): a check that usually changes nothing counts as a write only when it did change something (or failed).
   // autoFillFees runs on every file tab; before this, each run dropped the carried file reads and the sidebar file list, so every tab switch read them all again.
   // A refusal from the accounting access check (off, staff only, read-only) also changed nothing: it comes before any fee is written.
