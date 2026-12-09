@@ -62,7 +62,7 @@ ok(!page.includes("$('[data-import-file]', root).addEventListener('change', guar
 ok(page.includes('data-import-file-help') && page.includes('data-import-file-err') && page.includes('class="err-text"') && page.includes('role="alert"'), 'the upload card has a helper and a red alert');
 ok(read('css/portal.css').includes('.err-text { color: var(--bad);'), 'the alert uses the existing red text');
 ok(read('js/app.js').includes("pages/crm-janine.js?v=202612080740") && read('js/pages/crm.js').includes("crm-janine.js?v=202612080740") && read('js/pages/crm-forms.js').includes("crm-janine.js?v=202612080740") && read('js/pages/crm-home.js').includes("crm-janine.js?v=202612080740"), 'the import page loads at 202612080470 with the contact type list');
-ok(read('index.html').includes('js/app.js?v=202612080750') && read('js/app.js').includes("pages/crm.js?v=202612080750") && read('js/pages/crm.js').includes("crm-forms.js?v=202612080740") && read('js/pages/crm.js').includes("crm-home.js?v=202612080740") && read('js/pages/crm-home.js').includes("crm-forms.js?v=202612080740"), 'the note edit pages load with the tab row at 202612041300 and the shell is 202612041300');
+ok(read('index.html').includes('js/app.js?v=202612080760') && read('js/app.js').includes("pages/crm.js?v=202612080750") && read('js/pages/crm.js').includes("crm-forms.js?v=202612080740") && read('js/pages/crm.js').includes("crm-home.js?v=202612080740") && read('js/pages/crm-home.js').includes("crm-forms.js?v=202612080740"), 'the note edit pages load with the tab row at 202612041300 and the shell is 202612041300');
 ok(!read('js/data/adapter.js').includes('202611242030') && read('js/app.js').includes("adapter.js?v=202612080750") && read('js/data/adapter.js').includes("supabase-adapter.js?v=202612080750") && read('js/data/adapter.js').includes("mock-adapter.js?v=202612080540"), 'the shell loads the adapter that reads the tax rate sheet');
 // FF-101a: allow unchanged — the CRM PR that introduced this check required a non-empty stamp-only
 // diff; after that merged, any later branch that does not retouch crm-import-file.js has an empty diff.
@@ -74,7 +74,9 @@ for (const rel of ['index.html']) {
   const diff = execFileSync('git', ['diff', '-U0', 'origin/main', '--', rel], { cwd: root, encoding: 'utf8' }).split('\n').filter((l) => (l.startsWith('+') || l.startsWith('-')) && !l.startsWith('+++') && !l.startsWith('---'));
   // Boot speed (Dec 3 2026) adds one early-import script after config.js (the same adapter and pinned Supabase client app.js loads). Those added lines are allowed; anything else must still be a cache stamp.
   const bootPreload = (l) => /^\+(  <script type="module" async>\/\* Boot speed|     download\. app\.js gets|    var cfg = window\.CLA_PORTAL_CONFIG|    if \(cfg\.mode === 'supabase'\) import\(|    import\('\.\/js\/data\/adapter\.js\?v=\d+'\)\.then)/.test(l);
-  ok(diff.length === 0 || diff.every((l) => /\?v=2026(11|12)\d+/.test(l) || bootPreload(l)), rel + ' changes only cache stamps (and the boot-speed early import)');
+  // Round six (Dec 8 2026) adds the generated modulepreload list and the small claPreload script (tools/modulepreload.mjs; test/test-modulepreload.js checks them). Rule 5: this is the only edit to this test.
+  const roundSix = (l) => /^\+( {2}<!-- modulepreload:app:|.*modulepreload|.*claPreload|.*CLA_PRELOAD|     Place Order is pointed at)/.test(l);
+  ok(diff.length === 0 || diff.every((l) => /\?v=2026(11|12)\d+/.test(l) || bootPreload(l) || roundSix(l)), rel + ' changes only cache stamps (and the boot-speed early import)');
 }
 
 const { window, document } = parseHTML('<!doctype html><html><body><div id="app"></div><div id="toasts"></div></body></html>');

@@ -146,22 +146,27 @@ const deal = (id) => ({ id, street: 'STREET-' + id, city: 'C', state: 'MD', zip:
   let calls = 0; let serial = 0;
   const api = { mode: 'supabase', writeSerial: () => serial, listDeals: async () => { calls += 1; return [{ id: 'x', street: 'S', fileNumber: 'F', status: 'Open' }]; } };
   // a minimal page: one Switch order select
-  const sel = { insertAdjacentHTML() {}, addEventListener() {} };
+  const sel = { handlers: {}, insertAdjacentHTML() {}, addEventListener(ev, fn) { this.handlers[ev] = fn; } };
   globalThis.document = { querySelector: (s) => (s === '[data-switch-order]' ? sel : null), querySelectorAll: () => [] };
   globalThis.location = { hash: '#/deals/y/overview' };
   const settle = () => new Promise((r) => setTimeout(r, 0));
+  // Round six (rule 5): the list is read when someone reaches for the Switch order select (pointer, focus, touch or key), not when the page is wired. So each wiring below
+  // is followed by a pointer-enter on the select; the sharing rules being tested (one read per person until a write, mock reads every time) are unchanged.
+  const reach = async () => { sel.handlers.pointerenter(); await settle(); };
   wireSideSearch(api, { id: 'A' }, () => {}); await settle();
-  wireSideSearch(api, { id: 'A' }, () => {}); await settle();
+  check(calls === 0, 'wiring a page reads no deal list until someone reaches for the Switch order select');
+  await reach();
+  wireSideSearch(api, { id: 'A' }, () => {}); await reach();
   check(calls === 1, 'two renders inside an order read the deal list once');
   serial += 1;
-  wireSideSearch(api, { id: 'A' }, () => {}); await settle();
+  wireSideSearch(api, { id: 'A' }, () => {}); await reach();
   check(calls === 2, 'a write reads the deal list again');
-  wireSideSearch(api, { id: 'B' }, () => {}); await settle();
+  wireSideSearch(api, { id: 'B' }, () => {}); await reach();
   check(calls === 3, 'another person reads their own deal list');
   let mockCalls = 0;
   const mock = { mode: 'mock', listDeals: async () => { mockCalls += 1; return []; } };
-  wireSideSearch(mock, { id: 'A' }, () => {}); await settle();
-  wireSideSearch(mock, { id: 'A' }, () => {}); await settle();
+  wireSideSearch(mock, { id: 'A' }, () => {}); await reach();
+  wireSideSearch(mock, { id: 'A' }, () => {}); await reach();
   check(mockCalls === 2, 'the mock (local data) still reads every time');
 }
 
