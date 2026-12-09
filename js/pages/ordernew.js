@@ -908,3 +908,36 @@ export async function render({ api, user, go }) {
   } };
   return view;
 }
+
+// Speed (Dec 9 2026, round eight): the first Place Order open in a page spends about a third of its time on work that is cached for the second
+// open (first-time word shaping, parsing and layout of the form's text, first run of the page's own code). This builds the form's HTML once with an
+// empty people list, lays each step out off screen one step at a time (each step is attached, measured and removed inside one task, so nothing
+// else can see its ids), and throws it away. It reads and writes nothing, and mount() is never called. app.js starts it when the browser is idle.
+let layoutWarmed = false;
+export async function warmPlaceOrderLayout({ api, user } = {}) {
+  if (layoutWarmed || typeof document === 'undefined' || !user || !runsOrders(user)) return false;
+  layoutWarmed = true;
+  try {
+    const none = async () => [];
+    const stub = { mode: api && api.mode, claRepresentationReady: !!(api && api.claRepresentationReady), listContacts: none, listSalesStaff: none, listProcessors: none, listPreprocessors: none, listActiveStaff: none };
+    const view = await render({ api: stub, user, go() {} });
+    const scratch = document.createElement('div'); scratch.innerHTML = toText(view.body);
+    const form = scratch.querySelector('form'); if (!form) return false;
+    const parts = [...form.querySelectorAll('[data-wiz-step]')];
+    const holder = document.createElement('div'); holder.setAttribute('aria-hidden', 'true'); holder.inert = true;
+    holder.style.cssText = 'position:absolute;left:-10000px;top:0;width:960px;visibility:hidden;pointer-events:none;contain:strict;height:4000px;overflow:hidden';
+    holder.appendChild(form);
+    const idle = (fn) => (typeof requestIdleCallback === 'function' ? requestIdleCallback(fn, { timeout: 4000 }) : setTimeout(fn, 50));
+    let i = 0;
+    const step = () => {
+      if (i >= parts.length || document.getElementById('nof')) return;   // done, or the real form is open: stop
+      parts.forEach((p, n) => { p.hidden = n !== i; }); i += 1;   // one step laid out per idle slice: the page header, the step list and the first step go first
+      const host = document.getElementById('view') || document.getElementById('app') || document.body;   // under the same parents the real page has, so the same style rules apply
+      host.appendChild(holder);
+      try { void holder.offsetHeight; } finally { holder.remove(); }
+      idle(step);
+    };
+    idle(step);
+    return true;
+  } catch (e) { return false; }
+}

@@ -20,7 +20,7 @@ ok(/\.form-grid \{ display: grid; grid-template-columns: 1fr 1fr; gap: var\(--s4
 ok(/form\[data-intake-form\]\.form-grid,\nform\[data-intake-form\] \.form-grid,\nform#atf\.form-grid,\nform#atf \.form-grid,\nform#signf\.form-grid \{ row-gap: var\(--s2\); \}/.test(css), 'task forms use the existing 8px row gap');
 ok(!/form\[data-intake-form\][^{]*\{[^}]*grid-template-columns/.test(css), 'task forms do not change how many columns the fields use');
 ok(/@media \(max-width: 860px\) \{[\s\S]*\.form-grid \{ grid-template-columns: 1fr; \}/.test(css), 'a phone still stacks every form in one column');
-ok(htmlSrc.includes('css/portal.css?v=202612080465') && htmlSrc.includes('js/app.js?v=202612080790'), 'the stylesheet stays at 202611315100 and the shell loads the current page');
+ok(htmlSrc.includes('css/portal.css?v=202612080465') && htmlSrc.includes('js/app.js?v=202612080800'), 'the stylesheet stays at 202611315100 and the shell loads the current page');
 
 const { createMockAdapter } = await import('../js/data/mock-adapter.js');
 const { toText } = await import('../js/ui.js');
