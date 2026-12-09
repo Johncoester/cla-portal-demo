@@ -1,6 +1,6 @@
 // app.js : hash router + role-aware layout (topbar, sidebar, welcome title, footer).
 import { openNotification } from './data/bell-open.js?v=202611162100';
-import { getAdapter } from './data/adapter.js?v=202612080840';
+import { getAdapter } from './data/adapter.js?v=202612080870';
 import { createNotificationLive, paintNotificationBadge, bellNum, keepBellCount, keptBellCount } from './data/notif-live.js?v=202612041430';
 import { importWithRetry } from './data/import-retry.js?v=202611242200';
 import { prefetchDealTab } from './pages/deal-tab.js?v=202612080820';
@@ -59,7 +59,7 @@ function warmPlaceOrderModules() {
   if (placeOrderModules) return;
   placeOrderModules = true;
   try { if (typeof window !== 'undefined' && window.claPreload) window.claPreload('orders/new'); } catch (e) { /* the import below loads them level by level */ }   // round six: every Place Order script file at once (index.html lists them)
-  try { import('./pages/ordernew.js?v=202612080830').then((m) => { placeOrderMod = m; warmLayoutSoon(); }).catch(() => { placeOrderModules = false; }); } catch (e) { placeOrderModules = false; }   // the plain import, not the route loader: a failed fetch here must not look like a page open
+  try { import('./pages/ordernew.js?v=202612080850').then((m) => { placeOrderMod = m; warmLayoutSoon(); }).catch(() => { placeOrderModules = false; }); } catch (e) { placeOrderModules = false; }   // the plain import, not the route loader: a failed fetch here must not look like a page open
 }
 // PHONE FORMAT (Matt, Oct 31): every phone input (data-phone, or a form field of type tel) formats itself as xxx-xxx-xxxx while typing
 document.addEventListener('input', (e) => { const el = e.target; if (!(el instanceof HTMLInputElement) || !(el.type === 'tel' || el.hasAttribute('data-phone'))) return;
@@ -79,7 +79,7 @@ const pages = {
   login: () => loadRoute(() => import('./pages/entry.js?v=202612080650')),
   dashboard: () => loadRoute(() => import('./pages/dashboard.js?v=202612080820')),
   orders: () => loadRoute(() => import('./pages/orders.js?v=202612080810')),
-  'orders/new': () => loadRoute(() => import('./pages/ordernew.js?v=202612080830')),
+  'orders/new': () => loadRoute(() => import('./pages/ordernew.js?v=202612080850')),
   deal: () => loadRoute(() => import('./pages/deal.js?v=202612080820')),
   users: () => loadRoute(() => import('./pages/users.js?v=202612080470')),
   profile: () => loadRoute(() => import('./pages/profile.js?v=202612080540')),
@@ -94,7 +94,7 @@ const pages = {
   'task-grid': () => loadRoute(() => import('./pages/taskgrid.js?v=202612080470')),   // Matt, Nov 2: files down the side. MF-053: File No, Property, Closing Date, then the four party columns.
   schedule: () => loadRoute(() => import('./pages/schedule.js?v=202612080470')),   // public closing-time link (no sign-in needed)
   'schedule-party': () => loadRoute(() => import('./pages/schedule-party.js?v=202612080470')),   // MF-056 buyer / seller scheduling link (no sign-in)
-  crm: () => loadRoute(() => import('./pages/crm.js?v=202612080840')),   // John, Nov 2: the CRM. Only reachable when the `crm` feature flag is on (features.js)
+  crm: () => loadRoute(() => import('./pages/crm.js?v=202612080870')),   // John, Nov 2: the CRM. Only reachable when the `crm` feature flag is on (features.js)
   modules: () => loadRoute(() => import('./pages/modules.js?v=202612080470')),
   'role-access': () => loadRoute(() => import('./pages/role-access.js?v=202611161500')),   // John, Nov 9: Admin / Settings > Role access (Super admin only)
   'agent-invites': () => loadRoute(() => import('./pages/agent-invites.js?v=202612080470')),   // John, Nov 4: invite agents; Create and Resend email from the inviter's Gmail
@@ -859,8 +859,8 @@ function wireChrome(u) {
   if (demoTimer) clearTimeout(demoTimer);
   if (DEMO_VIEW && DEMO_VIEW.active && DEMO_VIEW.expiresAt) { const ms = new Date(DEMO_VIEW.expiresAt).getTime() - Date.now(); demoTimer = setTimeout(() => render(), Math.min(Math.max(ms + 250, 1000), 30 * 60 * 1000)); }
   getAdapter().then((api) => { if (crmSearchOn(u, api) && $('[data-global-search]')) {
-    importWithRetry(() => import('./pages/crm-search.js?v=202612080840')).then((m) => m.wireHeaderSearch(api)).catch(() => {});
-    importWithRetry(() => import('./pages/crm-janine.js?v=202612080840')).then((m) => m.mountHeaderCreate(u)).catch(() => {});
+    importWithRetry(() => import('./pages/crm-search.js?v=202612080870')).then((m) => m.wireHeaderSearch(api)).catch(() => {});
+    importWithRetry(() => import('./pages/crm-janine.js?v=202612080870')).then((m) => m.mountHeaderCreate(u)).catch(() => {});
   } });
   const btn = $('[data-usermenu]'); const dd = $('.user-dd');
   if (btn) btn.addEventListener('click', (e) => { e.stopPropagation(); dd.hidden = !dd.hidden; });

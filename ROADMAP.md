@@ -39,7 +39,7 @@ This file lists the portal's major features: how each one should work, how far a
 **Decisions**
 
 - The database file is required so a hosted save accepts a processor or another sales rep as the deal task owner. The screen list was already loaded. No new row-security policy.
-- Cache stamp 202612080840, above main's 202612080820 and above open pull request 598 (202612080830).
+- Cache stamp 202612080870, above main's 202612080850. Place Order stays at 202612080850.
 
 ---
 

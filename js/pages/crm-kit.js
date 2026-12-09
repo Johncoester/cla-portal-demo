@@ -10,7 +10,7 @@ import { savedFiltersHtml, wireSavedFilters } from './crm-saved-filters.js?v=202
 import { pageOf, selectionState, selectPage, loadPageSize, normalizePageSize, PAGE_SIZE_OPTIONS } from '../data/crm-bulk.js?v=202612080470';
 import { filterFromValues, matchBannerState } from '../data/crm-match.js?v=202612080470';
 import { DATE_OPS, DATE_UNITS, matchesDateWindow } from '../data/crm-date-filter.js?v=202611141300';
-import { bulkBar, wireBulk } from './crm-bulk.js?v=202612080840';
+import { bulkBar, wireBulk } from './crm-bulk.js?v=202612080870';
 import { canChangeCrmRecord, CRM_LOCK_NOTE } from '../data/crm-visibility.js?v=202611247100';
 import { sortServed } from '../data/crm-page-criteria.js?v=202612080770';
 
