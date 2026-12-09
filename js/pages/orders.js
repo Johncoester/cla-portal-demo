@@ -78,7 +78,10 @@ export async function render({ api, user }) {
   return { title: 'Orders', crumbs: [['Your Orders']], body, mount(root) {
     // Speed (Dec 8 2026): a Processor or Admin on Orders is often about to press + Place Order. Once the list has drawn, the people list that page opens with is read
     // in the background (one start per 90 seconds), so the click finds it ready.
-    if (runsOrders(user) && api.readPlaceOrderPeopleEarly) setTimeout(() => { try { const p = api.readPlaceOrderPeopleEarly(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* the page reads it itself */ } }, 800);
+    // Round nine: started as soon as the list has painted (it was 800 ms after). The Test Bot clicks about 1 s after a reload, which on TEST is before the
+    // 800 ms mark, so the click read the directory and the staff logins itself (about 0.35 s in a row). Orders' own reads have all answered by then.
+    if (runsOrders(user) && api.readPlaceOrderPeopleEarly) { const startPeople = () => { try { const p = api.readPlaceOrderPeopleEarly(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* the page reads it itself */ } };
+      if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => setTimeout(startPeople, 0)); else setTimeout(startPeople, 0); }
     // Matt, Nov 2: filters + sort run in the browser on the orders already loaded for this tab (task-board.js filterDeals / sortDeals)
     const form = $('#ofilters', root); const tbody = $('tbody', root); let sort = 'openDate'; let dir = 'desc';
     const marks = () => $$('th[data-sort]', root).forEach((th) => { const on = th.dataset.sort === sort; if (on) th.setAttribute('aria-sort', dir === 'asc' ? 'ascending' : 'descending'); else th.removeAttribute('aria-sort');

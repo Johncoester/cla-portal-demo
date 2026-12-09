@@ -50,7 +50,7 @@ import { CLOSER_STAFF_ROLES } from './closer.js?v=202612080470';
 import { coordinatorRoster, duplicateOrders } from './order-duplicates.js?v=202612080470';
 import { processorFields, missingProcessorIds, nameOfProfile } from './processor-assign.js?v=202611091600';
 import { propertyAddressOf } from './nov5-rules.js?v=202612080470';
-import { HOSTED_TASK_COLUMNS, fetchHostedTask, fetchHostedTaskRows, mapHostedTaskList, viewerOnFile, readHostedTaskParts, dealContactsRead, dropDealContacts } from './task-actions.js?v=202612080670';
+import { HOSTED_TASK_COLUMNS, fetchHostedTask, fetchHostedTaskRows, mapHostedTaskList, viewerOnFile, readHostedTaskParts, dealContactsRead, dropDealContacts } from './task-actions.js?v=202612080810';
 import { fetchDashboard, indexDashboardExtras, decorateDashboardDeals, shapeDashboardTask, DASHBOARD_TASK_COLUMNS, ADMIN_DASHBOARD_OPTS } from './dashboard-load.js?v=202612080470';
 import { fetchAdminOverview } from './admin-overview.js?v=202612080470';
 import { partyTaskCopiesStillOpen, PARTY_TASK_ROLES } from './party-task-completion.js?v=202611314500';
@@ -514,7 +514,9 @@ export async function createSupabaseAdapter(cfg) {
     if (h.templateCode === 'commissions' && cur && cur.role === 'Outside user' && rawReads.wire) warmPut('wire', () => rawReads.wire());
   };
   const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-  const warmTaskRead = (taskId) => { if (UUID.test(String(taskId || ''))) warmPut('task:' + taskId, () => readHostedTaskParts(sb, taskId, { scope: warmScope(), onHead: primeTaskExtras })); };
+  // Round nine: the file's task list, when it is already held for this person (came from the Tasks tab), is handed to the task read as a hint (nothing is read for it).
+  const heldTaskRows = (dealId) => { const who = nav.userId() || pendingAuthId || ''; if (!who || !dealId || viewAsKey || viewAsGen !== navViewAsGen) return null; try { return carry.get(ownerOf(who), storedKey('taskrows:' + dealId)) || null; } catch (e) { return null; } };
+  const warmTaskRead = (taskId, dealId = '') => { if (UUID.test(String(taskId || ''))) warmPut('task:' + taskId, () => readHostedTaskParts(sb, taskId, { scope: warmScope(), onHead: primeTaskExtras, hint: heldTaskRows(dealId) })); };
   // The staff logins: Place Order asks for the same profiles five ways (directory, sales, processors, preprocessors, closers). They are one
   // read, shared only by the callers that ask while it is in flight; each caller keeps its own filter and falls back to its own query if it fails.
   const STAFF_PROFILE_COLS = 'id, first_name, last_name, email, phone, role, status, is_demo';
@@ -1731,7 +1733,7 @@ export async function createSupabaseAdapter(cfg) {
     const id = hint.dealId;
     const tab = hint.tab || 'overview';
     if (tab === 'tasks' && hint.sub) {   // a task page: its reads start with the route
-      warmTaskRead(hint.sub);
+      warmTaskRead(hint.sub, id);
       // Round five: the task's parties (names for "For ..."; the deal_contacts read is the one the task read shares) start with the task, not after it.
       if (warmScope() && a.listTaskParties) a.listTaskParties(id).catch(() => null);
     }
