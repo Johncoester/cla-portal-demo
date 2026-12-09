@@ -39,7 +39,7 @@ This file lists the portal's major features: how each one should work, how far a
 
 **Decisions**
 
-- No SQL and no change to who can see a template. Clone uses the same save that Save As already uses, and adds the module plus the file rows. Cache stamp 202612080860. Main's shell is 202612080830. The open deal-task pull request is at 202612080840. 202612080850 is reserved by another speed change. This change is 202612080860, above those.
+- No SQL and no change to who can see a template. Clone uses the same save that Save As already uses, and adds the module plus the file rows. Cache stamp 202612080860. Main's Place Order speed change is 202612080850 (PR 600). This stamp stays 202612080860, above that. Place Order's own stamp stays 202612080850. The deal-task pull request is moving to 202612080870.
 - Folders are not tied to a module. The copy keeps the folder when the person may save there (a shared folder, or their own).
 - Detach and retire do not remove the stored file. A clone can point at the same stored file as the original. A later cleanup must leave the file when another attachment row still uses that path.
 

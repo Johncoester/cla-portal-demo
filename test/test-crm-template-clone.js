@@ -223,4 +223,5 @@ else {
 }
 
 console.log(fail ? fail + ' failed' : 'crm template clone passed');
-if (fail) process.exit(1);
+// Clone's success toast sets a 3s timer. Exit now so that timer cannot hold the test runner.
+process.exit(fail ? 1 : 0);
