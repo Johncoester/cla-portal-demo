@@ -75,11 +75,19 @@ export function crmTemplatesPart(x, h) {
     async updateCrmEmailTemplate(id, patch = {}) { const u = crmUser(); const t = editable(u, id);
       if (patch.module !== undefined && patch.module !== t.module) fail('A template stays tied to its module; use Save As to make one for another module.');
       fields(u, t, patch, false); t.modifiedBy = u.id; t.modifiedAt = now(); save(); return out(u, t); },
-    // Save As: a copy (same module, body, blocks and attached files: the files are shared, never copied or removed) in a folder of your choice
-    async duplicateCrmEmailTemplate(id, { name, folderId, status: st } = {}) { const u = crmEditor(); const src = tplOf(u, id);
-      const t = { ...clone(src), id: nid('et'), attachments: (src.attachments || []).filter((a) => !a.detachedAt).map((a) => ({ fileId: a.fileId, attachedBy: u.id, attachedAt: now(), detachedAt: null, detachedBy: null })),
+    // Save As stays on the same module. Clone (JN-CRM-TEMPLATES-1) may pass another module. The copy is owned by the
+    // current user. Subject, body and blocks are copied as written (merge fields are not renamed). Attached files are
+    // shared, never copied or removed. A detached file is left off the copy. The folder is kept when this person may
+    // save there (a shared folder, or their own); folders are not tied to a module.
+    async duplicateCrmEmailTemplate(id, { name, folderId, module, status: st } = {}) { const u = crmEditor(); const src = tplOf(u, id);
+      if (name != null && !String(name).trim()) fail('Template Name is required.');
+      const mod = module == null || String(module).trim() === '' ? src.module : str(module, 20);
+      if (!MODULE_CODES.includes(mod)) fail('Choose the module (Leads, Clients, Companies or Opportunities).');
+      const own = personalFolderId(u.id);
+      const folder = folderId !== undefined ? folderId : (isPersonalFolder(src.folderId) ? (src.folderId === own ? src.folderId : own) : (folderOf(src.folderId) ? src.folderId : own));
+      const t = { ...clone(src), id: nid('et'), module: mod, attachments: (src.attachments || []).filter((a) => !a.detachedAt).map((a) => ({ fileId: a.fileId, attachedBy: u.id, attachedAt: now(), detachedAt: null, detachedBy: null })),
         retiredAt: null, retiredBy: null, createdBy: u.id, createdAt: now(), modifiedBy: u.id, modifiedAt: now(), copiedFrom: src.id };
-      fields(u, t, { name: name || `Copy of ${src.name}`.slice(0, NAME_MAX), folderId, status: st || src.status }, false); db().crmEmailTemplates.push(t); save(); return out(u, t); },
+      fields(u, t, { name: name == null || !String(name).trim() ? `Copy of ${src.name}`.slice(0, NAME_MAX) : name, folderId: folder, status: st || src.status }, false); db().crmEmailTemplates.push(t); save(); return out(u, t); },
     // Retire = hidden from lists and from Compose; Restore undoes it. There is no delete.
     async retireCrmEmailTemplate(id, retired = true) { const u = crmUser(); const t = editable(u, id); t.retiredAt = retired ? t.retiredAt || now() : null; t.retiredBy = retired ? u.id : null; t.modifiedBy = u.id; t.modifiedAt = now(); save(); return out(u, t); },
     async setCrmTemplateFavorite(id, on = true) { const u = crmUser(); const t = tplOf(u, id); const f = favs(u); const i = f.indexOf(t.id); if (on && i < 0) f.push(t.id); if (!on && i >= 0) f.splice(i, 1); save(); return { favorite: !!on }; },
