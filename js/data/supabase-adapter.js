@@ -346,7 +346,7 @@ export async function createSupabaseAdapter(cfg) {
     });
   }
   const heldShape = (h) => JSON.stringify([h.person, h.hr, h.demo && { active: !!h.demo.active }, h.mods]);
-  async function recheckHeld(h, hrExtras) {
+  async function recheckHeld(h, hrExtras, force = false) {
     const gen = ident.generation();
     let auth = null;
     try { auth = await readAuthUser(); } catch (e) { return; }   // a dropped connection is not a sign-out; the next navigation asks again
@@ -356,7 +356,7 @@ export async function createSupabaseAdapter(cfg) {
     if (!user || auth.cached) return;
     if (user.id !== authIdOf(h.person)) { dropAuth(); identityMoved('person'); return; }
     h.at = Date.now();
-    if (Date.now() - h.freshAt < HELD_REFRESH_MS) return;
+    if (!force && Date.now() - h.freshAt < HELD_REFRESH_MS) return;
     h.freshAt = Date.now();
     try {
       const [raw, hr, demo, mods] = await Promise.all([Promise.resolve().then(() => sb.rpc('my_profile')), hrExtras(), Promise.resolve().then(() => sb.rpc('demo_view_status')).then((r) => camel(ok(r)) || { active: false }), a.getModuleAccess ? a.getModuleAccess() : {}]);
@@ -392,7 +392,7 @@ export async function createSupabaseAdapter(cfg) {
     return person;
   }
   function confirmedSignOut() {
-    dropHeld();
+    dropHeld(); dropContactTypes();
     clearSessionCache();
     lastGoodUser = null;
     lastHeld = null;
@@ -422,6 +422,23 @@ export async function createSupabaseAdapter(cfg) {
   }
   let pendingAuthId = '';
   let lastAuthToken = ''; let lastAuthTokenId = '';
+  // 0790: the HR extras read for the forced background recheck below. hrSessionExtras is set up further down, after this listener is registered.
+  let heldHrExtras = null;
+  let forcedRecheckRunning = false; let forcedRecheckAgain = false;
+  function recheckHeldNow() {
+    const h = heldNav;
+    if (!h || !heldHrExtras || signedOut) return;
+    // One forced recheck at a time; an event that arrives while one runs gets one more recheck after it, so it is not lost.
+    if (forcedRecheckRunning) { forcedRecheckAgain = true; return; }
+    forcedRecheckRunning = true;
+    recheckHeld(h, heldHrExtras, true).catch(() => {}).finally(() => {
+      forcedRecheckRunning = false;
+      if (forcedRecheckAgain) { forcedRecheckAgain = false; recheckHeldNow(); }
+    });
+  }
+  // 0790: a repeat SIGNED_IN with the same user and token (the tab became visible again) keeps the held person, but the background recheck of the
+  // profile, HR extras, demo status and module switches starts straight away instead of waiting for the 30 s window. If any of them changed, the
+  // kept person is dropped and the page redraws (identityMoved 'profile'), as the 30 s recheck does. One forced recheck at a time.
   sb.auth.onAuthStateChange((event, session) => {
     const token = session && session.access_token || '';
     if (token) signedOut = false;
@@ -439,6 +456,9 @@ export async function createSupabaseAdapter(cfg) {
     if (event === 'SIGNED_OUT') pendingAuthId = '';
     else if (nextId) pendingAuthId = nextId;
     if (action === 'drop') dropAuth();
+    else if (repeatToken) recheckHeldNow();
+    // 0790: a page load that finds no stored session is signed out: nothing kept for contact types from an earlier person in this tab.
+    if (event === 'INITIAL_SESSION' && !session) dropContactTypes();
     if (event === 'PASSWORD_RECOVERY') { try { sessionStorage.setItem('cla-portal-recovery', '1'); } catch (e) { /* the reset screen also checks the flag */ } if (!/recovery/.test(location.hash)) location.hash = '#/login'; }
   });
   // SPEED (Dec 8 2026, round three): reads started a moment early, then handed over once. Each is kept for a few seconds (the people list for 90 s),
@@ -1428,7 +1448,7 @@ export async function createSupabaseAdapter(cfg) {
   Object.assign(a, taskSwitchesSupabase({ sb, ok, me }));   // John, Nov 4 (migration 49): Task Templates > Task switches (Admin only)
   Object.assign(a, callItemsSupabase({ sb, ok, me }));   // John, Nov 3 call (migration 38): underwriter splits, agent birthdate
   Object.assign(a, agentInviteSupabase({ sb, ok, me }));   // John, Nov 4 (migration 41): agent invites (nothing sent), agent profiles, the clients' agent card
-  { const { hrSessionExtras, ...hrApi } = hrSupabase({ sb, ok, me }); Object.assign(a, hrApi);   // HR workspace, Phase 1 (Nov 4, migration 47): the session carries hrRole / hrEmployeeId / hrHasReports
+  { const { hrSessionExtras, ...hrApi } = hrSupabase({ sb, ok, me }); heldHrExtras = () => hrSessionExtras(); Object.assign(a, hrApi);   // HR workspace, Phase 1 (Nov 4, migration 47): the session carries hrRole / hrEmployeeId / hrHasReports
     const gs = a.getSession; a.getSession = async function () { const u = await gs.call(this); if (!u) return u; return { ...u, ...(await nav.share(authIdOf(u), 'hr-extras', () => hrSessionExtras())) }; };
     a.beginNavigation = async function (hint) {
       const myNav = ++navSerial;
