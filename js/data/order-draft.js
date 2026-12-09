@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 // Place Order draft. This browser only. It is not an order, it assigns nobody, and it never stores a file's contents.
 export const ORDER_DRAFT_MS = 7 * 24 * 60 * 60 * 1000;
 export const ORDER_DRAFT_CLAIM_MS = 20000;

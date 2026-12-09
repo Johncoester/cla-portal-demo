@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 import { html, $ } from '../ui.js?v=202611161500';
 import { parcelList, parcelPatch } from '../data/parcels.js?v=202612080470';
 

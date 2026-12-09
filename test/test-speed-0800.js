@@ -48,7 +48,7 @@ const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
 const src = readFileSync(new URL('../js/pages/ordernew.js', import.meta.url), 'utf8');
 ok(/placeOrderCtx = \{ api, user: u \}/.test(app) && /warmPlaceOrderLayout\(ctx\)/.test(app) && /requestIdleCallback\(go/.test(app), 'app.js: starts the layout warm-up from the idle import, with the adapter and person of the page that painted');
 ok(/runsOrders\(u\) && !placeOrderModules/.test(app), 'app.js: only for a person who can place orders, once');
-ok(/document\.getElementById\('nof'\)\) return;/.test(src), 'ordernew.js: the warm-up stops when the real form is open');
+ok(/document\.getElementById\('nof'\)\) (return;|\{ mark\(i >= parts\.length \? 'done' : 'stopped'\); return; \})/.test(src), 'ordernew.js: the warm-up stops when the real form is open');
 ok(!/\bmount\(/.test(src.slice(src.indexOf('export async function warmPlaceOrderLayout'))), 'ordernew.js: the warm-up never calls mount()');
 if (fail) { console.log(fail + ' failed'); process.exit(1); }
 console.log('speed 0800 passed');

@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 // Place Order (Processor, Admin, Super admin; John Nov 2): creates a deal and links the chosen people (their intake tasks are copied from the current task templates).
 // John, Nov 2 (later): Open Date (backdating allowed, never future), every US state (no default), EMD amount + due date, documents attached at placement,
 // type-to-search pickers for Buyer / Seller / Buyer Agent / Listing Agent, one "Add new user" place.
@@ -10,31 +11,31 @@
 // two buyer rows and two seller rows to start ("+ Add another" adds the rest; an empty extra row is not saved), entity representative, commas in money fields, source of business (who referred the file),
 // wires never shown to agents.
 import { html, raw, $, $$, guard, formData, options, toast, fmtSize, toText, fmtDate, fmtMoney } from '../ui.js?v=202611161500';
-import { occSelects, yesNo } from './occ-fields.js?v=202611242860';
+import { occSelects, yesNo } from './occ-fields.js?v=202612080820';
 import { fmtPhone, TX_TYPES, runsOrders, US_STATE_NAMES, DOC_TYPES, MAX_UPLOAD_BYTES, ALLOWED_UPLOAD_EXT, visibilityChoices, visibilityLabel, CONTACT_TYPES, contactTypeForRole, isRefi, REFI_BLOCKED_ROLES, moneyAmount, AGENT_TC_TYPE_NOTE } from '../data/constants.js?v=202612080470';
 import { formatUploadMax, uploadTooLargeMessage, isOverUploadLimit, mapUploadError } from '../data/upload-limit.js?v=202611312900';
 import { officeDate } from '../data/office-date.js?v=202611102100';
-import { pickerHtml, mountPicker, personLabel, splitPersonName } from './person-picker.js?v=202612080470';
-import { salesMultiHtml, mountSalesMulti } from './sales-multi.js?v=202611243801';
-import { buyerSellerEntry, manualPartyEntry, directoryModel, directoryChoice, directoryGroups, companyOnlyContact } from '../data/file-party.js?v=202612080470';
+import { pickerHtml, mountPicker, personLabel, splitPersonName } from './person-picker.js?v=202612080820';
+import { salesMultiHtml, mountSalesMulti } from './sales-multi.js?v=202612080820';
+import { buyerSellerEntry, manualPartyEntry, directoryModel, directoryChoice, directoryGroups, companyOnlyContact } from '../data/file-party.js?v=202612080820';
 import { ENTITY_TYPES } from '../data/templates.js?v=202612080700';
 import { showMdQuestions, processorChoices, referralPartyByRole, encodeReferral, referralFromForm } from '../data/place-order.js?v=202612080470';
 import { closerChoices, resolveCloser } from '../data/closer.js?v=202612080470';
-import { preprocessorChoices, paintPreprocessorSelect, NO_PREPROCESSOR_HOWTO } from '../data/preprocessor-pick.js?v=202612080470';
+import { preprocessorChoices, paintPreprocessorSelect, NO_PREPROCESSOR_HOWTO } from '../data/preprocessor-pick.js?v=202612080820';
 import { duplicateNotice } from '../data/order-duplicates.js?v=202612080470';
 import { CLA_REPRESENTATION, claRepresentationLabel, claRepresentationWritesEnabled, draftKeepsUnrecordedRepresentation, representationPayload } from '../data/cla-representation.js?v=202611090950';
-import { orderDraftKey, readOrderDraft, writeOrderDraft, collectOrderFields, rememberedFiles, applyOrderDraft, claimOrderDraft, releaseOrderClaim, tombstoneOrderDraft } from '../data/order-draft.js?v=202611242810';
+import { orderDraftKey, readOrderDraft, writeOrderDraft, collectOrderFields, rememberedFiles, applyOrderDraft, claimOrderDraft, releaseOrderClaim, tombstoneOrderDraft } from '../data/order-draft.js?v=202612080820';
 import { looksLikeEntityName, entityIdentity, newPartyContact, lenderCompanyContact, lenderExtras, readLenderContactRows, brokerageContact, brokerageContactError } from '../data/lender-file.js?v=202612080470';
 import { bindAddressFill } from '../data/address-fill.js?v=202612080470';
-import { countyFieldHtml, mountCountySelect, paintCountyOptions } from './county-field.js?v=202611247900';
-import { parcelFieldsHtml, mountParcelFields, parcelsFromForm } from './parcel-fields.js?v=202612080470';
+import { countyFieldHtml, mountCountySelect, paintCountyOptions } from './county-field.js?v=202612080820';
+import { parcelFieldsHtml, mountParcelFields, parcelsFromForm } from './parcel-fields.js?v=202612080820';
 import { readEarnest } from '../data/earnest-commission.js?v=202611246500';
-import { emdHolderSelect, wireEmdHolderFields, applyNoEmdToForm, isNoEmd, emdDueDisplay } from '../data/emd-holder.js?v=202611312000';
-import { placeOrderFeesHtml, mountPlaceOrderFees, readPlaceOrderFees } from './agent-fees-box.js?v=202612080470';
+import { emdHolderSelect, wireEmdHolderFields, applyNoEmdToForm, isNoEmd, emdDueDisplay } from '../data/emd-holder.js?v=202612080820';
+import { placeOrderFeesHtml, mountPlaceOrderFees, readPlaceOrderFees } from './agent-fees-box.js?v=202612080820';
 import { SIDE_LABEL as AF_SIDE_LABEL, PAYER_LABEL } from '../data/agent-fees.js?v=202611246500';
 import { partyDisplayName } from '../data/party-name.js?v=202611102000';
 import { BUYER_AGENT_TC, LISTING_AGENT_TC, agentTcLabel, coordinatorContactType, isAgentTcPick, isAgentTcRole, isAlreadyTcMessage, partyProblemLine, roleForPartyField, selfTcOnOrderProblem, uniqueProblems } from '../data/agent-tc.js?v=202612080470';
-import { lenderFieldsHtml, lenderContactRowHtml, mountLossPayee, mountCplSame } from './lender-section.js?v=202612080470';
+import { lenderFieldsHtml, lenderContactRowHtml, mountLossPayee, mountCplSame } from './lender-section.js?v=202612080820';
 import { sameUploadId } from '../data/supabase-nov5.js?v=202612080470';
 // John, Nov 2 (a real contract had two buyers and two sellers): Buyer and Seller take one or more people. Each row is the same type-to-search picker;
 // "+ Add another buyer / seller" adds a row, rows can be removed before the order is created. Row 1 keeps the field name p:<role>, row n is p:<role>:<n>.
@@ -121,6 +122,12 @@ export const PLACED_KEY = 'cla-portal-new:placed';   // the confirmation shown o
 const readFile = (f) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(new Error('Could not read the file.')); r.readAsDataURL(f); });
 const zipOk = (z) => !z || /^\d{5}(-\d{4})?$/.test(z);   // same rule as the data layer
 
+// Agents and the lender: the dropdown's options for one role (the page and the off-screen warm-up draw the same list).
+function dirOptionsHtml(people, role) {
+  const model = directoryModel(people, role === 'Lender' ? 'lender' : (isAgentTcRole(role) || isAgentTcPick(role)) ? 'tc' : 'agent');
+  const group = (label, options) => (options.length ? html`<optgroup label="${label}">${options.map((o) => html`<option value="${o.value}">${o.label}</option>`)}</optgroup>` : '');
+  return toText(html`<option value="">Not listed — type them below</option>${directoryGroups(model).map(([label, options]) => group(label, options))}`);
+}
 export async function render({ api, user, go }) {
   const repOn = claRepresentationWritesEnabled(api);
   if (!runsOrders(user)) throw new Error('Only a Processor or Admin can place orders.');
@@ -321,10 +328,8 @@ export async function render({ api, user, go }) {
       const phoneInput = () => (lender ? $('[name=lenderPhone]', root) : field('phone'));
       const emailInput = () => (lender ? $('[name=lenderEmail]', root) : field('email'));
       const paint = () => {
-        const model = directoryModel(people, lender ? 'lender' : (isAgentTcRole(role) || isAgentTcPick(role)) ? 'tc' : 'agent');
         const current = sel.value;
-        const group = (label, options) => (options.length ? html`<optgroup label="${label}">${options.map((o) => html`<option value="${o.value}">${o.label}</option>`)}</optgroup>` : '');
-        sel.innerHTML = toText(html`<option value="">Not listed — type them below</option>${directoryGroups(model).map(([label, options]) => group(label, options))}`);
+        sel.innerHTML = dirOptionsHtml(people, role);
         if ([...sel.options].some((o) => o.value === current)) sel.value = current;
       };
       const fillPerson = (c) => {
@@ -917,12 +922,19 @@ let layoutWarmed = false;
 export async function warmPlaceOrderLayout({ api, user } = {}) {
   if (layoutWarmed || typeof document === 'undefined' || !user || !runsOrders(user)) return false;
   layoutWarmed = true;
+  const mark = (n) => { try { if (typeof performance !== 'undefined' && performance.mark) performance.mark('cla:po-warm:' + n); } catch (e) { /* timing marks are optional */ } };   // round ten: visible in DevTools / performance.getEntriesByType('mark')
+  mark('start');
   try {
     const none = async () => [];
-    const stub = { mode: api && api.mode, claRepresentationReady: !!(api && api.claRepresentationReady), listContacts: none, listSalesStaff: none, listProcessors: none, listPreprocessors: none, listActiveStaff: none };
+    // round ten: the people list the click will use, when the Orders page already started it (peek only: nothing is read). The agents' lists are
+    // then laid out with the same names, so their text is shaped here instead of on the first open.
+    let kept = null; try { kept = api && typeof api.readPlaceOrderPeopleKept === 'function' ? api.readPlaceOrderPeopleKept() : null; } catch (e) { kept = null; }
+    const people = kept ? async () => { try { const v = await kept; return Array.isArray(v) ? v : []; } catch (e) { return []; } } : none;
+    const stub = { mode: api && api.mode, claRepresentationReady: !!(api && api.claRepresentationReady), listContacts: people, listSalesStaff: none, listProcessors: none, listPreprocessors: none, listActiveStaff: none };
     const view = await render({ api: stub, user, go() {} });
     const scratch = document.createElement('div'); scratch.innerHTML = toText(view.body);
     const form = scratch.querySelector('form'); if (!form) return false;
+    if (kept) { const list = await people(); mark('people:' + list.length); if (list.length) form.querySelectorAll('[data-dir]').forEach((el) => { const sel = el.querySelector('[data-dir-select]'); const role = String(el.getAttribute('data-dir') || '').replace(/^p:/, ''); if (sel && role) sel.innerHTML = dirOptionsHtml(list, role); }); }
     const parts = [...form.querySelectorAll('[data-wiz-step]')];
     const holder = document.createElement('div'); holder.setAttribute('aria-hidden', 'true'); holder.inert = true;
     holder.style.cssText = 'position:absolute;left:-10000px;top:0;width:960px;visibility:hidden;pointer-events:none;contain:strict;height:4000px;overflow:hidden';
@@ -930,7 +942,7 @@ export async function warmPlaceOrderLayout({ api, user } = {}) {
     const idle = (fn) => (typeof requestIdleCallback === 'function' ? requestIdleCallback(fn, { timeout: 4000 }) : setTimeout(fn, 50));
     let i = 0;
     const step = () => {
-      if (i >= parts.length || document.getElementById('nof')) return;   // done, or the real form is open: stop
+      if (i >= parts.length || document.getElementById('nof')) { mark(i >= parts.length ? 'done' : 'stopped'); return; }   // done, or the real form is open: stop
       parts.forEach((p, n) => { p.hidden = n !== i; }); i += 1;   // one step laid out per idle slice: the page header, the step list and the first step go first
       const host = document.getElementById('view') || document.getElementById('app') || document.body;   // under the same parents the real page has, so the same style rules apply
       host.appendChild(holder);

@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 // John, Nov 3 call: explicit First-time buyer / Primary residence questions on the order (purchases). They feed the Accounting tab's CLA-rate
 // calculation: in Maryland a first-time buyer who will live in the home pays none of the state transfer tax (the seller pays it). County taxes
 // start from the rate sheet's first-time buyer payer. Staff can change who pays on Taxes & Fees.
