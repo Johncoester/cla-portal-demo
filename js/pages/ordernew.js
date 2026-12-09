@@ -260,6 +260,10 @@ export async function render({ api, user, go }) {
     </form>`;
   const view = { title: 'Place Order', crumbs: [['Orders', '#/orders'], ['Place Order']], body, unmount() {}, mount(root) {
     const form = $('#nof', root); const people = [...contacts]; mountParcelFields(root);
+    // Round twelve: the dropdown HTML for each kind of list (agents, coordinators, lenders) is built once per version of the people list, not once per dropdown.
+    let peopleVer = 0; const optCache = new Map();
+    const dirKind = (role) => (role === 'Lender' ? 'lender' : (isAgentTcRole(role) || isAgentTcPick(role)) ? 'tc' : 'agent');
+    const dirOptionsCached = (role) => { const k = dirKind(role) + '#' + peopleVer + '#' + people.length; if (!optCache.has(k)) optCache.set(k, dirOptionsHtml(people, role)); return optCache.get(k); };
     const salesUi = mountSalesMulti($('[data-sales-multi]', root), staff);
     const paintProcessors = (list, keep) => { const sel = $('[name=processorId]', form); const next = processorChoices(list, keep == null ? sel.value : keep, user.id);
       sel.replaceChildren(); for (const o of next.options) { const opt = document.createElement('option'); opt.value = o.value; opt.textContent = o.label; sel.appendChild(opt); } sel.value = next.value; return next; };
@@ -327,11 +331,24 @@ export async function render({ api, user, go }) {
       const companyInput = () => (lender ? $('[name=lenderName]', root) : field('company'));
       const phoneInput = () => (lender ? $('[name=lenderPhone]', root) : field('phone'));
       const emailInput = () => (lender ? $('[name=lenderEmail]', root) : field('email'));
+      // Round twelve: the full list (hundreds of agents or loan officers in each of five dropdowns) is filled after the form is on screen, one
+      // dropdown per task, the open step first, or at once when the dropdown is focused, pressed or typed in. Until then it holds "Not listed"
+      // plus the person already picked (a restored draft), so nothing looks different and the value is kept.
+      let full = false;
+      const nameOpt = (id) => { const c = people.find((x) => x.id === id); return c ? (`${c.firstName || ''} ${c.lastName || ''}`.trim() || c.company || 'Contact') : ''; };
       const paint = () => {
-        const current = sel.value;
-        sel.innerHTML = dirOptionsHtml(people, role);
+        const current = sel.value || selected || hid.value || '';
+        if (full) sel.innerHTML = dirOptionsCached(role);
+        else {
+          sel.replaceChildren(); const none = document.createElement('option'); none.value = ''; none.textContent = 'Not listed — type them below'; sel.appendChild(none);
+          const label = current && !String(current).startsWith('company:') ? nameOpt(current) : '';
+          if (label) { const o = document.createElement('option'); o.value = current; o.textContent = label; sel.appendChild(o); }
+          else if (current && String(current).startsWith('company:')) { const o = document.createElement('option'); o.value = current; o.textContent = String(current).slice(8); sel.appendChild(o); }
+        }
         if ([...sel.options].some((o) => o.value === current)) sel.value = current;
       };
+      const fill = () => { if (full) return false; full = true; paint(); return true; };
+      ['focus', 'pointerdown', 'mousedown', 'touchstart', 'keydown'].forEach((t) => sel.addEventListener(t, fill, { capture: true, passive: true }));
       const fillPerson = (c) => {
         filling = true;
         // MF-121 follow-up: picking a contact replaces every box (a contact with no email leaves the email box empty, not the last person's)
@@ -367,7 +384,7 @@ export async function render({ api, user, go }) {
       }));
       paint();
       return {
-        el, paint,
+        el, paint, fill, filled: () => full,
         get value() { return selected || hid.value || ''; },
         get typed() { return [personInput(), companyInput(), phoneInput(), emailInput()].some((input) => input && String(input.value || '').trim()); },
         read() {
@@ -384,8 +401,8 @@ export async function render({ api, user, go }) {
         },
         set(c) {
           if (!c) { selected = ''; hid.value = ''; sel.value = ''; filling = true; [personInput(), companyInput(), phoneInput(), emailInput()].filter(Boolean).forEach((input) => { input.value = ''; }); filling = false; syncReferral(); return; }
-          if (!people.some((p) => p.id === c.id)) people.push(c);
-          paint();
+          if (!people.some((p) => p.id === c.id)) { people.push(c); peopleVer += 1; }
+          selected = c.id; hid.value = c.id; paint();
           if (![...sel.options].some((o) => o.value === c.id)) { const opt = document.createElement('option'); opt.value = c.id; opt.textContent = `${c.firstName || ''} ${c.lastName || ''}`.trim() || c.company || 'New contact'; sel.appendChild(opt); }
           sel.value = c.id; applyChoice(c.id);
         },
@@ -397,12 +414,18 @@ export async function render({ api, user, go }) {
           if (phoneInput()) phoneInput().value = snap.phone || '';
           if (emailInput()) emailInput().value = snap.email || '';
           filling = false;
+          if (snap.id && !full) { selected = snap.id; hid.value = snap.id; paint(); }   // round twelve: the picked person is put in without the whole list
           if (snap.id && [...sel.options].some((o) => o.value === snap.id)) { sel.value = snap.id; applyChoice(snap.id); }
           else { selected = snap.id || ''; hid.value = snap.id || ''; sel.value = ''; syncReferral(); }
         },
       };
     };
     const pickers = { 'Buyer Agent': mountDir('Buyer Agent'), 'Listing Agent': mountDir('Listing Agent'), Lender: mountDir('Lender'), [BUYER_AGENT_TC]: mountDir(BUYER_AGENT_TC), [LISTING_AGENT_TC]: mountDir(LISTING_AGENT_TC) };
+    // Round twelve: fill the full lists after the form is drawn: two frames, then one dropdown per task, those on the open step first.
+    { const order = () => Object.values(pickers).sort((a, b) => Number(!!b.el.closest('[data-wiz-step]:not([hidden])')) - Number(!!a.el.closest('[data-wiz-step]:not([hidden])')));
+      const next = () => { if (!root.isConnected && typeof document !== 'undefined' && document.body && !document.body.contains(root)) return; const p = order().find((x) => x.fill && !x.filled()); if (!p) return; p.fill(); setTimeout(next, 0); };
+      const later = (fn) => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(fn, 0))) : setTimeout(fn, 0));
+      later(next); }
     const placeAgents = () => {
       const one = (role, side) => {
         const snap = pickers[role].snapshot();

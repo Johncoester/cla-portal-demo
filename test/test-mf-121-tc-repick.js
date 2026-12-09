@@ -40,7 +40,8 @@ for (const f of root.querySelectorAll('form')) Object.defineProperty(f, 'element
 
 const box = (role) => root.querySelector(`[data-dir="p:${role}"]`);
 const field = (role, k) => box(role).querySelector(`[data-dir-field="${k}"]`);
-const pick = (role, value) => { const sel = box(role).querySelector('[data-dir-select]'); sel.value = value; sel.dispatchEvent(new window.Event('change', { bubbles: true })); };
+const pick = (role, value) => { const sel = box(role).querySelector('[data-dir-select]'); sel.dispatchEvent(new window.Event('pointerdown')); sel.value = value;   // 0850: like a person, press the dropdown first (that fills its full list)
+   sel.dispatchEvent(new window.Event('change', { bubbles: true })); };
 const tcState = () => ['person', 'company', 'phone', 'email'].map((k) => field(BUYER_AGENT_TC, k).value);
 const toasts = () => [...document.querySelectorAll('#toasts .toast.err')];
 const click = (el) => el.dispatchEvent(new window.Event('click', { bubbles: true }));

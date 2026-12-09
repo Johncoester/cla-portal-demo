@@ -98,7 +98,7 @@ check(HINTED.every((f) => src(f).startsWith('//# allFunctionsCalledOnLoad\n')), 
 const index = src('index.html');
 check(HINTED.every((f) => !index.includes(`<link rel="modulepreload" href="${f}?`)), 'none of the compiled-ahead files is in the startup list (startup compiles nothing more)');
 check(po.includes("mark('start');") && po.includes("mark(i >= parts.length ? 'done' : 'stopped')") && po.includes("performance.mark('cla:po-warm:' + n)"), 'the warm-up leaves cla:po-warm:start and :done marks');
-check(po.includes('readPlaceOrderPeopleKept') && po.includes('sel.innerHTML = dirOptionsHtml(list, role)') && po.includes('sel.innerHTML = dirOptionsHtml(people, role);'), 'the warm-up and the page draw the agents\' lists with the same function');
+check(po.includes('readPlaceOrderPeopleKept') && po.includes('sel.innerHTML = dirOptionsHtml(list, role)') && (po.includes('sel.innerHTML = dirOptionsHtml(people, role);') || po.includes("optCache.set(k, dirOptionsHtml(people, role))")), 'the warm-up and the page draw the agents\' lists with the same function');
 
 console.log(fail ? `${fail} FAILED` : 'all passed');
 process.exit(fail ? 1 : 0);
