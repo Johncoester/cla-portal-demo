@@ -935,10 +935,14 @@ export async function warmPlaceOrderLayout({ api, user } = {}) {
     const scratch = document.createElement('div'); scratch.innerHTML = toText(view.body);
     const form = scratch.querySelector('form'); if (!form) return false;
     if (kept) { const list = await people(); mark('people:' + list.length); if (list.length) form.querySelectorAll('[data-dir]').forEach((el) => { const sel = el.querySelector('[data-dir-select]'); const role = String(el.getAttribute('data-dir') || '').replace(/^p:/, ''); if (sel && role) sel.innerHTML = dirOptionsHtml(list, role); }); }
+    // Round eleven: the step list shows a check mark for finished steps (set by the page after a draft is restored, so it is not in the HTML above).
+    // Most text fonts have no check mark, so the browser searches the system fonts for one on the first open after it starts; that search is
+    // done here instead, in the same step-number style, with the other symbols the page writes later (arrows, dash, dot, ellipsis, times).
+    try { const num = scratch.querySelector('.wiz-num') || form.querySelector('.wiz-num'); if (num) { const sym = num.cloneNode(false); sym.textContent = '\u2713!\u2192\u2190\u2014\u00b7\u2026\u00d7'; num.after(sym); } } catch (e) { /* only a warm-up */ }
     const parts = [...form.querySelectorAll('[data-wiz-step]')];
     const holder = document.createElement('div'); holder.setAttribute('aria-hidden', 'true'); holder.inert = true;
     holder.style.cssText = 'position:absolute;left:-10000px;top:0;width:960px;visibility:hidden;pointer-events:none;contain:strict;height:4000px;overflow:hidden';
-    holder.appendChild(form);
+    while (scratch.firstChild) holder.appendChild(scratch.firstChild);   // round eleven: the page header too (its title and eyebrow use sizes and weights the Orders page does not)
     const idle = (fn) => (typeof requestIdleCallback === 'function' ? requestIdleCallback(fn, { timeout: 4000 }) : setTimeout(fn, 50));
     let i = 0;
     const step = () => {
