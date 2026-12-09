@@ -17,7 +17,7 @@ This file lists the portal's major features: how each one should work, how far a
 
 **How it should work.** On a deal in the CRM, a task can be assigned to any CRM user, including a sales rep. The Assigned to list on one deal task, and Assign to on mass update, show the same people as the other CRM owner lists. A processor still cannot edit the CRM. A person who cannot edit stays unable to save.
 
-**Status: In progress.** Janine Santos, Dec 4 2026: "Deal tasks should be assignable to any CRM user, if possible." The database file is not applied on TEST. Not Live until that file is applied and someone checks it.
+**Status: In progress.** Janine Santos, Dec 4 2026: "Deal tasks should be assignable to any CRM user, if possible." Pull request: [PR 599](https://github.com/Johncoester/cla-portal-demo/pull/599). The database file is not applied on TEST. Not Live until that file is applied and someone checks it.
 
 **What's built**
 
@@ -33,6 +33,7 @@ This file lists the portal's major features: how each one should work, how far a
 **Links**
 
 - Spec: [docs/specs/crm-deal-task-any-user.md](docs/specs/crm-deal-task-any-user.md)
+- Pull request: [PR 599](https://github.com/Johncoester/cla-portal-demo/pull/599)
 - Source: Janine Santos, Dec 4 2026.
 
 **Decisions**
