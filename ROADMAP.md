@@ -17,7 +17,7 @@ This file lists the portal's major features: how each one should work, how far a
 
 **How it should work.** The processor sends a PDF for signature from Documents, or the buyer's or seller's ALTA settlement statement straight from the ALTA tab. Each signer gets a Sign task. They open the document, accept the e-sign consent once per file, type or draw their signature, enter a 6-digit code emailed to them, adopt the signature and sign. A signer who finds a mistake tells CLA Title instead of signing. Staff see who signed and when, open the full signing record (the certificate), and save the signed copy (the document plus its certificate) to Documents. No outside e-sign service is used.
 
-**Status: In progress.** Asked by John Coester, Dec 8-9 2026 ("Create a esigning platform"; buyers and sellers sign the ALTA). Built by Claude. Pull request: PR_LINK. Not Live until `supabase/migrations/20261209120000_esign_cla.sql` is applied on TEST and someone signs a test ALTA there.
+**Status: In progress.** Asked by John Coester, Dec 8-9 2026 ("Create a esigning platform"; buyers and sellers sign the ALTA). Built by Claude. Pull request: [PR 603](https://github.com/Johncoester/cla-portal-demo/pull/603). Not Live until `supabase/migrations/20261209120000_esign_cla.sql` is applied on TEST and someone signs a test ALTA there.
 
 **What's built**
 
