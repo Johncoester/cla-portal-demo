@@ -79,7 +79,7 @@ export function getAdapter() {
 }
 async function loadAdapter() {
   const cfg = (typeof window !== 'undefined' && window.CLA_PORTAL_CONFIG) || { mode: 'mock' };
-  if (cfg.mode === 'supabase') { const m = await importWithRetry(() => import('./supabase-adapter.js?v=202612080790')); return m.createSupabaseAdapter(cfg); }
+  if (cfg.mode === 'supabase') { const m = await importWithRetry(() => import('./supabase-adapter.js?v=202612080810')); return m.createSupabaseAdapter(cfg); }
   const m = await importWithRetry(() => import('./mock-adapter.js?v=202612080540'));
   return m.createMockAdapter();
 }

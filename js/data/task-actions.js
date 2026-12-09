@@ -168,19 +168,35 @@ export async function fetchHostedTaskList(sb, dealId, user) {
 /* Phase one of a task read: everything that needs only the task id (no signed-in person). The task row first; then the file's people, the template
  * and the saved answers together. `onHead` gets the task row as soon as it arrives, so the data layer can start the reads a task of that kind needs
  * (Agent fees, the agent's note) at once. The data layer starts this when a task route is chosen, before the page asks for the task. */
-export async function readHostedTaskParts(sb, id, { onHead = null, scope = '' } = {}) {
-  const res = await sb.from('tasks').select(HOSTED_TASK_COLUMNS).eq('id', id).single();
+export async function readHostedTaskParts(sb, id, { onHead = null, scope = '', hint = null } = {}) {
+  // Round nine: when the file's task list is already held (the person came from the Tasks tab), that row has the same columns, so the file's people,
+  // the template and the saved answers start together with the fresh task read instead of after it (two round trips in a row became one).
+  // The fresh row still decides: if its template, kind or file differ from the held row, those reads are started again for the fresh row.
+  const rowP = Promise.resolve().then(() => sb.from('tasks').select(HOSTED_TASK_COLUMNS).eq('id', id).single());
+  const second = (h, dealId) => {
+    const kind = h.kind || (h.templateId ? 'form' : 'simple');
+    const run = (fn) => { const p = Promise.resolve().then(fn); p.catch(() => {}); return p; };
+    return {
+      key: [dealId || '', h.templateId || '', kind].join('|'),
+      contacts: typeof sb.rpc === 'function' && dealId ? dealContactsRead(sb, dealId, scope).catch(() => null) : null,
+      tp: h.templateId ? run(() => sb.from('task_templates').select('id, code, version, title, fields').eq('id', h.templateId).maybeSingle()) : null,
+      form: kind === 'form' ? run(() => sb.rpc('get_task_form', { p_task: id })) : null,
+    };
+  };
+  let early = null;
+  if (hint) {
+    let held = null;
+    try { held = await Promise.race([Promise.resolve(hint).catch(() => null), new Promise((r) => setTimeout(() => r(null), 0))]); } catch (e) { held = null; }
+    const row = held && Array.isArray(held.rows) ? held.rows.find((r) => r && r.id === id) : null;
+    if (row) { const h = camelHosted(row) || {}; if (onHead) { try { onHead(h); } catch (e) { /* a hint only */ } } early = second(h, row.deal_id); }
+  }
+  const res = await rowP;
   if (res.error) throw new Error(res.error.message);
-  // Speed (Dec 8 2026, round two): the file's people, the template and the saved answers need only the task row, not each other,
-  // so they are read together (four requests in a row became two). The kind and the template id are on the row itself.
   const head = camelHosted(res.data) || {};
-  if (onHead) { try { onHead(head); } catch (e) { /* a hint only */ } }
-  const rowKind = head.kind || (head.templateId ? 'form' : 'simple');
-  const [contacts, tp, formRpc0] = await Promise.all([
-    typeof sb.rpc === 'function' && res.data.deal_id ? dealContactsRead(sb, res.data.deal_id, scope).catch(() => null) : null,
-    head.templateId ? sb.from('task_templates').select('id, code, version, title, fields').eq('id', head.templateId).maybeSingle() : null,
-    rowKind === 'form' ? sb.rpc('get_task_form', { p_task: id }) : null,
-  ]);
+  const fresh = [res.data.deal_id || '', head.templateId || '', head.kind || (head.templateId ? 'form' : 'simple')].join('|');
+  let parts = early && early.key === fresh ? early : null;
+  if (!parts) { if (onHead) { try { onHead(head); } catch (e) { /* a hint only */ } } parts = second(head, res.data.deal_id); }
+  const [contacts, tp, formRpc0] = await Promise.all([parts.contacts, parts.tp, parts.form]);
   return { row: res.data, head, contacts, tp, formRpc0 };
 }
 
