@@ -1,6 +1,6 @@
 // app.js : hash router + role-aware layout (topbar, sidebar, welcome title, footer).
 import { openNotification } from './data/bell-open.js?v=202611162100';
-import { getAdapter } from './data/adapter.js?v=202612080770';
+import { getAdapter } from './data/adapter.js?v=202612080780';
 import { createNotificationLive, paintNotificationBadge, bellNum, keepBellCount, keptBellCount } from './data/notif-live.js?v=202612041430';
 import { importWithRetry } from './data/import-retry.js?v=202611242200';
 import { prefetchDealTab } from './pages/deal-tab.js?v=202612080740';
@@ -486,6 +486,11 @@ function afterPaint(fn) {
   if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => requestAnimationFrame(idle));
   else setTimeout(idle, 0);
 }
+// Round seven: run `fn` two frames after the page is on screen (no idle wait).
+function afterFrames(fn) {
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => requestAnimationFrame(() => fn()));
+  else setTimeout(fn, 0);
+}
 // countsSeq: only the newest count read writes the badges, so a slower read started before a thread was marked read cannot put the old number back.
 let countsSeq = 0;
 function rememberCounts(api, dealId, userId, token, { light = false } = {}) {
@@ -735,7 +740,9 @@ export async function render() {
       if ((route.params.tab || '') === 'tasks' && route.params.sub) { const did = route.params.id, uid = u.id; afterPaint(() => { if (my === rendering) rememberCounts(api, did, uid, my, { light: true }); }); }
       else rememberCounts(api, route.params.id, u.id, my);
     } else root.removeAttribute('data-route-deal');
-    if (u && runsOrders(u) && !placeOrderModules && route.page !== 'orders/new') afterPaint(warmPlaceOrderModules);   // round five: Place Order's script files, once, after this page has painted
+    // round seven: the script files are asked for two frames after the page paints (the address list only; nothing runs), so a click soon after a reload finds them on the way;
+    // the page's code itself is loaded at the idle moment as before.
+    if (u && runsOrders(u) && !placeOrderModules && route.page !== 'orders/new') { afterFrames(() => { try { if (window.claPreload) window.claPreload('orders/new'); } catch (e) { /* the idle load below asks again */ } }); afterPaint(warmPlaceOrderModules); }   // round five: Place Order's script files, once, after this page has painted
   };
   if (voiceBlocked || !routeAllowed(u, route, { locked: !!lockedId, demo: DEMO_VIEW })) {   // not part of this user's portal: refused for menu AND typed URLs
     if (!u) { location.hash = '#/login'; return; }
