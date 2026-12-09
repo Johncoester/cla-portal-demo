@@ -2,7 +2,7 @@
 
 **Requested by:** Janine Santos. Tracker JN-CRM-TEMPLATES-1.
 
-**Status:** Clone is on main ([PR 601](https://github.com/Johncoester/cla-portal-demo/pull/601)). The follow-up fixes below are in progress and are not Live until someone checks them on TEST. No database file. See [ROADMAP.md](../../ROADMAP.md).
+**Status:** Clone is on main ([PR 601](https://github.com/Johncoester/cla-portal-demo/pull/601)). The follow-up fixes below are in [PR 602](https://github.com/Johncoester/cla-portal-demo/pull/602). Not Live until someone checks them on TEST. No database file. See [ROADMAP.md](../../ROADMAP.md).
 
 ## What the user sees
 

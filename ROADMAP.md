@@ -17,7 +17,7 @@ This file lists the portal's major features: how each one should work, how far a
 
 **How it should work.** On a CRM email template, Clone asks for a new name and a module (Leads, Clients, Companies, or Opportunities). Saving creates a new template with that name and module, copies the subject and the email as written, keeps the folder when it still fits, and opens the copy. The copy belongs to the person who cloned it. The original template is unchanged. A Processor does not see Clone and cannot clone.
 
-**Status: In progress.** Asked by Janine Santos. Tracker JN-CRM-TEMPLATES-1. Clone is merged: [PR 601](https://github.com/Johncoester/cla-portal-demo/pull/601). The follow-up (one Save, the attachment message, Detach before the first save, the Clone warning, and a partial file copy) is not Live until someone checks it on TEST. No database file.
+**Status: In progress.** Asked by Janine Santos. Tracker JN-CRM-TEMPLATES-1. Clone is merged: [PR 601](https://github.com/Johncoester/cla-portal-demo/pull/601). Follow-up: [PR 602](https://github.com/Johncoester/cla-portal-demo/pull/602) (one Save, the attachment message, Detach before the first save, the Clone warning, and a partial file copy). Not Live until someone checks it on TEST. No database file.
 
 **What's built**
 
@@ -39,7 +39,7 @@ This file lists the portal's major features: how each one should work, how far a
 **Links**
 
 - Spec: [docs/specs/jn-crm-templates-1.md](docs/specs/jn-crm-templates-1.md)
-- Pull request: [PR 601](https://github.com/Johncoester/cla-portal-demo/pull/601)
+- Pull request: [PR 601](https://github.com/Johncoester/cla-portal-demo/pull/601) (merged). Follow-up: [PR 602](https://github.com/Johncoester/cla-portal-demo/pull/602)
 
 **Decisions**
 
