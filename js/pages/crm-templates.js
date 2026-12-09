@@ -17,6 +17,7 @@ const dash = html`<span class="muted" title="${STATS_NOTE}">&mdash;</span>`;
 const LISTERS = { lead: 'listCrmLeads', contact: 'listCrmContacts', account: 'listCrmAccounts', opportunity: 'listCrmOpportunities' };
 const recordsOf = async (api, module) => (await api[LISTERS[module]]()).filter((r) => !r.archived);
 let PENDING = null;   // the unsaved new template (module + kind + starter) while its editor is open
+let templateSaveBusy = false;   // one Save at a time, even if the editor was mounted twice
 
 // ---------------- list ----------------
 async function listPage({ api, me, go, refresh }) {
@@ -95,14 +96,22 @@ async function newPage({ api, me, go }) {
 async function selectFolder(api, { title = 'Select Folder', current = '', name = null } = {}) {
   const fo = await api.listCrmEmailFolders();
   return new Promise((resolve) => {
+    const picked = current || (fo.folders.length ? fo.folders[fo.folders.length - 1].id : '');
     const m = modal(title, html`<form id="sf-form" class="form-grid" novalidate>${name != null ? html`<label class="span2">Template Name<input name="name" maxlength="120" value="${name}" data-saveas-name></label>` : ''}
-      <label class="span2">Folder<select name="folderId" data-folder-select>${fo.folders.map((f) => html`<option value="${f.id}" ${f.id === (current || fo.folders[fo.folders.length - 1].id) ? raw('selected') : ''}>${f.name}${f.kind === 'personal' ? ' (only you)' : ''}</option>`)}</select></label>
+      <label class="span2">Folder<select name="folderId" data-folder-select>${fo.folders.map((f) => html`<option value="${f.id}" ${f.id === picked ? raw('selected="selected"') : ''}>${f.name}${f.kind === 'personal' ? ' (only you)' : ''}</option>`)}</select></label>
       ${fo.canCreate ? html`<label class="span2">Or a new folder (Admin)<input name="newFolder" maxlength="60" placeholder="New folder name" data-sf-new></label>` : html`<p class="muted small span2">Only Admins and Super admins create folders.</p>`}
       <p class="err-text span2" data-form-err></p><div class="span2"><button class="ghost" type="button" data-sf-cancel>Cancel</button> <button class="m-btn" type="submit" data-sf-ok>Save</button></div></form>`);
-    $('[data-sf-cancel]', m).addEventListener('click', () => { closeModal(); resolve(null); });
-    $('#sf-form', m).addEventListener('submit', async (e) => { e.preventDefault(); const f = e.target; let folderId = f.folderId.value;
-      try { if (f.newFolder && f.newFolder.value.trim()) folderId = (await api.createCrmEmailFolder(f.newFolder.value)).id; } catch (err) { $('[data-form-err]', m).textContent = err.message; return; }
-      closeModal(); resolve({ folderId, name: f.name ? f.name.value : undefined }); });
+    let sent = false; let working = false;
+    const finish = (value) => { if (sent) return; sent = true; closeModal(); resolve(value); };
+    $('[data-sf-cancel]', m).addEventListener('click', () => finish(null));
+    m.addEventListener('click', (e) => { if (e.target === m || (e.target.closest && e.target.closest('[data-close]'))) finish(null); });
+    $('#sf-form', m).addEventListener('submit', async (e) => { e.preventDefault(); if (sent || working) return; working = true;
+      const btn = $('[data-sf-ok]', m); if (btn) btn.disabled = true;
+      const sel = $('[data-folder-select]', m); let folderId = sel ? sel.value : '';
+      const nameInput = $('[data-saveas-name]', m);
+      try { const neu = $('[data-sf-new]', m); if (neu && neu.value.trim()) folderId = (await api.createCrmEmailFolder(neu.value)).id; }
+      catch (err) { working = false; if (btn) btn.disabled = false; $('[data-form-err]', m).textContent = err.message; return; }
+      finish({ folderId, name: nameInput ? nameInput.value : undefined }); });
   });
 }
 // Clone (JN-CRM-TEMPLATES-1): a new name and any template module. The folder stays when it is one this person may use.
@@ -192,30 +201,54 @@ async function editorPage({ api, me, params, go, refresh }) {
     [subj, name].forEach((i) => i.addEventListener('input', mark));
     if (!ro) { wireInputPicker(subj, getFields); $('[data-subject-field]', root).addEventListener('click', (e) => openPicker(fields, e.target.getBoundingClientRect(), (tk) => { insertIntoInput(subj, tk); mark(); })); }
     const draft = () => ({ module: t.module, kind: t.kind, name: name.value, subject: subj.value, body: t.kind === 'html' ? (ctl ? ctl.getHtml() : t.body) : '', blocks: t.kind === 'builder' ? (ctl ? ctl.getBlocks() : t.blocks) : [], pageBg: ctl ? ctl.getPageBg() : t.pageBg });
-    const save = (status) => guard(async () => { const v = draft(); if (!v.name.trim()) throw new Error('Template Name is required.'); if (!v.subject.trim()) throw new Error('Subject is required.');
-      const where = await selectFolder(api, { current: t.folderId }); if (!where) return;
-      let r; if (t.id) r = await api.updateCrmEmailTemplate(t.id, { ...v, status, folderId: where.folderId, module: undefined });
-      else { r = await api.createCrmEmailTemplate({ ...v, status, folderId: where.folderId }); for (const f of pending) await api.addCrmTemplateAttachment(r.id, f); PENDING = null; }
-      dirty = false; toast(status === 'draft' ? 'Saved as draft' : 'Template saved'); if (t.id) refresh(); else go('/crm/templates/' + r.id); });
+    const lockSave = (on) => { $$('[data-save], [data-save-draft]').forEach((b) => { b.disabled = on; }); };
+    // One click and a second click while the first save is still running both insert one row.
+    // The flag is shared by every mount, so a second listener on the same button cannot insert again.
+    const save = (status) => guard(async () => {
+      if (templateSaveBusy) return;
+      templateSaveBusy = true; lockSave(true);
+      try {
+        const v = draft(); if (!v.name.trim()) throw new Error('Template Name is required.'); if (!v.subject.trim()) throw new Error('Subject is required.');
+        const where = await selectFolder(api, { current: t.folderId }); if (!where) return;
+        const creating = !t.id; let r;
+        if (t.id) r = await api.updateCrmEmailTemplate(t.id, { ...v, status, folderId: where.folderId, module: undefined });
+        else {
+          r = await api.createCrmEmailTemplate({ ...v, status, folderId: where.folderId });
+          t.id = r.id; PENDING = null;
+          const picked = pending.splice(0, pending.length);
+          if (picked.length) { try { for (const f of picked) await api.addCrmTemplateAttachment(r.id, f); } catch (err) { toast(err.message || 'The file was not attached.', 'err'); } }
+        }
+        dirty = false; toast(status === 'draft' ? 'Saved as draft' : 'Template saved'); if (creating) go('/crm/templates/' + r.id); else refresh();
+      } finally { templateSaveBusy = false; lockSave(false); }
+    });
     const sv = $('[data-save]', root); if (sv) sv.addEventListener('click', save('active'));
     const sd = $('[data-save-draft]', root); if (sd) sd.addEventListener('click', save('draft'));
     const sa = $('[data-save-as]', root); if (sa) sa.addEventListener('click', guard(async () => { const where = await selectFolder(api, { title: 'Save As', current: t.personal && !t.canEdit ? '' : t.folderId, name: `Copy of ${t.name}`.slice(0, 120) }); if (!where) return;
       if (!ro && dirty) await api.updateCrmEmailTemplate(t.id, { ...draft(), module: undefined });
       const r = await api.duplicateCrmEmailTemplate(t.id, { name: where.name, folderId: where.folderId }); toast('Saved as a new template'); go('/crm/templates/' + r.id); }));
-    const cb = $('[data-clone-tpl]', root); if (cb) cb.addEventListener('click', guard(async () => { const picked = await cloneTemplateDialog(t); if (!picked) return;
-      const r = await api.duplicateCrmEmailTemplate(t.id, { name: picked.name, module: picked.module, ...(t.folderId ? { folderId: t.folderId } : {}) }); toast('Template cloned'); go('/crm/templates/' + r.id); }));
+    const cb = $('[data-clone-tpl]', root); if (cb) cb.addEventListener('click', guard(async () => {
+      if (dirty && !confirm('Close without saving? Your changes will be lost.')) return;
+      const picked = await cloneTemplateDialog(t); if (!picked) return;
+      let r; try { r = await api.duplicateCrmEmailTemplate(t.id, { name: picked.name, module: picked.module, ...(t.folderId ? { folderId: t.folderId } : {}) }); }
+      catch (err) { toast(err.message || 'The template was not cloned.', 'err'); if (err.templateId) go('/crm/templates/' + err.templateId); return; }
+      toast('Template cloned'); go('/crm/templates/' + r.id); }));
     $('[data-preview-btn]', root).addEventListener('click', guard(() => previewModal(api, me, t.module, (rid) => (ro || (!dirty && t.id) ? api.previewCrmEmail({ templateId: t.id, recordId: rid }) : api.previewCrmEmail({ draft: draft(), recordId: rid })))));
     const tb = $('[data-test-btn]', root); if (tb) tb.addEventListener('click', () => testEmailDialog(me));
     const cl = $('[data-close-editor]', root); if (cl && cl.tagName === 'BUTTON') cl.addEventListener('click', () => { if (dirty && !confirm('Close without saving? Your changes will be lost.')) return; PENDING = null; go('/crm/templates'); });
     // attachments
     const inp = $('[data-att-input]', root); const ab = $('[data-attach-btn]', root);
     if (ab) ab.addEventListener('click', () => inp.click());
-    if (inp) inp.addEventListener('change', guard(async () => { const f = inp.files[0]; inp.value = ''; if (!f) return; const ext = (f.name.split('.').pop() || '').toLowerCase();
+    const drawPending = () => { $('[data-att-box]', root).innerHTML = String(atts(pending.map((p, i) => ({ id: 'pending-' + i, name: p.name + ' (attached when you save)', size: p.size })))); };
+    if (inp) inp.addEventListener('change', guard(async () => { const f = inp.files && inp.files[0]; inp.value = ''; if (!f) return; const ext = (f.name.split('.').pop() || '').toLowerCase();
       if (!ATTACH_EXT.includes(ext)) throw new Error('Template attachments can be PDF, PNG or JPG files.');
       const file = { name: f.name, mimeType: f.type, size: f.size, dataUrl: await readFile(f) };
-      if (!t.id) { pending.push(file); $('[data-att-box]', root).innerHTML = String(atts(pending.map((p, i) => ({ id: 'pending-' + i, name: p.name + ' (attached when you save)', size: p.size })))); mark(); return; }
+      if (!t.id) { pending.push(file); drawPending(); mark(); return; }
       await api.addCrmTemplateAttachment(t.id, file); toast('File attached'); refresh(); }));
-    $$('[data-detach]', root).forEach((b) => b.addEventListener('click', guard(async () => { if (!t.id) return; await api.detachCrmTemplateAttachment(t.id, b.dataset.detach, true); toast('File detached (kept)'); refresh(); })));
+    const attWrap = $('[data-tpl-atts]', root);
+    if (attWrap) attWrap.addEventListener('click', guard(async (e) => { const det = e.target.closest && e.target.closest('[data-detach]'); if (!det) return;
+      const id = det.dataset.detach || '';
+      if (!t.id || id.startsWith('pending-')) { const i = Number(id.replace('pending-', '')); if (Number.isFinite(i)) pending.splice(i, 1); drawPending(); return; }
+      await api.detachCrmTemplateAttachment(t.id, id, true); toast('File detached (kept)'); refresh(); }));
     $$('[data-reattach]', root).forEach((b) => b.addEventListener('click', guard(async () => { await api.detachCrmTemplateAttachment(t.id, b.dataset.reattach, false); toast('File re-attached'); refresh(); })));
     $$('[data-open-file]', root).forEach((a) => a.addEventListener('click', guard(async (e) => { e.preventDefault(); if (!t.id) return; const c = await api.getCrmAttachmentContent(a.dataset.openFile);
       const l = document.createElement('a'); l.href = c.dataUrl; l.download = c.name; document.body.appendChild(l); l.click(); l.remove(); })));
