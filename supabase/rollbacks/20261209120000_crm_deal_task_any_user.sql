@@ -3,6 +3,9 @@
 -- (md5 bf376cb3c0c3a7dba142aa9539ad774b). The deal-only helper is dropped.
 -- TEST only. Never production.
 begin;
+set local lock_timeout = '3s';
+set local statement_timeout = '60s';
+set local search_path = pg_catalog, public, extensions;
 
 do $guard$
 declare src text; got text; n int;
@@ -13,6 +16,10 @@ begin
     raise exception 'drift: private.crm_deal_task_owner(uuid, uuid, boolean) is missing';
   end if;
   src := pg_get_functiondef('private.crm_row_guard()'::regprocedure);
+  got := md5(src);
+  if got is distinct from '22cf28956df70454d79e800803a83afd' then
+    raise exception 'drift: private.crm_row_guard() md5 % (expected 22cf28956df70454d79e800803a83afd)', got;
+  end if;
   if position('private.crm_deal_task_owner' in src) = 0 then
     raise exception 'drift: private.crm_row_guard() does not call the deal task owner check';
   end if;
