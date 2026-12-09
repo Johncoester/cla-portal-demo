@@ -43,11 +43,12 @@ import { hrCanManage, hrIsSuper, HR_HEARTBEAT_MS } from './data/hr.js?v=20261131
 // three more levels), before it could draw. They are fetched once, after the first page has painted for a person who can place orders, and when the button is
 // pointed at, so the click finds them already loaded. Only script files (cached by the browser); no data is read.
 let placeOrderModules = false;
+let placeOrderCtx = null;   // the adapter and person the idle layout warm-up uses (set when a page that can place orders finishes)
 function warmPlaceOrderModules() {
   if (placeOrderModules) return;
   placeOrderModules = true;
   try { if (typeof window !== 'undefined' && window.claPreload) window.claPreload('orders/new'); } catch (e) { /* the import below loads them level by level */ }   // round six: every Place Order script file at once (index.html lists them)
-  try { import('./pages/ordernew.js?v=202612080670').catch(() => { placeOrderModules = false; }); } catch (e) { placeOrderModules = false; }   // the plain import, not the route loader: a failed fetch here must not look like a page open
+  try { import('./pages/ordernew.js?v=202612080800').then((m) => { const ctx = placeOrderCtx; if (ctx && m && typeof m.warmPlaceOrderLayout === 'function') { const go = () => { try { m.warmPlaceOrderLayout(ctx); } catch (e) { /* the first open just does this work itself */ } }; if (typeof requestIdleCallback === 'function') requestIdleCallback(go, { timeout: 3000 }); else setTimeout(go, 200); } }).catch(() => { placeOrderModules = false; }); } catch (e) { placeOrderModules = false; }   // the plain import, not the route loader: a failed fetch here must not look like a page open
 }
 // PHONE FORMAT (Matt, Oct 31): every phone input (data-phone, or a form field of type tel) formats itself as xxx-xxx-xxxx while typing
 document.addEventListener('input', (e) => { const el = e.target; if (!(el instanceof HTMLInputElement) || !(el.type === 'tel' || el.hasAttribute('data-phone'))) return;
@@ -67,7 +68,7 @@ const pages = {
   login: () => loadRoute(() => import('./pages/entry.js?v=202612080650')),
   dashboard: () => loadRoute(() => import('./pages/dashboard.js?v=202612080740')),
   orders: () => loadRoute(() => import('./pages/orders.js?v=202612080670')),
-  'orders/new': () => loadRoute(() => import('./pages/ordernew.js?v=202612080670')),
+  'orders/new': () => loadRoute(() => import('./pages/ordernew.js?v=202612080800')),
   deal: () => loadRoute(() => import('./pages/deal.js?v=202612080740')),
   users: () => loadRoute(() => import('./pages/users.js?v=202612080470')),
   profile: () => loadRoute(() => import('./pages/profile.js?v=202612080540')),
@@ -742,7 +743,7 @@ export async function render() {
     } else root.removeAttribute('data-route-deal');
     // round seven: the script files are asked for two frames after the page paints (the address list only; nothing runs), so a click soon after a reload finds them on the way;
     // the page's code itself is loaded at the idle moment as before.
-    if (u && runsOrders(u) && !placeOrderModules && route.page !== 'orders/new') { afterFrames(() => { try { if (window.claPreload) window.claPreload('orders/new'); } catch (e) { /* the idle load below asks again */ } }); afterPaint(warmPlaceOrderModules); }   // round five: Place Order's script files, once, after this page has painted
+    if (u && runsOrders(u) && !placeOrderModules && route.page !== 'orders/new') { placeOrderCtx = { api, user: u }; afterFrames(() => { try { if (window.claPreload) window.claPreload('orders/new'); } catch (e) { /* the idle load below asks again */ } }); afterPaint(warmPlaceOrderModules); }   // round five: Place Order's script files, once, after this page has painted
   };
   if (voiceBlocked || !routeAllowed(u, route, { locked: !!lockedId, demo: DEMO_VIEW })) {   // not part of this user's portal: refused for menu AND typed URLs
     if (!u) { location.hash = '#/login'; return; }
