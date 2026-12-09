@@ -1,4 +1,4 @@
--- Rollback for 20261209120000_esign_cla.sql (ESIGN-1).
+-- Rollback for 20261209190000_esign_cla.sql (ESIGN-1).
 -- Puts the demo e-sign back exactly as TEST had it before ESIGN-1 (bodies copied from supabase/baseline/test_schema.sql)
 -- and removes the CLA e-sign functions, the signing-events table and the added columns.
 -- Signing records made with ESIGN-1 are removed with the columns and the events table: export them first if they matter.
@@ -8,7 +8,7 @@ set local lock_timeout = '3s';
 do $guard$
 begin
   if to_regprocedure('public.esign_sign(uuid,text,text,text,text,boolean,text)') is null then
-    raise exception 'drift: public.esign_sign is not there, so 20261209120000_esign_cla.sql is not applied';
+    raise exception 'drift: public.esign_sign is not there, so 20261209190000_esign_cla.sql is not applied';
   end if;
 end
 $guard$;
@@ -37,6 +37,9 @@ drop function if exists private.esign_consented(uuid, uuid);
 drop function if exists private.esign_mask_email(text);
 drop function if exists private.esign_event(uuid, text, text, text);
 drop function if exists private.esign_ip();
+drop trigger if exists outbox_esign_blank_code on public.outbox;
+drop function if exists private.esign_blank_sent_code();
+drop table if exists public.signature_evidence;
 drop table if exists public.signature_events;
 drop function if exists private.signature_events_frozen();
 
@@ -49,14 +52,11 @@ alter table public.signature_requests drop constraint if exists signature_reques
 alter table public.signature_requests
   drop column if exists doc_sha256, drop column if exists doc_kind, drop column if exists alta_fingerprint, drop column if exists lender_confirmed,
   drop column if exists signed_document_id, drop column if exists cancelled_at, drop column if exists cancelled_by;
-alter table public.signature_signers drop constraint if exists signature_signers_method_check;
 alter table public.signature_signers drop constraint if exists signature_signers_status_check;
-alter table public.signature_signers drop constraint if exists signature_signers_image_check;
-alter table public.signature_signers
-  drop column if exists signer_email, drop column if exists method, drop column if exists signature_image, drop column if exists consent_at,
-  drop column if exists code_hash, drop column if exists code_sent_at, drop column if exists code_expires_at, drop column if exists code_sends,
-  drop column if exists code_attempts, drop column if exists code_verified_at, drop column if exists signer_ip, drop column if exists user_agent,
-  drop column if exists declined_at, drop column if exists decline_reason;
+-- signed-in users could read the whole signers table before ESIGN-1 (its row policy still decides which rows). The old grants to signed-out
+-- visitors are not put back: nothing used them and the row policy refused them anyway.
+revoke select (request_id, profile_id, role_label, task_id, status, signed_at, typed_name, certificate) on table public.signature_signers from authenticated;
+grant select on table public.signature_signers to authenticated;
 
 CREATE OR REPLACE FUNCTION private.rpc_request_signature(p_doc uuid, p_signers uuid[], p_message text DEFAULT ''::text)
  RETURNS uuid

@@ -1,4 +1,4 @@
-/* mock adapter: CLA E-SIGN (ESIGN-1, John Coester, Dec 9 2026). Same names, shapes and rules as supabase/migrations/20261209120000_esign_cla.sql
+/* mock adapter: CLA E-SIGN (ESIGN-1, John Coester, Dec 9 2026). Same names, shapes and rules as supabase/migrations/20261209190000_esign_cla.sql
  * (public.esign_* functions). Replaces the Oct 31 demo e-sign. Demo data only: the signing code is also returned as demoCode so the page can
  * show it (nothing is emailed from the demo). See esign.js for what makes a signature count. */
 import { ESIGN_PROVIDER, ESIGN_LABEL, CODE_MINUTES, CODE_TRIES, CODE_RESEND_SECONDS, CODE_MAX_SENDS, normName, maskEmail, validImage, codeDigits, sha256Hex } from './esign.js?v=202612091200';
@@ -154,7 +154,9 @@ export function esignMock(x) {
       if (!staff && !signerOf(u, r)) fail('Signature request not found.');
       const deal = d0().deals.find((z) => z.id === r.dealId) || {};
       return clone({ ...view(u, r, staff), fileNumber: deal.fileNumber || '', property: propertyOf(deal), envelopeId: r.envelopeId,
-        evidence: r.signers.map((s) => ({ name: nameOf(s.profileId), roleLabel: s.roleLabel, email: s.signerEmail || '', status: s.status, signedAt: s.signedAt || null, typedName: s.typedName || null,
+        // staff see everyone's evidence; a signer sees their own in full and only the name, status and time of anyone else (rule 27 review, PR 603)
+        evidence: r.signers.map((s) => (!staff && s.profileId !== u.id ? { name: nameOf(s.profileId), roleLabel: s.roleLabel, status: s.status, signedAt: s.signedAt || null, typedName: s.typedName || null } : {
+          name: nameOf(s.profileId), roleLabel: s.roleLabel, email: s.signerEmail || '', status: s.status, signedAt: s.signedAt || null, typedName: s.typedName || null,
           method: s.method || null, image: s.signatureImage || null, consentAt: s.consentAt || null, codeSentAt: s.codeSentAt || null, codeVerifiedAt: s.codeVerifiedAt || null,
           ip: s.signerIp || '', userAgent: s.userAgent || '', certificate: s.certificate || null, declinedAt: s.declinedAt || null, declineReason: s.declineReason || null })).sort((a, b) => a.name.localeCompare(b.name)),
         events: arr('signatureEvents').filter((e) => e.requestId === r.id).map((e) => ({ at: e.at, event: e.event, detail: e.detail, who: e.profileId ? nameOf(e.profileId) : '', ip: e.ip })) });

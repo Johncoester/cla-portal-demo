@@ -1,5 +1,5 @@
 /* CLA E-SIGN (ESIGN-1, John Coester, Dec 9 2026: "Create a esigning platform"). The portal's own signing, no outside service.
- * Replaces the Oct 31 demo provider (Matt, item 13). Mirrored by supabase/migrations/20261209120000_esign_cla.sql.
+ * Replaces the Oct 31 demo provider (Matt, item 13). Mirrored by supabase/migrations/20261209190000_esign_cla.sql.
  *
  * A signature counts (ESIGN Act / UETA) because the portal records all four of these:
  *   consent   the signer accepted "Consent to Electronic Records and Signatures" on the file (agreement e_consent)

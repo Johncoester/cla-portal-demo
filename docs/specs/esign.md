@@ -48,14 +48,24 @@ and a record that cannot be changed. For each signature the portal keeps:
 
 Fannie Mae and Freddie Mac accept electronic signatures that meet ESIGN and UETA; they do not require a particular vendor. A lender's own
 closing instructions decide whether it accepts an e-signed buyer ALTA, which is why the processor confirms it. Notarized documents (deeds, deeds
-of trust) still need a notary. John was told to have the underwriter or counsel review the certificate before go-live.
+of trust) still need a notary. John was told to have the underwriter or counsel review the certificate before go-live. Counsel should
+also know that the document fingerprint is worked out by the staff member's browser when the document is sent (the database checks its form,
+not the file itself).
 
-## Database (supabase/migrations/20261209120000_esign_cla.sql)
+## Database (supabase/migrations/20261209190000_esign_cla.sql)
 
 - `signature_requests` gains `doc_sha256`, `doc_kind` (document / alta_buyer / alta_seller), `alta_fingerprint`, `lender_confirmed`,
   `signed_document_id`, `cancelled_at`, `cancelled_by`; status may now be `declined`.
-- `signature_signers` gains the signer's email, method, signature picture, consent time, code hash / sent / expires / sends / attempts /
-  verified, IP address, device, declined time and reason.
+- New `signature_evidence` holds what proves each signature: the signer's email, method, signature picture, consent time, code hash / sent /
+  expires / sends / attempts / verified, IP address, device, declined time and reason. Nobody can read it directly; only the `esign_*`
+  functions use it. `signature_signers` gets no new columns, and signed-in users may read only its original columns (its row policy still
+  decides which rows). Signed-out visitors lose their old grants on both signature tables.
+- Wrong-code tries and code requests lock the signer's rows, so tries sent at the same moment cannot get past the 5-try limit.
+- Once the code email is sent (or skipped / blocked), the 6 digits in the stored outbox copy are replaced with ******.
+- On the certificate, a signer sees their own evidence in full and only the name, status and time of any co-signer. Staff see everything.
+- Rule 27 review on PR 603 (Grok, Dec 9 2026) found the first version stored the code hash in `signature_signers`, which signed-in users can
+  read on TEST; a 6-digit code's hash can be reversed in about a second. That is what the points above fix. The file was also renamed from
+  `20261209120000` (PR 599 used that number) to `20261209190000`.
 - New `signature_events` (no direct access; rows can never be changed or deleted).
 - Functions: `esign_candidates`, `esign_request`, `esign_list`, `esign_view`, `esign_send_code`, `esign_sign`, `esign_decline`,
   `esign_certificate`, `esign_attach_signed`; `cancel_signature_request` now also cancels a declined request.
@@ -75,3 +85,5 @@ of trust) still need a notary. John was told to have the underwriter or counsel 
 - Signatures stamped onto the document's own pages. The signed copy is the unchanged PDF plus the certificate PDF.
 - Text-message codes (CLA's RingCentral numbers could send them later).
 - Signing order (one signer after another). Everyone on a request can sign in any order.
+- The code still sits in the sent email itself (in the processor's Gmail Sent folder and the file's email log). It expires after 15 minutes
+  and only the signer's own login can use it.

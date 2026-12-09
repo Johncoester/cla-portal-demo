@@ -1,5 +1,5 @@
 /* ESIGN-1 (John Coester, Dec 9 2026): CLA's own e-signing on demo data (mock adapter), the PDFs it builds, the staff table, and that the
- * live site's calls match the database functions in supabase/migrations/20261209120000_esign_cla.sql. Fake orders only. */
+ * live site's calls match the database functions in supabase/migrations/20261209190000_esign_cla.sql. Fake orders only. */
 import { readFileSync } from 'node:fs';
 import { createMockAdapter } from '../js/data/mock-adapter.js';
 import { toText } from '../js/ui.js';
@@ -103,13 +103,22 @@ ok((await api.listSignatureRequests('deal-1')).find((r) => r.id === req2.id).sta
 await api.signInDev('u-buyer');
 ok((await api.listSignatureRequests('deal-1')).length === 0, 'the buyer sees none of the seller requests');
 
+// two signers: each sees only their own evidence on the certificate (rule 27 review on PR 603)
+const pdoc = await (async () => { await api.signInDev('u-proc'); return api.addDocument('deal-1', { name: 'Payoff authorization.pdf', mimeType: 'application/pdf', size: pdf.length, dataUrl: bytesToDataUrl(pdf), visibility: 'seller' }); })();
+const req3 = await api.requestSignature(pdoc.id, { signerIds: ['u-seller', 'u-lagent'], docSha256: await sha256Hex(pdf) });
+await api.signInDev('u-lagent');
+const mineOnly = (await api.getSignatureCertificate(req3.id)).evidence;
+ok(mineOnly.filter((e) => 'email' in e).length === 1 && mineOnly.find((e) => 'email' in e).name !== 'Sally Seller', "a co-signer's email, IP and device stay hidden");
+await api.signInDev('u-proc');
+ok((await api.getSignatureCertificate(req3.id)).evidence.every((e) => 'email' in e), 'staff see every signer\'s evidence');
+
 // the live site calls exactly the database functions the migration creates
-const sql = readFileSync('supabase/migrations/20261209120000_esign_cla.sql', 'utf8'); const live = readFileSync('js/data/supabase-esign.js', 'utf8');
+const sql = readFileSync('supabase/migrations/20261209190000_esign_cla.sql', 'utf8'); const live = readFileSync('js/data/supabase-esign.js', 'utf8');
 for (const fn of [...live.matchAll(/sb\.rpc\('([a-z_]+)'/g)].map((m) => m[1])) ok(fn === 'cancel_signature_request' || sql.includes(`create or replace function public.${fn}(`), `public.${fn} exists in the migration`);
 const adapter = readFileSync('js/data/supabase-adapter.js', 'utf8');
 ok(adapter.includes('Object.assign(a, esignSupabase({ sb, ok }))') && !adapter.includes('E-sign is not enabled on CLA Portal Live Test'), 'the live site uses CLA e-sign');
 ok(!/Demo e-sign|DEMO e-signature/.test(readFileSync('js/pages/dealdocs.js', 'utf8') + readFileSync('js/pages/dealtaskform.js', 'utf8')), 'no demo e-sign wording left on the pages');
-ok(/drop function if exists public\.sign_document/.test(sql) && /create or replace function public\.sign_document/i.test(readFileSync('supabase/rollbacks/20261209120000_esign_cla.sql', 'utf8')), 'the demo functions are dropped and the rollback restores them');
+ok(/drop function if exists public\.sign_document/.test(sql) && /create or replace function public\.sign_document/i.test(readFileSync('supabase/rollbacks/20261209190000_esign_cla.sql', 'utf8')), 'the demo functions are dropped and the rollback restores them');
 
 console.log(fail ? fail + ' failed' : 'esign passed');
 if (fail) process.exit(1);

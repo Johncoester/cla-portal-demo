@@ -1,5 +1,5 @@
 /* [SUPABASE] CLA E-SIGN (ESIGN-1, John Coester, Dec 9 2026). Same names and shapes as mock-part-esign.js. Every call goes through a public.esign_*
- * function (supabase/migrations/20261209120000_esign_cla.sql): the database checks who may do what, keeps the permanent signing record, and
+ * function (supabase/migrations/20261209190000_esign_cla.sql): the database checks who may do what, keeps the permanent signing record, and
  * queues the signing-code email in the outbox (sent from the file's processor's Gmail, like every portal email). */
 import { ESIGN_LABEL } from './esign.js?v=202612091200';
 

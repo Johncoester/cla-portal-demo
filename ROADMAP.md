@@ -17,7 +17,7 @@ This file lists the portal's major features: how each one should work, how far a
 
 **How it should work.** The processor sends a PDF for signature from Documents, or the buyer's or seller's ALTA settlement statement straight from the ALTA tab. Each signer gets a Sign task. They open the document, accept the e-sign consent once per file, type or draw their signature, enter a 6-digit code emailed to them, adopt the signature and sign. A signer who finds a mistake tells CLA Title instead of signing. Staff see who signed and when, open the full signing record (the certificate), and save the signed copy (the document plus its certificate) to Documents. No outside e-sign service is used.
 
-**Status: In progress.** Asked by John Coester, Dec 8-9 2026 ("Create a esigning platform"; buyers and sellers sign the ALTA). Built by Claude. Pull request: [PR 603](https://github.com/Johncoester/cla-portal-demo/pull/603). Not Live until `supabase/migrations/20261209120000_esign_cla.sql` is applied on TEST and someone signs a test ALTA there.
+**Status: In progress.** Asked by John Coester, Dec 8-9 2026 ("Create a esigning platform"; buyers and sellers sign the ALTA). Built by Claude. Pull request: [PR 603](https://github.com/Johncoester/cla-portal-demo/pull/603). Not Live until `supabase/migrations/20261209190000_esign_cla.sql` is applied on TEST and someone signs a test ALTA there.
 
 **What's built**
 
@@ -27,6 +27,7 @@ This file lists the portal's major features: how each one should work, how far a
 - The signer's page: consent, typed (three styles) or drawn signature, emailed 6-digit code (15 minutes, 5 tries, a new code after a minute, 6 codes at most), "I adopt", Sign; or "tell CLA Title what is wrong". Works on a phone.
 - Only the signer can sign: not an agent for a client, not CLA staff, not "View as".
 - A permanent signing record (`signature_events`) that cannot be changed or deleted, with IP address and device for each step. The certificate shows it on screen and as a PDF.
+- After the rule 27 review (Grok, Dec 9): what proves a signature (email, picture, code hash, IP, device) is in a table nobody can read directly; parallel wrong codes cannot get past 5 tries; the code is blanked from the outbox once sent; a signer's certificate hides co-signers' details. Database file renamed to `20261209190000` (PR 599 used the old number).
 - Save signed copy: the certificate PDF is saved next to the document with the same "Who can see it" and linked to the request.
 - The Oct 31 demo e-sign is replaced on demo data and on the live site.
 
@@ -36,12 +37,12 @@ This file lists the portal's major features: how each one should work, how far a
 - ID check (driver's license + selfie, Stripe Identity, $1.50 each). Needs John's Stripe account. Planned as ESIGN-2.
 - Signatures are not stamped onto the document's own pages; the certificate PDF is saved beside the unchanged document.
 - The code email goes out from the file's processor's Gmail, like every portal email. If that Gmail is not connected, the code is not sent (the Reminder Outbox page says why).
-- Before go-live: CLA's underwriter or counsel reviews the certificate. Ask the main lenders whether they accept an e-signed buyer ALTA.
+- Before go-live: CLA's underwriter or counsel reviews the certificate, knowing that the document fingerprint is worked out by the staff member's browser when it is sent. Ask the main lenders whether they accept an e-signed buyer ALTA.
 
 **Links**
 
 - Spec: [docs/specs/esign.md](docs/specs/esign.md)
-- Database file: `supabase/migrations/20261209120000_esign_cla.sql`; rollback: `supabase/rollbacks/20261209120000_esign_cla.sql`
+- Database file: `supabase/migrations/20261209190000_esign_cla.sql`; rollback: `supabase/rollbacks/20261209190000_esign_cla.sql`
 - Tests: `test/test-esign.js`, `test/test-esign-sql.sh`
 
 **Decisions**

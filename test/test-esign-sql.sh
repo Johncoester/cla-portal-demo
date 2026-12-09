@@ -1,6 +1,6 @@
 #!/bin/sh
 # ESIGN-1 (John, Dec 9 2026): CLA's own e-signing. Disposable database only: builds a small stand-in schema, applies
-# supabase/migrations/20261209120000_esign_cla.sql, signs in as role authenticated (one person per connection) and checks the rules.
+# supabase/migrations/20261209190000_esign_cla.sql, signs in as role authenticated (one person per connection) and checks the rules.
 # Then applies the rollback and checks the demo functions are back. Does not connect to the hosted TEST project.
 set -eu
 ROOT=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
@@ -65,6 +65,15 @@ create or replace function public.request_signature(p_doc uuid, p_signers uuid[]
 create or replace function public.sign_document(p_request uuid, p_typed_name text, p_adopt boolean) returns text language sql as $$ select ''::text $$;
 create or replace function public.cancel_signature_request(p_request uuid) returns void language plpgsql set search_path to pg_catalog, public as $$ begin perform private.rpc_cancel_signature_request(p_request); end $$;
 grant select on all tables in schema public to authenticated;
+-- as on TEST: signed-in (and signed-out) users hold table grants on the signature tables, and a row policy decides which rows they see
+-- (private.sig_visible: the signer, staff, and the agents on the file). Rule 27 review on PR 603 found the code hash readable through this.
+grant select on public.signature_signers, public.signature_requests to anon;
+create or replace function private.sig_visible(p_request uuid) returns boolean language sql stable security definer set search_path to pg_catalog, public as $$
+  select private.is_staffish() or exists (select 1 from public.signature_signers s where s.request_id = p_request and s.profile_id = private.effective_uid())
+      or exists (select 1 from public.signature_requests q join public.deal_participants dp on dp.deal_id = q.deal_id join public.contacts c on c.id = dp.contact_id
+                  where q.id = p_request and c.profile_id = private.effective_uid() and dp.role in ('Buyer Agent', 'Listing Agent')) $$;
+alter table public.signature_signers enable row level security;
+create policy signature_signers_select on public.signature_signers for select to authenticated using (private.sig_visible(request_id));
 
 insert into public.agreements values ('e_consent', 1, 'Consent to Electronic Records and Signatures', 'text');
 insert into public.profiles (id, email, first_name, last_name, role) values
@@ -88,7 +97,7 @@ insert into public.documents (id, deal_id, name, mime_type) values
   ('00000000-0000-0000-0000-0000000d0c03', '00000000-0000-0000-0000-000000000d00', 'notes.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'),
   ('00000000-0000-0000-0000-0000000d0c04', '00000000-0000-0000-0000-000000000d00', 'Payoff authorization.pdf', 'application/pdf');
 SQL
-psql_super -f "$ROOT/supabase/migrations/20261209120000_esign_cla.sql"
+psql_super -f "$ROOT/supabase/migrations/20261209190000_esign_cla.sql"
 
 P=00000000-0000-0000-0000-0000000000a1; B=00000000-0000-0000-0000-0000000000b1; B2=00000000-0000-0000-0000-0000000000b2; S=00000000-0000-0000-0000-0000000000c1; A=00000000-0000-0000-0000-0000000000d1
 DEAL=00000000-0000-0000-0000-000000000d00; DOCS=00000000-0000-0000-0000-0000000d0c01; DOCB=00000000-0000-0000-0000-0000000d0c02; DOCX=00000000-0000-0000-0000-0000000d0c03; DOCP=00000000-0000-0000-0000-0000000d0c04
@@ -115,22 +124,32 @@ r=$(as "$S" "select public.esign_sign('$RQ', '000000', 'Sam Seller', 'typed', 'd
 r=$(as "$S" "select public.esign_send_code('$RQ', 'TestAgent/1') ->> 'maskedEmail'"); ok "$r" "c***@gmail.com" "the seller gets a code by email"
 CODE=$(q "select substring(body from 'code is ([0-9]{6})') from public.outbox where to_profile_id = '$S' and kind = 'esign_code' order by created_at desc limit 1")
 ok "$(printf '%s' "$CODE" | grep -c '^[0-9]\{6\}$')" "1" "the email holds a 6-digit code"
-ok "$(q "select count(*) from public.signature_signers where request_id = '$RQ' and code_hash is not null and code_hash <> '$CODE'")" "1" "only a hash of the code is stored"
+ok "$(q "select count(*) from public.signature_evidence where request_id = '$RQ' and code_hash is not null and code_hash <> '$CODE'")" "1" "only a hash of the code is stored"
 r=$(as "$S" "select public.esign_send_code('$RQ')"); case "$r" in ERR:*wait\ a\ minute*) echo "ok no second code within a minute";; *) echo "FAIL second code at once: $r"; fails=$((fails + 1));; esac
 r=$(as "$A" "select public.esign_sign('$RQ', '$CODE', 'Sam Seller', 'typed', 'data:image/png;base64,' || repeat('A', 300), true)"); case "$r" in ERR:*agent\ cannot*) echo "ok an agent cannot sign for the client";; *) echo "FAIL agent signed: $r"; fails=$((fails + 1));; esac
 WRONG=$( [ "$CODE" = "111111" ] && echo 222222 || echo 111111 )
 ok "$(as "$S" "select public.esign_sign('$RQ', '$WRONG', 'Sam Seller', 'typed', 'data:image/png;base64,' || repeat('A', 300), true) ->> 'error'")" "That code is not right. 4 tries left." "a wrong code is refused and counted"
-ok "$(q "select code_attempts from public.signature_signers where request_id = '$RQ'")" "1" "the wrong try is kept"
+ok "$(q "select code_attempts from public.signature_evidence where request_id = '$RQ'")" "1" "the wrong try is kept"
 r=$(as "$S" "select public.esign_sign('$RQ', '$CODE', 'Somebody Else', 'typed', 'data:image/png;base64,' || repeat('A', 300), true)"); case "$r" in ERR:*exactly\ as\ shown*) echo "ok the typed name must match";; *) echo "FAIL wrong name accepted: $r"; fails=$((fails + 1));; esac
 r=$(sudo -u postgres psql -X -q -t -A -d "$DB" -c "set role authenticated; select set_config('request.jwt.claim.sub', '$S', false); select set_config('cla.test_view_as', 'on', false);" -c "select public.esign_sign('$RQ', '$CODE', 'Sam Seller', 'typed', 'data:image/png;base64,' || repeat('A', 300), true)" 2>&1 || true)
 case "$r" in *View\ as*) echo "ok View as cannot sign";; *) echo "FAIL View as signed: $r"; fails=$((fails + 1));; esac
 ok "$(as "$S" "select public.esign_sign('$RQ', '$CODE', 'sam  seller', 'drawn', 'data:image/png;base64,' || repeat('A', 300), true, 'TestAgent/1') ->> 'status'")" "signed" "the seller signs with the right code"
-ok "$(q "select status || '/' || method || '/' || signer_ip || '/' || (consent_at is not null) || '/' || (code_hash is null) from public.signature_signers where request_id = '$RQ'")" "signed/drawn/203.0.113.9/true/true" "the signature keeps method, address and consent; the code is cleared"
+ok "$(q "select s.status || '/' || e.method || '/' || e.signer_ip || '/' || (e.consent_at is not null) || '/' || (e.code_hash is null) from public.signature_signers s join public.signature_evidence e using (request_id, profile_id) where request_id = '$RQ'")" "signed/drawn/203.0.113.9/true/true" "the signature keeps method, address and consent; the code is cleared"
 ok "$(q "select status from public.tasks where signature_request_id = '$RQ'")" "done" "the Sign task is done"
 ok "$(q "select string_agg(event, ',' order by at, id) from public.signature_events where request_id = '$RQ'")" "requested,signer_added,code_sent,code_wrong,code_verified,signed,completed" "every step is in the signing record"
 r=$(sudo -u postgres psql -X -q -t -A -d "$DB" -c "update public.signature_events set detail = 'x' where request_id = '$RQ'" 2>&1 || true); case "$r" in *permanent*) echo "ok the signing record cannot be changed";; *) echo "FAIL signing record changed: $r"; fails=$((fails + 1));; esac
 r=$(as "$S" "select public.esign_sign('$RQ', '$CODE', 'Sam Seller', 'typed', 'data:image/png;base64,' || repeat('A', 300), true)"); case "$r" in ERR:*already\ signed*) echo "ok no second signature";; *) echo "FAIL signed twice: $r"; fails=$((fails + 1));; esac
 ok "$(as "$P" "select (public.esign_certificate('$RQ') -> 'evidence' -> 0 ->> 'ip') || '/' || jsonb_array_length(public.esign_certificate('$RQ') -> 'events')")" "203.0.113.9/7" "staff read the certificate"
+
+# rule 27 review on PR 603: nothing that proves a signature can be read directly by a signed-in user
+r=$(as "$S" "select count(*) from public.signature_evidence"); case "$r" in ERR:*permission\ denied*) echo "ok the signer cannot read the evidence table";; *) echo "FAIL signer read evidence: $r"; fails=$((fails + 1));; esac
+r=$(as "$A" "select count(*) from public.signature_evidence"); case "$r" in ERR:*permission\ denied*) echo "ok the agent cannot read the evidence table";; *) echo "FAIL agent read evidence: $r"; fails=$((fails + 1));; esac
+ok "$(q "select has_table_privilege('authenticated', 'public.signature_signers', 'select')")" "f" "signed-in users keep only column reads on the signers table"
+ok "$(as "$A" "select status from public.signature_signers where request_id = '$RQ'")" "signed" "the original signer columns stay readable under the row policy"
+ok "$(q "select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'signature_signers' and column_name ~ '(code|email|ip|image|agent)'")" "0" "no secret column is added to the signers table"
+r=$(sudo -u postgres psql -X -q -t -A -d "$DB" -c "set role anon;" -c "select count(*) from public.signature_requests" 2>&1 || true); case "$r" in *permission\ denied*) echo "ok signed-out visitors cannot read signature requests";; *) echo "FAIL anon read signature requests: $r"; fails=$((fails + 1));; esac
+q "update public.outbox set status = 'sent' where to_profile_id = '$S' and kind = 'esign_code'" >/dev/null
+ok "$(q "select count(*) from public.outbox where kind = 'esign_code' and body ~ 'code is [0-9]{6}'")" "0" "the code is blanked from the outbox once sent"
 ok "$(as "$P" "select jsonb_array_length(public.esign_list('$DEAL'))")" "1" "staff list the file's requests"
 ok "$(as "$B" "select jsonb_array_length(public.esign_list('$DEAL'))")" "0" "the buyer sees none of the seller's requests"
 ok "$(as "$P" "select count(*) from public.esign_candidates('$DOCS')")" "4" "candidates: the outside people on the file"
@@ -147,10 +166,26 @@ ok "$(q "select signed_document_id from public.signature_requests where id = '$R
 r=$(as "$P" "select public.esign_attach_signed('$RQ', '$DOCP')"); case "$r" in ERR:*already\ saved*) echo "ok the signed copy is linked once";; *) echo "FAIL linked twice: $r"; fails=$((fails + 1));; esac
 ok "$(q "select count(*) from pg_proc where proname in ('request_signature', 'sign_document')")" "0" "the demo functions are gone"
 
-psql_super -f "$ROOT/supabase/rollbacks/20261209120000_esign_cla.sql"
+# two signers on one request: each sees only their own evidence on the certificate
+RQ3=$(as "$P" "select public.esign_request('$DOCP', array['$S', '$A']::uuid[], '', '$SHA', 'document')")
+ok "$(as "$A" "select coalesce((select string_agg(coalesce(x ->> 'email', '-'), ',') from jsonb_array_elements(public.esign_certificate('$RQ3') -> 'evidence') x), '')")" "clatestportal+agent@gmail.com,-" "a co-signer's email is hidden on the certificate"
+# 8 wrong codes sent at the same moment: the 5-try limit still holds
+q "insert into public.agreement_acks (deal_id, agreement_code, version, profile_id, role_label) values ('$DEAL', 'e_consent', 1, '$A', 'Listing Agent')" >/dev/null
+as "$A" "select public.esign_send_code('$RQ3')" >/dev/null
+CODE3=$(q "select substring(body from 'code is ([0-9]{6})') from public.outbox where to_profile_id = '$A' and kind = 'esign_code' order by created_at desc limit 1")
+W3=$( [ "$CODE3" = "111111" ] && echo 222222 || echo 111111 )
+# one wrong try holds its transaction open for 2 seconds while 7 more arrive; without the row lock they would all see 0 tries
+sudo -u postgres psql -X -q -t -A -d "$DB" -c "set role authenticated; select set_config('request.jwt.claim.sub', '$A', false); begin; select public.esign_sign('$RQ3', '$W3', 'Lia Agent', 'typed', 'data:image/png;base64,' || repeat('A', 300), true); select pg_sleep(2); commit;" >/dev/null 2>&1 &
+sleep 0.7
+for i in 1 2 3 4 5 6 7; do as "$A" "select public.esign_sign('$RQ3', '$W3', 'Lia Agent', 'typed', 'data:image/png;base64,' || repeat('A', 300), true)" >/dev/null & done; wait
+ok "$(q "select count(*) from public.signature_events where request_id = '$RQ3' and event = 'code_wrong'")" "5" "parallel wrong codes stop at 5"
+r=$(as "$A" "select public.esign_sign('$RQ3', '$CODE3', 'Lia Agent', 'typed', 'data:image/png;base64,' || repeat('A', 300), true)"); case "$r" in ERR:*Too\ many\ wrong*) echo "ok the right code is refused after 5 wrong tries";; *) echo "FAIL signed after 5 wrong tries: $r"; fails=$((fails + 1));; esac
+
+psql_super -f "$ROOT/supabase/rollbacks/20261209190000_esign_cla.sql"
 ok "$(q "select count(*) from pg_proc where proname in ('request_signature', 'sign_document', 'rpc_request_signature', 'rpc_sign_document')")" "4" "the rollback brings the demo back"
 ok "$(q "select count(*) from pg_proc where proname like '%esign%'")" "0" "the rollback removes the CLA e-sign functions"
-ok "$(q "select to_regclass('public.signature_events') is null")" "t" "the rollback removes the signing record table"
+ok "$(q "select to_regclass('public.signature_events') is null and to_regclass('public.signature_evidence') is null")" "t" "the rollback removes the signing record and evidence tables"
+ok "$(as "$S" "select count(*) from public.signature_signers where request_id = '$RQ'")" "1" "the rollback gives back the signers table read"
 
 if [ "$fails" -gt 0 ]; then echo "$fails failed"; exit 1; fi
 echo "esign sql passed"
