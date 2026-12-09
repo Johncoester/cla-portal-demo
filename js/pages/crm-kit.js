@@ -10,9 +10,9 @@ import { savedFiltersHtml, wireSavedFilters } from './crm-saved-filters.js?v=202
 import { pageOf, selectionState, selectPage, loadPageSize, normalizePageSize, PAGE_SIZE_OPTIONS } from '../data/crm-bulk.js?v=202612080470';
 import { filterFromValues, matchBannerState } from '../data/crm-match.js?v=202612080470';
 import { DATE_OPS, DATE_UNITS, matchesDateWindow } from '../data/crm-date-filter.js?v=202611141300';
-import { bulkBar, wireBulk } from './crm-bulk.js?v=202612080750';
+import { bulkBar, wireBulk } from './crm-bulk.js?v=202612080770';
 import { canChangeCrmRecord, CRM_LOCK_NOTE } from '../data/crm-visibility.js?v=202611247100';
-import { sortServed } from '../data/crm-page-criteria.js?v=202612080750';
+import { sortServed } from '../data/crm-page-criteria.js?v=202612080770';
 
 // A click on the row (not on a link, button, or checkbox) opens the record. The name link still navigates on its own.
 export function wireRowOpen(tb, hrefFor) {
@@ -354,6 +354,12 @@ export function listView({ key, rows, cols, catalog = null, userId = '', filters
       else downloadCsv(csv, use.map(([k2, l]) => [k2, l]), out);
       toast('CSV downloaded');
     }));
+    // The full-list mount wires Save filter. The paged list used to return before that, so Clients drew the button and never heard the click.
+    if (saved) wireSavedFilters(root, saved.api, saved.listKey, {
+      getValues: () => { const v = formData(f); delete v.sort; return v; },
+      setValues: (o) => { [...f.elements].forEach((el) => { if (!el.name || el.name === 'sort') return; el.value = o[el.name] != null ? o[el.name] : ''; }); page = 1; selected = new Set(); allMatching = false; load(); },
+      count: (o) => { const v = formData(f); delete v.sort; const keys = new Set([...Object.keys(o || {}), ...Object.keys(v)]); const same = [...keys].every((k) => String((o && o[k]) || '') === String(v[k] || '')); return same ? total : '·'; },
+    });
     sendRows = (next) => { if (Array.isArray(next)) mergeActivityFields(pageRows, next); activityPending = false; paint(); };
   }
   function mount(root) {
