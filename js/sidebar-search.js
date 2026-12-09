@@ -47,10 +47,14 @@ export function wireSideSearch(api, u, go) {
     dd.addEventListener('mousedown', (e) => { const li = e.target.closest('[data-ss-pick]'); if (li) { e.preventDefault(); go('/deals/' + li.dataset.ssPick); } });
     inp.addEventListener('blur', () => setTimeout(() => { dd.hidden = true; }, 150)); });
   const sel = $('[data-switch-order]');
-  if (sel) { load().then((all) => { const cur = (location.hash.match(/#\/deals\/([^/?]+)/) || [])[1]; const byId = new Map(all.map((d) => [d.id, d]));
+  // Round six: the whole deal list (about eight reads) fills the Switch order list only when someone reaches for it (pointer, focus, touch, key), or after six
+  // quiet seconds for a phone that opens it without any of those. It no longer rides along with every page that shows the sidebar.
+  if (sel) { let filled = false; const fill = () => { if (filled) return; filled = true; load().then((all) => { const cur = (location.hash.match(/#\/deals\/([^/?]+)/) || [])[1]; const byId = new Map(all.map((d) => [d.id, d]));
     const rec = recent(u).filter((id) => id !== cur && byId.has(id)).map((id) => byId.get(id)); const open = all.filter((d) => d.status === 'Open' && d.id !== cur && !rec.includes(d));
     const opt = (d) => html`<option value="${d.id}">${d.street} · ${d.fileNumber}</option>`;
-    sel.insertAdjacentHTML('beforeend', toText(html`${rec.length ? html`<optgroup label="Recent">${rec.map(opt)}</optgroup>` : ''}${open.length ? html`<optgroup label="Open orders">${open.map(opt)}</optgroup>` : ''}`)); });
+    sel.insertAdjacentHTML('beforeend', toText(html`${rec.length ? html`<optgroup label="Recent">${rec.map(opt)}</optgroup>` : ''}${open.length ? html`<optgroup label="Open orders">${open.map(opt)}</optgroup>` : ''}`)); }); };
+    ['pointerenter', 'focus', 'touchstart', 'mousedown', 'keydown'].forEach((ev) => sel.addEventListener(ev, fill, { once: true }));
+    const t = setTimeout(() => { if (sel.isConnected !== false) fill(); }, 6000); if (t && typeof t.unref === 'function') t.unref();
     sel.addEventListener('change', () => { if (sel.value) go('/deals/' + sel.value); }); }
   const more = $('[data-nav-more]'); if (more) more.addEventListener('toggle', () => { const s = ls(); if (s) s.setItem(MORE_KEY(u), more.open ? '1' : '0'); });
 }

@@ -74,7 +74,9 @@ for (const rel of ['index.html']) {
   const diff = execFileSync('git', ['diff', '-U0', 'origin/main', '--', rel], { cwd: root, encoding: 'utf8' }).split('\n').filter((l) => (l.startsWith('+') || l.startsWith('-')) && !l.startsWith('+++') && !l.startsWith('---'));
   // Boot speed (Dec 3 2026) adds one early-import script after config.js (the same adapter and pinned Supabase client app.js loads). Those added lines are allowed; anything else must still be a cache stamp.
   const bootPreload = (l) => /^\+(  <script type="module" async>\/\* Boot speed|     download\. app\.js gets|    var cfg = window\.CLA_PORTAL_CONFIG|    if \(cfg\.mode === 'supabase'\) import\(|    import\('\.\/js\/data\/adapter\.js\?v=\d+'\)\.then)/.test(l);
-  ok(diff.length === 0 || diff.every((l) => /\?v=2026(11|12)\d+/.test(l) || bootPreload(l)), rel + ' changes only cache stamps (and the boot-speed early import)');
+  // Round six (Dec 8 2026) adds the generated modulepreload list and the small claPreload script (tools/modulepreload.mjs; test/test-modulepreload.js checks them). Rule 5: this is the only edit to this test.
+  const roundSix = (l) => /^\+( {2}<!-- modulepreload:app:|.*modulepreload|.*claPreload|.*CLA_PRELOAD|     Place Order is pointed at)/.test(l);
+  ok(diff.length === 0 || diff.every((l) => /\?v=2026(11|12)\d+/.test(l) || bootPreload(l) || roundSix(l)), rel + ' changes only cache stamps (and the boot-speed early import)');
 }
 
 const { window, document } = parseHTML('<!doctype html><html><body><div id="app"></div><div id="toasts"></div></body></html>');
