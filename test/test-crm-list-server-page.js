@@ -41,6 +41,7 @@ const people = Array.from({ length: 250 }, (_, i) => ({
   archived: false, orders: 0, volume: 0, tags: [], county: i % 2 ? 'Montgomery' : 'Howard', state: 'MD', contactType: 'other',
 }));
 const calls = [];
+const savedFilters = [];
 function pageOf(input) {
   calls.push(input);
   const start = Number(input.offset) || 0;
@@ -65,6 +66,8 @@ const api = {
   },
   crmContactPage: (input) => api.openCrmContactPage(input).pack,
   crmMassUpdate: async (input) => { calls.push({ mass: input }); return { updated: input.filter ? 250 : (input.ids || []).length, failed: 0, skipped: 0 }; },
+  listCrmSavedFilters: async () => savedFilters.slice(),
+  saveCrmSavedFilter: async ({ name, values }) => { const row = { id: 'sf' + savedFilters.length, name, values: Object.entries(values || {}).map(([n, value]) => ({ name: n, value: value == null ? '' : String(value) })) }; savedFilters.push(row); return row; },
   crmMatchPlan: async () => ({ count: 250, records: 250 }),
   exportCrmList: async (_cols, rows) => ({ name: 'crm-clients.csv', csv: 'id\n' + rows.map((r) => r.id).join('\n') }),
 };
@@ -82,6 +85,19 @@ const host = await show(view);
 const visibleAt = Date.now() - t0;
 const firstRows = host.querySelectorAll('tbody tr[data-row]');
 ok(firstRows.length === 100, 'the first screen is one page of 100, not all 250 (' + firstRows.length + ')');
+const clientSave = host.querySelector('[data-saved-filters="contacts"] [data-sf-save]');
+ok(!!clientSave, 'the paged Clients list shows Save filter');
+if (clientSave) clientSave.click();
+const nameBox = document.querySelector('[data-sf-name]');
+ok(!!nameBox, 'Clients Save filter opens the Filter Name box');
+if (nameBox) {
+  nameBox.value = 'Howard only';
+  const form = nameBox.closest('form');
+  Object.defineProperty(form, 'name', { configurable: true, value: nameBox });
+  form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+}
+await sleep(30);
+ok(!!host.querySelector('[data-sf-apply]') && host.textContent.includes('Howard only'), 'saving the Clients filter adds the named chip');
 ok(/100 on this page, 250 match/.test(host.querySelector('[data-count]').textContent), 'the count is the filtered total, not only this page');
 ok(visibleAt < 1000, 'rows are on screen in under a second (' + visibleAt + ' ms)');
 await sleep(20);
