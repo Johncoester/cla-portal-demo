@@ -62,6 +62,16 @@ await api.signInDev('u-admin');
 try { await api.duplicateCrmEmailTemplate('et-3', { name: 'Onto an order', module: 'deal' }); } catch (e) { badModule = e.message; }
 ok(badModule === 'Choose the module (Leads, Clients, Companies or Opportunities).', 'an order Deal is not an email-template module');
 
+const shared = await api.duplicateCrmEmailTemplate('et-3', { name: 'Shared flyer', module: 'contact' });
+const sharedFile = shared.attachments[0].id;
+await api.detachCrmTemplateAttachment('et-3', sharedFile, true);
+const sharedAfter = await api.getCrmEmailTemplate(shared.id);
+ok(sharedAfter.attachments.some((a) => a.id === sharedFile), 'detaching the original leaves the file on the clone');
+await api.retireCrmEmailTemplate('et-3', true);
+const kept = await api.getCrmAttachmentContent(sharedFile);
+ok(kept && kept.name.includes('Closing Locations') && (await api.getCrmEmailTemplate(shared.id)).attachments.some((a) => a.id === sharedFile), 'retiring the original does not remove the stored file the clone still uses');
+await api.retireCrmEmailTemplate('et-3', false);
+
 // Hosted path: a fake client. Clone copies the template row and a new attachment row that points at the same stored file.
 const SRC = '11111111-1111-4111-8111-111111111111';
 const FILE = '22222222-2222-4222-8222-222222222222';
@@ -84,9 +94,10 @@ const tables = {
   ],
 };
 const calls = [];
+const storageCalls = [];
 function from(table) {
   const q = { filters: [], inserted: null };
-  const rows = () => (tables[table] || []).filter((row) => q.filters.every((f) => (f.type === 'eq' ? row[f.col] === f.val : (f.val || []).includes(row[f.col]))));
+  const rows = () => { const list = (tables[table] || []).filter((row) => q.filters.every((f) => (f.type === 'eq' ? row[f.col] === f.val : (f.val || []).includes(row[f.col])))); if (q.patch) list.forEach((r) => Object.assign(r, q.patch)); return list; };
   const apiq = {
     select() { return apiq; },
     eq(col, val) { q.filters.push({ type: 'eq', col, val }); return apiq; },
@@ -100,7 +111,8 @@ function from(table) {
       calls.push({ table, op: 'insert', row: saved });
       return apiq;
     },
-    update() { return Promise.resolve({ data: null, error: { message: 'clone must not change a row' } }); },
+    update(row) { q.patch = row; calls.push({ table, op: 'update', row }); return apiq; },
+    delete() { calls.push({ table, op: 'delete' }); return apiq; },
     maybeSingle() { const list = q.inserted ? [q.inserted] : rows(); return Promise.resolve({ data: list[0] ? { ...list[0] } : null, error: null }); },
     single() { const list = q.inserted ? [q.inserted] : rows(); return Promise.resolve({ data: list[0] ? { ...list[0] } : null, error: list[0] ? null : { message: 'No row' } }); },
     then(res, rej) { return Promise.resolve({ data: q.inserted ? [q.inserted] : rows().map((r) => ({ ...r })), error: null }).then(res, rej); },
@@ -110,7 +122,7 @@ function from(table) {
 const pass = (r) => { if (r && r.error) throw new Error(r.error.message); return r ? r.data : r; };
 const one = async (q) => pass(await q.select('*').single());
 let who = { id: JANINE, role: 'Sales Person', isAdmin: false, email: 'sam.demo@example.test', firstName: 'Sam', lastName: 'Demo' };
-const hosted = crmTemplatesSupabase({ sb: { from }, ok: pass, camel: (x) => x, me: async () => ({ ...who }), on() {}, one, self: { listCrmAssignees: async () => [{ id: JANINE, name: 'Sam Demo' }, { id: sourceRow.created_by, name: 'Janine Santos' }] } });
+const hosted = crmTemplatesSupabase({ sb: { from, storage: { from(bucket) { return { remove(path) { storageCalls.push({ bucket, op: 'remove', path }); return Promise.resolve({ data: null, error: null }); }, upload() { storageCalls.push({ bucket, op: 'upload' }); return Promise.resolve({ data: null, error: null }); }, download() { storageCalls.push({ bucket, op: 'download' }); return Promise.resolve({ data: null, error: null }); } }; } } }, ok: pass, camel: (x) => x, me: async () => ({ ...who }), on() {}, one, self: { listCrmAssignees: async () => [{ id: JANINE, name: 'Sam Demo' }, { id: sourceRow.created_by, name: 'Janine Santos' }] } });
 
 calls.length = 0;
 let hostedBlank = '';
@@ -138,8 +150,25 @@ let hostedRefused = '';
 try { await hosted.duplicateCrmEmailTemplate(SRC, { name: 'Pat copy', module: 'lead' }); } catch (e) { hostedRefused = e.message; }
 ok(hostedRefused === 'The Processor has read-only access to the CRM.' && calls.filter((c) => c.op === 'insert').length === insertsBefore, 'a Processor is refused on the hosted path and nothing is inserted');
 
+who = { id: JANINE, role: 'Sales Person', isAdmin: false, email: 'sam.demo@example.test', firstName: 'Sam', lastName: 'Demo' };
+const sharedPath = 'templates/' + SRC + '/Flyer.pdf';
+const copyFile = tables.crm_attachments.find((a) => a.entity_id === hostedCopy.id);
+await hosted.detachCrmTemplateAttachment(SRC, FILE, true);
+await hosted.retireCrmEmailTemplate(SRC, true);
+const stillShared = tables.crm_attachments.filter((a) => a.storage_path === sharedPath);
+ok(stillShared.length >= 2 && stillShared.some((a) => a.id === FILE) && stillShared.some((a) => a.id === copyFile.id), 'detaching and retiring the original leaves every file row that shares the stored path');
+ok(tables.crm_email_template_files.some((l) => l.template_id === hostedCopy.id && l.attachment_id === copyFile.id && !l.detached_at), 'the clone still has its file link after the original is detached and retired');
+ok(storageCalls.length === 0 && !calls.some((c) => c.op === 'delete'), 'detach and retire do not remove the stored file or delete a row');
+
 const pageSrc = read('js/pages/crm-templates.js');
 ok(pageSrc.includes('data-clone-tpl') && pageSrc.includes('data-clone-name') && pageSrc.includes('data-clone-module') && pageSrc.includes('aria-label="Clone"'), 'the template view has a Clone control that asks for a name and a module');
+const hostedSrc = read('js/data/supabase-crm-templates.js');
+const mockSrc = read('js/data/mock-part-crm-templates.js');
+const crmSrc = read('js/data/supabase-crm.js');
+const emailSql = read('supabase/migrations/20261105222930_crm_email_templates.sql');
+const attSql = read('supabase/migrations/20261105222920_crm_zoho.sql');
+ok(!hostedSrc.includes('storage.from') && !mockSrc.includes('storage.from') && !/storage\.from\(['"]crm['"]\)\.remove/.test(crmSrc), 'template detach, retire, and the CRM file calls do not remove a stored file');
+ok(emailSql.includes("if tg_op = 'DELETE'") && emailSql.includes('never deleted') && attSql.includes('Attachments are kept as uploaded') && attSql.includes("t = 'crm_attachments' then ''"), 'the database refuses to delete a template, a file link, or an attachment row');
 ok(pageSrc.includes('me.canEdit && t.id') && pageSrc.includes('data-clone-tpl'), 'Clone is offered only to someone who can change the CRM');
 
 const domPath = '/tmp/domtest/node_modules/linkedom/worker.js';

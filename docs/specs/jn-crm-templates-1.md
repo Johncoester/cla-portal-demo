@@ -22,6 +22,8 @@ On the demo data, the copy lists the same attached files. A file that was detach
 
 On the hosted portal, Clone also copies the file list. Each file is a new row that points at the same stored file. Nothing is uploaded again, and no storage rule is added. The database already allows the person who just created the template to attach a file to it, and it only accepts a file row that belongs to that template. A detached file is not copied.
 
+Nothing in the portal deletes a template, a template file row, or the stored file. Detach only marks the file off that one template. Retire only hides the template. The stored file stays, which matters because a clone can point at the same stored file as the original. Any future cleanup of stored files must look first for another attachment row with that same storage path. If one still points at it, the stored file stays.
+
 ## What this does not change
 
 Nothing is emailed. Who can see a template is unchanged. A Processor still cannot create or change a template. The module on an existing template still cannot be edited in place.
