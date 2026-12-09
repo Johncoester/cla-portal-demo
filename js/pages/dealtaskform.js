@@ -1,7 +1,6 @@
 //# allFunctionsCalledOnLoad
 // One intake task (form). Save partial work, validate, mark complete. ID-type fields upload a file into the order's "IDs & personal" folder.
 import { html, raw, $, $$, toast, fmtDate, fmtDateTime, pill } from '../ui.js?v=202611161500';
-import { downloadNamed } from '../data/file-open.js?v=202611091030';
 import { STALE_WIRE_DEFAULT_SENTENCE, fieldActive, fieldsForRole, fieldsForFile, withWireSettlementLine, accountHolderMessage, mortgageSummaryLines, totalCommissionAmount, formatCommissionMoney, moneyAmountOrZero, CITIZENSHIP_OPTS } from '../data/templates.js?v=202612080700';
 import { AGENT_NOTE_LABEL, AGENT_NOTE_STAFF_LABEL, AGENT_NOTE_HINT, AGENT_NOTE_MAX, AGENT_NOTE_FIELD, prepareAgentNote, cleanAgentNote } from '../data/agent-task-note.js?v=202612080490';
 import { WIRE_DEFAULT_QUESTION, WIRE_DEFAULT_YES, WIRE_DEFAULT_NO, WIRE_DEFAULT_FIELDS, wireDefaultSummary, wireDefaultAnswers } from '../data/wire-default.js?v=202612080540';
@@ -10,7 +9,7 @@ import { ssnStaff } from '../data/buyer-ssn.js?v=202611120200';
 import { spouseSectionHtml, spouseSectionHidden, spousePayload, spousePhoneError, loadSpouseRows, applySpouse, bindSsnDash, showSsnMask } from './spouse.js?v=202612080470';
 import { MAX_UPLOAD_BYTES, ALLOWED_UPLOAD_EXT, isRefi } from '../data/constants.js?v=202612080470';
 import { formatUploadMax, assertUploadSize } from '../data/upload-limit.js?v=202611312900';
-import { CLS, LABEL } from './dealtasks.js?v=202612080820';
+import { CLS, LABEL } from './dealtasks.js?v=202612091200';
 import { bindAddressFill } from '../data/address-fill.js?v=202612080470';
 import { brokerMailPrompt, fillMailFromBroker, isFedExOvernightPayout } from '../data/broker-mail-address.js?v=202612080460';
 import { AGENT_ROLE_SIDE } from '../data/agent-fees.js?v=202611246500';
@@ -304,7 +303,7 @@ export async function render(c0) {
   const partiesP = (deal.participants && deal.participants.length) || !api.listTaskParties ? Promise.resolve(deal.participants || []) : api.listTaskParties(deal.id).catch(() => []);
   const [got, parties] = await Promise.all([taskP, partiesP]);
   const t = Object.assign(got, nameTasks([got], parties)[0]);
-  if (t.kind === 'sign') return signView({ api, deal, t, refresh, go });
+  if (t.kind === 'sign') return (await import('./esign-sign.js?v=202612091200')).signPage({ api, deal, t, refresh, go });   // ESIGN-1: CLA's own e-signing
   if (t.templateCode === 'personal_info' && (t.assignedRole === 'Client-Buyer' || t.assignedRole === 'Client-Seller') && !t.formHidden && api.readBuyerSsn) {
     try { t.ssnShown = await api.readBuyerSsn(t.id) || ''; } catch (e) { t.ssnShown = ''; }
     t.ssnStaff = ssnStaff(c0.user);
@@ -349,29 +348,8 @@ export async function render(c0) {
   } };
 }
 
-// E-SIGN (DEMO, Matt Oct 31): the signer types their full name and adopts it. Only the signer can sign; an agent cannot sign for a client.
-function signView({ api, deal, t, refresh, go }) {
-  const s = t.signature;
-  const who = s ? s.signers.map((x) => html`<li>${x.name} <span class="muted small">(${x.roleLabel})</span> ${x.status === 'signed' ? html`${pill('signed', 'ok')} <span class="muted small">${fmtDateTime(x.signedAt)}</span>` : pill(s.status === 'cancelled' ? 'cancelled' : 'waiting', s.status === 'cancelled' ? '' : 'info')}</li>`) : '';
-  const body = html`<div class="box-title"><h2><span class="h-ico"></span>${t.title}</h2><a class="ghost right" href="#/deals/${deal.id}/tasks">All tasks</a></div>
-    <div class="card"><p class="notice warn" data-demo-esign><strong>DEMO e-signature.</strong> This is a stand-in for a real e-sign service (DocuSign / Dropbox Sign). It is NOT a legally binding signature.</p>
-    ${s ? html`<p>Document: <a href="#" data-open="${s.docId}" class="doc-link">${s.docName}</a> &middot; requested by ${s.requestedByName} on ${fmtDateTime(s.requestedAt)}</p>${s.message ? html`<p class="muted">${s.message}</p>` : ''}
-      <p><strong>Signers</strong></p><ul class="plain" id="signers">${who}</ul>
-      ${s.canSign ? html`<form id="signf" class="form-grid"><label class="span2">Type your full name to sign *<input name="typedName" autocomplete="off" placeholder="${s.expectedName}"></label>
-        <label class="check span2"><input type="checkbox" name="adopt" required> I have read ${s.docName}. The name I type is my signature for this demo only. It is not a legally binding signature, and nobody else can sign it for me.</label>
-        <div class="span2"><button class="m-btn" type="submit">Sign</button></div></form>`
-      : s.mine && s.mine.status === 'signed' ? html`<p class="done-by"><strong>You signed this</strong> on ${fmtDateTime(s.mine.signedAt)} as "${s.mine.typedName}".</p>`
-      : s.status === 'cancelled' ? html`<p class="muted">This signature request was cancelled.</p>` : html`<p class="muted" data-not-signer>Only ${t.ownerName} can sign this. Agents cannot sign for their clients.</p>`}`
-    : html`<p class="muted">Signature request not found.</p>`}</div>`;
-  return { title: t.title, crumbs: [['All Tasks', `#/deals/${deal.id}/tasks`], [t.title]], body, mount(root) {
-    $$('[data-open]', root).forEach((a) => a.addEventListener('click', async (e) => { e.preventDefault(); try { downloadNamed(await api.getDocumentContent(a.dataset.open)); } catch (err) { toast(err.message, 'err'); } }));
-    const f = $('#signf', root); if (f) f.addEventListener('submit', async (e) => { e.preventDefault(); try { const fd = new FormData(f);
-      await api.signDocument(s.id, { typedName: fd.get('typedName'), adopt: fd.get('adopt') === 'on' }); toast('Signed. Thank you!'); go(`/deals/${deal.id}/tasks`); } catch (err) { toast(err.message, 'err'); } });
-  } };
-}
-
 // Francis, Nov 3: agent tasks (kind 'agent') have their own page
-async function ctx0(c, taskP) { const t = await (taskP || c.api.getTask(c.params.sub)).catch(() => null); if (!t || t.kind !== 'agent') return null; const m = await import('./dealagenttask.js?v=202612080820'); return m.render(c); }
+async function ctx0(c, taskP) { const t = await (taskP || c.api.getTask(c.params.sub)).catch(() => null); if (!t || t.kind !== 'agent') return null; const m = await import('./dealagenttask.js?v=202612091200'); return m.render(c); }
 
 /* MF-129: when FedEx overnight is selected, offer the Broker address from the agent profile. */
 async function bindBrokerMailAddress(form, { api } = {}) {
