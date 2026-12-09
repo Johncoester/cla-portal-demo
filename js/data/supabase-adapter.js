@@ -1785,6 +1785,8 @@ export async function createSupabaseAdapter(cfg) {
     if (wire) { rawReads.wire = () => wire.call(a); a.getMyWireDefault = function () { return warmTake('wire') || wire.call(this); }; } }
   // Place Order: start its whole people list before the page is opened (the Orders page when it has drawn, the Place Order button on hover or touch).
   // The name starts with "read" so the write wrapper below leaves it alone. Place Order takes it once (listContacts opts.warm), for 90 seconds.
+  // Round ten: the Place Order off-screen warm-up lays the form out with the people list only when it is already started or kept (nothing is read for it).
+  a.readPlaceOrderPeopleKept = function () { return warmPeek('people') || null; };
   a.readPlaceOrderPeopleEarly = function () {
     if (!a.listContacts) return null;
     const e = warmPut('people', () => a.listContacts('', { inner: true }), PEOPLE_TTL_MS);
@@ -1798,6 +1800,7 @@ export async function createSupabaseAdapter(cfg) {
   // autoFillFees runs on every file tab; before this, each run dropped the carried file reads and the sidebar file list, so every tab switch read them all again.
   // A refusal from the accounting access check (off, staff only, read-only) also changed nothing: it comes before any fee is written.
   const ACCOUNTING_REFUSED = new Set([ACCOUNTING_OFF, ACCOUNTING_STAFF_ONLY, ACCOUNTING_READ_ONLY]);
+  const PRESENCE_WRITE = new Set(['hrSessionHeartbeat']);
   const SOFT_WRITE = { autoFillFees: (r, err) => (err ? !ACCOUNTING_REFUSED.has(err && err.message) : !(r && r.applied === false)) };
   // These change who is signed in, their profile, demo view, role or module switches: the next navigation does the full check.
   const IDENTITY_WRITE = /^(signIn|signInDev|signOut|updatePassword|provisionPortalUser|updateMyProfile|updateMyAgentProfile|saveMyWireDefault|clearMyWireDefault|startDemoView|stopDemoView|resetDemoData|admin(Create|Update|Delete)User|setModuleLive|setRoleAccess|accept\w*Invite|(create|update|archive)HrEmployee|setHrManager)$/;
@@ -1806,6 +1809,10 @@ export async function createSupabaseAdapter(cfg) {
     const fn = a[name]; if (typeof fn !== 'function' || READ_ONLY.test(name)) return;
     const who = IDENTITY_WRITE.test(name);
     const soft = SOFT_WRITE[name];
+    // Round ten: the HR presence ping (every few minutes and whenever the tab becomes visible again) only stamps this person's own HR portal session row.
+    // It changes nothing the kept reads hold (people list, contact types, the Tasks rows, email lists), so it no longer throws them away; that is why the
+    // first Place Order click after coming back to the tab read the directory, profiles and contact types again. It still drops the carried order reads.
+    if (PRESENCE_WRITE.has(name)) { a[name] = function (...args) { carry.clear(); return fn.apply(this, args); }; return; }
     if (soft) { a[name] = function (...args) { const out = Promise.resolve().then(() => fn.apply(this, args)); out.then((r) => { if (soft(r, null)) wrote(); }, (e) => { if (soft(null, e || new Error('failed'))) wrote(); }); return out; }; return; }
     a[name] = function (...args) { if (who) dropHeld(); wrote(); let out; try { out = fn.apply(this, args); } finally { if (out && typeof out.then === 'function') Promise.resolve(out).then(() => { if (who) dropHeld(); wrote(); }, () => { if (who) dropHeld(); wrote(); }); else { if (who) dropHeld(); wrote(); } } return out; };
   });

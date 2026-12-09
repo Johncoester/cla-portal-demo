@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 /* AGENT FEES under each agent task section (AF-2; FF-101c; John, Nov 12 2026; Francis Nov 18; spec docs/specs/agent-fees-flow.md).
  * CLA staff who run the file see and edit both agent sides; other staff read them. An agent sees and edits only their own side.
  * Buyers and sellers never get this box (they have their own overview, and the database gives them nothing).

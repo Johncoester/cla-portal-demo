@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 /* MF-063 (Matt Landsberg, Portal Feedback Nov 25 2026): EMD held by is a fixed list.
  * "No EMD" stores amount $0 and due date empty, shown as N/A. Older typed-in holders stay until someone edits. */
 export const EMD_HOLDER_OPTIONS = [

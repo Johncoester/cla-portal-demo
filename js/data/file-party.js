@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 /* FF-049 / MF-046 (Francis, option 3, confirmed Nov 13 2026 9:14 AM ET).
  * Staff can type a buyer, seller, agent or lender straight onto a file.
  * A typed person is saved as a contact with no portal login and no invite.

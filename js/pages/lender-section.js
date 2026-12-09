@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 /* Lender block shared by Place Order and the file Parties / Contacts lender section.
  * Loss-payee suggestions come from clauses already saved for that lender company. The box stays editable.
  * CPL address can follow the lender address. Lender contacts are Loan Officer or Lender TC, and a company can have none. */

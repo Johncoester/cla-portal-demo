@@ -1,3 +1,4 @@
+//# allFunctionsCalledOnLoad
 import { tidyPersonName } from './place-order.js?v=202612080470';
 /* MF-065 (Matt Landsberg, Nov 25 2026: "Have list of pre-processor options in a dropdown").
  * The Preprocessor dropdown on Place Order and on Edit order details lists every ACTIVE staff login whose
