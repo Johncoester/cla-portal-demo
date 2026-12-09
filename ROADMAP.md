@@ -13,6 +13,38 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Clone a CRM email template (JN-CRM-TEMPLATES-1)
+
+**How it should work.** On a CRM email template, Clone asks for a new name and a module (Leads, Clients, Companies, or Opportunities). Saving creates a new template with that name and module, copies the subject and the email as written, keeps the folder when it still fits, and opens the copy. The copy belongs to the person who cloned it. The original template is unchanged. A Processor does not see Clone and cannot clone.
+
+**Status: In progress.** Asked by Janine Santos. Tracker JN-CRM-TEMPLATES-1. Pull request: [PR 601](https://github.com/Johncoester/cla-portal-demo/pull/601). No database file. Not Live until someone checks it on TEST.
+
+**What's built**
+
+- Clone on the template view. The window asks for Name and Module. A blank name stays on the window and says what to fill in.
+- The copy can stay on the same module or move to another one. Merge fields are not renamed.
+- The demo copy and the hosted copy both keep attached files. A detached file is left off. The hosted copy points at the same stored file. No new file is uploaded and no storage rule is added.
+- A Processor is refused. A Super admin and a Sales person each own the copy they make.
+- Spec: [docs/specs/jn-crm-templates-1.md](docs/specs/jn-crm-templates-1.md).
+
+**What's still missing**
+
+- A check on TEST by Janine. Not Live until that.
+- An order Deal is not an email-template module, so Clone cannot put a template on the Deals list. Opportunities can be cloned onto Leads.
+
+**Links**
+
+- Spec: [docs/specs/jn-crm-templates-1.md](docs/specs/jn-crm-templates-1.md)
+- Pull request: [PR 601](https://github.com/Johncoester/cla-portal-demo/pull/601)
+
+**Decisions**
+
+- No SQL and no change to who can see a template. Clone uses the same save that Save As already uses, and adds the module plus the file rows. Cache stamp 202612080860. Main's Place Order speed change is 202612080850 (PR 600). This stamp stays 202612080860, above that. Place Order's own stamp stays 202612080850. The deal-task pull request is moving to 202612080870.
+- Folders are not tied to a module. The copy keeps the folder when the person may save there (a shared folder, or their own).
+- Detach and retire do not remove the stored file. A clone can point at the same stored file as the original. A later cleanup must leave the file when another attachment row still uses that path.
+
+---
+
 ## Place Order contact list speed
 
 **How it should work.** On Place Order, the list of people already saved (buyers, sellers, agents, lenders, and their companies) should open with the rest of the page, not after a long wait. A Super admin, a Processor, and an outside agent still see the same people, the same email and phone, and the same hidden-contact flag as they do today. Nobody gains a person they could not see before.
