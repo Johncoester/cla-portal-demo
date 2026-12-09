@@ -38,13 +38,21 @@ function massLine(result) {
 
 export function wireBulk(root, { module, api, me, owners, assignees, cfg, getPageRows, getMatch, clear, refresh }) {
   if (!me) return;
-  if (module === 'deal' && !me.canEdit) return;
   const bar = $('[data-bulk-bar]', root); if (!bar) return;
   const scope = () => (getMatch ? getMatch() : { all: false, count: 0, filter: {} });
   const paint = () => {
     const match = scope(); const n = match.all ? match.count : $$('[data-bulk-row]:checked', root).length;
     bar.hidden = n === 0; $('[data-bulk-count]', bar).textContent = match.all ? `${n} matching records selected` : `${n} selected`;
   };
+  // Clear is for anyone who can select, including a processor who cannot edit the order.
+  // Uncheck first so the count does not read the boxes the list has not redrawn yet.
+  const clearBtn = $('[data-bulk-clear]', bar);
+  if (clearBtn) clearBtn.addEventListener('click', () => {
+    $$('[data-bulk-row],[data-bulk-page]', root).forEach((el) => { el.checked = false; });
+    if (clear) clear();
+    paint();
+  });
+  if (module === 'deal' && !me.canEdit) return;
   root.addEventListener('change', (e) => { if (e.target && e.target.matches && e.target.matches('[data-bulk-row],[data-bulk-page]')) paint(); });
   const keepOwned = (rows) => {
     if (module === 'deal') return { rows, skipped: 0 };
@@ -53,7 +61,6 @@ export function wireBulk(root, { module, api, me, owners, assignees, cfg, getPag
   };
   const need = () => { const rows = chosen(root, getPageRows()); if (!rows.length) throw new Error('Select at least one record on this page.'); return rows; };
   const pageOnly = () => { if (scope().all) throw new Error('Select all matching applies to Update a field and Email. Clear it to change the owner or create a task for this page.'); return need(); };
-  $('[data-bulk-clear]', bar).addEventListener('click', () => { clear(); paint(); });
   const exact = async (action) => {
     const match = scope();
     if (match.all && typeof api.crmMatchPlan === 'function') return api.crmMatchPlan({ module, filter: match.filter, action });

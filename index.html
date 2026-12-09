@@ -47,11 +47,11 @@
   <link rel="modulepreload" href="js/data/bot-registry.js?v=202611080400">
   <link rel="modulepreload" href="js/data/voice-demo.js?v=202611102100">
   <link rel="modulepreload" href="js/pages/voice-panel.js?v=202611161500">
-  <link rel="modulepreload" href="js/sidebar-search.js?v=202612080750">
+  <link rel="modulepreload" href="js/sidebar-search.js?v=202612080760">
   <link rel="modulepreload" href="js/file-sidebar.js?v=202611289950">
   <link rel="modulepreload" href="js/workspace.js?v=202612080470">
   <link rel="modulepreload" href="js/data/hr.js?v=202611314800">
-  <link rel="modulepreload" href="js/data/supabase-adapter.js?v=202612080740">
+  <link rel="modulepreload" href="js/data/supabase-adapter.js?v=202612080750">
   <link rel="modulepreload" href="js/data/disbursement.js?v=202611190600">
   <link rel="modulepreload" href="js/data/agent-user.js?v=202612080600">
   <link rel="modulepreload" href="js/data/prorations.js?v=202611070139">
@@ -92,9 +92,9 @@
   <link rel="modulepreload" href="js/data/supabase-callitems.js?v=202612080470">
   <link rel="modulepreload" href="js/data/automation.js?v=202612080470">
   <link rel="modulepreload" href="js/data/templates.js?v=202612080700">
-  <link rel="modulepreload" href="js/data/supabase-crm.js?v=202612080740">
+  <link rel="modulepreload" href="js/data/supabase-crm.js?v=202612080750">
   <link rel="modulepreload" href="js/data/supabase-hr.js?v=202612080470">
-  <link rel="modulepreload" href="js/data/supabase-feedback-nov4.js?v=202612080740">
+  <link rel="modulepreload" href="js/data/supabase-feedback-nov4.js?v=202612080750">
   <link rel="modulepreload" href="js/data/supabase-offices.js?v=202612080470">
   <link rel="modulepreload" href="js/data/supabase-task-builder.js?v=202611310000">
   <link rel="modulepreload" href="js/data/supabase-closing-location.js?v=202612080470">
@@ -155,7 +155,7 @@
   <link rel="modulepreload" href="js/data/accept-invite-client.js?v=202611070139">
   <link rel="modulepreload" href="js/data/crm-disbursement.js?v=202611070139">
   <link rel="modulepreload" href="js/data/crm-views.js?v=202612022100">
-  <link rel="modulepreload" href="js/data/crm-page-criteria.js?v=202612080740">
+  <link rel="modulepreload" href="js/data/crm-page-criteria.js?v=202612080750">
   <link rel="modulepreload" href="js/data/task-builder.js?v=202611310000">
   <link rel="modulepreload" href="js/data/closing-location.js?v=202612080470">
   <link rel="modulepreload" href="js/data/closing-side.js?v=202612080470">
@@ -186,7 +186,7 @@
     window.claPreload = function (name) { try { var list = (window.CLA_PRELOAD || {})[name]; if (!list || (window.CLA_PRELOADED = window.CLA_PRELOADED || {})[name]) return; window.CLA_PRELOADED[name] = 1;
       list.forEach(function (href) { var l = document.createElement('link'); l.rel = 'modulepreload'; l.href = href; document.head.appendChild(l); }); } catch (e) { /* the page loads its own files */ } };
     if (/^#\/orders\/new(\?|\/|$)/.test(location.hash)) window.claPreload('orders/new');</script>
-  <script type="module" src="js/app.js?v=202612080750"></script>
+  <script type="module" src="js/app.js?v=202612080760"></script>
 </head>
 <body class="theme-cards">
   <div id="app"></div>
@@ -196,6 +196,6 @@
      download. app.js gets these same copies (same address and stamp), so nothing loads twice and nothing is asked of the database here. */
     var cfg = window.CLA_PORTAL_CONFIG || {};
     if (cfg.mode === 'supabase') import('https://esm.sh/@supabase/supabase-js@2.45.4').catch(function () { /* the adapter loads it again and shows any error */ });
-    import('./js/data/adapter.js?v=202612080740').then(function (m) { return m.getAdapter(); }).catch(function () { /* app.js asks again and shows any error */ });</script>
+    import('./js/data/adapter.js?v=202612080750').then(function (m) { return m.getAdapter(); }).catch(function () { /* app.js asks again and shows any error */ });</script>
 </body>
 </html>
