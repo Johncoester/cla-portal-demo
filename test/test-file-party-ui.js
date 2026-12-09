@@ -50,6 +50,7 @@ Object.defineProperty(orderForm, 'elements', { configurable: true, get() { retur
 const buyer = document.querySelector('[data-multi="Client-Buyer"] [data-party-row="1"]');
 ok(!!buyer.querySelector('[data-party="first"]') && !!buyer.querySelector('[data-party="email"]') && !!buyer.querySelector('[data-party="phone"]'), 'a buyer row has name, email and phone fields');
 ok(!!buyer.querySelector('.picker-q'), 'picking an existing buyer is still offered');
+await new Promise((r) => setTimeout(r, 60));   // 0850: the full agent and lender lists are filled just after the form is drawn (one dropdown per task)
 const agentSel = document.querySelector('[data-dir="p:Buyer Agent"] [data-dir-select]');
 const lenderSel = document.querySelector('[data-dir="p:Lender"] [data-dir-select]');
 const optVal = (sel, id) => sel && [...sel.querySelectorAll('option')].some((o) => o.getAttribute('value') === id);
