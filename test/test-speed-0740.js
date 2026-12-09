@@ -184,9 +184,10 @@ for (const [name, r] of [['Super admin', { role: 'Super admin' }], ['Admin', { r
   authId = 'me';
 }
 // 3) Place Order's script files are fetched ahead of the click
+// (0780: the same once-per-session check, now with the link fetch two frames after paint in front of the idle import; pin widened, not weakened)
 ok(/function warmPlaceOrderModules\(\)/.test(app) && /import\('\.\/pages\/ordernew\.js\?v=\d+'\)/.test(app) && !/pages\['orders\/new'\]\(\)/.test(app), 'app.js: Place Order\'s script files can be fetched ahead of the click');
 ok(/if \(link\) \{ warmPlaceOrderModules\(\);/.test(app), 'app.js: pointing at, touching or focusing the Place Order button fetches them');
-ok(/runsOrders\(u\) && !placeOrderModules && route\.page !== 'orders\/new'\) afterPaint\(warmPlaceOrderModules\)/.test(app), 'app.js: after a page paints, a person who can place orders fetches them once');
+ok(/runsOrders\(u\) && !placeOrderModules && route\.page !== 'orders\/new'\)[^\n]*afterPaint\(warmPlaceOrderModules\)/.test(app), 'app.js: after a page paints, a person who can place orders fetches them once');
 
 await settle(L * 2);
 ok(unhandled.length === 0, 'no unhandled rejection');
