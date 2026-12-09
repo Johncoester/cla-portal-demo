@@ -346,7 +346,7 @@ export async function createSupabaseAdapter(cfg) {
     });
   }
   const heldShape = (h) => JSON.stringify([h.person, h.hr, h.demo && { active: !!h.demo.active }, h.mods]);
-  async function recheckHeld(h, hrExtras, force = false) {
+  async function recheckHeld(h, hrExtras, force = false, later = null) {
     const gen = ident.generation();
     let auth = null;
     try { auth = await readAuthUser(); } catch (e) { return; }   // a dropped connection is not a sign-out; the next navigation asks again
@@ -356,7 +356,20 @@ export async function createSupabaseAdapter(cfg) {
     if (!user || auth.cached) return;
     if (user.id !== authIdOf(h.person)) { dropAuth(); identityMoved('person'); return; }
     h.at = Date.now();
-    if (!force && Date.now() - h.freshAt < HELD_REFRESH_MS) return;
+    if (!force && !heldRecheckForced && Date.now() - h.freshAt < HELD_REFRESH_MS) return;
+    // 0790: a held navigation asks for its background getUser straight away, but the heavier profile, HR, demo and module reads wait until the
+    // navigation has handed the held person back (later), so they do not start ahead of the page's own reads.
+    if (later && !force) {
+      let release = () => {};
+      const forcedNow = new Promise((resolve) => { release = resolve; });
+      heldRecheckRelease = release;
+      await Promise.race([later, forcedNow]);
+      heldRecheckRelease = null;
+      if (gen !== ident.generation() || heldNav !== h) return;
+    }
+    if (!force && !heldRecheckForced && Date.now() - h.freshAt < HELD_REFRESH_MS) return;
+    heldRecheckForced = false;
+    heldRecheckInReads = true;
     h.freshAt = Date.now();
     try {
       const [raw, hr, demo, mods] = await Promise.all([Promise.resolve().then(() => sb.rpc('my_profile')), hrExtras(), Promise.resolve().then(() => sb.rpc('demo_view_status')).then((r) => camel(ok(r)) || { active: false }), a.getModuleAccess ? a.getModuleAccess() : {}]);
@@ -424,18 +437,28 @@ export async function createSupabaseAdapter(cfg) {
   let lastAuthToken = ''; let lastAuthTokenId = '';
   // 0790: the HR extras read for the forced background recheck below. hrSessionExtras is set up further down, after this listener is registered.
   let heldHrExtras = null;
-  let forcedRecheckRunning = false; let forcedRecheckAgain = false;
-  function recheckHeldNow() {
-    const h = heldNav;
-    if (!h || !heldHrExtras || signedOut) return;
-    // One forced recheck at a time; an event that arrives while one runs gets one more recheck after it, so it is not lost.
-    if (forcedRecheckRunning) { forcedRecheckAgain = true; return; }
-    forcedRecheckRunning = true;
-    recheckHeld(h, heldHrExtras, true).catch(() => {}).finally(() => {
-      forcedRecheckRunning = false;
-      if (forcedRecheckAgain) { forcedRecheckAgain = false; recheckHeldNow(); }
+  // One recheck in flight at a time, whether a held navigation or a repeat same-token SIGNED_IN asked for it.
+  // A forced ask (the visibility repeat) while one runs upgrades that one: it stops waiting and redoes the profile, HR, demo and module reads.
+  // Only if that one has already started those reads does it get one more forced recheck after it.
+  let heldRecheckRunning = false; let heldRecheckForcedAgain = false; let heldRecheckForced = false; let heldRecheckInReads = false;
+  let heldRecheckRelease = null;
+  function startHeldRecheck(h, hrExtras, force, later = null) {
+    if (!h || !hrExtras || signedOut) return;
+    if (heldRecheckRunning) {
+      if (force) {
+        if (heldRecheckInReads) heldRecheckForcedAgain = true;
+        else { heldRecheckForced = true; if (heldRecheckRelease) heldRecheckRelease(); }
+      }
+      return;
+    }
+    heldRecheckRunning = true;
+    heldRecheckForced = force;
+    recheckHeld(h, hrExtras, force, later).catch(() => {}).finally(() => {
+      heldRecheckRunning = false; heldRecheckInReads = false;
+      if (heldRecheckForcedAgain) { heldRecheckForcedAgain = false; startHeldRecheck(heldNav, heldHrExtras, true); }
     });
   }
+  function recheckHeldNow() { startHeldRecheck(heldNav, heldHrExtras, true); }
   // 0790: a repeat SIGNED_IN with the same user and token (the tab became visible again) keeps the held person, but the background recheck of the
   // profile, HR extras, demo status and module switches starts straight away instead of waiting for the 30 s window. If any of them changed, the
   // kept person is dropped and the page redraws (identityMoved 'profile'), as the 30 s recheck does. One forced recheck at a time.
@@ -1478,7 +1501,11 @@ export async function createSupabaseAdapter(cfg) {
               nav.seed(authIdOf(kept), 'hr-extras', Promise.resolve(h.hr));
               nav.seed(authIdOf(kept), 'demo', Promise.resolve(h.demo));
               warmFile(hint);
-              recheckHeld(h, () => hrSessionExtras()).catch(() => {});
+              // 0790: the held person is handed back first. Its background getUser starts now (the person check on every held navigation, as before);
+              // the profile, HR, demo and module reads (when due, every 30 s) wait for the next task, after this navigation has resolved and the
+              // page's own reads have started. Still at most one recheck in flight.
+              const nextTask = new Promise((resolve) => { setTimeout(resolve, 0); });
+              startHeldRecheck(h, () => hrSessionExtras(), false, nextTask);
               return { user: kept, hr: Promise.resolve(h.hr), demo: Promise.resolve(h.demo), mods: Promise.resolve(h.mods), held: true };
             }
           }

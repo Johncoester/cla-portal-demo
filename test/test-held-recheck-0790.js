@@ -145,5 +145,51 @@ const count = (s, name) => s.calls.filter((c) => c === name).length;
   check(!!kept(), 'INITIAL_SESSION with a session keeps the kept contact types for a reload');
 }
 
+// 9. 0790 (Test Bot 0780 on TEST): after more than 30 s, a navigation (a Place Order click) draws from the held person and makes 0 blocking startup
+//    calls. The background getUser starts as before; the profile, HR, demo and module reads start only after the navigation has handed the held
+//    person back. On main, hr_role from that recheck starts before the navigation resolves.
+{
+  const realNow = Date.now; let skew = 0; Date.now = () => realNow() + skew;
+  try {
+    const t = await boot();
+    skew += 35000;
+    const r = await t.api.beginNavigation({ warm: 'place-order' });
+    await r.hr; await r.demo; await r.mods;
+    // getUser is the background person check every held navigation makes (portal-boot-speed spec); it is not awaited and is not part of the startup reads.
+    const startup = (c) => ['my_profile', 'demo_view_status', 'hr_role', 'hr_employees', 'table:module_settings', 'table:role_module_access'].includes(c);
+    const blocking = t.s.calls.filter(startup);
+    check(r.held === true, 'after more than 30 s, a navigation still uses the held person');
+    check(blocking.length === 0, `after more than 30 s, a navigation makes 0 blocking startup calls (saw ${blocking.join(',') || 'none'})`);
+    await settle();
+    check(t.s.calls.includes('getUser') && t.s.calls.includes('my_profile'), 'the background recheck still runs right after, once the navigation has resolved');
+  } finally { Date.now = realNow; }
+}
+
+// 10. At most one recheck in flight: a held navigation and a visibility repeat SIGNED_IN close together share one recheck.
+{
+  const realNow = Date.now; let skew = 0; Date.now = () => realNow() + skew;
+  try {
+    const t = await boot();
+    skew += 35000;
+    const r = await t.api.beginNavigation(null);
+    t.s.cb('SIGNED_IN', t.s.session);   // the tab became visible again, right after the click
+    await settle();
+    check(r.held === true && count(t.s, 'my_profile') === 1 && count(t.s, 'getUser') === 1, `a navigation and a visibility repeat close together run one recheck (my_profile ${count(t.s, 'my_profile')}, getUser ${count(t.s, 'getUser')})`);
+  } finally { Date.now = realNow; }
+}
+
+// 11. The other order: the visibility repeat starts the recheck first, then the click navigates while it runs. Still one recheck.
+{
+  const realNow = Date.now; let skew = 0; Date.now = () => realNow() + skew;
+  try {
+    const t = await boot();
+    skew += 35000;
+    t.s.cb('SIGNED_IN', t.s.session);
+    const r = await t.api.beginNavigation(null);
+    await settle();
+    check(r.held === true && count(t.s, 'my_profile') === 1 && count(t.s, 'getUser') === 1, `a visibility repeat then a navigation run one recheck (my_profile ${count(t.s, 'my_profile')}, getUser ${count(t.s, 'getUser')})`);
+  } finally { Date.now = realNow; }
+}
+
 console.log(fail ? `${fail} failed` : 'all passed');
 process.exit(fail ? 1 : 0);
