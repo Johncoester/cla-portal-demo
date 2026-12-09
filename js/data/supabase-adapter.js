@@ -16,6 +16,7 @@ import { accountingSupabase } from './supabase-accounting.js?v=202612080470';
 import { ACCOUNTING_OFF, ACCOUNTING_STAFF_ONLY, ACCOUNTING_READ_ONLY } from './accounting.js?v=202611247900';
 import { taxRatesSupabase } from './supabase-tax-rates.js?v=202612080470';
 import { payoffsSupabase } from './supabase-payoffs.js?v=202611247900';
+import { esignSupabase } from './supabase-esign.js?v=202612091200';
 import { agentFeesSupabase } from './supabase-agent-fees.js?v=202611247900';
 import { titleSupabase } from './supabase-title.js?v=202612080470';
 import { tcOnlySupabase } from './supabase-tc-only.js?v=202611300545';
@@ -1428,22 +1429,17 @@ export async function createSupabaseAdapter(cfg) {
       }).eq('id', dealId));
       ok(await sb.rpc('confirm_closing', { p_deal: dealId, p_at: at || null, p_location: location || null, p_note: note || '', p_proposal: proposalId || null, p_office: typed ? null : (officeId || null) }));
     },
-    // e-sign: the RPCs stand in for the provider (esign.js DemoProvider); a DocuSign / Dropbox Sign Edge Function would call the same tables
-    async requestSignature() { throw new Error('E-sign is not enabled on CLA Portal Live Test. Nothing was sent.'); },
-    async listSignatureRequests(dealId) { return camel(ok(await sb.from('signature_requests').select('*, signers:signature_signers(*)').eq('deal_id', dealId).order('requested_at', { ascending: false }))); },
-    async signDocument() { throw new Error('E-sign is not enabled on CLA Portal Live Test. Nothing was sent.'); },
+    // e-sign: ESIGN-1 (John, Dec 9 2026). CLA's own signing; the methods come from supabase-esign.js (assigned below).
     // SHARE WITH BUYER (John, Nov 4; migration 60): CLA staff open another party's upload to the pure Client-Buyer; documents.shared_with_client(_by/_at) are typed, reportable columns
     async shareDocumentWithClient(docId, share = true) { ok(await sb.rpc('share_document_with_client', { p_doc: docId, p_share: share !== false })); return true; },
     // SHARE WITH SELLER (seller mirror, Nov 4; migration 65): the same for the pure Client-Seller; documents.shared_with_seller(_by/_at) typed, reportable columns
     async shareDocumentWithSeller(docId, share = true) { ok(await sb.rpc('share_document_with_seller', { p_doc: docId, p_share: share !== false })); return true; },
-    async cancelSignatureRequest(id) { ok(await sb.rpc('cancel_signature_request', { p_request: id })); return true; },
   };
-  const NOT_ENABLED = 'This action is not enabled on CLA Portal Live Test. Nothing was sent, queued, or saved as if it had succeeded.';
   Object.assign(a, staffSupabase({ sb, ok, camel, me, api: a, sharedStaffRows }));
   const removeParty = a.removeParticipant && a.removeParticipant.bind(a);
   if (removeParty) a.removeParticipant = async (...args) => { const r = await removeParty(...args); dropFileReads(); return r; };
-  // Dev-only pickers stay off. E-sign candidate picking stays unwired; signing itself stays disabled below.
-  for (const n of ['pickPerson', 'signInDev', 'listSignatureCandidates']) a[n] = todo(n);
+  // Dev-only pickers stay off.
+  for (const n of ['pickPerson', 'signInDev']) a[n] = todo(n);
   // CRM (John, Nov 2; migration 22): only when the `crm` flag is on (default OFF in supabase mode; features.js). The database has its own switch too.
   a.features = featureFlags(cfg);
   Object.assign(a, crmSupabase({ sb, ok, camel, me, flags: a.features }));
@@ -1453,6 +1449,8 @@ export async function createSupabaseAdapter(cfg) {
   Object.assign(a, tcOnlySupabase({ sb, ok }));   // TC-ONLY-2: Only communicate with TC on a file's agent
   // PAYOFFS / HOA / FFB / GROUND RENT (John, Nov 4; migration 42): same switches as accounting, staff only
   Object.assign(a, payoffsSupabase({ sb, ok, flags: a.features, api: a }));
+  // E-SIGN (ESIGN-1, John Dec 9 2026): CLA's own signing. The public.esign_* functions decide who may send, see and sign.
+  Object.assign(a, esignSupabase({ sb, ok }));
   // AGENT FEES (AF-2, John Nov 12): per side commission / admin fee / other fees; the database functions decide who sees and changes what
   Object.assign(a, agentFeesSupabase({ sb }));
   // TITLE: existing title tables. Staff RLS. Nothing is sent and no SSN is stored.
@@ -1720,7 +1718,6 @@ export async function createSupabaseAdapter(cfg) {
     return { ...t, participantIds: ids, participants: [...withFileInbox(t, ids.map((pid) => { const p = who(pid); return { id: pid, name: nameOf(p), role: p ? roleText(p.role) : '', wireOk: true }; })), ...waiting.map(waitingParticipant)],
       messages: (t.messages || []).map((m) => ({ ...m, authorName: nameOf(who(m.authorId)), mine: !!(user && m.authorId === user.id), body: m.body || '', attachments: m.attachments || [] })) };
   };
-  a.cancelSignatureRequest = async () => { throw new Error(NOT_ENABLED); };
   const shareRead = (name) => {
     const orig = a[name] && a[name].bind(a);
     if (!orig) return;

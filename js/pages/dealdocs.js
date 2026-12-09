@@ -10,6 +10,8 @@ import { nextAvailableDocumentName, cleanDocumentName, uploadDocumentBatch } fro
 import { addToQueue, removeFromQueue, queueKey, uploadFailureText } from '../data/document-queue.js?v=202611090935';
 import { downloadNamed } from '../data/file-open.js?v=202611091030';
 import { DOC_SORT_DIR, docMatches, sortDocs } from '../data/doc-list.js?v=202611161800';
+import { requestSignatureModal, signaturesTable, mountSignatures } from './esign-ui.js?v=202612091200';
+import { isPdf as isPdfDoc } from '../data/esign.js?v=202612091200';
 // Search text and sort stay put while you move between All files, Received and Sent on the same order (Matt, Nov 11).
 let keptView = { dealId: '', q: '', sort: 'date', dir: 'desc' };   // FF-071 #21: newest first by default
 // MF-077: warn when a rename adds or removes a wire name, or "payoff" / "cash to close"
@@ -200,7 +202,7 @@ export async function render({ api, user, deal, refresh }) {
   const rowHtml = (d) => html`<tr data-doc-item="${d.id}"><td class="center"><img class="fileico" src="assets/img/${icon(d.name)}" alt=""></td>
     <td data-doc-row="${d.id}"${d.wireInstructions ? raw(' data-wire-doc') : ''}><a href="#" data-open="${d.id}" class="doc-link">${d.name}</a>${d.wireInstructions ? html` ${pill('wire instructions - buyer only', 'warn')}` : ''}<br><span class="muted small">${d.docType ? html`<span data-doctype>${d.docType}</span> &middot; ` : ''}${fmtSize(d.size)}${d.hasContent ? '' : ' \u00b7 sample file'}</span></td>
     <td>${d.folderName || html`<span class="muted">Unfiled</span>`}</td><td>${fmtDateTime(d.createdAt)}</td><td data-doc-from>${d.uploadedByName || html`<span class="muted">Not recorded</span>`}${d.uploadedByRole ? html`<br><span class="muted small" data-doc-from-role>${d.uploadedByRole}</span>` : ''}</td><td>${d.description}</td><td>${clientView && d.sharedWithMe ? pill('Shared with you by CLA Title', 'info') : pill(VL(d.visibility), d.visibility === 'all' ? '' : 'info')}${!clientView && d.sharedWithClient ? html`<br><span data-shared-client="${d.id}">${pill('shared with the buyer', 'ok')}</span><br><span class="muted small">by ${d.sharedWithClientByName} ${fmtDateTime(d.sharedWithClientAt)}</span>` : ''}${!clientView && d.sharedWithSeller ? html`<br><span data-shared-seller="${d.id}">${pill('shared with the seller', 'ok')}</span><br><span class="muted small">by ${d.sharedWithSellerByName} ${fmtDateTime(d.sharedWithSellerAt)}</span>` : ''}</td>
-    <td class="nowrap">${runsOrders(user) || d.uploadedBy === user.id || manage || canRename ? html`<button class="ghost" data-meta="${d.id}">Details</button>` : ''}${manage ? html` <button class="ghost" data-sign="${d.id}">Request signature</button>` : ''}${canShareClient && d.buyerShareable ? html` <button class="ghost" data-share-client="${d.id}" data-share-on="${d.sharedWithClient ? '0' : '1'}">${d.sharedWithClient ? 'Stop sharing with buyer' : 'Share with buyer'}</button>` : ''}${canShareClient && d.sellerShareable ? html` <button class="ghost" data-share-seller="${d.id}" data-share-on="${d.sharedWithSeller ? '0' : '1'}">${d.sharedWithSeller ? 'Stop sharing with seller' : 'Share with seller'}</button>` : ''}</td></tr>`;
+    <td class="nowrap">${runsOrders(user) || d.uploadedBy === user.id || manage || canRename ? html`<button class="ghost" data-meta="${d.id}">Details</button>` : ''}${manage && isPdfDoc(d) ? html` <button class="ghost" data-sign="${d.id}">Send for signature</button>` : ''}${canShareClient && d.buyerShareable ? html` <button class="ghost" data-share-client="${d.id}" data-share-on="${d.sharedWithClient ? '0' : '1'}">${d.sharedWithClient ? 'Stop sharing with buyer' : 'Share with buyer'}</button>` : ''}${canShareClient && d.sellerShareable ? html` <button class="ghost" data-share-seller="${d.id}" data-share-on="${d.sharedWithSeller ? '0' : '1'}">${d.sharedWithSeller ? 'Stop sharing with seller' : 'Share with seller'}</button>` : ''}</td></tr>`;
   const ordered = view.sort ? sortDocs(shown, view.sort, view.dir) : shown;
   // Newest first is the server's order, so a page drawn in that order is right; any other order or a search waits for every row (see mount).
   const firstDraw = ordered.slice(0, DOC_FIRST_DRAW);
@@ -215,16 +217,13 @@ export async function render({ api, user, deal, refresh }) {
     ${openFolderRow ? fileList : html`<p class="muted" data-folder-missing>That folder is not on this order.</p>`}
     ${openFolderRow ? openMoveForm : ''}
   </div>`;
-  const sigRows = sigs.map((r) => html`<tr data-sigreq="${r.id}"><td>${r.docName}</td><td>${r.signers.map((s) => html`<div>${s.name} <span class="muted small">(${s.roleLabel})</span> ${s.status === 'signed' ? html`${pill('signed', 'ok')} <span class="muted small">${fmtDateTime(s.signedAt)}</span>` : pill(r.status === 'cancelled' ? 'cancelled' : 'requested', r.status === 'cancelled' ? '' : 'info')}</div>`)}</td>
-    <td>${pill(r.status, r.status === 'signed' ? 'ok' : r.status === 'requested' ? 'info' : '')}<br><span class="muted small">requested by ${r.requestedByName} ${fmtDateTime(r.requestedAt)}</span></td><td>${manage && r.status === 'requested' ? html`<button class="ghost" data-sigcancel="${r.id}">Cancel request</button>` : ''}</td></tr>`);
   const body = html`<div class="box-title"><h2><span class="h-ico"></span>Documents &amp; Files</h2>${canUpload ? html`<button class="m-btn right" id="upbtn">Upload here</button> <button class="ghost right" id="sharefiles">Share Files</button>` : ''}</div>
     <div class="folder-bar" data-folder-bar hidden><a class="folder ${folder === null ? 'active' : ''}" href="${href(tab, null)}">All folders</a>${folders.map((f) => html`<a class="folder ${folder === f.id ? 'active' : ''}" href="${href(tab, f.id)}" data-fid="${f.id}">${f.name} <span class="muted">${f.count}</span></a>`)}
       ${manage ? html`<button class="ghost" id="newfolder">+ Folder</button>${folder ? html` <button class="ghost" id="renamefolder">Rename folder</button>` : ''}` : ''}</div>
     <ul class="nav-tabs" data-doc-tabs>${docTabs.map(([k, l]) => html`<li><a class="${k === tab ? 'active' : ''}" href="${k === 'folders' ? href(k, null) : href(k, folder)}" data-doc-tab="${k}">${l}</a></li>`)}</ul>
     ${tab === 'folders' ? (folderOpen ? openPane : folderPane) : fileList}
     <p class="muted small">Documents are kept permanently. They cannot be deleted.</p>${entBlock}
-    ${sigs.length ? html`<div class="box-title"><h2><span class="h-ico"></span>Signatures</h2></div><p class="muted small">Demo e-sign: not legally binding. A real provider (DocuSign / Dropbox Sign) plugs in at the same place.</p>
-      <table class="tbl striped" id="sigtable"><thead><tr><th>Document</th><th>Signers</th><th>Status</th><th></th></tr></thead><tbody>${sigRows}</tbody></table>` : ''}`;
+    ${signaturesTable(sigs, { manage, staff: staffView })}`;
   return { title: 'Documents', crumbs: [['Documents']], body, mount(root) {
     // Documents speed: one click handler per table instead of one per row, so rows added later work the same.
     // It sits on this page's own tables (new on every draw), so it never piles up across pages.
@@ -303,7 +302,7 @@ export async function render({ api, user, deal, refresh }) {
     }
     const ub = $('#upbtn', root); if (ub) ub.addEventListener('click', upload);
     const sfb = $('#sharefiles', root); if (sfb) sfb.addEventListener('click', guard(() => composeModal({ api, deal, user, go: (p) => { location.hash = p; } }, { title: 'New Conversation', withFiles: true })));
-    $$('[data-sigcancel]', root).forEach((b) => b.addEventListener('click', guard(async () => { if (!confirm('Cancel this signature request?')) return; await api.cancelSignatureRequest(b.dataset.sigcancel); toast('Request cancelled'); refresh(); })));
+    mountSignatures(root, { api, sigs, docs, refresh });   // ESIGN-1: Certificate, Save signed copy, Cancel
     const nf = $('#newfolder', root); if (nf) nf.addEventListener('click', guard(async () => { const n = prompt('New folder name'); if (!n) return; await api.createFolder({ scope: 'deal', dealId: deal.id, name: n }); toast('Folder created'); refresh(); }));
     const rf = $('#renamefolder', root); if (rf) rf.addEventListener('click', guard(async () => { const cur = folders.find((f) => f.id === folder); const n = prompt('Rename folder', cur ? cur.name : ''); if (!n) return; await api.renameFolder(folder, n); refresh(); }));
     const addBtn = $('#addfolder', root); if (addBtn) addBtn.addEventListener('click', () => addFolder());
@@ -414,17 +413,8 @@ export async function render({ api, user, deal, refresh }) {
         toast(err.textContent, 'err'); btn.disabled = false; btn.textContent = 'Upload';
       } catch (ex) { err.textContent = uploadFailureText(ex.message); toast(err.textContent, 'err'); btn.disabled = false; btn.textContent = 'Upload'; } });
   }
-  // E-SIGN (demo): processor / coordinator pick who signs. Only people who can see the document can be asked.
-  async function signReq(d) {
-    const people = await api.listSignatureCandidates(d.id);
-    const m = modal('Request signature', html`<form id="sgf" class="form-grid"><p class="span2"><strong>${d.name}</strong></p>
-      <p class="span2 notice warn">Demo e-sign: not legally binding. Each signer gets a "Sign" task; only they can sign it (agents cannot sign for clients).</p>
-      <fieldset class="span2"><legend>Who should sign?</legend>${people.length ? people.map((p) => html`<label class="check"><input type="checkbox" name="signer" value="${p.profileId}" ${p.canSee ? '' : raw('disabled')}> ${p.name} <span class="muted small">(${p.roleLabel})${p.canSee ? '' : ' - cannot see this document'}</span></label>`) : html`<p class="muted">No agents or clients with a portal login on this file.</p>`}</fieldset>
-      <label class="span2">Message to the signers<input name="message" maxlength="500"></label>
-      <div class="span2"><button class="m-btn" type="submit">Send request</button> <button type="button" class="ghost" data-close>Cancel</button></div></form>`);
-    $('#sgf', m).addEventListener('submit', guard(async (e) => { e.preventDefault(); const ids = $$('input[name=signer]:checked', e.target).map((i) => i.value);
-      await api.requestSignature(d.id, { signerIds: ids, message: e.target.elements.message.value }); closeModal(); toast('Signature requested. Each signer has a Sign task.'); refresh(); }));
-  }
+  // ESIGN-1 (John, Dec 9 2026): CLA's own e-signing. Processor / pre-processor / coordinator pick who signs a PDF.
+  async function signReq(d) { await requestSignatureModal({ api, doc: d, onDone: refresh }); }
   function meta(d) {
     const canMeta = runsOrders(user) || d.uploadedBy === user.id;
     const m = modal('Document details', html`<form id="mf" class="form-grid">${canRename ? html`<label class="span2">Name<input name="docName" value="${d.name}" maxlength="200" required></label>

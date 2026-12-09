@@ -13,6 +13,45 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## CLA e-sign: buyers and sellers sign in the portal (ESIGN-1)
+
+**How it should work.** The processor sends a PDF for signature from Documents, or the buyer's or seller's ALTA settlement statement straight from the ALTA tab. Each signer gets a Sign task. They open the document, accept the e-sign consent once per file, type or draw their signature, enter a 6-digit code emailed to them, adopt the signature and sign. A signer who finds a mistake tells CLA Title instead of signing. Staff see who signed and when, open the full signing record (the certificate), and save the signed copy (the document plus its certificate) to Documents. No outside e-sign service is used.
+
+**Status: In progress.** Asked by John Coester, Dec 8-9 2026 ("Create a esigning platform"; buyers and sellers sign the ALTA). Built by Claude. Pull request: PR_LINK. Not Live until `supabase/migrations/20261209120000_esign_cla.sql` is applied on TEST and someone signs a test ALTA there.
+
+**What's built**
+
+- Send for signature on Documents (PDFs only; wire instructions never) and on the ALTA tab's Buyer / Borrower and Seller views. The ALTA button saves the statement as a PDF that only that side and CLA staff can see.
+- A buyer's ALTA on a financed file needs the processor to tick "The lender's closing instructions allow the buyer to e-sign the ALTA".
+- The request keeps the PDF's SHA-256 fingerprint. An ALTA request also keeps the figures it was sent with; the ALTA view warns when they changed afterwards.
+- The signer's page: consent, typed (three styles) or drawn signature, emailed 6-digit code (15 minutes, 5 tries, a new code after a minute, 6 codes at most), "I adopt", Sign; or "tell CLA Title what is wrong". Works on a phone.
+- Only the signer can sign: not an agent for a client, not CLA staff, not "View as".
+- A permanent signing record (`signature_events`) that cannot be changed or deleted, with IP address and device for each step. The certificate shows it on screen and as a PDF.
+- Save signed copy: the certificate PDF is saved next to the document with the same "Who can see it" and linked to the request.
+- The Oct 31 demo e-sign is replaced on demo data and on the live site.
+
+**What's still missing**
+
+- Apply the database file on TEST (rule 4). Until then the live site's Send for signature returns an error.
+- ID check (driver's license + selfie, Stripe Identity, $1.50 each). Needs John's Stripe account. Planned as ESIGN-2.
+- Signatures are not stamped onto the document's own pages; the certificate PDF is saved beside the unchanged document.
+- The code email goes out from the file's processor's Gmail, like every portal email. If that Gmail is not connected, the code is not sent (the Reminder Outbox page says why).
+- Before go-live: CLA's underwriter or counsel reviews the certificate. Ask the main lenders whether they accept an e-signed buyer ALTA.
+
+**Links**
+
+- Spec: [docs/specs/esign.md](docs/specs/esign.md)
+- Database file: `supabase/migrations/20261209120000_esign_cla.sql`; rollback: `supabase/rollbacks/20261209120000_esign_cla.sql`
+- Tests: `test/test-esign.js`, `test/test-esign-sql.sh`
+
+**Decisions**
+
+- John, Dec 8 2026: build signing in the portal instead of paying for BoldSign, Dropbox Sign or DocuSign. First use: buyers and sellers sign the ALTA.
+- The lender's closing instructions decide whether a buyer may e-sign the ALTA; the processor confirms it on each financed file.
+- Notarized documents (deeds, deeds of trust) are not signed this way.
+
+---
+
 ## Clone a CRM email template (JN-CRM-TEMPLATES-1)
 
 **How it should work.** On a CRM email template, Clone asks for a new name and a module (Leads, Clients, Companies, or Opportunities). Saving creates a new template with that name and module, copies the subject and the email as written, keeps the folder when it still fits, and opens the copy. The copy belongs to the person who cloned it. The original template is unchanged. A Processor does not see Clone and cannot clone.

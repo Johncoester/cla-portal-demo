@@ -17,6 +17,8 @@ import { chargesView, paymentSummaryView, aggregateAdjustmentPatch } from './dea
 import { booksHtml } from './dealaccounting-books.js?v=202611242700';
 import { contractView } from './dealaccounting-contract.js?v=202612080820';
 import { partyNames, withStatementParties } from '../data/statement-parties.js?v=202611222900';
+import { altaFingerprint, bytesToDataUrl, STATUS_LABELS } from '../data/esign.js?v=202612091200';
+import { requestSignatureModal } from './esign-ui.js?v=202612091200';
 
 const VIEWS = [['contract', 'Basic Info'], ['loan', 'Loan'], ['postclosing', 'Post-Closing'], ['payoffs', 'Payoffs'], ['taxes', 'Taxes & Prorations'], ['othercontacts', 'Other Contacts'], ['charges', 'Charges'], ['payments', 'Payment summary'], ['ledger', 'Ledger'], ['receipts', 'Receipts'], ['disbursements', 'Disbursements'], ['balances', 'Account Balances'], ['balancing', 'Balancing'], ['prorations', 'Prorations'], ['alta', 'ALTA Settlement Statement'], ['cd', 'Closing Disclosure'], ['cddetails', 'CD details & escrow'], ['history', 'Edit history']];
 const BOOK_VIEWS = new Set(['ledger', 'receipts', 'disbursements', 'balances', 'balancing']);
@@ -318,8 +320,16 @@ const docHead = (deal, title, sub) => html`<header class="acct-doc-head"><div cl
 async function altaView(api, deal, acc, q, base) {
   const view = ['combined', 'buyer', 'seller'].includes(q.get('view')) ? q.get('view') : 'combined';
   const st = await api.getAltaStatement(deal.id, view); const V = st.view; const combined = V === 'combined';
+  // ESIGN-1 (John, Dec 9 2026): the buyer's or seller's ALTA can be sent for e-signature. The request remembers the figures it was sent with;
+  // when the ledger changes afterwards, this view says so and the processor sends a new one.
+  const canSend = !combined && acc.canEdit && !!api.requestSignature;
+  const sideKind = combined ? null : `alta_${V}`; const nowFp = combined ? '' : await altaFingerprint(st);
+  const altaSigs = canSend ? (await api.listSignatureRequests(deal.id).catch(() => [])).filter((r) => r.docKind === sideKind && ['requested', 'signed', 'declined'].includes(r.status)) : [];
+  const sigNote = altaSigs.length ? html`<div class="notice ${altaSigs.some((r) => r.altaFingerprint && r.altaFingerprint !== nowFp) ? 'warn' : 'info'} acct-noprint" data-alta-esign>${altaSigs.map((r) => html`<div data-alta-esign-row="${r.id}">
+      <strong>${r.docName}</strong>: ${STATUS_LABELS[r.status] || r.status} (sent ${fmtDateTime(r.requestedAt)}).${r.altaFingerprint && r.altaFingerprint !== nowFp ? html` <strong data-alta-stale>The figures changed after it was sent.</strong> Cancel it on Documents and send this ALTA again.` : ''}</div>`)}
+      <div class="small"><a href="#/deals/${deal.id}/documents">Signatures on Documents</a></div></div>` : '';
   const choices = (acc.refi ? [['buyer', 'Borrower']] : [['combined', 'Combined'], ['buyer', 'Buyer / borrower'], ['seller', 'Seller']]);
-  const seg = html`<div class="acct-toolbar acct-noprint"><div class="seg" data-alta-views>${choices.map(([k, l]) => html`<a class="seg-btn ${k === V ? 'on' : ''}" href="${base}?v=alta&view=${k}" data-alta-view="${k}">${l}</a>`)}</div><span class="spacer"></span>${printBtn('alta', deal)}</div>`;
+  const seg = html`<div class="acct-toolbar acct-noprint"><div class="seg" data-alta-views>${choices.map(([k, l]) => html`<a class="seg-btn ${k === V ? 'on' : ''}" href="${base}?v=alta&view=${k}" data-alta-view="${k}">${l}</a>`)}</div><span class="spacer"></span>${canSend ? html`<button type="button" class="m-btn" data-alta-sign title="Saves this statement as a PDF in Documents and sends it to the ${V === 'buyer' ? (acc.refi ? 'borrowers' : 'buyers') : 'sellers'} to e-sign">Send for signature</button> ` : ''}${printBtn('alta', deal)}</div>${sigNote}`;
   const cols = combined ? 5 : 3;
   const amt = (n) => html`<td class="num">${m2(n)}</td>`;
   const line = (r) => combined ? html`<tr data-alta-row="${r.id}">${amt(r.sellerDebit)}${amt(r.sellerCredit)}<td>${r.description}${r.memo ? html`<div class="small muted">${r.memo}</div>` : ''}</td>${amt(r.buyerDebit)}${amt(r.buyerCredit)}</tr>`
@@ -338,7 +348,23 @@ async function altaView(api, deal, acc, q, base) {
       ${tri('Subtotals', S.sellerDebit, S.sellerCredit, S.buyerDebit, S.buyerCredit, 'acct-subtotal')}${dueRows}${tri('Totals', TT.sellerDebit, TT.sellerCredit, TT.buyerDebit, TT.buyerCredit, 'acct-total')}</tbody></table>
     <p class="small muted acct-foot">${st.balance.balanced ? 'Balance check: balanced (debits = credits on each side; funds in = funds out).' : html`<span class="bad-text" data-alta-out>OUT OF BALANCE by ${m2z(Math.abs(st.balance.difference))}.</span> Fix the fee ledger before relying on these figures.`}</p>
     <div class="acct-mark acct-mark-foot">${TEST_MARK}</div></div>`;
-  return { body, mount: mountPrint };
+  const mount = (root) => { mountPrint(root); const b = $('[data-alta-sign]', root); if (!b) return;
+    b.addEventListener('click', guard(async () => { b.disabled = true; b.textContent = 'Saving the PDF...';
+      try {
+        if (!st.balance.balanced && !confirm('This ALTA is OUT OF BALANCE. Send it for signature anyway?')) return;
+        const { altaPdf } = await import('../data/esign-pdf.js?v=202612091200');
+        const parties = { buyers: names(deal, 'Client-Buyer'), sellers: names(deal, 'Client-Seller'), lender: names(deal, 'Lender') };
+        const bytes = altaPdf({ deal, st, side: V, parties, refi: acc.refi });
+        const stamp = new Date().toLocaleDateString('en-US', { year: 'numeric', month: '2-digit', day: '2-digit' }).replace(/\//g, '-');
+        const name = `${deal.fileNumber || 'File'} - ALTA Settlement Statement - ${V === 'buyer' ? (acc.refi ? 'Borrower' : 'Buyer') : 'Seller'} ${stamp}.pdf`;
+        const doc = await api.addDocument(deal.id, { name, mimeType: 'application/pdf', size: bytes.length, dataUrl: bytesToDataUrl(bytes), visibility: V,
+          description: `ALTA settlement statement for the ${V === 'buyer' ? (acc.refi ? 'borrower' : 'buyer') : 'seller'}, sent for e-signature.` });
+        const people = await api.listSignatureCandidates(doc.id).catch(() => []);
+        await requestSignatureModal({ api, doc, kind: sideKind, altaFingerprint: nowFp, financed: Number((acc.loanAmount != null ? acc.loanAmount : deal.loanAmount) || 0) > 0,
+          preset: people.filter((p) => p.fileRole === (V === 'buyer' ? 'Client-Buyer' : 'Client-Seller')).map((p) => p.profileId), onDone: () => location.reload() });
+      } finally { b.disabled = false; b.textContent = 'Send for signature'; }
+    })); };
+  return { body, mount };
 }
 
 // ---------------- Closing Disclosure: pages 1-5 are built in dealaccounting-cd.js (Caroline Kim, Nov 4 2026) ----------------

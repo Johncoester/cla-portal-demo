@@ -3,10 +3,9 @@
  *  - Wire instructions: the BUYER (Client-Buyer) and CLA staff only. FAKE sample instructions + fraud warning; every view is logged.
  *  - Closing proposals: agents and clients propose a date-time + where (CLA office / mobile notary / remote); the processor or
  *    coordinator confirms a scheduled closing, which everyone on the file then sees.
- *  - E-sign (DEMO): processor / coordinator ask specific people to sign a document; each signer gets a 'Sign' task, types their name and
- *    adopts it. Only the signer can sign (an agent cannot sign for a client). Provider seam: esign.js. */
+ *  - E-sign: ESIGN-1 (John, Dec 9 2026) replaced the Oct 31 demo with CLA's own signing; it lives in mock-part-esign.js. */
 import { AGREEMENTS, agreementOf } from './agreements.js?v=202611314100';
-import { getProvider, ESIGN_PROVIDER } from './esign.js?v=202611070139';
+import { esignMock } from './mock-part-esign.js?v=202612091200';
 import { WIRE_FRAUD_NOTE, CLA_PHONE } from './constants.js?v=202612080470';
 import { OFFICE_LOCATION, placeText as placeText0 } from './offices.js?v=202612080470';
 import { closingOfficeChoices, officeById, officeNameOf } from './mock-part-offices.js?v=202612080470';   // Admin > Offices (migration 57): the stored office list
@@ -31,15 +30,6 @@ export function mattP2(x) {
     const id = str(officeId, 40); if (id) { const o = officeById(d0(), id); if (!o) fail('Pick one of the CLA Title offices.'); if (!o.active) fail(`${o.name} is retired: pick another office.`);
       if (!o.usedForSettlements && !keepExisting) fail('Pick a CLA office used for settlements.'); return id; }
     return closingOfficeChoices(d0(), deal).officeId; };
-  const reqOr404 = (id) => arr('signatureRequests').find((r) => r.id === id) || fail('Signature request not found.');
-  const docName = (id) => (d0().documents.find((z) => z.id === id) || {}).name || 'document';
-  const sigOut = (u, r) => ({ ...clone(r), docName: docName(r.docId), requestedByName: nameOf(r.requestedBy), providerLabel: getProvider(r.provider).label,
-    signers: r.signers.map((s) => ({ ...s, name: nameOf(s.profileId), canSign: s.profileId === u.id && s.status === 'requested' && r.status === 'requested' })) });
-  const normName = (s) => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
-
-  x.signInfo = (u, t) => { const r = arr('signatureRequests').find((z) => z.id === t.signatureRequestId); if (!r) return null; const o = sigOut(u, r);
-    const mine = o.signers.find((s) => s.profileId === u.id); return { ...o, mine: mine || null, canSign: !!(mine && mine.canSign), expectedName: mine ? nameOf(u.id) : '' }; };
-
   return {
     // ---------- Agreements ----------
     async listAgreements(dealId) {
@@ -113,61 +103,7 @@ export function mattP2(x) {
       notify(dealProfileIds(dealId), { kind: 'settlement', dealId, title: `Closing scheduled: ${sc.at.replace('T', ' ')} - ${placeText(sc.location, sc.officeId)} - ${deal.street}`, link: `#/deals/${dealId}/closing` }, u.id);
       save(); return { ...clone(sc), officeName: officeNameOf(d0(), sc.officeId) };
     },
-    // ---------- E-sign (DEMO provider) ----------
-    async listSignatureCandidates(docId) {
-      let u = needUser(); const doc = d0().documents.find((z) => z.id === docId && z.dealId) || fail('Document not found.'); u = onDeal(u, doc.dealId);
-      if (!isManager(u)) fail('Only the processor or coordinator can request signatures.');
-      return outsidePeople(doc.dealId).map((pid) => ({ profileId: pid, name: nameOf(pid), roleLabel: fileText(pid, doc.dealId), canSee: docVisible(scopeTo(prof(pid), doc.dealId), doc, { staffShare: true }) }));
-    },
-    async requestSignature(docId, { signerIds, message } = {}) {
-      let u = needUser(); const d = d0(); const doc = d.documents.find((z) => z.id === docId && z.dealId) || fail('Document not found.'); u = onDeal(u, doc.dealId);
-      if (!isManager(u)) fail('Only the processor or coordinator can request signatures.');
-      // John, Nov 3: a sign task carries the file name and the buyer's agent can see the buyer's tasks, so wire instructions are never sent for e-sign
-      if (x.isWireDoc(doc)) fail('Wire instructions are not sent for e-signature (the sign task would show the file to the agents). Share them with the buyer alone.');
-      const ids = [...new Set(Array.isArray(signerIds) ? signerIds : [])]; if (!ids.length) fail('Pick at least one person to sign.');
-      const people = new Set(outsidePeople(doc.dealId)); const open = arr('signatureRequests').filter((r) => r.docId === docId && r.status === 'requested');
-      ids.forEach((pid) => { if (!people.has(pid)) fail('Signers must be agents or clients on this file.');
-        if (!docVisible(scopeTo(prof(pid), doc.dealId), doc, { staffShare: true })) fail(`${nameOf(pid)} cannot see this document. Change "Who can see it" first.`);
-        if (open.some((r) => r.signers.some((s) => s.profileId === pid && s.status === 'requested'))) fail(`${nameOf(pid)} already has an open signature request for this document.`); });
-      const provider = getProvider(ESIGN_PROVIDER); const env = await provider.createRequest({ documentName: doc.name, signers: ids });
-      const r = { id: nid('sig'), dealId: doc.dealId, docId, provider: provider.id, envelopeId: env.envelopeId, message: str(message, 500), status: 'requested', requestedBy: u.id, requestedAt: now(), completedAt: null, signers: [] };
-      ids.forEach((pid) => { const c = contactOf(pid); const rows = d.participants.filter((p) => p.dealId === doc.dealId && p.contactId === c.id && C.OUTSIDE_FILE_ROLES.includes(p.role));
-        const p = rows.find((z) => C.isClient(z.role)) || rows[0];   // a self-represented person signs as the client
-        const t = { id: nid('t'), dealId: doc.dealId, participantId: p.id, templateId: null, templateCode: null, templateVersion: null, kind: 'sign', title: `Sign: ${doc.name}`,
-          description: r.message || 'Please review and sign this document.', assignedRole: p.role, status: 'todo', dueDate: localDate(5), formData: {}, savedAt: null, savedBy: null, completedAt: null, completedBy: null,
-          signatureRequestId: r.id, createdBy: u.id, createdAt: now() };
-        d.tasks.push(t); r.signers.push({ profileId: pid, roleLabel: fileText(pid, doc.dealId), taskId: t.id, status: 'requested', signedAt: null, typedName: null, certificate: null }); });
-      arr('signatureRequests').push(r);
-      log(doc.dealId, u.id, 'signature.requested', 'document', docId, `Signature requested on ${doc.name} from ${ids.map(nameOf).join(', ')} (demo e-sign)`);
-      r.signers.forEach((s) => notify([s.profileId], { kind: 'task', dealId: doc.dealId, title: `Please sign: ${doc.name}`, link: `#/deals/${doc.dealId}/tasks/${s.taskId}` }, u.id));
-      save(); return clone(sigOut(u, r));
-    },
-    async listSignatureRequests(dealId) {
-      let u = needUser(); u = onDeal(u, dealId); const staff = isStaffView(u); const side = C.sideOf(u.role);
-      return clone(arr('signatureRequests').filter((r) => r.dealId === dealId && (staff || r.signers.some((s) => s.profileId === u.id || (C.isAgent(u.role) && personSide(s.profileId, dealId) === side))))
-        .map((r) => sigOut(u, r)).sort((a, b) => b.requestedAt.localeCompare(a.requestedAt)));
-    },
-    async signDocument(requestId, { typedName, adopt } = {}) {
-      let u = needUser(); const r = reqOr404(requestId); u = onDeal(u, r.dealId);
-      const s = r.signers.find((z) => z.profileId === u.id) || fail('Only the person asked to sign can sign. An agent cannot sign for a client.');
-      if (r.status === 'cancelled') fail('This signature request was cancelled.'); if (s.status === 'signed') fail('You already signed this document.');
-      const doc = d0().documents.find((z) => z.id === r.docId); if (!doc || !docVisible(u, doc)) fail('You cannot see this document any more. Please contact CLA Title.');
-      if (!(adopt === true || adopt === 'on' || adopt === 'true')) fail('Tick "I adopt this as my signature" to sign.');
-      const full = nameOf(u.id); if (normName(typedName) !== normName(full)) fail(`Type your full name exactly as shown: ${full}.`);
-      const rec = await getProvider(r.provider).recordSignature({ envelopeId: r.envelopeId, signerId: u.id, typedName: str(typedName, 120) });
-      Object.assign(s, { status: 'signed', signedAt: now(), typedName: str(typedName, 120), certificate: rec.certificate });
-      const t = d0().tasks.find((z) => z.id === s.taskId); if (t) { t.status = 'done'; t.completedAt = now(); t.completedBy = u.id; }
-      if (r.signers.every((z) => z.status === 'signed')) { r.status = 'signed'; r.completedAt = now(); }
-      log(r.dealId, u.id, 'signature.signed', 'document', r.docId, `${full} (${s.roleLabel}) signed ${doc.name} (demo e-sign)`);
-      notify([r.requestedBy], { kind: 'task', dealId: r.dealId, title: `${full} signed ${doc.name}${r.status === 'signed' ? ' - all signatures in' : ''}`, link: `#/deals/${r.dealId}/documents` }, u.id);
-      save(); return clone(sigOut(u, r));
-    },
-    async cancelSignatureRequest(id) {
-      let u = needUser(); const r = reqOr404(id); u = onDeal(u, r.dealId); if (!isManager(u)) fail('Only the processor or coordinator can cancel a signature request.');
-      if (r.status !== 'requested') fail('Only an open request can be cancelled.');
-      await getProvider(r.provider).cancelRequest({ envelopeId: r.envelopeId }); r.status = 'cancelled';
-      r.signers.forEach((s) => { const t = d0().tasks.find((z) => z.id === s.taskId); if (t && ['todo', 'in_progress', 'blocked'].includes(t.status)) t.status = 'cancelled'; });
-      log(r.dealId, u.id, 'signature.cancelled', 'document', r.docId, `Signature request on ${docName(r.docId)} cancelled`); save(); return true;
-    },
+    // ---------- E-sign: CLA's own signing (ESIGN-1) ----------
+    ...esignMock(x),
   };
 }
