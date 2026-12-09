@@ -27,3 +27,5 @@ end
 $guard$;
 
 drop function private.crm_deal_task_owner(uuid, uuid, boolean);
+
+commit;

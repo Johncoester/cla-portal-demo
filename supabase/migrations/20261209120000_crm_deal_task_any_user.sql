@@ -61,3 +61,5 @@ begin
   execute replace(src, needle, repl);
 end
 $guard$;
+
+commit;
