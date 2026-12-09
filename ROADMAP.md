@@ -13,6 +13,35 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Deal tasks assigned to any CRM user
+
+**How it should work.** On a deal in the CRM, a task can be assigned to any CRM user, including a sales rep. The Assigned to list on one deal task, and Assign to on mass update, show the same people as the other CRM owner lists. A processor still cannot edit the CRM. A person who cannot edit stays unable to save.
+
+**Status: In progress.** Janine Santos, Dec 4 2026: "Deal tasks should be assignable to any CRM user, if possible." The database file is not applied on TEST. Not Live until that file is applied and someone checks it.
+
+**What's built**
+
+- The deal task form and mass update use the CRM user list already loaded when the CRM opens. No extra read on the Deals list.
+- Saving a deal task stores that person as the owner. A sales person can assign a deal task to someone else. Lead, client, company, and meeting tasks keep the old rule.
+- A processor is still read-only and cannot open mass update of deal tasks or save a deal task.
+- Spec: [docs/specs/crm-deal-task-any-user.md](docs/specs/crm-deal-task-any-user.md).
+
+**What's still missing**
+
+- Apply `supabase/migrations/20261209120000_crm_deal_task_any_user.sql` on TEST. Do not mark Live before that. Then sign in as a super admin and as a sales person, open a deal, and assign a task to a sales rep and to a processor. A processor's sign-in still cannot save.
+
+**Links**
+
+- Spec: [docs/specs/crm-deal-task-any-user.md](docs/specs/crm-deal-task-any-user.md)
+- Source: Janine Santos, Dec 4 2026.
+
+**Decisions**
+
+- The database file is required so a hosted save accepts a processor or another sales rep as the deal task owner. The screen list was already loaded. No new row-security policy.
+- Cache stamp 202612080840, above main's 202612080820 and above open pull request 598 (202612080830).
+
+---
+
 ## Place Order contact list speed
 
 **How it should work.** On Place Order, the list of people already saved (buyers, sellers, agents, lenders, and their companies) should open with the rest of the page, not after a long wait. A Super admin, a Processor, and an outside agent still see the same people, the same email and phone, and the same hidden-contact flag as they do today. Nobody gains a person they could not see before.
@@ -4252,7 +4281,7 @@ Rollback: `supabase/rollbacks/20261131420000_mf079_email_message_reads.sql`.
 
 - The field list, the matching input, and the checks. A client's relationship status is saved as relationship status, not as the CRM stage code.
 - Selected rows and Select all matching use one bulk save.
-- Create a task assigns a CRM user. On a deal it says the task goes to the file's Processor.
+- Create a task assigns a CRM user. On a deal, that person is any CRM user (see Deal tasks assigned to any CRM user). It used to go to the file's Processor.
 - A deal mass update does not change street, city, state, ZIP, closing date, purchase price, or loan amount. Those belong to the order.
 - A local timing of 110,000 leads, as a non-superuser with row security and a row trigger, is one update, 634 ms.
 

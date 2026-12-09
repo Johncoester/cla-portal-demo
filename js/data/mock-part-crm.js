@@ -78,10 +78,12 @@ export function crmPart(x, flags) {
     if (u.role === 'Sales Person' && !u.isAdmin && s !== current && s !== u.id) fail('A Sales Person can only assign records to themselves.');
     return s; };
   // task owner / meeting host: an active Sales Person, Sales Team or Admin login (default: me). A Sales Person assigns only to themselves.
+  // A deal task is different (Janine, Dec 4): any active CRM user, including a sales rep or a processor. Who may edit is unchanged.
   const assignable = (p) => !!p && p.status === 'active' && (CRM_OWNER_ROLES.includes(p.role) || !!p.isAdmin);
-  const assignee = (u, v, current, label) => { const s = str(v, 60) || (current === undefined ? u.id : current) || u.id;
-    if (s !== current && !assignable(prof(s))) fail(`The ${label} must be an active Sales Person, Sales Team or Admin user.`);
-    if (u.role === 'Sales Person' && !u.isAdmin && s !== current && s !== u.id) fail(`A Sales Person can only make themselves the ${label}.`);
+  const assignee = (u, v, current, label, entity) => { const s = str(v, 60) || (current === undefined ? u.id : current) || u.id;
+    const deal = entity === 'deal';
+    if (s !== current && !(deal ? crmOwnerOption(prof(s)) : assignable(prof(s)))) fail(deal ? 'Choose a CRM user from the list.' : `The ${label} must be an active Sales Person, Sales Team or Admin user.`);
+    if (!deal && u.role === 'Sales Person' && !u.isAdmin && s !== current && s !== u.id) fail(`A Sales Person can only make themselves the ${label}.`);
     return s; };
   const ctype = (v) => { const s = str(v, 20); if (!s) return null; if (!C.CONTACT_TYPE_CODES.includes(s)) fail(C.CONTACT_TYPE_ERROR); return s; };
   const oneOf = (v, list, label, dflt) => { const s = str(v, 40); if (!s) { if (dflt !== undefined) return dflt; fail(`${label} is required.`); } if (!list.includes(s)) fail(`Pick a ${label.toLowerCase()} from the list.`); return s; };
@@ -590,7 +592,7 @@ export function crmPart(x, flags) {
       const u = crmEditor(); const entity = str(input.entity, 20); const parent = entityOf(u, entity, str(input.entityId, 60));
       const t = { id: nid('ca'), entity, entityId: parent.id, kind: 'task', subject: str(input.subject, 200) || fail('Subject is required.'), body: str(input.description !== undefined ? input.description : input.body, 4000),
         dueDate: date(input.dueDate, 'Due Date') || fail('Due Date is required.'), status: opt('taskStatus', input.status, 'Status', { dflt: 'Not Started' }), priority: opt('taskPriority', input.priority, 'Priority', { dflt: defaultOption(cfg(), 'taskPriority', 'High') }),
-        ownerId: assignee(u, input.ownerId, undefined, 'task owner'), occurredOn: null, system: false, createdBy: u.id, createdAt: now(), modifiedBy: u.id, modifiedAt: now(), closedAt: null, doneAt: null };
+        ownerId: assignee(u, input.ownerId, undefined, 'task owner', entity), occurredOn: null, system: false, createdBy: u.id, createdAt: now(), modifiedBy: u.id, modifiedAt: now(), closedAt: null, doneAt: null };
       taskExtras(t, input, true); if (t.status === TASK_CLOSED) { t.closedAt = now(); t.doneAt = t.closedAt; }
       db().crmActivities.push(t); save(); return actOut(t);
     },
@@ -610,7 +612,7 @@ export function crmPart(x, flags) {
       if (patch.dueDate !== undefined) { const was = t.dueDate; t.dueDate = date(patch.dueDate, 'Due Date') || fail('Due Date is required.'); if (t.repeatEvery && t.dueDate !== was) t.repeatAnchorDay = Number(t.dueDate.slice(8, 10)); }
       if (patch.priority != null) t.priority = opt('taskPriority', patch.priority, 'Priority', { current: t.priority, required: true });
       const body = patch.description !== undefined ? patch.description : patch.body; if (body != null) t.body = str(body, 4000);
-      if (patch.ownerId !== undefined) t.ownerId = assignee(u, patch.ownerId, t.ownerId, 'task owner');
+      if (patch.ownerId !== undefined) t.ownerId = assignee(u, patch.ownerId, t.ownerId, 'task owner', t.entity);
       taskExtras(t, patch, false);
       let next = null; if (patch.status != null) next = setTaskStatus(u, t, opt('taskStatus', patch.status, 'Status', { current: t.status, required: true }));
       touch(t, u); save(); return { ...actOut(t), nextTaskId: next ? next.id : null };

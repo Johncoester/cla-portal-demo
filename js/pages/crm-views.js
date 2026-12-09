@@ -6,11 +6,11 @@ import { VIEW_MODULE_LABEL, VIEW_VISIBILITY, VIEW_NAME_KEY, placeNameColumn, cri
 import { startingViewColumns } from '../data/crm-all-columns.js?v=202612080470';
 import { columnOrderItem, wireColumnDrag } from './crm-columns.js?v=202612080470';
 import { criteriaEditor } from './crm-criteria.js?v=202612022100';
-import { tabs, head, pageSizeControl, pageNav } from './crm-kit.js?v=202612080770';
+import { tabs, head, pageSizeControl, pageNav } from './crm-kit.js?v=202612080840';
 import { savedFiltersHtml, wireSavedFilters } from './crm-saved-filters.js?v=202611161500';
 import { pageOf, selectionState, selectPage, loadPageSize, savePageSize } from '../data/crm-bulk.js?v=202612080470';
 import { matchBannerState } from '../data/crm-match.js?v=202612080470';
-import { bulkBar, wireBulk } from './crm-bulk.js?v=202612080770';
+import { bulkBar, wireBulk } from './crm-bulk.js?v=202612080840';
 
 // The All list's mass update accepts at most one page of ids. A view can be longer, so Select all matching sends the view's rows in pages of this size.
 const VIEW_ID_PAGE = 100;
@@ -194,7 +194,7 @@ export async function viewPage(c) {
         if (el.matches('[data-bulk-page]')) { if (!el.checked) allMatching = false; selected = selectPage(selected, pageRows, el.checked); apply(); return; }
         if (!el.matches('[data-bulk-row]')) return; if (el.checked) selected.add(el.value); else selected.delete(el.value); apply();
       });
-      wireBulk(root, { module: bulkModule, api: viewBulkApi(api, () => matchState), me, owners: m === 'deals' ? dealOwners : (c.owners || []), cfg: c.cfg, getPageRows: () => pageRows.filter((row) => selected.has(row.id)), getMatch: () => matchState, clear: () => { selected = new Set(); allMatching = false; apply(); }, refresh: c.refresh });
+      wireBulk(root, { module: bulkModule, api: viewBulkApi(api, () => matchState), me, owners: m === 'deals' ? dealOwners : (c.owners || []), ...(m === 'deals' ? { assignees: c.owners || [] } : {}), cfg: c.cfg, getPageRows: () => pageRows.filter((row) => selected.has(row.id)), getMatch: () => matchState, clear: () => { selected = new Set(); allMatching = false; apply(); }, refresh: c.refresh });
     }
     root.addEventListener('click', (e) => { const t = e.target; if (!(t && t.matches)) return;
       if (t.matches('[data-select-all-matching]')) {

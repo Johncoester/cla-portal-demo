@@ -5,13 +5,13 @@ import { html, raw, toText, $, $$, guard, formData, toast, fmtDate, fmtDateTime,
 import { CONTACT_TYPES, contactTypeLabel, US_STATE_NAMES, localDate, AGENT_TC_TYPE_NOTE } from '../data/constants.js?v=202612080470';
 import { ROLES_IN_COMPANY, LEAD_SOURCES, RELATIONSHIP_STATUSES, LINK_FIELDS, safeHref, TASK_SUBJECTS, TASK_STATUSES, TASK_PRIORITIES, REPEAT_EVERY, MEETING_TYPES, relatedLists,
   activityKindLabel, ACTIVITY_KINDS, entityLabel, localStamp } from '../data/crm.js?v=202612022100';
-import { sel, pairs, ownerSel, sameLookup, changedFields, syncSelects } from './crm-kit.js?v=202612080770';
+import { sel, pairs, ownerSel, sameLookup, changedFields, syncSelects } from './crm-kit.js?v=202612080840';
 import { canChangeCrmRecord, CRM_LOCK_NOTE } from '../data/crm-visibility.js?v=202611247100';
 import { CONVERTED_STATUS } from '../data/crm.js?v=202612022100';
 import { fieldsInSection, builtinRequired, activeOptions, defaultOption } from '../data/crm-config.js?v=202612022100';
-import { optSel, lbl, lblOrDash, hiddenField, cfInputs, cfRows, cfExtraSections } from './crm-custom.js?v=202612080740';
-import { activityBoard, wireCalls } from './crm-calls.js?v=202612080740';
-import { wireZipCounty, wireSubjectTypeahead, inviteBtn, invitePreview } from './crm-janine.js?v=202612080740';
+import { optSel, lbl, lblOrDash, hiddenField, cfInputs, cfRows, cfExtraSections } from './crm-custom.js?v=202612080840';
+import { activityBoard, wireCalls } from './crm-calls.js?v=202612080840';
+import { wireZipCounty, wireSubjectTypeahead, inviteBtn, invitePreview } from './crm-janine.js?v=202612080840';
 
 const readFile = (f) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(new Error('Could not read the file.')); r.readAsDataURL(f); });
 // Company is an account id. Match that id even when only the letter case differs, or the typed company name when the id was never stored.
@@ -298,11 +298,13 @@ export function wireRelated(root, api, refresh, ctx) {
 // ctx = { entity, entityId, parentName, me, assignees }. t = existing task to edit, or null.
 export function taskModal(api, ctx, t, done) {
   const cfg = ctx.cfg || null; const v = t || { status: 'Not Started', priority: cfg ? defaultOption(cfg, 'taskPriority', 'High') : 'High', ownerId: ctx.me.id };
+  const deal = ctx.entity === 'deal';
+  const taskPeople = deal ? ((ctx.crmUsers && ctx.crmUsers.length) ? ctx.crmUsers : ((ctx.owners && ctx.owners.length) ? ctx.owners : (ctx.assignees || []))) : (ctx.assignees || []);
   const m = modal(t ? 'Edit Task' : 'Create Task', html`<form id="task-form" class="form-grid" novalidate>
     <label class="ta-wrap">Subject *<input name="subject" type="text" maxlength="200" value="${v0(v.subject)}" autocomplete="off" data-task-subject placeholder="Type a subject"></label>
     <label>Due Date *<input name="dueDate" type="date" value="${v0(v.dueDate)}"></label>
     <label>${entityLabel(ctx.entity)}<input value="${ctx.parentName}" disabled data-task-client></label>
-    <label>Task Owner${ownerSel(ctx.assignees || [], v.ownerId, null)}</label>
+    <label>${deal ? 'Assigned to' : 'Task Owner'}<span ${deal ? raw('data-deal-assignee') : ''}>${ownerSel(taskPeople, v.ownerId, null)}</span></label>
     <label>Status${cfg ? optSel(cfg, 'taskStatus', 'status', v.status, null) : sel('status', pairs(TASK_STATUSES), v.status)}</label><label>Priority${cfg ? optSel(cfg, 'taskPriority', 'priority', v.priority, null) : sel('priority', pairs(TASK_PRIORITIES), v.priority)}</label>
     <label class="check"><input type="checkbox" name="reminder" value="1" ${v.reminder ? raw('checked') : ''} data-rem-on> Reminder</label>
     <label data-rem-at ${v.reminder ? '' : raw('hidden')}>Remind me at<input name="reminderAt" type="datetime-local" value="${v0(v.reminderAt)}"></label>
