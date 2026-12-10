@@ -16,9 +16,9 @@ import { flattenCustom, defaultOption, fieldsInSection, activeFields, cfKey } fr
 import { optSel, lbl, fopts, hiddenField, cfInputs, cfRows, cfCols, cfFilters, cfSorts, cfSearch, cfExtraSections, wireCfFiles } from './crm-custom.js?v=202612080740';
 import { settingsPage } from './crm-settings.js?v=202612080740';
 import { personModal, personView, relatedHtml, wireRelated, taskModal, meetingModal } from './crm-forms.js?v=202612080740';
-import { pipelinePage, reportsPage } from './crm-more.js?v=202612080860';
+import { pipelinePage, reportsPage } from './crm-more.js?v=202612091210';
 import { homePage, taskPage, meetingPage, tasksPage, startHomeCharts } from './crm-home.js?v=202612080740';
-import { templatesPage, signaturePage, composeBtn, wireCompose } from './crm-templates.js?v=202612080860';
+import { templatesPage, signaturePage, composeBtn, wireCompose } from './crm-templates.js?v=202612091210';
 import { sendEmailBtn, wireSendEmail, emailsCard, wireEmails } from './crm-compose.js?v=202612022100';
 import { searchPage } from './crm-search.js?v=202612080740';
 import { dashboardsPage } from './crm-dashboards.js?v=202612080740';
