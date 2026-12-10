@@ -294,7 +294,7 @@ const chain = [
   ['js/pages/crm-forms.js', '202612091250'],
   ['js/pages/crm-home.js', '202612091250'],
   ['js/pages/crm.js', '202612091250'],
-  ['js/data/mock-part-crm.js', '202612080860'],
+  ['js/data/mock-part-crm.js', '202612091240'],
   ['js/data/mock-adapter.js', '202612091240'],
   ['js/data/supabase-crm.js', '202612091240'],
   ['js/data/supabase-adapter.js', '202612091240'],
