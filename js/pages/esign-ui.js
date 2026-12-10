@@ -4,7 +4,7 @@
 //   certificateModal       the signing record of one request, on screen
 //   saveSignedCopy         builds the signature certificate PDF and saves it to Documents next to the signed document
 import { html, raw, $, $$, guard, modal, closeModal, fmtDateTime, pill, toast } from '../ui.js?v=202611161500';
-import { sha256Hex, contentBytes, bytesToDataUrl, isPdf, DOC_KINDS, STATUS_LABELS, SIGNER_LABELS, LENDER_CHECK, identityText } from '../data/esign.js?v=202612101900';
+import { sha256Hex, contentBytes, bytesToDataUrl, isPdf, DOC_KINDS, STATUS_LABELS, SIGNER_LABELS, LENDER_CHECK, identityText } from '../data/esign.js?v=202612102330';
 
 const tone = (s) => (s === 'signed' ? 'ok' : s === 'requested' ? 'info' : s === 'declined' ? 'warn' : '');
 const baseName = (n) => String(n || 'document').replace(/\.pdf$/i, '');
@@ -88,7 +88,7 @@ export async function certificateModal(api, requestId) {
 
 // the certificate PDF, saved next to the signed document with the same "Who can see it"
 export async function saveSignedCopy(api, r, doc) {
-  const [{ certificatePdf }, cert] = await Promise.all([import('../data/esign-pdf.js?v=202612101900'), api.getSignatureCertificate(r.id)]);
+  const [{ certificatePdf }, cert] = await Promise.all([import('../data/esign-pdf.js?v=202612102330'), api.getSignatureCertificate(r.id)]);
   const bytes = await certificatePdf(cert);
   const name = `${baseName(r.docName)} - signature certificate.pdf`;
   const saved = await api.addDocument(r.dealId, { name, description: `Signature certificate for ${r.docName}: who signed, when, and how each signer was identified. Document fingerprint ${cert.docSha256 || ''}.`.slice(0, 500),

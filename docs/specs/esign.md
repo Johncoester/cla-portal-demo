@@ -170,6 +170,18 @@ not the file itself).
 - The demo `request_signature` and `sign_document` are dropped. The rollback restores them exactly and removes the new columns and table.
 - The code email goes into `public.outbox` (kind `esign_code`) and is sent by the outbox sender from the file's processor's Gmail.
 
+## Signing page (ESIGN-ROOM, part 1 of 3)
+
+John Coester, Dec 10 2026, 4:33–4:54 PM ET: "the signing should act just like docusign or any other signing system"; "the link will take them where to sign"; "build that".
+
+- **Link.** Each signer on a request gets their own link `https://testportal.clatitle.com/#/sign/<43 random characters>` in the please-sign email. Only a SHA-256 fingerprint is stored (`signature_evidence.access_hash`). It lasts 30 days and stops working once the request is signed, declined or cancelled, or that signer has signed. No sign-in and no code on this path. The link sits in the queued outbox row only until the email is sent, then the row's copy is blanked; a copy that goes to someone other than the signer (for example a TC under the TC-only rule) gets the Sign task link instead.
+- **From the portal.** A signer who opens their Sign task goes to the same page through a separate 2-hour portal link (`esign_room_token`, signed-in users only, own task only), so the emailed link keeps working.
+- **Signed-out access.** The page calls the `esign-room` edge function (actions open, pdf, finish, decline). It holds the service-role key and calls only `service_esign_room_*` (service role only). The document is a 60-second signed download link for that one file. Tries are limited to 60 per 15 minutes per address and per link (`private.esign_room_attempts`). Messages shown to the signer are plain; technical errors are never passed on.
+- **Page.** The document drawn on screen (PDF.js 4.10.38, vendored under `js/data/vendor/pdfjs`, loaded only on this page). Yellow tags: Sign here, Initial here, Date. Start goes to the first tag, Next to the next empty one. Adopt Your Signature once: name and initials filled in, three handwriting styles (bundled OFL fonts) or draw. Tapping a tag stamps it; the date fills in when the signature is stamped. Finish turns on when every required tag is done and the consent box is ticked. Decline is under Other actions. On phones the Finish button sits in a bar at the bottom.
+- **Record.** Finish saves the typed name, initials, signature and initials pictures, style, tag values, time, IP address, browser and how the page was opened (`signed_via`: email link or portal sign-in) on `signature_evidence`, and logs `link_opened` / `signed` / `declined` events. The signer's Sign task is marked done; when every signer has signed the request is marked signed.
+- **Boxes.** `signature_fields` holds placed boxes (part 2 adds the drag-and-drop). With none placed, each signer gets a signature box and a date box at the end of the last page.
+- **Not yet (parts 2 and 3).** Staff placing boxes; stamping signatures into the PDF; the certificate page; telling the processor; emailing signers the finished copy. The Finish screen says CLA will send the completed document.
+
 ## Browser
 
 - `js/data/esign.js`: rules and helpers (fingerprint, typed-signature picture, masks).

@@ -11,14 +11,14 @@ import { brokerageOnFile } from '../data/lender-file.js?v=202612080470';
 import { render as postClosingRender } from './dealpostclosing.js?v=202611161500';
 import { payoffsView, taxesView, otherContactsView } from './dealpayoffs.js?v=202612022600';   // John, Nov 4 2026: Qualia payoffs / HOA / FFB / ground rent   // John, Nov 4 2026: Qualia's Closing › Charges workflow
 import { ALTA_SECTIONS, CD_SECTIONS, CD_FEE_SECTIONS, PAYERS, FROM_KEYS, FROM_LABEL, TO_KEYS, PRESET_STATES, TEST_MARK, CALC_TAG, altaLabel, cdLabel, DEFAULT_CD, cdDescription, acctCanRead } from '../data/accounting.js?v=202611247900';
-import { canReachPayoffs, PAYOFF_VIEWS } from '../data/locked-links.js?v=202612080470';
+import { canReachPayoffs, PAYOFF_VIEWS } from '../data/locked-links.js?v=202612102300';
 import { fwpCanRead } from '../data/funding-wire-policy.js?v=202611070139';
 import { chargesView, paymentSummaryView, aggregateAdjustmentPatch } from './dealaccounting-charges.js?v=202612080470';   // John, Nov 4 2026: Qualia's Closing › Charges workflow
 import { booksHtml } from './dealaccounting-books.js?v=202611242700';
 import { contractView } from './dealaccounting-contract.js?v=202612080820';
 import { partyNames, withStatementParties } from '../data/statement-parties.js?v=202611222900';
-import { altaFingerprint, bytesToDataUrl, STATUS_LABELS } from '../data/esign.js?v=202612101900';
-import { requestSignatureModal } from './esign-ui.js?v=202612101900';
+import { altaFingerprint, bytesToDataUrl, STATUS_LABELS } from '../data/esign.js?v=202612102330';
+import { requestSignatureModal } from './esign-ui.js?v=202612102330';
 
 const VIEWS = [['contract', 'Basic Info'], ['loan', 'Loan'], ['postclosing', 'Post-Closing'], ['payoffs', 'Payoffs'], ['taxes', 'Taxes & Prorations'], ['othercontacts', 'Other Contacts'], ['charges', 'Charges'], ['payments', 'Payment summary'], ['ledger', 'Ledger'], ['receipts', 'Receipts'], ['disbursements', 'Disbursements'], ['balances', 'Account Balances'], ['balancing', 'Balancing'], ['prorations', 'Prorations'], ['alta', 'ALTA Settlement Statement'], ['cd', 'Closing Disclosure'], ['cddetails', 'CD details & escrow'], ['history', 'Edit history']];
 const BOOK_VIEWS = new Set(['ledger', 'receipts', 'disbursements', 'balances', 'balancing']);
@@ -352,7 +352,7 @@ async function altaView(api, deal, acc, q, base) {
     b.addEventListener('click', guard(async () => { b.disabled = true; b.textContent = 'Saving the PDF...';
       try {
         if (!st.balance.balanced && !confirm('This ALTA is OUT OF BALANCE. Send it for signature anyway?')) return;
-        const { altaPdf } = await import('../data/esign-pdf.js?v=202612101900');
+        const { altaPdf } = await import('../data/esign-pdf.js?v=202612102330');
         const parties = { buyers: names(deal, 'Client-Buyer'), sellers: names(deal, 'Client-Seller'), lender: names(deal, 'Lender') };
         const bytes = altaPdf({ deal, st, side: V, parties, refi: acc.refi });
         const stamp = new Date().toLocaleDateString('en-US', { year: 'numeric', month: '2-digit', day: '2-digit' }).replace(/\//g, '-');

@@ -147,7 +147,7 @@ ok(/fresh_at := private\.esign_fresh_login\(me\)/.test(fsign) && !/p_fresh|p_log
 ok(/revoke all on function private\.esign_fresh_login\(uuid\) from public, anon, authenticated/.test(fsql) && /drop function if exists private\.esign_fresh_login/.test(readFileSync('supabase/rollbacks/20261210170000_esign_fresh_login.sql', 'utf8')), 'the helper is private and the rollback drops it');
 
 // the live site calls exactly the database functions the migration creates
-const sql = readFileSync('supabase/migrations/20261209190000_esign_cla.sql', 'utf8'); const live = readFileSync('js/data/supabase-esign.js', 'utf8');
+const sql = readFileSync('supabase/migrations/20261209190000_esign_cla.sql', 'utf8') + readFileSync('supabase/migrations/20261210220000_esign_room.sql', 'utf8'); const live = readFileSync('js/data/supabase-esign.js', 'utf8');
 for (const fn of [...live.matchAll(/sb\.rpc\('([a-z_]+)'/g)].map((m) => m[1])) ok(fn === 'cancel_signature_request' || sql.includes(`create or replace function public.${fn}(`), `public.${fn} exists in the migration`);
 const adapter = readFileSync('js/data/supabase-adapter.js', 'utf8');
 ok(adapter.includes('Object.assign(a, esignSupabase({ sb, ok }))') && !adapter.includes('E-sign is not enabled on CLA Portal Live Test'), 'the live site uses CLA e-sign');

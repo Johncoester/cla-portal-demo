@@ -1,0 +1,9 @@
+{
+  "name": "PDF.js (pdfjs-dist, legacy build)",
+  "version": "4.10.38",
+  "license": "Apache-2.0",
+  "source": "https://registry.npmjs.org/pdfjs-dist/-/pdfjs-dist-4.10.38.tgz",
+  "file": "legacy/build/pdf.min.mjs and legacy/build/pdf.worker.min.mjs",
+  "why": "Draws the PDF pages on screen on the e-sign signing page (DocuSign-style), so signers see the document and the Sign here tags on it, on a phone too. The legacy build runs on older iPhone Safari. Loaded only when the signing or prepare page opens.",
+  "change": "None. Files copied unchanged."
+}

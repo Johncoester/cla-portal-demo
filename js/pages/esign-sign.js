@@ -7,8 +7,8 @@
 import { html, raw, $, $$, toast, fmtDateTime, pill } from '../ui.js?v=202611161500';
 import { downloadNamed } from '../data/file-open.js?v=202611091030';
 import { agreementOf } from '../data/agreements.js?v=202611314100';
-import { SIGNATURE_FONTS, ADOPT_TEXT, DOC_KINDS, STATUS_LABELS, SIGNER_LABELS, CODE_MINUTES, normName, codeDigits, validImage, typedSignatureImage, signingSteps } from '../data/esign.js?v=202612101900';
-import { certificateModal } from './esign-ui.js?v=202612101900';
+import { SIGNATURE_FONTS, ADOPT_TEXT, DOC_KINDS, STATUS_LABELS, SIGNER_LABELS, CODE_MINUTES, normName, codeDigits, validImage, typedSignatureImage, signingSteps } from '../data/esign.js?v=202612102330';
+import { certificateModal } from './esign-ui.js?v=202612102330';
 
 const tone = (s) => (s === 'signed' ? 'ok' : s === 'requested' ? 'info' : s === 'declined' ? 'warn' : '');
 
@@ -17,6 +17,14 @@ export async function signPage({ api, deal, t, refresh, go }) {
   try { v = await api.getSigningView({ taskId: t.id }); } catch (e) { loadErr = e.message; }
   const crumbs = [['All Tasks', `#/deals/${deal.id}/tasks`], [t.title]];
   if (!v) return { title: t.title, crumbs, body: html`<div class="box-title"><h2><span class="h-ico"></span>${t.title}</h2></div><div class="card"><p class="muted">${loadErr || 'Signature request not found.'}</p></div>`, mount() {} };
+  // ESIGN-ROOM (John, Dec 10 2026): a signer who can sign goes straight to the DocuSign-style signing page with a fresh link of their own.
+  // The task page stays for staff, agents watching, and anyone who already signed or declined. If the link cannot be made, this page still works.
+  if (v.canSign && api.signingRoomTokenForTask) {
+    let tok = null; try { tok = await api.signingRoomTokenForTask(t.id); } catch (e) { tok = null; }
+    if (tok && tok.token) { const back = `#/deals/${deal.id}/tasks`;
+      return { title: t.title, crumbs, body: html`<div class="card" data-esign-room-opening><p class="muted">Opening the signing page&hellip;</p></div>`,
+        mount() { try { sessionStorage.setItem('cla-esign-room-back', back); } catch (e) { /* Back to my order is then hidden */ } location.replace(`#/sign/${tok.token}`); } }; }
+  }
   const st = signingSteps(v); const consent = agreementOf('e_consent');
   const who = html`<ul class="plain" id="signers">${v.signers.map((x) => html`<li>${x.name} <span class="muted small">(${x.roleLabel})</span> ${pill(SIGNER_LABELS[x.status] || x.status, tone(x.status))}${x.signedAt ? html` <span class="muted small">${fmtDateTime(x.signedAt)}</span>` : ''}</li>`)}</ul>`;
   const docLine = html`<p data-esign-doc><a href="#" data-open="${v.docId}" class="doc-link">${v.docName}</a>${v.docKind !== 'document' ? html` <span class="muted small">(${DOC_KINDS[v.docKind]})</span>` : ''}<br>

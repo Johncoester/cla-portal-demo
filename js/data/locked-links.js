@@ -63,6 +63,7 @@ export function canOpenTaskSetup(u, demo) {
 export function routeAllowed(u, route, { locked = false, demo = null } = {}) {
   const p = route.page;
   if (p === 'schedule' || p === 'schedule-party') return true;         // public closing-time link and the buyer / seller scheduling link
+  if (p === 'sign') return true;   // ESIGN-ROOM: the please-sign email link; its own random token is the access check (one signer, one document)
   if (p === 'agent-invite') return !locked;   // one-time agent setup page: never inside a locked test-link session
   if (p === 'hr-invite') return !locked;      // HR: the employee's one-time login setup page, never inside a locked test-link session
   if (p === 'login') return !locked;
