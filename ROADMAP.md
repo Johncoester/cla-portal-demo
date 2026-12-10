@@ -3211,7 +3211,7 @@ Rollback: `supabase/rollbacks/20261131420000_mf079_email_message_reads.sql`.
 - Two extra policies on clients. They match only a contact that has a CRM stage, which is how a CRM client is marked. A person on a file is not included. Staff profile ids are looked up once per query. The portal's own contact policies are unchanged.
 - The screen greys Edit and Archive and shows the plain note. Bulk actions skip records the person does not own.
 - The rollback puts the company list and company detail back by a phrase that appears once. A shorter phrase also sat on the order counts, so the rollback stopped before it changed anything.
-- Convert of a lead the sales person owns was still refused. The new client was inserted without an owner and then updated, and the client guard treated that update as a change by someone who is not the owner. Admins were not refused. The fix puts the owner on the insert. A Processor or Preprocessor is still refused. Database file `supabase/migrations/20261210140000_crm_convert_lead_owner.sql`. Rollback `supabase/rollbacks/20261210140000_crm_convert_lead_owner.sql`. Not applied on TEST by this pull request.
+- Convert of a lead the sales person owns was still refused. The new client was inserted without an owner and then updated, and the client guard treated that update as a change by someone who is not the owner. Admins were not refused. The fix puts the owner on the insert. A Processor or Preprocessor is still refused. Pull request: [PR 607](https://github.com/Johncoester/cla-portal-demo/pull/607). Database file `supabase/migrations/20261210140000_crm_convert_lead_owner.sql`. Rollback `supabase/rollbacks/20261210140000_crm_convert_lead_owner.sql`. Not applied on TEST by this pull request.
 
 **What's still missing**
 
