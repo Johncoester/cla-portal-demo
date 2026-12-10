@@ -20,7 +20,7 @@ Janine Santos, Dec 9 2026, 7:02 PM ET: a Processor or Preprocessor with read-onl
 
 Rollback: `supabase/rollbacks/20261210040000_crm_readonly_wins.sql`
 
-Not applied on TEST. Never production.
+Not applied on TEST. Never production. Pull request: [PR 604](https://github.com/Johncoester/cla-portal-demo/pull/604).
 
 ## Cache stamp
 

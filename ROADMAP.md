@@ -17,7 +17,7 @@ This file lists the portal's major features: how each one should work, how far a
 
 **How it should work.** A Processor or Preprocessor who can open the CRM can look at records. They cannot edit, save, delete, or complete a record even when they are the owner. A Sales Person can still change a record they own. An Admin and a Super admin can still change any record. Place Order can still add a company that has no owner.
 
-**Status: In progress.** Janine Santos, Dec 9 2026, 7:02 PM ET: "If a Processor or Preprocessor has read-only access, they should not be able to edit the record even if they are made the owner. The read-only restriction should take precedence." Not Live until the database file is applied on TEST.
+**Status: In progress.** Janine Santos, Dec 9 2026, 7:02 PM ET: "If a Processor or Preprocessor has read-only access, they should not be able to edit the record even if they are made the owner. The read-only restriction should take precedence." Pull request: [PR 604](https://github.com/Johncoester/cla-portal-demo/pull/604). Not Live until the database file is applied on TEST.
 
 **What's built**
 
@@ -32,6 +32,7 @@ This file lists the portal's major features: how each one should work, how far a
 **Links**
 
 - Spec: [docs/specs/crm-readonly-wins.md](docs/specs/crm-readonly-wins.md)
+- Pull request: [PR 604](https://github.com/Johncoester/cla-portal-demo/pull/604)
 - Source: Janine Santos, Dec 9 2026, 7:02 PM ET.
 
 **Decisions**
