@@ -1,9 +1,9 @@
 // app.js : hash router + role-aware layout (topbar, sidebar, welcome title, footer).
 import { openNotification } from './data/bell-open.js?v=202611162100';
-import { getAdapter } from './data/adapter.js?v=202612101730';
+import { getAdapter } from './data/adapter.js?v=202612101900';
 import { createNotificationLive, paintNotificationBadge, bellNum, keepBellCount, keptBellCount } from './data/notif-live.js?v=202612041430';
 import { importWithRetry } from './data/import-retry.js?v=202611242200';
-import { prefetchDealTab } from './pages/deal-tab.js?v=202612101730';
+import { prefetchDealTab } from './pages/deal-tab.js?v=202612101900';
 import { html, raw, toText, esc, $, $$, toast, closeModal, fmtDate, fmtMoney } from './ui.js?v=202611161500';
 import { fileDatesHtml, fileDateCanEdit, mountFileDates } from './pages/file-dates.js?v=202612080470';
 import { runsOrders, isProcessor, isStaff, isClient, isAgent, isOutside, roleLabel, fileRolesLabel, accountTypeLabel, isClientOnlyUser, phoneTyping, formatMoneyInput, localDate } from './data/constants.js?v=202612080470';
@@ -59,7 +59,7 @@ function warmPlaceOrderModules() {
   if (placeOrderModules) return;
   placeOrderModules = true;
   try { if (typeof window !== 'undefined' && window.claPreload) window.claPreload('orders/new'); } catch (e) { /* the import below loads them level by level */ }   // round six: every Place Order script file at once (index.html lists them)
-  try { import('./pages/ordernew.js?v=202612080850').then((m) => { placeOrderMod = m; warmLayoutSoon(); }).catch(() => { placeOrderModules = false; }); } catch (e) { placeOrderModules = false; }   // the plain import, not the route loader: a failed fetch here must not look like a page open
+  try { import('./pages/ordernew.js?v=202612101830').then((m) => { placeOrderMod = m; warmLayoutSoon(); }).catch(() => { placeOrderModules = false; }); } catch (e) { placeOrderModules = false; }   // the plain import, not the route loader: a failed fetch here must not look like a page open
 }
 // PHONE FORMAT (Matt, Oct 31): every phone input (data-phone, or a form field of type tel) formats itself as xxx-xxx-xxxx while typing
 document.addEventListener('input', (e) => { const el = e.target; if (!(el instanceof HTMLInputElement) || !(el.type === 'tel' || el.hasAttribute('data-phone'))) return;
@@ -76,21 +76,21 @@ export function useRouteLoader(next) {
 }
 const loadRoute = (load) => importWithRetry(() => fetchRoute(load));
 const pages = {
-  login: () => loadRoute(() => import('./pages/entry.js?v=202612101700')),
-  dashboard: () => loadRoute(() => import('./pages/dashboard.js?v=202612101730')),
+  login: () => loadRoute(() => import('./pages/entry.js?v=202612101830')),
+  dashboard: () => loadRoute(() => import('./pages/dashboard.js?v=202612101900')),
   orders: () => loadRoute(() => import('./pages/orders.js?v=202612080810')),
-  'orders/new': () => loadRoute(() => import('./pages/ordernew.js?v=202612080850')),
-  deal: () => loadRoute(() => import('./pages/deal.js?v=202612101730')),
+  'orders/new': () => loadRoute(() => import('./pages/ordernew.js?v=202612101830')),
+  deal: () => loadRoute(() => import('./pages/deal.js?v=202612101900')),
   users: () => loadRoute(() => import('./pages/users.js?v=202612080470')),
   profile: () => loadRoute(() => import('./pages/profile.js?v=202612080540')),
   'contact-us': () => loadRoute(() => import('./pages/contact.js?v=202611161500')),
   teams: () => loadRoute(() => import('./pages/teams.js?v=202611161500')),
-  templates: () => loadRoute(() => import('./pages/templates.js?v=202612080470')),
-  'admin/templates': () => loadRoute(() => import('./pages/templates.js?v=202612080470')),
+  templates: () => loadRoute(() => import('./pages/templates.js?v=202612101830')),
+  'admin/templates': () => loadRoute(() => import('./pages/templates.js?v=202612101830')),
   library: () => loadRoute(() => import('./pages/library.js?v=202612080470')),
   activity: () => loadRoute(() => import('./pages/activity.js?v=202611161500')),
   outbox: () => loadRoute(() => import('./pages/outbox.js?v=202612080470')),
-  tasks: () => loadRoute(() => import('./pages/tasks.js?v=202612101730')),            // Matt, Nov 2: all tasks across files (filters, sort, Buyer / Seller / Agent groups)
+  tasks: () => loadRoute(() => import('./pages/tasks.js?v=202612101900')),            // Matt, Nov 2: all tasks across files (filters, sort, Buyer / Seller / Agent groups)
   'task-grid': () => loadRoute(() => import('./pages/taskgrid.js?v=202612080470')),   // Matt, Nov 2: files down the side. MF-053: File No, Property, Closing Date, then the four party columns.
   schedule: () => loadRoute(() => import('./pages/schedule.js?v=202612080470')),   // public closing-time link (no sign-in needed)
   'schedule-party': () => loadRoute(() => import('./pages/schedule-party.js?v=202612080470')),   // MF-056 buyer / seller scheduling link (no sign-in)
@@ -107,7 +107,7 @@ const pages = {
   'admin/email-templates': () => loadRoute(() => import('./pages/email-templates.js?v=202612080470')),   // John, Nov 9: Admin > Email Templates (file Email tab)
   'admin/gmail': () => loadRoute(() => import('./pages/gmail-status.js?v=202611314630')),   // GMAIL-ONLY-C: Admin > Gmail Status
   'task-builder': () => loadRoute(() => import('./pages/task-builder.js?v=202611310000')),   // John, Nov 13: Admin > Task Builder (Admin / Super admin; TB-1 list of flows)
-  demo: () => loadRoute(() => import('./pages/demo-view.js?v=202612101700')),   // permanent Demo mode: Super admin views a seeded demo user
+  demo: () => loadRoute(() => import('./pages/demo-view.js?v=202612101830')),   // permanent Demo mode: Super admin views a seeded demo user
   'voice-demo': () => loadRoute(() => import('./pages/voice-demo.js?v=202611161500')),   // signed-in Live Test only; the header Voice test panel is the test, this route is not a file
   'staff-feedback': () => loadRoute(() => import('./pages/staff-feedback.js?v=202611312900')),};
 // pages behind a feature flag: when the flag is off the route is "Page not found" and the module is never loaded
@@ -766,7 +766,7 @@ export async function render() {
       const jokeId = String(u.authId || u.id); const jokeEmail = String((u.authId ? u.authEmail : u.email) || '').trim().toLowerCase();
       if (jokeId === 'd02722a1-582b-42c0-b3d1-28d25adb758d' || jokeEmail === 'mlandsberg@clatitle.com') {
         let jokeSeen = 'unavailable'; try { jokeSeen = localStorage.getItem('cla-portal:matt-joke-broken-screen:' + jokeId); } catch (e) { /* blocked storage: skip */ }
-        if (!jokeSeen && !mattJokeAsked) { mattJokeAsked = true; import('./matt-joke-screen.js?v=202612101730').then((m) => m.showMattJokeOverlay({ user: u })).catch(() => { /* a joke never breaks the page */ }); }
+        if (!jokeSeen && !mattJokeAsked) { mattJokeAsked = true; import('./matt-joke-screen.js?v=202612101900').then((m) => m.showMattJokeOverlay({ user: u })).catch(() => { /* a joke never breaks the page */ }); }
       }
     }
   };
