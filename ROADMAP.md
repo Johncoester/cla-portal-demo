@@ -57,7 +57,7 @@ This file lists the portal's major features: how each one should work, how far a
 
 **How it should work.** Clone, the new-template form, and the template list offer Deals, the portal's orders, as well as Leads, Clients, Companies, and Opportunities. A template cloned onto Deals keeps the subject and the email as written. On a Deal, Insert Template fills the fields the Deal page already shows. A Processor still cannot create or change a template.
 
-**Status: In progress.** Asked by Janine Santos, Dec 9 2026, after she retested Clone. The lead approved building it. Not Live until the database file is applied on TEST and someone checks it there. Do not apply it to production.
+**Status: In progress.** Asked by Janine Santos, Dec 9 2026, after she retested Clone. The lead approved building it. Pull request: [PR 605](https://github.com/Johncoester/cla-portal-demo/pull/605). Not Live until the database file is applied on TEST and someone checks it there. Do not apply it to production.
 
 **What's built**
 
@@ -74,6 +74,7 @@ This file lists the portal's major features: how each one should work, how far a
 **Links**
 
 - Spec: [docs/specs/jn-crm-templates-1.md](docs/specs/jn-crm-templates-1.md)
+- Pull request: [PR 605](https://github.com/Johncoester/cla-portal-demo/pull/605)
 
 **Decisions**
 

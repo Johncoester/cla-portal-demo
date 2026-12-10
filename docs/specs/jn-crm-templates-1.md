@@ -34,7 +34,7 @@ On a Deal, Insert Template offers Deals templates. The fields are the ones the D
 
 A Processor still cannot create or change a template.
 
-The database check on `crm_email_templates.module` adds `deal`. The read, insert, and update policies do not look at the module, so they are unchanged. Migration `supabase/migrations/20261210130000_crm_email_template_deal.sql`. Rollback `supabase/rollbacks/20261210130000_crm_email_template_deal.sql` refuses while a Deals template exists.
+The database check on `crm_email_templates.module` adds `deal`. The read, insert, and update policies do not look at the module, so they are unchanged. Migration `supabase/migrations/20261210130000_crm_email_template_deal.sql`. Rollback `supabase/rollbacks/20261210130000_crm_email_template_deal.sql` refuses while a Deals template exists. Pull request: [PR 605](https://github.com/Johncoester/cla-portal-demo/pull/605).
 
 ## What this does not change
 
