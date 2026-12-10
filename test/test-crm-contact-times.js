@@ -136,7 +136,9 @@ const ff037 = new Set(['js/data/wire-fraud-buyer.js', 'js/pages/dealagreements.j
 const jnCrmMassOwner = new Set(['js/data/crm-bulk.js', 'js/pages/crm-bulk.js']);
 // Speed round ten (0820): the Place Order helper files get an explicit compile hint as their first line. Content changes, not stamp-only.
 const speed0820 = new Set(['js/data/emd-holder.js', 'js/pages/lender-section.js', 'js/pages/parcel-fields.js']);
-const unstamped = servedDirty.filter((f) => f.endsWith('.js') && f !== 'js/pages/crm.js' && f !== 'js/app.js' && !anyrole.has(f) && !tc4.has(f) && !ff113.has(f) && !e2eGreen1.has(f) && !connect6.has(f) && !connect7.has(f) && !connect8.has(f) && !ff117.has(f) && !ff118.has(f) && !mf099.has(f) && !mf098.has(f) && !jnCrmFields.has(f) && !mf112.has(f) && !mf111.has(f) && !jnDealShortcuts.has(f) && !ff037.has(f) && !jnCrmMassOwner.has(f) && !speed0820.has(f) && !stampOnly(f));
+// ESIGN-2 follow-up (John, Dec 10 2026, 3:36 PM ET): agent-open-tasks.js keeps a saved Sign task link (#/deals/<file>/tasks/<task>) for after sign-in. Content change, not stamp-only.
+const esign2Link = new Set(['js/data/agent-open-tasks.js']);
+const unstamped = servedDirty.filter((f) => f.endsWith('.js') && f !== 'js/pages/crm.js' && f !== 'js/app.js' && !anyrole.has(f) && !tc4.has(f) && !ff113.has(f) && !e2eGreen1.has(f) && !connect6.has(f) && !connect7.has(f) && !connect8.has(f) && !ff117.has(f) && !ff118.has(f) && !mf099.has(f) && !mf098.has(f) && !jnCrmFields.has(f) && !mf112.has(f) && !mf111.has(f) && !jnDealShortcuts.has(f) && !ff037.has(f) && !jnCrmMassOwner.has(f) && !speed0820.has(f) && !esign2Link.has(f) && !stampOnly(f));
 ok(unstamped.length === 0, 'no other served module changed except a cache stamp' + (unstamped.length ? ': ' + unstamped.join(', ') : ''));
 
 console.log(fail ? fail + ' failed' : 'crm contact times passed');
