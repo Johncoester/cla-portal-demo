@@ -39,6 +39,7 @@ const templates = [
   { id: 'tpl-contact', name: 'Client hello', module: 'contact', folder_id: 'fold-1', personal_owner: null, subject: 'Hello client', kind: 'html', status: 'active', retired_at: null, body: '<p>Client note</p>', blocks: [], page_bg: '', created_by: ME.id, created_at: '2026-11-01T00:00:00Z', modified_by: ME.id, modified_at: '2026-11-01T00:00:00Z' },
   { id: 'tpl-account', name: 'Company hello', module: 'account', folder_id: 'fold-1', personal_owner: null, subject: 'Hello company', kind: 'html', status: 'active', retired_at: null, body: '<p>Company note</p>', blocks: [], page_bg: '', created_by: ME.id, created_at: '2026-11-01T00:00:00Z', modified_by: ME.id, modified_at: '2026-11-01T00:00:00Z' },
   { id: 'tpl-opp', name: 'Opportunity hello', module: 'opportunity', folder_id: 'fold-1', personal_owner: null, subject: 'Hello opportunity', kind: 'html', status: 'active', retired_at: null, body: '<p>Opportunity note</p>', blocks: [], page_bg: '', created_by: ME.id, created_at: '2026-11-01T00:00:00Z', modified_by: ME.id, modified_at: '2026-11-01T00:00:00Z' },
+  { id: 'tpl-deal', name: 'Deal hello', module: 'deal', folder_id: 'fold-1', personal_owner: null, subject: 'Hello deal', kind: 'html', status: 'active', retired_at: null, body: '<p>Deal note</p>', blocks: [], page_bg: '', created_by: ME.id, created_at: '2026-11-01T00:00:00Z', modified_by: ME.id, modified_at: '2026-11-01T00:00:00Z' },
 ];
 
 let fail = 0;
@@ -106,6 +107,7 @@ function client() {
       if (name === 'crm_settings') return { data: null, error: null };
       if (name === 'crm_invited_meetings') return { data: [], error: null };
       if (name === 'deal_contacts') return { data: [{ role: 'Client', first_name: 'Ada', last_name: 'Buyer', email: 'ada@example.test', contact_id: CONTACT, contact_hidden: false }], error: null };
+      if (name === 'crm_deal_one') return { data: { id: DEAL, name: '1 Main St', fileNumber: 'MD-1', propertyAddress: '1 Main St', stage: 'Open', status: 'Open', amount: 1000, state: 'MD' }, error: null };
       if (name === 'crm_deals') return { data: [{ id: DEAL, name: '1 Main St', fileNumber: 'MD-1', stage: 'Open', status: 'Open' }], error: null };
       return { data: [], error: null, args };
     },
@@ -130,7 +132,6 @@ function clearUi() {
 }
 
 const REPORT_TOAST = 'there are no report templates yet';
-const DEAL_TOAST = 'there are no Deal templates yet';
 
 async function openSend(api, entity, id) {
   clearUi();
@@ -198,9 +199,8 @@ const oppSub = await insertTemplate(opp, { pick: 'Opportunity hello', label: 'Op
 check(oppSub && oppSub.value === 'Hello opportunity', 'an Opportunity uses its own templates');
 
 const deal = await openSend(api, 'deal', DEAL);
-deal.querySelector('[data-insert-template]').click();
-await settle();
-check(toastText().includes(DEAL_TOAST) && !toastText().includes(REPORT_TOAST) && !document.getElementById('modal'), `a Deal still has no templates, and the message says Deal (${toastText()})`);
+const dealSub = await insertTemplate(deal, { pick: 'Deal hello', label: 'Deals templates', absent: 'Client hello' });
+check(dealSub && dealSub.value === 'Hello deal' && !toastText().includes(REPORT_TOAST), `a Deal offers Deals templates (${toastText() || 'no toast'})`);
 
 clearUi();
 const report = await composeOverlay(api, ME, 'report', REPORT);

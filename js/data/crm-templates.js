@@ -9,10 +9,11 @@ import { optLabel, activeFields, customDisplay, builtinHidden } from './crm-conf
 export const GMAIL_NOTE = 'Sending will be turned on when Gmail is connected.';
 export const STATS_NOTE = 'tracking starts when Gmail is connected';
 // a template is tied to ONE module (a Leads template is not offered on a client). Token prefix = the module label; aliases accept Zoho's own names.
-export const TEMPLATE_MODULES = [['lead', 'Leads'], ['contact', 'Clients'], ['account', 'Companies'], ['opportunity', 'Opportunities']];
+export const TEMPLATE_MODULES = [['lead', 'Leads'], ['contact', 'Clients'], ['account', 'Companies'], ['opportunity', 'Opportunities'], ['deal', 'Deals']];
 export const MODULE_CODES = TEMPLATE_MODULES.map(([c]) => c);
 export const moduleLabel = (m) => (TEMPLATE_MODULES.find(([c]) => c === m) || [null, m])[1];
-const MODULE_ALIASES = { leads: 'lead', clients: 'contact', contacts: 'contact', companies: 'account', accounts: 'account', opportunities: 'opportunity', deals: 'opportunity' };
+export const MODULE_CHOICE = 'Choose the module (Leads, Clients, Companies, Opportunities or Deals).';
+const MODULE_ALIASES = { leads: 'lead', clients: 'contact', contacts: 'contact', companies: 'account', accounts: 'account', opportunities: 'opportunity', deals: 'deal', deal: 'deal' };
 // Janine's two kinds: a regular written email (plain text / HTML editor) and a graphic one (formal message or email blast: the block builder)
 export const TEMPLATE_KINDS = [['html', 'Written email (plain text / HTML)'], ['builder', 'Graphic email (drag-and-drop builder)']];
 export const TEMPLATE_STATUSES = [['active', 'Active'], ['draft', 'Draft']];
@@ -35,7 +36,12 @@ const BUILTIN = {
   account: [['Company Name', (r) => r.name], ['Type', (r, c) => optLabel(c, 'accountKind', r.kind, { mark: false })], ['Phone', (r) => r.phone, 'phone'], ['Website', (r) => r.website, 'website'],
     ['City', (r) => r.city, 'city'], ['State', (r) => r.state, 'state'], ['Company Owner', (r) => r.ownerName]],
   opportunity: [['Opportunity Name', (r) => r.name], ['Stage', (r, c) => optLabel(c, 'oppStage', r.stage, { mark: false })], ['Opportunity Owner', (r) => r.ownerName], ['Client Name', (r) => r.contactName],
-    ['Company Name', (r) => r.accountName], ['Estimated Yearly Volume', (r) => money(r.estVolume)], ['Expected Close', (r) => mdy(r.expectedClose)]] };
+    ['Company Name', (r) => r.accountName], ['Estimated Yearly Volume', (r) => money(r.estVolume)], ['Expected Close', (r) => mdy(r.expectedClose)]],
+  // The same fields the Deal page shows. A deal is a portal order. Deal Name is the property address.
+  deal: [['Deal Name', (r) => r.name], ['File Number', (r) => r.fileNumber], ['Property Address', (r) => r.propertyAddress || r.name], ['State', (r) => r.state],
+    ['Amount', (r) => money(r.amount)], ['Loan Amount', (r) => money(r.loanAmount)], ['Stage', (r) => r.stage], ['Closing Date', (r) => mdy(r.closingDate)], ['Open Date', (r) => mdy(r.openDate)],
+    ['Deal Owner', (r) => r.ownerName], ['Sales Reps', (r) => r.salesReps], ['Transaction Type', (r) => r.transactionType], ['Lender', (r) => r.lenderName], ['Loan Officer', (r) => r.loanOfficerName],
+    ['Buyer Agent TC', (r) => r.buyerAgentTcName], ['Listing Agent TC', (r) => r.listingAgentTcName], ['Processor', (r) => r.processorName]] };
 const USER_FIELDS = [['First Name', (u) => u.firstName], ['Last Name', (u) => u.lastName], ['Full Name', (u) => `${u.firstName || ''} ${u.lastName || ''}`.trim()], ['Email', (u) => u.email], ['Phone', (u) => u.phone], ['Role', (u) => u.role]];
 export const SIGNATURE_TOKEN = '${User Signature}';
 export const token = (group, label) => '${' + group + '.' + label + '}';

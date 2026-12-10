@@ -3,7 +3,7 @@
  * Recent items have no table, so they last for this page session only. */
 import { localDate, STAGES } from './constants.js?v=202612080470';
 import { canUseCrm, crmReadOnly } from './crm.js?v=202612022100';
-import { isPersonalFolder, personalFolderId } from './crm-templates.js?v=202612022100';
+import { isPersonalFolder, personalFolderId } from './crm-templates.js?v=202612091240';
 import {
   MODULE_CODES, COMPONENT_CODES, CHART_CODES, SEARCH_MODULES, SEARCH_COLUMNS, SEARCH_KEYS, SEARCH_MAX, moduleName, moduleFields, reportFields,
   parseQuery, searchMatch, chartData, measureOf, applyCriteria, runReport, reportCsv, dashboardVisible, dashboardEditable, reportVisible,
