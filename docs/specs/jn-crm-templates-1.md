@@ -24,6 +24,18 @@ On the hosted portal, Clone also copies the file list. Each file is a new row th
 
 Nothing in the portal deletes a template, a template file row, or the stored file. Detach only marks the file off that one template. Retire only hides the template. The stored file stays, which matters because a clone can point at the same stored file as the original. Any future cleanup of stored files must look first for another attachment row with that same storage path. If one still points at it, the stored file stays.
 
+## Deals
+
+Deals is its own template module, the same Deals list as the portal's orders. It is not Opportunities.
+
+The new-template form, the template list filter, and Clone offer Deals. A Leads template can be cloned onto Deals. The original stays a Leads template. Merge fields in the copy stay written as they were.
+
+On a Deal, Insert Template offers Deals templates. The fields are the ones the Deal page already shows: Deal Name (the property address), File Number, Property Address, State, Amount, Loan Amount, Stage, Closing Date, Open Date, Deal Owner, Sales Reps, Transaction Type, Lender, Loan Officer, Buyer Agent TC, Listing Agent TC, and Processor.
+
+A Processor still cannot create or change a template.
+
+The database check on `crm_email_templates.module` adds `deal`. The read, insert, and update policies do not look at the module, so they are unchanged. Migration `supabase/migrations/20261210130000_crm_email_template_deal.sql`. Rollback `supabase/rollbacks/20261210130000_crm_email_template_deal.sql` refuses while a Deals template exists.
+
 ## What this does not change
 
 Nothing is emailed. Who can see a template is unchanged. A Processor still cannot create or change a template. The module on an existing template still cannot be edited in place.

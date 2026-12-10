@@ -4,8 +4,8 @@
  * store as record attachments; NEVER deleted, only detached), per-user signature (${User Signature}), preview / compose merged against a record.
  * Retire = hidden (undo with restore); there is no delete of any kind. Processor: read-only (view, preview, compose, copy; own signature + favorites).
  * TC and outside users: no CRM. Mirrored by migration 27 (crm_email_folders, crm_email_templates, crm_email_template_files, crm_email_favorites, crm_user_signatures). */
-import { MODULE_CODES, moduleLabel, TEMPLATE_STATUSES, ATTACH_EXT, NAME_MAX, SUBJECT_MAX, BODY_MAX, SIGNATURE_MAX, GMAIL_NOTE, mergeFieldsFor, renderTemplate, sanitizeHtml, cleanBlocks, cssColor,
-  personalFolderId, isPersonalFolder, cleanFolderName, ensureEmailTemplates, htmlToText } from './crm-templates.js?v=202612022100';
+import { MODULE_CODES, MODULE_CHOICE, moduleLabel, TEMPLATE_STATUSES, ATTACH_EXT, NAME_MAX, SUBJECT_MAX, BODY_MAX, SIGNATURE_MAX, GMAIL_NOTE, mergeFieldsFor, renderTemplate, sanitizeHtml, cleanBlocks, cssColor,
+  personalFolderId, isPersonalFolder, cleanFolderName, ensureEmailTemplates, htmlToText } from './crm-templates.js?v=202612091240';
 import { crmReadOnly } from './crm.js?v=202612022100';
 import { uploadTooLargeMessage, isOverUploadLimit } from './upload-limit.js?v=202611312900';
 
@@ -45,7 +45,9 @@ export function crmTemplatesPart(x, h) {
     if (has('folderId')) t.folderId = folderFor(u, input.folderId);
   }
   // the record a template is merged against, as the screens see it (only records this person may see)
-  const rowFor = (u, module, id) => { const r = entityOf(u, module, str(id, 60));
+  const rowFor = (u, module, id) => {
+    if (module === 'deal') return h.dealMerge.row(u, str(id, 60));
+    const r = entityOf(u, module, str(id, 60));
     return module === 'lead' ? leadOut(u, r) : module === 'contact' ? contactOut(u, r) : module === 'account' ? accountOut(u, r) : oppOut(u, r); };
   const mine = (u) => { const p = prof(u.id) || {}; return { firstName: p.firstName, lastName: p.lastName, email: p.email, phone: p.phone, role: p.role }; };
   const sigOf = (u) => (db().crmSignatures[u.id] || {}).html || '';
@@ -69,7 +71,7 @@ export function crmTemplatesPart(x, h) {
     // ---------- templates ----------
     async listCrmEmailTemplates() { const u = crmUser(); return db().crmEmailTemplates.filter((t) => visible(u, t)).map((t) => out(u, t)); },
     async getCrmEmailTemplate(id) { const u = crmUser(); return out(u, tplOf(u, id)); },
-    async createCrmEmailTemplate(input = {}) { const u = crmEditor(); const module = str(input.module, 20); if (!MODULE_CODES.includes(module)) fail('Choose the module (Leads, Clients, Companies or Opportunities).');
+    async createCrmEmailTemplate(input = {}) { const u = crmEditor(); const module = str(input.module, 20); if (!MODULE_CODES.includes(module)) fail(MODULE_CHOICE);
       const t = { id: nid('et'), module, attachments: [], retiredAt: null, retiredBy: null, createdBy: u.id, createdAt: now(), modifiedBy: u.id, modifiedAt: now() };
       fields(u, t, input, true); db().crmEmailTemplates.push(t); save(); return out(u, t); },
     async updateCrmEmailTemplate(id, patch = {}) { const u = crmUser(); const t = editable(u, id);
@@ -82,7 +84,7 @@ export function crmTemplatesPart(x, h) {
     async duplicateCrmEmailTemplate(id, { name, folderId, module, status: st } = {}) { const u = crmEditor(); const src = tplOf(u, id);
       if (name != null && !String(name).trim()) fail('Template Name is required.');
       const mod = module == null || String(module).trim() === '' ? src.module : str(module, 20);
-      if (!MODULE_CODES.includes(mod)) fail('Choose the module (Leads, Clients, Companies or Opportunities).');
+      if (!MODULE_CODES.includes(mod)) fail(MODULE_CHOICE);
       const own = personalFolderId(u.id);
       const folder = folderId !== undefined ? folderId : (isPersonalFolder(src.folderId) ? (src.folderId === own ? src.folderId : own) : (folderOf(src.folderId) ? src.folderId : own));
       const t = { ...clone(src), id: nid('et'), module: mod, attachments: (src.attachments || []).filter((a) => !a.detachedAt).map((a) => ({ fileId: a.fileId, attachedBy: u.id, attachedAt: now(), detachedAt: null, detachedBy: null })),

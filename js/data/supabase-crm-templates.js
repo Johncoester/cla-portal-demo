@@ -1,7 +1,7 @@
 /* [SUPABASE] CRM EMAIL TEMPLATES for supabase-crm.js (Nov 3, migration 27). Same names / shapes as mock-part-crm-templates.js.
  * NOT run against a hosted project (best effort; the mock adapter is the tested one). NOTHING IS SENT: sendCrmTestEmail always refuses.
  * Template files need the private CRM storage bucket, which is not set up yet (as for record attachments), so uploads refuse here. */
-import { MODULE_CODES, moduleLabel, GMAIL_NOTE, mergeFieldsFor, renderTemplate, sanitizeHtml, cleanBlocks, cssColor, personalFolderId, isPersonalFolder, cleanFolderName, folderCounts } from './crm-templates.js?v=202612022100';
+import { MODULE_CODES, MODULE_CHOICE, moduleLabel, GMAIL_NOTE, mergeFieldsFor, renderTemplate, sanitizeHtml, cleanBlocks, cssColor, personalFolderId, isPersonalFolder, cleanFolderName, folderCounts } from './crm-templates.js?v=202612091240';
 import { canUseCrm, crmReadOnly } from './crm.js?v=202612022100';
 import { localDate } from './constants.js?v=202612080470';
 
@@ -38,7 +38,7 @@ export function crmTemplatesSupabase({ sb, ok, camel, me, on, one, self }) {
   }
   const tIn = (v) => { const o = {}; if (v.name !== undefined) o.name = String(v.name).trim(); if (v.subject !== undefined) o.subject = String(v.subject).replace(/[\r\n]+/g, ' ').trim();
     if (v.body !== undefined) o.body = sanitizeHtml(v.body); if (v.blocks !== undefined) o.blocks = cleanBlocks(v.blocks); if (v.pageBg !== undefined) o.page_bg = cssColor(v.pageBg); if (v.status !== undefined) o.status = v.status; return o; };
-  const record = async (m, id) => (m === 'lead' ? self.getCrmLead(id) : m === 'contact' ? self.getCrmContact(id) : m === 'account' ? self.getCrmAccount(id) : (await self.listCrmOpportunities()).find((o) => o.id === id) || Promise.reject(new Error('Opportunity not found.')));
+  const record = async (m, id) => (m === 'lead' ? self.getCrmLead(id) : m === 'contact' ? self.getCrmContact(id) : m === 'account' ? self.getCrmAccount(id) : m === 'deal' ? self.getCrmDeal(id) : (await self.listCrmOpportunities()).find((o) => o.id === id) || Promise.reject(new Error('Opportunity not found.')));
   const sig = async (u) => ((ok(await sb.from('crm_user_signatures').select('html').eq('user_id', u.id).maybeSingle()) || {}).html || '');
   async function merged(u, t, recordId) { const row0 = recordId ? await record(t.module, recordId) : null; const cfg = await self.getCrmSettings();
     const r = renderTemplate(t, row0, cfg, { firstName: u.firstName, lastName: u.lastName, email: u.email, phone: u.phone, role: u.role }, await sig(u));
@@ -63,7 +63,7 @@ export function crmTemplatesSupabase({ sb, ok, camel, me, on, one, self }) {
           createdBy: t.created_by, createdAt: t.created_at, modifiedBy: t.modified_by, modifiedAt: t.modified_at, createdByName: nameOf(t.created_by), modifiedByName: nameOf(t.modified_by),
           favorite: fv.includes(t.id), canEdit: !crmReadOnly(u) && (u.isAdmin || t.created_by === u.id), attachments: atts.filter((a) => !a.detached), detachedAttachments: atts.filter((a) => a.detached), stats: { opened: null, bounced: null, clicked: null } }; }); },
     async getCrmEmailTemplate(id) { const u = await who(); return out(u, await row(id), await folders(), await favIds(u)); },
-    async createCrmEmailTemplate(v = {}) { const u = await who(); if (!MODULE_CODES.includes(v.module)) throw new Error('Choose the module (Leads, Clients, Companies or Opportunities).');
+    async createCrmEmailTemplate(v = {}) { const u = await who(); if (!MODULE_CODES.includes(v.module)) throw new Error(MODULE_CHOICE);
       const t = await one(sb.from('crm_email_templates').insert({ module: v.module, kind: v.kind === 'builder' ? 'builder' : 'html', ...tIn(v), ...where(u, v.folderId) })); return out(u, t, await folders(), []); },
     async updateCrmEmailTemplate(id, v = {}) { const u = await who(); const o = tIn(v); if (v.folderId !== undefined) Object.assign(o, where(u, v.folderId));
       return out(u, await one(sb.from('crm_email_templates').update(o).eq('id', id)), await folders(), await favIds(u)); },
@@ -71,10 +71,10 @@ export function crmTemplatesSupabase({ sb, ok, camel, me, on, one, self }) {
       if (crmReadOnly(u)) throw new Error('The Processor has read-only access to the CRM.');
       if (name != null && !String(name).trim()) throw new Error('Template Name is required.');
       const mod = module == null || String(module).trim() === '' ? '' : String(module);
-      if (mod && !MODULE_CODES.includes(mod)) throw new Error('Choose the module (Leads, Clients, Companies or Opportunities).');
+      if (mod && !MODULE_CODES.includes(mod)) throw new Error(MODULE_CHOICE);
       const s = await row(id);
       const use = mod || s.module;
-      if (!MODULE_CODES.includes(use)) throw new Error('Choose the module (Leads, Clients, Companies or Opportunities).');
+      if (!MODULE_CODES.includes(use)) throw new Error(MODULE_CHOICE);
       const wanted = folderId !== undefined ? folderId : (s.personal_owner ? personalFolderId(s.personal_owner) : s.folder_id);
       let place; try { place = where(u, wanted); } catch (err) { if (folderId !== undefined) throw err; place = where(u, personalFolderId(u.id)); }
       const t = await one(sb.from('crm_email_templates').insert({ name: (name == null || !String(name).trim() ? `Copy of ${s.name}` : String(name).trim()).slice(0, 120), module: use, kind: s.kind, subject: s.subject, body: s.body, blocks: s.blocks, page_bg: s.page_bg, status: s.status, copied_from: s.id, created_by: u.id, ...place }));

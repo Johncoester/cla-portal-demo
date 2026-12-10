@@ -6,15 +6,15 @@
 // Plus composeModal(): "Compose email from template" on a lead / client / company / opportunity. NOTHING IS SENT anywhere; Send Test Email is
 // shown but cannot send until Gmail is connected; Stats (Opened / Bounced / Clicked) wait for Gmail too. Function first, minimal styling.
 import { html, raw, $, $$, guard, toast, modal, closeModal, pill, fmtDateTime, fmtSize } from '../ui.js?v=202611161500';
-import { TEMPLATE_MODULES, moduleLabel, GALLERY_TABS, GALLERY, starterBlocks, VIEW_FOLDERS, templatesInView, GMAIL_NOTE, STATS_NOTE, templateHtml, textToHtml, ATTACH_EXT, isPersonalFolder } from '../data/crm-templates.js?v=202612022100';
+import { TEMPLATE_MODULES, MODULE_CHOICE, moduleLabel, GALLERY_TABS, GALLERY, starterBlocks, VIEW_FOLDERS, templatesInView, GMAIL_NOTE, STATS_NOTE, templateHtml, textToHtml, ATTACH_EXT, isPersonalFolder } from '../data/crm-templates.js?v=202612091240';
 import { tabs, head } from './crm-kit.js?v=202612080770';
-import { richEditor, wireInputPicker, insertIntoInput, openPicker, copyText, readFile } from './crm-rte.js?v=202612022100';
-import { builder } from './crm-builder.js?v=202612022100';
+import { richEditor, wireInputPicker, insertIntoInput, openPicker, copyText, readFile } from './crm-rte.js?v=202612091240';
+import { builder } from './crm-builder.js?v=202612091240';
 
 const q = () => new URLSearchParams(location.hash.split('?')[1] || '');
 const crumbs = (extra) => [['CRM', '#/crm'], ['Templates', '#/crm/templates'], ...(extra ? [[extra]] : [])];
 const dash = html`<span class="muted" title="${STATS_NOTE}">&mdash;</span>`;
-const LISTERS = { lead: 'listCrmLeads', contact: 'listCrmContacts', account: 'listCrmAccounts', opportunity: 'listCrmOpportunities' };
+const LISTERS = { lead: 'listCrmLeads', contact: 'listCrmContacts', account: 'listCrmAccounts', opportunity: 'listCrmOpportunities', deal: 'listCrmDeals' };
 const recordsOf = async (api, module) => (await api[LISTERS[module]]()).filter((r) => !r.archived);
 let PENDING = null;   // the unsaved new template (module + kind + starter) while its editor is open
 
@@ -122,7 +122,7 @@ function cloneTemplateDialog(t) {
     form.addEventListener('submit', (e) => { e.preventDefault(); const name = $('[data-clone-name]', m).value.trim();
       const sel = $('[data-clone-module]', m); const chosen = [...sel.options].filter((o) => o.selected).pop(); const module = (chosen && chosen.value) || sel.value;
       if (!name) { $('[data-form-err]', m).textContent = 'Template Name is required.'; return; }
-      if (!TEMPLATE_MODULES.some(([c]) => c === module)) { $('[data-form-err]', m).textContent = 'Choose the module (Leads, Clients, Companies or Opportunities).'; return; }
+      if (!TEMPLATE_MODULES.some(([c]) => c === module)) { $('[data-form-err]', m).textContent = MODULE_CHOICE; return; }
       closeModal(); resolve({ name, module }); });
   });
 }

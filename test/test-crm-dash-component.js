@@ -255,13 +255,13 @@ const page = read('js/pages/crm-dashboards.js');
 ok(page.includes('return { name: f.name.value, type, config }') && page.includes('maxlength="100"') && !page.includes('maxlength="120"'), 'the chart form still nests config and the name field stops at 100');
 
 const want = new Map([
-  ['js/data/supabase-crm-surface.js', '202612080470'],
-  ['js/data/supabase-crm.js', '202612080860'],
-  ['js/data/supabase-adapter.js', '202612091200'],
-  ['js/data/adapter.js', '202612091200'],
+  ['js/data/supabase-crm-surface.js', '202612091240'],
+  ['js/data/supabase-crm.js', '202612091240'],
+  ['js/data/supabase-adapter.js', '202612091240'],
+  ['js/data/adapter.js', '202612091240'],
   ['js/pages/crm-dashboards.js', '202612080740'],
-  ['js/pages/crm.js', '202612080860'],
-  ['js/app.js', '202612091200'],
+  ['js/pages/crm.js', '202612091240'],
+  ['js/app.js', '202612091240'],
 ]);
 function walkDir(dir, out = []) {
   for (const name of readdirSync(dir)) {

@@ -2,11 +2,11 @@
  * NOTHING IS SENT: Gmail is not connected. "Send" saves the email on the record as "Drafted (not sent)"; "Schedule" saves it as "Scheduled (not sent)".
  * Both stay on the record's Emails list for good (never deleted). Function only (no styling work). */
 import { html, raw, $, $$, guard, toast, modal, closeModal, fmtDateTime, fmtSize, toText } from '../ui.js?v=202611161500';
-import { richEditor, readFile } from './crm-rte.js?v=202612022100';
-import { moduleLabel } from '../data/crm-templates.js?v=202612022100';
+import { richEditor, readFile } from './crm-rte.js?v=202612091240';
+import { moduleLabel } from '../data/crm-templates.js?v=202612091240';
 
 const EMOJI = ['🙂', '😀', '👍', '🎉', '🏠', '🔑', '📅', '✅', '📞', '✉️'];
-const TEMPLATE_ENTITIES = ['lead', 'contact', 'account', 'opportunity'];
+const TEMPLATE_ENTITIES = ['lead', 'contact', 'account', 'opportunity', 'deal'];
 const isEmail = (s) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
 
 // the header button (top right next to Edit and More)
@@ -74,7 +74,7 @@ export async function composeOverlay(api, me, entity, id, opts = {}) {
   $('[data-discard]', m).addEventListener('click', () => { if (dirty() && !confirm('Discard this email? Nothing is saved.')) return; closeOverlay(); });
   $('[data-cancel-email]', m).addEventListener('click', () => { if (dirty() && !confirm('Close without saving this email?')) return; closeOverlay(); });
   $('[data-insert-template]', m).addEventListener('click', guard(async () => {
-    if (!TEMPLATE_ENTITIES.includes(ctx.entity)) { toast(`Email templates belong to Leads, Clients, Companies or Opportunities; there are no ${ctx.entity === 'deal' ? 'Deal' : 'report'} templates yet.`, 'err'); return; }
+    if (!TEMPLATE_ENTITIES.includes(ctx.entity)) { toast('Email templates belong to Leads, Clients, Companies, Opportunities or Deals. There are no templates for this page.', 'err'); return; }
     const pick = await selectTemplate(api, ctx.entity); if (!pick) return;
     const r = await api.composeCrmEmail(pick, ctx.entity, ctx.id); templateId = pick; $('[data-compose-subject]', m).value = r.subject || '';
     const keepSig = ctx.signature && !r.html.includes(ctx.signature) ? sig : ''; ctl.setHtml(r.html + keepSig);
