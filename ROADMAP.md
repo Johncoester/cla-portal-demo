@@ -13,6 +13,34 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Read-only CRM access wins over ownership
+
+**How it should work.** A Processor or Preprocessor who can open the CRM can look at records. They cannot edit, save, delete, or complete a record even when they are the owner. A Sales Person can still change a record they own. An Admin and a Super admin can still change any record. Place Order can still add a company that has no owner.
+
+**Status: In progress.** Janine Santos, Dec 9 2026, 7:02 PM ET: "If a Processor or Preprocessor has read-only access, they should not be able to edit the record even if they are made the owner. The read-only restriction should take precedence." Not Live until the database file is applied on TEST.
+
+**What's built**
+
+- Edit, Archive, Close, and Convert stay off for a Processor or Preprocessor, including on a record they own.
+- Saving a lead, client, company, opportunity, note, or task they own is refused with "The Processor has read-only access to the CRM."
+- Spec: [docs/specs/crm-readonly-wins.md](docs/specs/crm-readonly-wins.md).
+
+**What's still missing**
+
+- Apply `supabase/migrations/20261210040000_crm_readonly_wins.sql` on TEST. Do not mark Live before that.
+
+**Links**
+
+- Spec: [docs/specs/crm-readonly-wins.md](docs/specs/crm-readonly-wins.md)
+- Source: Janine Santos, Dec 9 2026, 7:02 PM ET.
+
+**Decisions**
+
+- `private.crm_row_guard()` is not replaced. Pull request 599 still sees md5 `bf376cb3c0c3a7dba142aa9539ad774b` until that pull request applies its own patch.
+- Cache stamp 202612091230, above main's 202612091200 and above open pull request 599 (202612091220) and 602 (202612091210).
+
+---
+
 ## CLA e-sign: buyers and sellers sign in the portal (ESIGN-1)
 
 **How it should work.** The processor sends a PDF for signature from Documents, or the buyer's or seller's ALTA settlement statement straight from the ALTA tab. Each signer gets a Sign task. They open the document, accept the e-sign consent once per file, type or draw their signature, enter a 6-digit code emailed to them, adopt the signature and sign. A signer who finds a mistake tells CLA Title instead of signing. Staff see who signed and when, open the full signing record (the certificate), and save the signed copy (the document plus its certificate) to Documents. No outside e-sign service is used.
