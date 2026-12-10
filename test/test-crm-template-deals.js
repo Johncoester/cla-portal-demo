@@ -25,6 +25,11 @@ ok(offered.some((t) => t.id === made.id) && !offered.some((t) => t.id === 'et-3'
 const filled = await api.composeCrmEmail(made.id, 'deal', 'deal-1');
 ok(filled.subject.includes('MD-26-97183'), 'Insert Template fills the file number');
 ok(filled.html.includes('145 Main Street') && filled.html.includes('$485,000') && filled.html.includes('Example Home Loans (fake)') && filled.html.includes('<p>MD</p>'), 'Insert Template fills the address, the amount, the lender, and the state from the Deal');
+const partyTpl = await api.createCrmEmailTemplate({ module: 'deal', name: 'Deal parties', subject: '${Deals.Buyer 1 Name}|${Deals.Buyer 1 Email}|${Deals.Seller Email}|${Deals.Buyer Agent Phone}|${Deals.Listing Agent Name}|${Deals.Lender Name}|${Deals.Loan Officer Email}|${Deals.Processor Phone}', body: '<p>${Deals.Buyer Agent 2 Name}</p>', kind: 'html', status: 'active' });
+const people = await api.composeCrmEmail(partyTpl.id, 'deal', 'deal-1');
+ok(people.subject === 'Ben Buyer|ben.buyer@example.test|sally.seller@example.test|301-555-0105|Larry Listing-Agent|Linda Lender|linda.lender@example.test|301-555-0101', 'Insert Template fills buyer, seller, agent, lender, loan officer, and processor from the one deal read');
+ok(people.html.includes('Morgan Realtor'), 'a second buyer agent is Buyer Agent 2');
+ok(fields.includes('Buyer 1 Name') && fields.includes('Seller Email') && fields.includes('Buyer Agent Phone') && fields.includes('Listing Agent Name') && fields.includes('Lender Name') && fields.includes('Transaction Coordinator Name'), 'Deals offers the deal contacts as merge fields');
 
 const cloned = await api.duplicateCrmEmailTemplate('et-3', { name: 'Lead note for a deal', module: 'deal' });
 ok(cloned.id !== 'et-3' && cloned.module === 'deal' && cloned.name === 'Lead note for a deal' && cloned.createdBy === 'u-admin' && cloned.subject === before.subject, 'a Leads template can be cloned onto Deals');

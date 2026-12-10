@@ -1,7 +1,7 @@
 /* [SUPABASE] CRM EMAIL TEMPLATES for supabase-crm.js (Nov 3, migration 27). Same names / shapes as mock-part-crm-templates.js.
  * NOT run against a hosted project (best effort; the mock adapter is the tested one). NOTHING IS SENT: sendCrmTestEmail always refuses.
  * Template files need the private CRM storage bucket, which is not set up yet (as for record attachments), so uploads refuse here. */
-import { MODULE_CODES, MODULE_CHOICE, moduleLabel, GMAIL_NOTE, mergeFieldsFor, renderTemplate, sanitizeHtml, cleanBlocks, cssColor, personalFolderId, isPersonalFolder, cleanFolderName, folderCounts } from './crm-templates.js?v=202612091240';
+import { MODULE_CODES, MODULE_CHOICE, moduleLabel, GMAIL_NOTE, mergeFieldsFor, renderTemplate, sanitizeHtml, cleanBlocks, cssColor, personalFolderId, isPersonalFolder, cleanFolderName, folderCounts } from './crm-templates.js?v=202612091270';
 import { canUseCrm, crmReadOnly } from './crm.js?v=202612022100';
 import { localDate } from './constants.js?v=202612080470';
 

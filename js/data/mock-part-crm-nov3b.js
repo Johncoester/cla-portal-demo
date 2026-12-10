@@ -12,7 +12,7 @@ import { withFileColumns, withTaskColumns, taskTitlesInUse, reportKeys, isTaskKe
 import { ensureNov3b } from './crm-nov3b.js?v=202611070139';
 import { DISBURSEMENT_KEYS } from './crm-disbursement.js?v=202611070139';
 import { flattenCustom, optLabel, optionsOf } from './crm-config.js?v=202612022100';
-import { sanitizeHtml, htmlToText, GMAIL_NOTE, isPersonalFolder, personalFolderId } from './crm-templates.js?v=202612091240';
+import { sanitizeHtml, htmlToText, GMAIL_NOTE, isPersonalFolder, personalFolderId, normalizeDealParties } from './crm-templates.js?v=202612091270';
 import { crmReadOnly } from './crm.js?v=202612022100';
 import { crmDealOwnerOption } from './crm-owner.js?v=202612072300';
 import { dealDisplayName } from './nov5-rules.js?v=202612080470';
@@ -61,7 +61,9 @@ export function crmNov3bPart(x, h) {
       loanAmount: q.loanAmount == null ? null : q.loanAmount, stage: dealStageOf(q.status), status: q.status, closingDate: q.closingDate || null, openDate: q.openDate || null,
       clientName: [...new Set(clients.map(fullName))].join(', '), _clientLink: firstClient && contactSeen(u, firstClient) ? `#/crm/contacts/${firstClient.id}` : '',
       contactName: [...new Set(agents.map(fullName))].join(', '), ownerId: sales[0] ? sales[0].salesId : null, ownerName: sales[0] ? nameOf(sales[0].salesId) : '', salesReps: sales.map((s) => nameOf(s.salesId)).join(', '),
-      county: q.county || '', city: q.city, transactionType: q.transactionType || '', ...orderFields, createdBy: q.createdBy || null, createdByName: q.createdBy ? nameOf(q.createdBy) : '', createdAt: q.createdAt || null, modifiedAt: q.updatedAt || null,
+      county: q.county || '', city: q.city, transactionType: q.transactionType || '', ...orderFields, lenderEmail: q.lenderEmail || '', lenderPhone: q.lenderPhone || '',
+      parties: normalizeDealParties(parties),
+      createdBy: q.createdBy || null, createdByName: q.createdBy ? nameOf(q.createdBy) : '', createdAt: q.createdAt || null, modifiedAt: q.updatedAt || null,
       ...(() => { const latest = [...(d.crmActivities || []).filter((a) => a.entity === 'deal' && a.entityId === q.id && a.createdAt).map((a) => ({ at: a.createdAt, by: a.createdBy })), ...(d.crmEmails || []).filter((m) => m.entity === 'deal' && m.entityId === q.id && m.createdAt).map((m) => ({ at: m.createdAt, by: m.createdBy }))].reduce((a, b) => (a && a.at > b.at ? a : b), null); return { lastActivityAt: latest ? latest.at : null, lastActivityBy: latest ? latest.by || null : null, lastActivityByName: latest && latest.by ? nameOf(latest.by) : '' }; })(),
       _link: `#/crm/deals/${q.id}`, _portalLink: `#/deals/${q.id}`,
       // John, Nov 3: SOURCE = the order's Source of business (the CRM Settings Lead Source list, staff only; Matt Nov 3 b) = who / what sent us the deal

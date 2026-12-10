@@ -6,10 +6,10 @@
 // Plus composeModal(): "Compose email from template" on a lead / client / company / opportunity. NOTHING IS SENT anywhere; Send Test Email is
 // shown but cannot send until Gmail is connected; Stats (Opened / Bounced / Clicked) wait for Gmail too. Function first, minimal styling.
 import { html, raw, $, $$, guard, toast, modal, closeModal, pill, fmtDateTime, fmtSize } from '../ui.js?v=202611161500';
-import { TEMPLATE_MODULES, MODULE_CHOICE, moduleLabel, GALLERY_TABS, GALLERY, starterBlocks, VIEW_FOLDERS, templatesInView, GMAIL_NOTE, STATS_NOTE, templateHtml, textToHtml, ATTACH_EXT, isPersonalFolder } from '../data/crm-templates.js?v=202612091240';
+import { TEMPLATE_MODULES, MODULE_CHOICE, moduleLabel, GALLERY_TABS, GALLERY, starterBlocks, VIEW_FOLDERS, templatesInView, GMAIL_NOTE, STATS_NOTE, templateHtml, textToHtml, ATTACH_EXT, isPersonalFolder } from '../data/crm-templates.js?v=202612091270';
 import { tabs, head } from './crm-kit.js?v=202612091250';
-import { richEditor, wireInputPicker, insertIntoInput, openPicker, copyText, readFile } from './crm-rte.js?v=202612091240';
-import { builder } from './crm-builder.js?v=202612091240';
+import { richEditor, wireInputPicker, insertIntoInput, openPicker, copyText, readFile } from './crm-rte.js?v=202612091270';
+import { builder } from './crm-builder.js?v=202612091270';
 
 const q = () => new URLSearchParams(location.hash.split('?')[1] || '');
 const crumbs = (extra) => [['CRM', '#/crm'], ['Templates', '#/crm/templates'], ...(extra ? [[extra]] : [])];
@@ -18,6 +18,8 @@ const LISTERS = { lead: 'listCrmLeads', contact: 'listCrmContacts', account: 'li
 const recordsOf = async (api, module) => (await api[LISTERS[module]]()).filter((r) => !r.archived);
 let PENDING = null;   // the unsaved new template (module + kind + starter) while its editor is open
 let templateSaveBusy = false;   // one Save at a time, even if the editor was mounted twice
+const LIST_TITLE = 'CRM Templates | CLA Portal Live Test';
+const savedList = (go, id) => { document.title = LIST_TITLE; go('/crm/templates?saved=' + encodeURIComponent(id)); };
 
 // ---------------- list ----------------
 async function listPage({ api, me, go, refresh }) {
@@ -43,10 +45,12 @@ async function listPage({ api, me, go, refresh }) {
         <th title="${STATS_NOTE}">Opened</th><th title="${STATS_NOTE}">Bounced</th><th title="${STATS_NOTE}">Clicked</th><th></th></tr></thead><tbody></tbody></table>
       <p class="muted small" data-stats-note>Stats: &mdash; (${STATS_NOTE}).</p></div></div>`;
   return { title: 'CRM Templates', crumbs: crumbs(), body, mount(root) {
+    document.title = LIST_TITLE;
     try { sessionStorage.setItem('cla-crm-templates-list', location.hash || '#/crm/templates'); } catch (e) { /* private mode */ }
+    const savedId = p.get('saved') || '';
     const tb = $('[data-tpl-table] tbody', root); const s = $('[data-tpl-search]', root); const mod = $('[data-tpl-module]', root);
     const draw = () => { const list = templatesInView(rows, view, me.id, { q: s.value, retired: showRetired, module: mod.value });
-      tb.innerHTML = String(list.length ? html`${list.map((t) => html`<tr data-tpl-row="${t.id}">
+      tb.innerHTML = String(list.length ? html`${list.map((t) => html`<tr data-tpl-row="${t.id}" ${t.id === savedId ? raw('data-just-saved="1"') : ''}>
         <td><button type="button" class="star ${t.favorite ? 'on' : ''}" data-fav="${t.id}" data-on="${t.favorite ? '0' : '1'}" aria-label="${t.favorite ? 'Remove from favorites' : 'Add to favorites'}" title="Favorite">${raw(t.favorite ? '&#9733;' : '&#9734;')}</button></td>
         <td><a href="#/crm/templates/${t.id}" data-open-tpl="${t.id}">${t.name}</a> ${t.attachments.length ? html`<span class="muted small" title="Attachments">&#128206;${t.attachments.length}</span>` : ''}</td>
         <td>${t.moduleLabel}</td><td>${t.subject}</td><td>${t.folderName}</td><td data-status>${t.retired ? pill('Retired') : t.status === 'draft' ? pill('Draft') : 'Active'}</td>
@@ -58,6 +62,8 @@ async function listPage({ api, me, go, refresh }) {
         if (on && !confirm('Retire this template? It is hidden from the lists and from Compose, never deleted; you can restore it.')) return;
         await api.retireCrmEmailTemplate(b.dataset.retireTpl, on); toast(on ? 'Template retired' : 'Template restored'); refresh(); }))); };
     s.addEventListener('input', draw); mod.addEventListener('change', draw); draw();
+    const just = savedId && $(`[data-tpl-row="${savedId}"]`, root);
+    if (just && just.scrollIntoView) just.scrollIntoView({ block: 'center' });
     $('[data-tpl-retired]', root).addEventListener('change', (e) => go('/crm/templates?' + url({ retired: e.target.checked ? '1' : '' }).split('?')[1]));
     const nf = $('[data-new-folder]', root); if (nf) nf.addEventListener('click', () => folderDialog(api, null, () => refresh()));
     $$('[data-rename-folder]', root).forEach((b) => b.addEventListener('click', () => folderDialog(api, { id: b.dataset.renameFolder, name: b.dataset.name }, () => refresh())));
@@ -194,6 +200,7 @@ async function editorPage({ api, me, params, go, refresh }) {
         ${ro ? '' : html`<input type="file" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg" data-att-input hidden>`}
         <p class="muted small">Files are kept permanently. Detaching only takes a file off this template.</p></div></div>`;
   return { title: (t.name || 'New') + ' template', crumbs: crumbs(t.name || 'New Template'), body, mount(root) {
+    document.title = ((t.name || 'New') + ' template | CLA Portal Live Test');
     const ctl = t.kind === 'html' && !ro ? ed.mount(root) : t.kind === 'builder' ? ed.mount(root) : null;
     if (t.kind === 'html' && ro) $('[data-ro-frame]', root).srcdoc = `<!doctype html><meta charset="utf-8"><body style="margin:0">${templateHtml(t)}</body>`;
     if (t.kind === 'html' && ctl) ctl.el.addEventListener('input', mark);
@@ -218,20 +225,20 @@ async function editorPage({ api, me, params, go, refresh }) {
           const picked = pending.splice(0, pending.length);
           if (picked.length) { try { for (const f of picked) await api.addCrmTemplateAttachment(r.id, f); } catch (err) { toast(err.message || 'The file was not attached.', 'err'); } }
         }
-        dirty = false; toast(status === 'draft' ? 'Saved as draft' : 'Template saved'); if (creating) go('/crm/templates/' + r.id); else refresh();
+        dirty = false; toast(status === 'draft' ? 'Saved as draft' : 'Template saved'); savedList(go, r.id);
       } finally { templateSaveBusy = false; lockSave(false); }
     });
     const sv = $('[data-save]', root); if (sv) sv.addEventListener('click', save('active'));
     const sd = $('[data-save-draft]', root); if (sd) sd.addEventListener('click', save('draft'));
     const sa = $('[data-save-as]', root); if (sa) sa.addEventListener('click', guard(async () => { const where = await selectFolder(api, { title: 'Save As', current: t.personal && !t.canEdit ? '' : t.folderId, name: `Copy of ${t.name}`.slice(0, 120) }); if (!where) return;
       if (!ro && dirty) await api.updateCrmEmailTemplate(t.id, { ...draft(), module: undefined });
-      const r = await api.duplicateCrmEmailTemplate(t.id, { name: where.name, folderId: where.folderId }); toast('Saved as a new template'); go('/crm/templates/' + r.id); }));
+      const r = await api.duplicateCrmEmailTemplate(t.id, { name: where.name, folderId: where.folderId }); toast('Saved as a new template'); savedList(go, r.id); }));
     const cb = $('[data-clone-tpl]', root); if (cb) cb.addEventListener('click', guard(async () => {
       if (dirty && !confirm('Close without saving? Your changes will be lost.')) return;
       const picked = await cloneTemplateDialog(t); if (!picked) return;
       let r; try { r = await api.duplicateCrmEmailTemplate(t.id, { name: picked.name, module: picked.module, ...(t.folderId ? { folderId: t.folderId } : {}) }); }
-      catch (err) { toast(err.message || 'The template was not cloned.', 'err'); if (err.templateId) go('/crm/templates/' + err.templateId); return; }
-      toast('Template cloned'); go('/crm/templates/' + r.id); }));
+      catch (err) { toast(err.message || 'The template was not cloned.', 'err'); if (err.templateId) { document.title = ((picked.name || 'New') + ' template | CLA Portal Live Test'); go('/crm/templates/' + err.templateId); } return; }
+      toast('Template cloned'); savedList(go, r.id); }));
     $('[data-preview-btn]', root).addEventListener('click', guard(() => previewModal(api, me, t.module, (rid) => (ro || (!dirty && t.id) ? api.previewCrmEmail({ templateId: t.id, recordId: rid }) : api.previewCrmEmail({ draft: draft(), recordId: rid })))));
     const tb = $('[data-test-btn]', root); if (tb) tb.addEventListener('click', () => testEmailDialog(me));
     const cl = $('[data-close-editor]', root); if (cl && cl.tagName === 'BUTTON') cl.addEventListener('click', () => { if (dirty && !confirm('Close without saving? Your changes will be lost.')) return; PENDING = null; go('/crm/templates'); });

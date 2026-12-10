@@ -56,6 +56,14 @@ A Processor still cannot create or change a template.
 
 The database check on `crm_email_templates.module` adds `deal`. The read, insert, and update policies do not look at the module, so they are unchanged. Migration `supabase/migrations/20261210130000_crm_email_template_deal.sql`. Rollback `supabase/rollbacks/20261210130000_crm_email_template_deal.sql` refuses while a Deals template exists. Pull request: [PR 605](https://github.com/Johncoester/cla-portal-demo/pull/605).
 
+## Deal contacts and leaving the editor (Janine, Dec 10 2026)
+
+On a Deal, Insert Template also fills the people on the order. Buyer 1 through Buyer 4, Seller (then Seller 2 through Seller 4), Buyer Agent (and Buyer Agent 2), Listing Agent (and Listing Agent 2), Lender (and Lender 2), and Transaction Coordinator (and a second one) each have a name, an email, and a phone when that person is on the order. Loan Officer, Buyer Agent TC, Listing Agent TC, and Processor keep the name the Deal page already shows, and also offer email and phone. Lender Name is the lender person, or the lender company when there is no lender person.
+
+Those values come from the deal's party list, the same list the deal already loads. There is no extra read for each field, and no database change.
+
+Save, Save as Draft, Save As, and Clone keep their messages, then leave the editor and open the template list with that template marked. After a clone, the browser tab is titled CRM Templates, not the original template's name. Opening the copy later titles the tab with the copy's name.
+
 ## What this does not change
 
 Nothing is emailed. Who can see a template is unchanged. A Processor still cannot create or change a template. The module on an existing template still cannot be edited in place.

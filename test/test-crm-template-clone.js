@@ -207,9 +207,23 @@ else {
   if (!contactOpt.selected) contactOpt.setAttribute('selected', 'selected');
   document.querySelector('#clone-form').dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
   await new Promise((r) => setTimeout(r, 50));
-  ok(opened.length === 1 && opened[0].startsWith('/crm/templates/'), 'saving Clone opens the new template');
-  const made = await ui.getCrmEmailTemplate(opened[0].split('/').pop());
+  ok(opened.length === 1 && opened[0].startsWith('/crm/templates?saved='), 'saving Clone returns to the template list and shows the new template');
+  ok(document.title === 'CRM Templates | CLA Portal Live Test' && !document.title.includes('Closing Locations'), 'after a clone the browser tab title is not the original template');
+  const made = await ui.getCrmEmailTemplate(new URLSearchParams(opened[0].split('?')[1]).get('saved'));
   ok(made.name === 'Sam clients copy' && made.module === 'contact' && made.createdBy === 'u-sp' && made.subject === before.subject, 'the opened template is the Sales person\'s Clients copy');
+  location.hash = '#' + opened[0];
+  const list = await templatesPage({ api: ui, me, params: {}, go() {}, refresh() {} });
+  const listRoot = document.createElement('div');
+  listRoot.innerHTML = String(toText(list.body));
+  document.body.appendChild(listRoot);
+  await list.mount(listRoot);
+  ok(listRoot.querySelector('[data-just-saved="1"]') && listRoot.querySelector('[data-just-saved="1"]').getAttribute('data-tpl-row') === made.id, 'the template list marks the template that was just saved');
+  const copy = await templatesPage({ api: ui, me, params: { id: made.id }, go() {}, refresh() {} });
+  const copyRoot = document.createElement('div');
+  copyRoot.innerHTML = String(toText(copy.body));
+  document.body.appendChild(copyRoot);
+  await copy.mount(copyRoot);
+  ok(document.title === 'Sam clients copy template | CLA Portal Live Test', 'opening the copy titles the tab with the copy, not the original');
   const originalStill = await ui.getCrmEmailTemplate('et-3');
   ok(originalStill.name === before.name && originalStill.module === 'lead' && originalStill.createdBy === before.createdBy, 'cloning from the window leaves the original template alone');
 
