@@ -3258,7 +3258,7 @@ Rollback: `supabase/rollbacks/20261131420000_mf079_email_message_reads.sql`.
 - `public.deals` is the shared portal order table. Its policies were read and were not changed. The CRM Deals tab stays on that table.
 - Pipeline opportunities are `public.crm_opportunities`. They follow the same owner rule.
 - Records are still archived, not erased. Archive is the delete on the screen.
-- Cache stamp 202611247100. The convert fix does not change a script, so the shell stamp stays at main's 202612091210.
+- Cache stamp 202611247100. The convert fix does not change a script. After Deals templates merged, the shell stamp on this branch is main's 202612091240. 202612091250 is unused.
 - The rollback finds the company-list contacts count and the company-detail contact list, because `private.crm_in_pool(c.id)` also sits on the order counts. The forward file is unchanged.
 - Convert does not change `private.contacts_crm_guard` or `private.crm_row_guard`. Those stay at the TEST md5s `fe94e67c6f71a002590aea2be4892f28` and `bf376cb3c0c3a7dba142aa9539ad774b`, so the open read-only file and the deal-task file can still match them.
 
