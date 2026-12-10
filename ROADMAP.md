@@ -58,6 +58,7 @@ This file lists the portal's major features: how each one should work, how far a
 - A permanent signing record (`signature_events`) that cannot be changed or deleted, with IP address and device for each step. The certificate shows it on screen and as a PDF.
 - After the rule 27 review (Grok, Dec 9): what proves a signature (email, picture, code hash, IP, device) is in a table nobody can read directly; parallel wrong codes cannot get past 5 tries; the code is blanked from the outbox once sent; a signer's certificate hides co-signers' details. Database file renamed to `20261209190000` (PR 599 used the old number).
 - Save signed copy: the certificate PDF is saved next to the document with the same "Who can see it" and linked to the request.
+- Dec 10 2026 fix: John's first test on TEST (MD-26-97260, buyer's ALTA) was refused by the old provider check on `signature_requests`. `20261210150000_esign_provider_cla.sql` adds 'cla' to it; the e-sign SQL test now has TEST's constraints, so the checks catch this.
 - The Oct 31 demo e-sign is replaced on demo data and on the live site.
 
 **What's still missing**
@@ -72,6 +73,7 @@ This file lists the portal's major features: how each one should work, how far a
 
 - Spec: [docs/specs/esign.md](docs/specs/esign.md)
 - Database file: `supabase/migrations/20261209190000_esign_cla.sql`; rollback: `supabase/rollbacks/20261209190000_esign_cla.sql`
+- Provider fix: `supabase/migrations/20261210150000_esign_provider_cla.sql`; rollback: `supabase/rollbacks/20261210150000_esign_provider_cla.sql`
 - Tests: `test/test-esign.js`, `test/test-esign-sql.sh`
 
 **Decisions**

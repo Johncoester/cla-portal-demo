@@ -38,9 +38,15 @@ create table public.outbox (id uuid primary key default gen_random_uuid(), to_pr
   kind text not null default '', template_key text not null default '', status text not null default 'queued', created_at timestamptz default now());
 create table public.agreements (code text not null, version integer not null default 1, title text not null, body text not null);
 create table public.agreement_acks (id uuid not null default gen_random_uuid(), deal_id uuid not null, agreement_code text not null, version integer not null, profile_id uuid not null, role_label text not null, acknowledged_at timestamptz not null default now());
--- the same shape the precondition (and TEST) has
+-- the same shape the precondition has, plus the constraints TEST has on these tables (read from TEST Dec 10 2026).
+-- signature_requests_provider_check is the one that refused John's "Send for signature" on Dec 10 2026 (provider 'cla').
 create table public.signature_requests (id uuid not null default gen_random_uuid() primary key, deal_id uuid not null, document_id uuid not null, provider text not null default 'demo'::text, envelope_id text not null default ''::text, message text not null default ''::text, status text not null default 'requested'::text, requested_by uuid not null, requested_at timestamp with time zone not null default now(), completed_at timestamp with time zone);
 create table public.signature_signers (request_id uuid not null, profile_id uuid not null, role_label text not null, task_id uuid, status text not null default 'requested'::text, signed_at timestamp with time zone, typed_name text, certificate text, primary key (request_id, profile_id));
+alter table public.signature_requests add constraint signature_requests_provider_check check (provider = any (array['demo'::text, 'docusign'::text, 'dropbox_sign'::text]));
+alter table public.signature_signers add constraint signature_signers_check check ((status = 'signed'::text) = (signed_at is not null));
+alter table public.tasks add constraint tasks_kind_check check (kind = any (array['simple'::text, 'form'::text, 'sign'::text, 'agent'::text]));
+alter table public.tasks add constraint tasks_status_check check (status = any (array['todo'::text, 'in_progress'::text, 'done'::text, 'blocked'::text, 'cancelled'::text]));
+alter table public.tasks add constraint tasks_assigned_role_check check (assigned_role = any (array['Processor'::text, 'Preprocessor'::text, 'Sales Person'::text, 'Sales Team'::text, 'Transaction Coordinator'::text, 'Buyer Agent'::text, 'Listing Agent'::text, 'Client-Buyer'::text, 'Client-Seller'::text]));
 create or replace function private.effective_uid() returns uuid language sql stable as $$ select auth.uid() $$;
 create or replace function private.is_viewing_as() returns boolean language sql stable as $$ select coalesce(current_setting('cla.test_view_as', true), '') = 'on' $$;
 create or replace function private.me_role() returns text language sql stable security definer set search_path to pg_catalog, public as $$ select role from public.profiles where id = private.effective_uid() and status = 'active' $$;
@@ -98,6 +104,9 @@ insert into public.documents (id, deal_id, name, mime_type) values
   ('00000000-0000-0000-0000-0000000d0c04', '00000000-0000-0000-0000-000000000d00', 'Payoff authorization.pdf', 'application/pdf');
 SQL
 psql_super -f "$ROOT/supabase/migrations/20261209190000_esign_cla.sql"
+# the provider fix (Dec 10 2026): without it the request below fails with signature_requests_provider_check, as on TEST
+psql_super -f "$ROOT/supabase/migrations/20261210150000_esign_provider_cla.sql"
+ok "$(q "select pg_get_constraintdef(oid) from pg_constraint where conname = 'signature_requests_provider_check'")" "CHECK ((provider = ANY (ARRAY['demo'::text, 'docusign'::text, 'dropbox_sign'::text, 'cla'::text])))" "the provider check allows cla"
 
 P=00000000-0000-0000-0000-0000000000a1; B=00000000-0000-0000-0000-0000000000b1; B2=00000000-0000-0000-0000-0000000000b2; S=00000000-0000-0000-0000-0000000000c1; A=00000000-0000-0000-0000-0000000000d1
 DEAL=00000000-0000-0000-0000-000000000d00; DOCS=00000000-0000-0000-0000-0000000d0c01; DOCB=00000000-0000-0000-0000-0000000d0c02; DOCX=00000000-0000-0000-0000-0000000d0c03; DOCP=00000000-0000-0000-0000-0000000d0c04
@@ -180,6 +189,23 @@ sleep 0.7
 for i in 1 2 3 4 5 6 7; do as "$A" "select public.esign_sign('$RQ3', '$W3', 'Lia Agent', 'typed', 'data:image/png;base64,' || repeat('A', 300), true)" >/dev/null & done; wait
 ok "$(q "select count(*) from public.signature_events where request_id = '$RQ3' and event = 'code_wrong'")" "5" "parallel wrong codes stop at 5"
 r=$(as "$A" "select public.esign_sign('$RQ3', '$CODE3', 'Lia Agent', 'typed', 'data:image/png;base64,' || repeat('A', 300), true)"); case "$r" in ERR:*Too\ many\ wrong*) echo "ok the right code is refused after 5 wrong tries";; *) echo "FAIL signed after 5 wrong tries: $r"; fails=$((fails + 1));; esac
+
+# John's path on Dec 10 2026: Send for signature on the buyer's ALTA (lender confirmed)
+RQB=$(as "$P" "select public.esign_request('$DOCB', array['$B']::uuid[], '', '$SHA', 'alta_buyer', null, true)")
+case "$RQB" in ERR:*) echo "FAIL processor sends the buyer's ALTA: $RQB"; fails=$((fails + 1));; *) echo "ok the processor sends the buyer's ALTA";; esac
+ok "$(q "select provider || '/' || doc_kind from public.signature_requests where id = '$RQB'")" "cla/alta_buyer" "the buyer's ALTA request is saved with provider cla"
+
+# rollback of the provider fix while 'cla' rows exist: must not fail, keeps those rows, refuses new 'cla' rows
+ok "$(q "select count(*) > 0 from public.signature_requests where provider = 'cla'")" "t" "there are CLA requests before the provider rollback"
+psql_super -f "$ROOT/supabase/rollbacks/20261210150000_esign_provider_cla.sql"
+ok "$(q "select pg_get_constraintdef(oid) from pg_constraint where conname = 'signature_requests_provider_check'")" "CHECK ((provider = ANY (ARRAY['demo'::text, 'docusign'::text, 'dropbox_sign'::text]))) NOT VALID" "the provider rollback puts back the old check, not validated"
+ok "$(q "select count(*) > 0 from public.signature_requests where provider = 'cla'")" "t" "the provider rollback keeps the CLA requests"
+r=$(q "insert into public.signature_requests (deal_id, document_id, provider, requested_by) values ('$DEAL', '$DOCS', 'cla', '$P')" 2>&1 || true); case "$r" in *signature_requests_provider_check*) echo "ok after the provider rollback a new CLA request is refused again";; *) echo "FAIL new cla row after rollback: $r"; fails=$((fails + 1));; esac
+# rollback of the provider fix with no 'cla' rows: the old check is put back and validated
+# (the signing record cannot be deleted, so the CLA requests are relabelled 'demo' for this scratch check only)
+q "update public.signature_requests set provider = 'demo' where provider = 'cla'" >/dev/null
+psql_super -f "$ROOT/supabase/rollbacks/20261210150000_esign_provider_cla.sql"
+ok "$(q "select pg_get_constraintdef(oid) || '/' || convalidated from pg_constraint where conname = 'signature_requests_provider_check'")" "CHECK ((provider = ANY (ARRAY['demo'::text, 'docusign'::text, 'dropbox_sign'::text])))/true" "with no CLA requests the provider rollback validates the old check"
 
 psql_super -f "$ROOT/supabase/rollbacks/20261209190000_esign_cla.sql"
 ok "$(q "select count(*) from pg_proc where proname in ('request_signature', 'sign_document', 'rpc_request_signature', 'rpc_sign_document')")" "4" "the rollback brings the demo back"
