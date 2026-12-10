@@ -60,7 +60,7 @@ The database check on `crm_email_templates.module` adds `deal`. The read, insert
 
 On a Deal, Insert Template also fills the people on the order. Buyer 1 through Buyer 4, Seller (then Seller 2 through Seller 4), Buyer Agent (and Buyer Agent 2), Listing Agent (and Listing Agent 2), Lender (and Lender 2), and Transaction Coordinator (and a second one) each have a name, an email, and a phone when that person is on the order. Loan Officer, Buyer Agent TC, Listing Agent TC, and Processor keep the name the Deal page already shows, and also offer email and phone. Lender Name is the lender person, or the lender company when there is no lender person.
 
-Those values come from the deal's party list, the same list the deal already loads. There is no extra read for each field, and no database change.
+Those values come from the deal's party list, the same list the deal already loads. There is no extra read for each field, and no database change. Pull request: [PR 613](https://github.com/Johncoester/cla-portal-demo/pull/613).
 
 Save, Save as Draft, Save As, and Clone keep their messages, then leave the editor and open the template list with that template marked. After a clone, the browser tab is titled CRM Templates, not the original template's name. Opening the copy later titles the tab with the copy's name.
 
