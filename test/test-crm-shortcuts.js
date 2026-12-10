@@ -227,7 +227,7 @@ ok(dual.length === 0, 'dual-stamp scan ' + dual.length + (dual.length ? ': ' + d
 const chain = [
   ['js/pages/crm-shortcuts.js', '202612041400'],
   ['js/pages/crm-deals.js', '202612080770'],
-  ['js/pages/crm.js', '202612080860'],
+  ['js/pages/crm.js', '202612091210'],
   ['js/app.js', '202612092000'],
 ];
 const issues = [];
