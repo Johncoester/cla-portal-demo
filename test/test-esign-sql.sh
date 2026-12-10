@@ -2,6 +2,9 @@
 # ESIGN-1 (John, Dec 9 2026): CLA's own e-signing. Disposable database only: builds a small stand-in schema, applies
 # supabase/migrations/20261209190000_esign_cla.sql, signs in as role authenticated (one person per connection) and checks the rules.
 # Then applies the rollback and checks the demo functions are back. Does not connect to the hosted TEST project.
+# ESIGN-2 (John, verbal on a call, Dec 10 2026): also applies 20261210160000_esign_request_email.sql and checks the "please sign" email queued
+# for each signer (recipient, subject, link, sender), none for non-signers, one per signer per request, skipped on cancel / decline / sign,
+# never blocking a request, and its rollback.
 set -eu
 ROOT=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
 DB=cla_esign_$$
@@ -35,7 +38,26 @@ create table public.tasks (id uuid primary key default gen_random_uuid(), deal_i
 create table public.notifications (id uuid primary key default gen_random_uuid(), profile_id uuid, kind text, deal_id uuid, title text, link text);
 create table public.activity (id uuid primary key default gen_random_uuid(), deal_id uuid, action text, detail text);
 create table public.outbox (id uuid primary key default gen_random_uuid(), to_profile_id uuid, to_email text, to_name text, subject text, body text, deal_id uuid, created_by uuid,
-  kind text not null default '', template_key text not null default '', status text not null default 'queued', created_at timestamptz default now());
+  kind text not null default '', template_key text not null default '', status text not null default 'queued', created_at timestamptz default now(),
+  task_id uuid, sender_type text not null default 'other', sender_profile_id uuid, from_email text, from_name text, sender_fallback boolean not null default false,
+  sender_fallback_reason text, status_reason text, processed_at timestamptz);
+-- ESIGN-2 stand-ins for what TEST already has: the connected Gmail accounts, "who sends a row" (20261131460000) and the outbox_sender trigger's processor rule
+create table public.mail_accounts (profile_id uuid not null, email text not null, status text not null default 'connected', connected_at timestamptz not null default now());
+create or replace function private.outbox_sender_of(p_template text, p_sender uuid, p_deal uuid) returns uuid
+language sql stable security definer set search_path = pg_catalog, public as $$
+  select case when p_template = 'added_to_order' and p_sender is not null then p_sender
+              else (select d.processor_id from public.deals d where d.id = p_deal) end $$;
+revoke all on function private.outbox_sender_of(text, uuid, uuid) from public, anon, authenticated;
+create or replace function private.outbox_sender() returns trigger language plpgsql as $$
+declare p public.profiles;
+begin
+  if new.sender_type = 'processor' then
+    select pr.* into p from public.deals d join public.profiles pr on pr.id = d.processor_id where d.id = new.deal_id;
+    if found then new.from_email := p.email; new.from_name := trim(p.first_name || ' ' || p.last_name); new.sender_profile_id := p.id; end if;
+  end if;
+  return new;
+end $$;
+create trigger outbox_sender before insert on public.outbox for each row execute function private.outbox_sender();
 create table public.agreements (code text not null, version integer not null default 1, title text not null, body text not null);
 create table public.agreement_acks (id uuid not null default gen_random_uuid(), deal_id uuid not null, agreement_code text not null, version integer not null, profile_id uuid not null, role_label text not null, acknowledged_at timestamptz not null default now());
 -- the same shape the precondition has, plus the constraints TEST has on these tables (read from TEST Dec 10 2026).
@@ -87,7 +109,9 @@ insert into public.profiles (id, email, first_name, last_name, role) values
   ('00000000-0000-0000-0000-0000000000b1', 'clatestportal+buyer@gmail.com', 'Bea', 'Buyer', 'Outside user'),
   ('00000000-0000-0000-0000-0000000000b2', '', 'Nomail', 'Buyer', 'Outside user'),
   ('00000000-0000-0000-0000-0000000000c1', 'clatestportal+seller@gmail.com', 'Sam', 'Seller', 'Outside user'),
-  ('00000000-0000-0000-0000-0000000000d1', 'clatestportal+agent@gmail.com', 'Lia', 'Agent', 'Outside user');
+  ('00000000-0000-0000-0000-0000000000d1', 'clatestportal+agent@gmail.com', 'Lia', 'Agent', 'Outside user'),
+  ('00000000-0000-0000-0000-0000000000e1', 'clatestportal+buyeragent@gmail.com', 'Ben', 'Buyeragent', 'Outside user'),
+  ('00000000-0000-0000-0000-0000000000f1', 'clatestportal+processor@gmail.com', 'Portal', 'Mailbox', 'Processor');
 insert into public.deals values ('00000000-0000-0000-0000-000000000d00', 'MD-26-1', '1 Main St', 'Rockville', 'MD', '20850', 300000, '00000000-0000-0000-0000-0000000000a1');
 insert into public.contacts (id, profile_id) values
   ('00000000-0000-0000-0000-00000000c0b1', '00000000-0000-0000-0000-0000000000b1'), ('00000000-0000-0000-0000-00000000c0b2', '00000000-0000-0000-0000-0000000000b2'),
@@ -101,12 +125,18 @@ insert into public.documents (id, deal_id, name, mime_type) values
   ('00000000-0000-0000-0000-0000000d0c01', '00000000-0000-0000-0000-000000000d00', 'ALTA Seller.pdf', 'application/pdf'),
   ('00000000-0000-0000-0000-0000000d0c02', '00000000-0000-0000-0000-000000000d00', 'ALTA Buyer.pdf', 'application/pdf'),
   ('00000000-0000-0000-0000-0000000d0c03', '00000000-0000-0000-0000-000000000d00', 'notes.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'),
-  ('00000000-0000-0000-0000-0000000d0c04', '00000000-0000-0000-0000-000000000d00', 'Payoff authorization.pdf', 'application/pdf');
+  ('00000000-0000-0000-0000-0000000d0c04', '00000000-0000-0000-0000-000000000d00', 'Payoff authorization.pdf', 'application/pdf'),
+  ('00000000-0000-0000-0000-0000000d0c05', '00000000-0000-0000-0000-000000000d00', 'Extra one.pdf', 'application/pdf'),
+  ('00000000-0000-0000-0000-0000000d0c06', '00000000-0000-0000-0000-000000000d00', 'Extra two.pdf', 'application/pdf'),
+  ('00000000-0000-0000-0000-0000000d0c07', '00000000-0000-0000-0000-000000000d00', 'Extra three.pdf', 'application/pdf');
 SQL
 psql_super -f "$ROOT/supabase/migrations/20261209190000_esign_cla.sql"
 # the provider fix (Dec 10 2026): without it the request below fails with signature_requests_provider_check, as on TEST
 psql_super -f "$ROOT/supabase/migrations/20261210150000_esign_provider_cla.sql"
 ok "$(q "select pg_get_constraintdef(oid) from pg_constraint where conname = 'signature_requests_provider_check'")" "CHECK ((provider = ANY (ARRAY['demo'::text, 'docusign'::text, 'dropbox_sign'::text, 'cla'::text])))" "the provider check allows cla"
+
+# ESIGN-2: the "please sign" email (applied once, after ESIGN-1 and the provider fix)
+psql_super -f "$ROOT/supabase/migrations/20261210160000_esign_request_email.sql"
 
 P=00000000-0000-0000-0000-0000000000a1; B=00000000-0000-0000-0000-0000000000b1; B2=00000000-0000-0000-0000-0000000000b2; S=00000000-0000-0000-0000-0000000000c1; A=00000000-0000-0000-0000-0000000000d1
 DEAL=00000000-0000-0000-0000-000000000d00; DOCS=00000000-0000-0000-0000-0000000d0c01; DOCB=00000000-0000-0000-0000-0000000d0c02; DOCX=00000000-0000-0000-0000-0000000d0c03; DOCP=00000000-0000-0000-0000-0000000d0c04
@@ -122,6 +152,17 @@ r=$(as "$P" "select public.esign_request('$DOCB', array['$B2']::uuid[], '', '$SH
 RQ=$(as "$P" "select public.esign_request('$DOCS', array['$S']::uuid[], 'Please sign', '$SHA', 'alta_seller', 'fp1', false)")
 case "$RQ" in ERR:*) echo "FAIL processor request: $RQ"; fails=$((fails + 1));; *) echo "ok the processor sends the seller's ALTA";; esac
 ok "$(q "select count(*) from public.tasks where signature_request_id = '$RQ' and kind = 'sign' and owner_profile_id = '$S'")" "1" "the seller gets one Sign task"
+# ESIGN-2: the seller is emailed that there is something to sign
+TASK=$(q "select task_id from public.signature_signers where request_id = '$RQ' and profile_id = '$S'")
+ok "$(q "select count(*) from public.outbox where kind = 'esign_request'")" "1" "one 'please sign' email is queued for the one signer"
+ok "$(q "select to_email || '|' || to_profile_id || '|' || subject || '|' || template_key || '|' || (task_id = '$TASK') || '|' || (deal_id = '$DEAL') || '|' || (created_by = '$P') || '|' || status from public.outbox where kind = 'esign_request'")" "clatestportal+seller@gmail.com|$S|You have a document to sign for MD-26-1|esign_request|true|true|true|queued" "the email goes to the signer's own login address with the file number in the subject"
+ok "$(q "select body like '%https://testportal.clatitle.com/#/deals/$DEAL/tasks/$TASK' || chr(10) || '%' from public.outbox where kind = 'esign_request'")" "t" "the email links straight to the signer's Sign task"
+ok "$(q "select (body like '%File number: MD-26-1%') and (body like '%Property: 1 Main St, Rockville, MD 20850%') and (body like '%Document: ALTA Seller.pdf%') and (body like 'Hello Sam,%') and (body like '%Pat Processor at C.L.A. Title & Escrow%') from public.outbox where kind = 'esign_request'")" "t" "the email names the file, the property, the document and who asked"
+ok "$(q "select count(*) from public.outbox where kind = 'esign_request' and (regexp_replace(body, 'https://[^ ]*', '') ~ '[0-9]{6}' or body ~* 'wire|routing|password' or body like '%Please sign%')")" "0" "the email holds no code, no wire words and not the staff message"
+ok "$(q "select count(*) from public.outbox where kind = 'esign_request' and to_profile_id in ('$B', '$A', '$P')")" "0" "nobody who is not a signer is emailed"
+ok "$(q "select sender_type || '|' || coalesce(sender_profile_id::text, '-') || '|' || from_email || '|' || sender_fallback from public.outbox where kind = 'esign_request'")" "processor|$P|pat@clatitle.com|true" "no portal mailbox connected: falls back to the file's processor Gmail and says so"
+ok "$(q "select sender_fallback_reason from public.outbox where kind = 'esign_request'")" "The portal mailbox (testportal@clatitle.com) is not connected, so this goes from the file processor's Gmail." "the fallback reason is plain"
+r=$(q "insert into public.outbox (to_profile_id, to_email, subject, body, task_id, kind, template_key) values ('$S', 'x@example.test', 's', 'b', '$TASK', 'esign_request', 'esign_request')" 2>&1 || true); case "$r" in *outbox_esign_request_once*) echo "ok a second email for the same Sign task is refused";; *) echo "FAIL duplicate email for one task: $r"; fails=$((fails + 1));; esac
 ok "$(q "select provider || '/' || doc_kind || '/' || doc_sha256 from public.signature_requests where id = '$RQ'")" "cla/alta_seller/$SHA" "the request keeps the kind and the fingerprint"
 r=$(as "$P" "select public.esign_request('$DOCS', array['$S']::uuid[], '', '$SHA', 'alta_seller')"); case "$r" in ERR:*already\ has*) echo "ok no second open request for the same person";; *) echo "FAIL duplicate request: $r"; fails=$((fails + 1));; esac
 
@@ -145,6 +186,7 @@ case "$r" in *View\ as*) echo "ok View as cannot sign";; *) echo "FAIL View as s
 ok "$(as "$S" "select public.esign_sign('$RQ', '$CODE', 'sam  seller', 'drawn', 'data:image/png;base64,' || repeat('A', 300), true, 'TestAgent/1') ->> 'status'")" "signed" "the seller signs with the right code"
 ok "$(q "select s.status || '/' || e.method || '/' || e.signer_ip || '/' || (e.consent_at is not null) || '/' || (e.code_hash is null) from public.signature_signers s join public.signature_evidence e using (request_id, profile_id) where request_id = '$RQ'")" "signed/drawn/203.0.113.9/true/true" "the signature keeps method, address and consent; the code is cleared"
 ok "$(q "select status from public.tasks where signature_request_id = '$RQ'")" "done" "the Sign task is done"
+ok "$(q "select status || '|' || status_reason from public.outbox where kind = 'esign_request' and task_id = '$TASK'")" "skipped|Not sent: the signer had already signed before this email went out." "a signer who signed before the email went out is not emailed"
 ok "$(q "select string_agg(event, ',' order by at, id) from public.signature_events where request_id = '$RQ'")" "requested,signer_added,code_sent,code_wrong,code_verified,signed,completed" "every step is in the signing record"
 r=$(sudo -u postgres psql -X -q -t -A -d "$DB" -c "update public.signature_events set detail = 'x' where request_id = '$RQ'" 2>&1 || true); case "$r" in *permanent*) echo "ok the signing record cannot be changed";; *) echo "FAIL signing record changed: $r"; fails=$((fails + 1));; esac
 r=$(as "$S" "select public.esign_sign('$RQ', '$CODE', 'Sam Seller', 'typed', 'data:image/png;base64,' || repeat('A', 300), true)"); case "$r" in ERR:*already\ signed*) echo "ok no second signature";; *) echo "FAIL signed twice: $r"; fails=$((fails + 1));; esac
@@ -194,6 +236,74 @@ r=$(as "$A" "select public.esign_sign('$RQ3', '$CODE3', 'Lia Agent', 'typed', 'd
 RQB=$(as "$P" "select public.esign_request('$DOCB', array['$B']::uuid[], '', '$SHA', 'alta_buyer', null, true)")
 case "$RQB" in ERR:*) echo "FAIL processor sends the buyer's ALTA: $RQB"; fails=$((fails + 1));; *) echo "ok the processor sends the buyer's ALTA";; esac
 ok "$(q "select provider || '/' || doc_kind from public.signature_requests where id = '$RQB'")" "cla/alta_buyer" "the buyer's ALTA request is saved with provider cla"
+
+# ESIGN-2: sender path, every kind of signer, one email each, cancel, never blocking, rollback
+ok "$(q "select sender_type || '|' || coalesce(sender_profile_id::text, '-') || '|' || sender_fallback from public.outbox where kind = 'esign_request' and to_profile_id = '$B'")" "processor|$P|true" "the buyer's ALTA email also falls back to the processor while no portal mailbox is connected"
+M=00000000-0000-0000-0000-0000000000f1; BA=00000000-0000-0000-0000-0000000000e1
+q "insert into public.mail_accounts (profile_id, email, status) values ('$M', 'testportal@clatitle.com', 'connected')" >/dev/null
+q "insert into public.contacts (id, profile_id) values ('00000000-0000-0000-0000-00000000c0e1', '$BA'); insert into public.deal_participants (deal_id, contact_id, role) values ('$DEAL', '00000000-0000-0000-0000-00000000c0e1', 'Buyer Agent')" >/dev/null
+DOC1=00000000-0000-0000-0000-0000000d0c05; DOC2=00000000-0000-0000-0000-0000000d0c06; DOC3=00000000-0000-0000-0000-0000000d0c07
+# all four signer roles on one request: Client-Buyer, Client-Seller, Listing Agent, Buyer Agent
+RQ4=$(as "$P" "select public.esign_request('$DOC2', array['$B', '$S', '$A', '$BA']::uuid[], 'Please look', '$SHA', 'document')")
+case "$RQ4" in ERR:*) echo "FAIL four signers: $RQ4"; fails=$((fails + 1));; *) echo "ok the processor sends one document to a buyer, a seller, a listing agent and a buyer agent";; esac
+ok "$(q "select count(*) from public.outbox o join public.signature_signers s on s.task_id = o.task_id where s.request_id = '$RQ4' and o.kind = 'esign_request'")" "4" "four signers, four emails"
+ok "$(q "select string_agg(o.to_email, ',' order by o.to_email) from public.outbox o join public.signature_signers s on s.task_id = o.task_id where s.request_id = '$RQ4'")" "clatestportal+agent@gmail.com,clatestportal+buyer@gmail.com,clatestportal+buyeragent@gmail.com,clatestportal+seller@gmail.com" "each signer gets it at their own login address, nobody else"
+ok "$(q "select count(distinct o.body) || '/' || count(distinct o.task_id) || '/' || bool_and(o.body like '%/tasks/' || o.task_id || chr(10) || '%') from public.outbox o join public.signature_signers s on s.task_id = o.task_id where s.request_id = '$RQ4'")" "4/4/true" "each email has its own link to that person's Sign task"
+ok "$(q "select count(*) from public.outbox o join public.signature_signers s on s.task_id = o.task_id join public.tasks t on t.id = o.task_id where s.request_id = '$RQ4' and t.owner_profile_id = o.to_profile_id and t.kind = 'sign'")" "4" "every link is to a Sign task owned by the person emailed"
+ok "$(q "select distinct sender_type || '|' || sender_profile_id || '|' || from_email || '|' || from_name || '|' || sender_fallback from public.outbox o join public.signature_signers s on s.task_id = o.task_id where s.request_id = '$RQ4'")" "other|$M|testportal@clatitle.com|CLA Title Portal|false" "with the portal mailbox connected every email is from testportal@clatitle.com, not the processor"
+ok "$(q "select private.outbox_sender_of('esign_request', '$M', '$DEAL') || '/' || private.outbox_sender_of('esign_request', null, '$DEAL') || '/' || private.outbox_sender_of('task_flow_email', '$M', '$DEAL')")" "$M/$P/$P" "the sender rule: the portal mailbox for these emails, the processor for the rest"
+ok "$(q "select has_function_privilege('authenticated', 'private.trg_esign_request_email()', 'execute')::text || has_function_privilege('authenticated', 'private.esign_portal_mailbox()', 'execute')::text || has_function_privilege('authenticated', 'private.esign_skip_queued_email(uuid, uuid, text)', 'execute')::text || has_function_privilege('anon', 'private.esign_portal_mailbox()', 'execute')::text || has_function_privilege('authenticated', 'private.esign_mail_text(text)', 'execute')::text")" "falsefalsefalsefalsefalse" "signed-in and signed-out users cannot run the e-sign email functions"
+# text that people typed (document name, street) cannot add lines or links to the email
+q "update public.documents set name = E'Evil\nBcc: x@example.test https://evil.example/login www.evil.example mailto:a@b.test.pdf' where id = '$DOC3'" >/dev/null
+q "update public.deals set street = E'1 Main St\r\nSubject: hacked', file_number = E'MD-26-1\r\nBcc: x@example.test' where id = '$DEAL'" >/dev/null
+RQ8=$(as "$P" "select public.esign_request('$DOC3', array['$B']::uuid[], '', '$SHA', 'document')")
+ok "$(q "select subject like E'%\n%' or subject like E'%\r%' or subject <> 'You have a document to sign for MD-26-1 Bcc: x@example.test' from public.outbox o join public.signature_signers s on s.task_id = o.task_id where s.request_id = '$RQ8'")" "f" "a line break in the file number cannot split the subject"
+ok "$(q "select count(*) from public.outbox o join public.signature_signers s on s.task_id = o.task_id where s.request_id = '$RQ8' and (body ~* '(https?:|www\\.|//evil|mailto)' and regexp_replace(body, 'https://testportal.clatitle.com/[^ ]*', '') ~* '(https?:|www\\.|//|mailto)')")" "0" "typed text carries no link scheme into the body, only the portal's own link"
+ok "$(q "select count(*) from public.outbox o join public.signature_signers s on s.task_id = o.task_id where s.request_id = '$RQ8' and body ~ E'\nBcc:' ")" "0" "a document name cannot add a header-looking line"
+q "update public.deals set street = '1 Main St', file_number = 'MD-26-1' where id = '$DEAL'" >/dev/null
+as "$P" "select public.cancel_signature_request('$RQ8')" >/dev/null
+# the TC-only rule copies a row to each of an agent's TCs with the same task: those copies must not be lost
+r=$(q "insert into public.outbox (to_profile_id, to_email, subject, body, task_id, kind, template_key) select '$P', 'tc@example.test', 's', 'b', task_id, 'esign_request', 'esign_request' from public.signature_signers where request_id = '$RQB' and profile_id = '$B'" 2>&1 || true)
+case "$r" in *ERROR*) echo "FAIL a copy for another recipient was refused: $r"; fails=$((fails + 1));; *) echo "ok a copy of the email to another recipient (a TC) is allowed, only the same recipient twice is not";; esac
+# sending again changes nothing
+r=$(as "$P" "select public.esign_request('$DOC2', array['$B']::uuid[], '', '$SHA', 'document')"); case "$r" in ERR:*already\ has\ an\ open*) echo "ok pressing Send again is refused";; *) echo "FAIL second open request: $r"; fails=$((fails + 1));; esac
+ok "$(q "select count(*) from public.outbox o join public.signature_signers s on s.task_id = o.task_id where s.request_id = '$RQ4'")" "4" "so there is still one email per signer"
+# one email already went out, then the request is cancelled: only the emails still waiting are skipped
+q "update public.outbox set status = 'sent' where kind = 'esign_request' and to_profile_id = '$B' and task_id in (select task_id from public.signature_signers where request_id = '$RQ4')" >/dev/null
+as "$P" "select public.cancel_signature_request('$RQ4')" >/dev/null
+ok "$(q "select string_agg(o.status, ',' order by o.to_email) from public.outbox o join public.signature_signers s on s.task_id = o.task_id where s.request_id = '$RQ4'")" "skipped,sent,skipped,skipped" "cancelling skips the emails still waiting and cannot recall one that went out"
+ok "$(q "select count(*) from public.outbox o join public.signature_signers s on s.task_id = o.task_id where s.request_id = '$RQ4' and o.status = 'skipped' and o.status_reason = 'Not sent: the signature request was cancelled before this email went out.'")" "3" "the skipped emails say why"
+# a new request after a cancel is a new task and a new email
+RQ5=$(as "$P" "select public.esign_request('$DOC2', array['$B']::uuid[], '', '$SHA', 'document')")
+ok "$(q "select count(*) from public.outbox o join public.signature_signers s on s.task_id = o.task_id where s.request_id = '$RQ5' and o.status = 'queued'")" "1" "a new request after a cancel sends one new email with a new link"
+# a signer declines: the request closes and the other signers' waiting emails go with it
+RQ6=$(as "$P" "select public.esign_request('$DOC1', array['$S', '$A']::uuid[], '', '$SHA', 'document')")
+as "$S" "select public.esign_decline('$RQ6', 'The figures are wrong')" >/dev/null
+ok "$(q "select string_agg(o.status, ',') from public.outbox o join public.signature_signers s on s.task_id = o.task_id where s.request_id = '$RQ6'")" "skipped,skipped" "a declined request skips every email still waiting"
+# a failure while queueing the email never stops the request or its Sign task
+q "alter table public.outbox add constraint tmp_no_esign_request check (kind <> 'esign_request') not valid" >/dev/null
+RQ7=$(as "$P" "select public.esign_request('$DOC3', array['$A']::uuid[], '', '$SHA', 'document')")
+q "alter table public.outbox drop constraint tmp_no_esign_request" >/dev/null
+case "$RQ7" in ERR:*) echo "FAIL an email error stopped the request: $RQ7"; fails=$((fails + 1));; *) echo "ok an email that cannot be queued does not stop the request";; esac
+ok "$(q "select count(*) from public.tasks where signature_request_id = '$RQ7' and kind = 'sign'")" "1" "the Sign task is still made"
+ok "$(q "select count(*) from public.outbox o join public.signature_signers s on s.task_id = o.task_id where s.request_id = '$RQ7'")" "0" "and no email was queued"
+# a signer without a usable login email gets no email (esign_request refuses them first)
+r=$(as "$P" "select public.esign_request('$DOC1', array['$B2']::uuid[], '', '$SHA', 'document')"); case "$r" in ERR:*no\ email*) echo "ok a person with no email cannot be asked to sign, so none is queued";; *) echo "FAIL no-email signer: $r"; fails=$((fails + 1));; esac
+
+# rollback of ESIGN-2: the triggers, helpers and index go; waiting emails are skipped; later requests queue no email; the old sender rule is back
+q "update public.outbox set status = 'queued', status_reason = null where task_id in (select task_id from public.signature_signers where request_id = '$RQ5')" >/dev/null
+psql_super -f "$ROOT/supabase/rollbacks/20261210160000_esign_request_email.sql"
+ok "$(q "select count(*) from pg_trigger where tgname in ('signature_signers_request_email', 'signature_signers_skip_email', 'signature_requests_skip_email')")$(q "select count(*) from pg_proc where proname in ('trg_esign_request_email', 'trg_esign_request_closed', 'trg_esign_signer_done', 'esign_skip_queued_email', 'esign_portal_mailbox')")$(q "select count(*) from pg_indexes where indexname = 'outbox_esign_request_once'")" "000" "the ESIGN-2 rollback removes every trigger, function and the index"
+ok "$(q "select count(*) from public.outbox where kind = 'esign_request' and status = 'queued'")" "0" "the ESIGN-2 rollback leaves no email waiting to go out"
+ok "$(q "select private.outbox_sender_of('esign_request', '$M', '$DEAL')")" "$P" "the ESIGN-2 rollback puts the old sender rule back"
+before=$(q "select count(*) from public.outbox where kind = 'esign_request'")
+as "$P" "select public.esign_request('$DOC3', array['$S']::uuid[], '', '$SHA', 'document')" >/dev/null
+ok "$(q "select count(*) from public.outbox where kind = 'esign_request'")" "$before" "after the ESIGN-2 rollback a request queues no email"
+# applying it again works (the file can be re-run on a database that already has it)
+psql_super -f "$ROOT/supabase/migrations/20261210160000_esign_request_email.sql"
+psql_super -f "$ROOT/supabase/migrations/20261210160000_esign_request_email.sql"
+ok "$(q "select count(*) from pg_trigger where tgname in ('signature_signers_request_email', 'signature_signers_skip_email', 'signature_requests_skip_email')")" "3" "the ESIGN-2 file can be applied again"
+psql_super -f "$ROOT/supabase/rollbacks/20261210160000_esign_request_email.sql"
 
 # rollback of the provider fix while 'cla' rows exist: must not fail, keeps those rows, refuses new 'cla' rows
 ok "$(q "select count(*) > 0 from public.signature_requests where provider = 'cla'")" "t" "there are CLA requests before the provider rollback"

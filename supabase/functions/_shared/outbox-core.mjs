@@ -29,9 +29,12 @@ export function testModeProblem(row, regexSource) {
 }
 
 /* GMAIL-ONLY-E: the profile whose Gmail sends a row (same rule as private.outbox_sender_of): the staff member who added the person
- * for an "added to order" email (template_key 'added_to_order' with sender_profile_id), else the file's processor. */
+ * for an "added to order" email (template_key 'added_to_order' with sender_profile_id), else the file's processor.
+ * ESIGN-2: a "please sign" email (template_key 'esign_request') names the profile that holds the portal mailbox's Gmail
+ * (testportal@clatitle.com), so it does not depend on the processor's Gmail; with no sender_profile_id it is the processor as before. */
+export const OWN_SENDER_TEMPLATES = ['added_to_order', 'esign_request'];
 export function senderIdFor(row, deal) {
-  if (row && row.template_key === 'added_to_order' && row.sender_profile_id) return row.sender_profile_id;
+  if (row && OWN_SENDER_TEMPLATES.includes(row.template_key) && row.sender_profile_id) return row.sender_profile_id;
   return (deal && deal.processor_id) || null;
 }
 
@@ -111,7 +114,10 @@ export async function handleOutboxSend(req, deps) {
     const text = String(row.body || '');
     const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5">${textToHtml(text)}</div>`;
     const from = String(tok.email).toLowerCase();
-    const raw = buildMime({ from, fromName: p.name, to: [String(row.to).trim()], cc: (row.cc || []).map((a) => String(a).trim()), bcc: (row.bcc || []).map((a) => String(a).trim()),
+    // ESIGN-2: a row that asks for the very address this Gmail is (the portal mailbox) uses the row's own display name ("CLA Title Portal"),
+    // not the name of the profile that holds the connection. Every other row keeps the sender's own name.
+    const fromName = (String(row.from || '').trim().toLowerCase() === from && String(row.fromName || '').trim()) ? String(row.fromName).trim() : p.name;
+    const raw = buildMime({ from, fromName, to: [String(row.to).trim()], cc: (row.cc || []).map((a) => String(a).trim()), bcc: (row.bcc || []).map((a) => String(a).trim()),
       subject: String(row.subject || ''), text, html, attachments, seed: row.id });
     let sent;
     try {
@@ -126,7 +132,7 @@ export async function handleOutboxSend(req, deps) {
     // also on the file's Email tab, like a send from the portal (best effort: the email already went out)
     try {
       await deps.rpc('gmail_svc_record', { p: { deal_id: file.dealId, mailbox_profile_id: p.id, mailbox_email: from, direction: 'out', source: 'portal',
-        gmail_message_id: sent.body.id, gmail_thread_id: sent.body.threadId || null, rfc_message_id: '', from_email: from, from_name: p.name, to_emails: [String(row.to).trim()],
+        gmail_message_id: sent.body.id, gmail_thread_id: sent.body.threadId || null, rfc_message_id: '', from_email: from, from_name: fromName, to_emails: [String(row.to).trim()],
         cc_emails: row.cc || [], bcc_emails: row.bcc || [], subject: String(row.subject || ''), body_html: html, snippet: htmlToText(html).slice(0, 200),
         sent_at: new Date(deps.now()).toISOString(), attachment_document_ids: row.attachmentIds || [], attachment_names: attachments.map((a) => a.name), keyed_documents: [],
         template_key: null, sent_by: p.id } });

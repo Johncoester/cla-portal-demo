@@ -60,13 +60,15 @@ This file lists the portal's major features: how each one should work, how far a
 - Save signed copy: the certificate PDF is saved next to the document with the same "Who can see it" and linked to the request.
 - Dec 10 2026 fix: John's first test on TEST (MD-26-97260, buyer's ALTA) was refused by the old provider check on `signature_requests`. `20261210150000_esign_provider_cla.sql` adds 'cla' to it; the e-sign SQL test now has TEST's constraints, so the checks catch this.
 - The Oct 31 demo e-sign is replaced on demo data and on the live site.
+- **ESIGN-2, "please sign" email (John, verbal on a call, Dec 10 2026 about 1:05 PM ET; tracker row ESIGN-2). In progress, review only, not applied on TEST.** Send for signature now also emails each signer (buyer, seller, buyer agent, listing agent): the file number, the property, the document name and a link straight to their Sign task. One email per signer per request; never the document, a code or wire details; skipped if the request is cancelled, declined or signed before it goes out. It is sent as CLA Title Portal <testportal@clatitle.com> through that mailbox's Gmail connection, not the processor's Gmail (falls back to the processor's Gmail if that mailbox is not connected). Database file `supabase/migrations/20261210160000_esign_request_email.sql`, rollback `supabase/rollbacks/20261210160000_esign_request_email.sql`. The `outbox-send` edge function must be redeployed for the portal mailbox to send it. Pull request: see the tracker row. No site files change, so the cache stamp stays 202612091250. Tests: `test/test-esign-sql.sh`, `test/test-esign-email.js`. Spec: "The please-sign email" in [docs/specs/esign.md](docs/specs/esign.md).
 
 **What's still missing**
 
 - Apply the database file on TEST (rule 4). Until then the live site's Send for signature returns an error.
-- ID check (driver's license + selfie, Stripe Identity, $1.50 each). Needs John's Stripe account. Planned as ESIGN-2.
+- ID check (driver's license + selfie, Stripe Identity, $1.50 each). Needs John's Stripe account. Planned as ESIGN-3 (ESIGN-2 is the "please sign" email below).
 - Signatures are not stamped onto the document's own pages; the certificate PDF is saved beside the unchanged document.
-- The code email goes out from the file's processor's Gmail, like every portal email. If that Gmail is not connected, the code is not sent (the Reminder Outbox page says why).
+- The code email goes out from the file's processor's Gmail, like every portal email. If that Gmail is not connected, the code is not sent (the Reminder Outbox page says why). The ESIGN-2 "please sign" email uses the portal mailbox instead.
+- ESIGN-2: the "please sign" email is plain text with the link on its own line (no styled button), and a TC-only agent's copy goes to their TC under the existing TC-only rule.
 - Before go-live: CLA's underwriter or counsel reviews the certificate, knowing that the document fingerprint is worked out by the staff member's browser when it is sent. Ask the main lenders whether they accept an e-signed buyer ALTA.
 
 **Links**
@@ -74,7 +76,7 @@ This file lists the portal's major features: how each one should work, how far a
 - Spec: [docs/specs/esign.md](docs/specs/esign.md)
 - Database file: `supabase/migrations/20261209190000_esign_cla.sql`; rollback: `supabase/rollbacks/20261209190000_esign_cla.sql`
 - Provider fix: `supabase/migrations/20261210150000_esign_provider_cla.sql`; rollback: `supabase/rollbacks/20261210150000_esign_provider_cla.sql`
-- Tests: `test/test-esign.js`, `test/test-esign-sql.sh`
+- Tests: `test/test-esign.js`, `test/test-esign-sql.sh`, `test/test-esign-email.js`
 
 **Decisions**
 
