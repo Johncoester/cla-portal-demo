@@ -5858,6 +5858,16 @@ Matt Landsberg, Portal Feedback Nov 25 2026. Tracker item MF-068.
 - Cancel and the saved Place Order draft: not changed. The draft is kept on purpose when the person leaves the page (any click outside the form saves it, and Cancel is a link out of the form); it was added in a0a14368 and no ticket in the repo says Cancel should clear it. Reported for John / Matt to decide.
 - Test: `test/test-speed-0740.js`. `test/test-speed-0720.js` has one source-text pin changed (rememberCounts now passes `{ light: true }`; rule 5, explained in the PR). No SQL.
 
+## Commission information: Brokerage and License ID optional (FF-121)
+
+**How it should work.** On the agent's Commission information task, Brokerage and License ID are optional. The agent (buyer agent or listing agent) can complete the task with either or both left blank. The questions stay on the form; only the required star and the "is required" check go away. Everything else on the task is unchanged, including the required "How should we send your commission?" question.
+
+**Status: Built, not yet live.** Tracker row 607. Francis Santos, Dec 9 2026 6:28 PM ET (Gmail 1a25d2326bf0e5eb); confirmed for both agents Dec 10 2026 9:10 AM ET (Gmail 1a2604aa805ad7bb, "Yes please thanks").
+
+- The required flag of Brokerage and License ID is cleared in every commissions template version in the database (database file `supabase/migrations/20261210180000_ff121_commission_brokerage_license_optional.sql`, rollback in `supabase/rollbacks/`). No new template version, no task is moved, no answers change.
+- Sample data (`js/data/templates.js`) matches, and stored sample data is relaxed on load.
+- Spec: [docs/specs/ff-121-commission-optional.md](docs/specs/ff-121-commission-optional.md)
+
 ## Joke: one-time fake broken screen for Matt (TEST only)
 - **Status:** Built (PR open). Asked by John Coester, Dec 10 2026: make Matt's login look like the system crashed, like a broken screen. No tracker row (John's own joke).
 - **What's built:** after Matt Landsberg signs in on testportal.clatitle.com (or local dev), a full-screen cartoon cracked-glass overlay with a silly fake fatal error shows once per browser. After about 5 seconds it flips to "Just kidding, Matt! Nothing is broken. Love, John" with a Close button. Close (X) and Esc work from the start.
