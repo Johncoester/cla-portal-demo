@@ -3271,7 +3271,7 @@ Rollback: `supabase/rollbacks/20261131420000_mf079_email_message_reads.sql`.
 - Two extra policies on clients. They match only a contact that has a CRM stage, which is how a CRM client is marked. A person on a file is not included. Staff profile ids are looked up once per query. The portal's own contact policies are unchanged.
 - The screen greys Edit and Archive and shows the plain note. Bulk actions skip records the person does not own.
 - The rollback puts the company list and company detail back by a phrase that appears once. A shorter phrase also sat on the order counts, so the rollback stopped before it changed anything.
-- Convert of a lead the sales person owns was still refused. The new client was inserted without an owner and then updated, and the client guard treated that update as a change by someone who is not the owner. Admins were not refused. The fix puts the owner on the insert. A Processor or Preprocessor is still refused. Pull request: [PR 607](https://github.com/Johncoester/cla-portal-demo/pull/607). Database file `supabase/migrations/20261210140000_crm_convert_lead_owner.sql`. Rollback `supabase/rollbacks/20261210140000_crm_convert_lead_owner.sql`. Not applied on TEST by this pull request.
+- Convert of a lead the sales person owns was still refused. The new client was inserted without an owner and then updated, and the client guard treated that update as a change by someone who is not the owner. Admins were not refused. The fix puts the owner on the insert. A Processor or Preprocessor is still refused, with "You have read-only access to the CRM." Pull request: [PR 607](https://github.com/Johncoester/cla-portal-demo/pull/607). Database file `supabase/migrations/20261210140000_crm_convert_lead_owner.sql`. Rollback `supabase/rollbacks/20261210140000_crm_convert_lead_owner.sql`. Not applied on TEST by this pull request.
 
 **What's still missing**
 
@@ -3287,7 +3287,7 @@ Rollback: `supabase/rollbacks/20261131420000_mf079_email_message_reads.sql`.
 - `public.deals` is the shared portal order table. Its policies were read and were not changed. The CRM Deals tab stays on that table.
 - Pipeline opportunities are `public.crm_opportunities`. They follow the same owner rule.
 - Records are still archived, not erased. Archive is the delete on the screen.
-- Cache stamp 202611247100. The convert fix does not change a script. After Deals templates merged, the shell stamp on this branch is main's 202612091240. 202612091250 is unused.
+- Cache stamp 202611247100. The convert fix does not change a script. After the read-only change merged, the shell stamp on this branch is main's 202612091250. A Processor or Preprocessor who tries to convert a lead they own is refused with "You have read-only access to the CRM."
 - The rollback finds the company-list contacts count and the company-detail contact list, because `private.crm_in_pool(c.id)` also sits on the order counts. The forward file is unchanged.
 - Convert does not change `private.contacts_crm_guard` or `private.crm_row_guard`. Those stay at the TEST md5s `fe94e67c6f71a002590aea2be4892f28` and `bf376cb3c0c3a7dba142aa9539ad774b`, so the open read-only file and the deal-task file can still match them.
 

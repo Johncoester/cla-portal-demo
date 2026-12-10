@@ -51,10 +51,19 @@ create or replace function private.is_admin() returns boolean language sql stabl
   select current_setting('app.role', true) in ('Admin', 'Super admin') $$;
 create or replace function private.crm_in_pool(p uuid) returns boolean language sql stable
   set search_path = pg_catalog, public, extensions as $$ select true $$;
+create or replace function private.crm_editor() returns boolean language sql stable security definer
+  set search_path = pg_catalog, public, extensions as $$
+  select current_setting('app.role', true) in ('Admin', 'Super admin', 'Sales Person', 'Sales Team') $$;
+create or replace function private.crm_owner_check(p_new uuid, p_old uuid, p_insert boolean) returns uuid
+language sql stable security definer set search_path = pg_catalog, public, extensions as $$ select p_new $$;
+create or replace function private.office_today() returns date language sql stable
+  set search_path = pg_catalog, public, extensions as $$ select current_date $$;
+create or replace function private.crm_required(p_key text) returns boolean language sql stable
+  set search_path = pg_catalog, public, extensions as $$ select false $$;
 create or replace function private.crm_need(p_edit boolean default false) returns void
 language plpgsql stable security definer set search_path = pg_catalog, public, extensions as $$
 begin
-  if p_edit and current_setting('app.role', true) in ('Processor', 'Preprocessor') then
+  if p_edit and not private.crm_editor() then
     raise exception 'The Processor has read-only access to the CRM.' using errcode = '42501';
   end if;
 end $$;
@@ -71,7 +80,8 @@ create table public.crm_leads (
   assistant text not null default '', asst_phone text not null default '', agent_split numeric(5,2), license_no text not null default '',
   sales_volume_last_year numeric(16,2), deals_closed_last_year integer, zillow_url text not null default '', zillow_moved boolean,
   crm_street text not null default '', crm_city text not null default '', crm_state text not null default '', crm_zip text not null default '',
-  crm_county text not null default '', links jsonb not null default '{}'::jsonb);
+  crm_county text not null default '', links jsonb not null default '{}'::jsonb,
+  created_by uuid, modified_by uuid, modified_at timestamptz);
 create table public.contacts (
   id uuid primary key default gen_random_uuid(), first_name text not null, last_name text not null default '',
   email text not null default '', phone text not null default '', company text not null default '', contact_type text,
@@ -81,27 +91,13 @@ create table public.contacts (
   license_no text not null default '', sales_volume_last_year numeric(16,2), deals_closed_last_year integer,
   zillow_url text not null default '', zillow_moved boolean, crm_street text not null default '', crm_city text not null default '',
   crm_state text not null default '', crm_zip text not null default '', crm_county text not null default '',
-  links jsonb not null default '{}'::jsonb, tags text[] not null default '{}'::text[], crm_archived_at timestamptz, custom jsonb);
-create or replace function private.contacts_crm_guard() returns trigger language plpgsql security definer
-  set search_path = pg_catalog, public, extensions as $fn$
-begin
-  if private.effective_uid() is not null and coalesce(private.is_admin(), false) is not true and old.crm_owner_id is distinct from auth.uid()
-     and (new.crm_owner_id is distinct from old.crm_owner_id or new.relationship_status is distinct from old.relationship_status
-          or new.lead_source is distinct from old.lead_source or new.role_in_company is distinct from old.role_in_company
-          or new.title is distinct from old.title or new.links is distinct from old.links or new.crm_state is distinct from old.crm_state) then
-    raise exception 'Only the owner or an admin can change this record.' using errcode = '42501';
-  end if;
-  return new;
-end $fn$;
+  links jsonb not null default '{}'::jsonb, tags text[] not null default '{}'::text[], crm_archived_at timestamptz, custom jsonb,
+  last_contacted_on date);
+SQL
+$PSQL -f "$ROOT/test/fixtures/post604-contacts-crm-guard.sql" >/dev/null
+$PSQL -f "$ROOT/test/fixtures/post604-crm-row-guard.sql" >/dev/null
+$PSQL << 'SQL' >/dev/null
 create trigger contacts_crm_guard before update on public.contacts for each row execute function private.contacts_crm_guard();
-create or replace function private.crm_row_guard() returns trigger language plpgsql security definer
-  set search_path = pg_catalog, public, extensions as $fn$
-begin
-  if tg_op = 'UPDATE' and coalesce(private.is_admin(), false) is not true and old.owner_id is distinct from auth.uid() then
-    raise exception 'lead guard: only the owner or an admin can change this record.' using errcode = '42501';
-  end if;
-  return new;
-end $fn$;
 create trigger crm_leads_row_guard before update on public.crm_leads for each row execute function private.crm_row_guard();
 insert into public.profiles (id, email) values
   ('11111111-1111-1111-1111-111111111111', 'sam@example.test'),
@@ -213,7 +209,7 @@ begin
     perform private.rpc_crm_convert_lead(lid, '{}'::jsonb);
     raise exception 'processor succeeded';
   exception when others then
-    if sqlerrm is distinct from 'The Processor has read-only access to the CRM.' then raise exception 'processor %', sqlerrm; end if;
+    if sqlerrm is distinct from 'You have read-only access to the CRM.' then raise exception 'processor %', sqlerrm; end if;
   end;
   select count(*) into n from public.contacts where email = 'proc.lead@example.test';
   if n <> 0 then raise exception 'processor left a client'; end if;
@@ -227,7 +223,7 @@ begin
     perform private.rpc_crm_convert_lead(lid, '{}'::jsonb);
     raise exception 'preprocessor succeeded';
   exception when others then
-    if sqlerrm is distinct from 'The Processor has read-only access to the CRM.' then raise exception 'preprocessor %', sqlerrm; end if;
+    if sqlerrm is distinct from 'You have read-only access to the CRM.' then raise exception 'preprocessor %', sqlerrm; end if;
   end;
   select count(*) into n from public.contacts where email = 'prep.lead@example.test';
   if n <> 0 then raise exception 'preprocessor left a client'; end if;
@@ -292,10 +288,12 @@ REAPPLIED=$($PSQL -tAc "select md5(pg_get_functiondef('private.rpc_crm_convert_l
 fail=0
 check() { if [ "$1" = "$2" ]; then echo "ok $3"; else echo "FAIL $3"; echo "  got: $1"; echo "  want: $2"; fail=1; fi; }
 check "$BEFORE" "31455b01e2489f261659fd9d2607dd16" "the live convert function is the TEST body"
-check "$AFTER" "3ddaf14fbee734ee99823fe93079ac2b" "the migration changes only that function"
+check "$AFTER" "6f1592f4ae61cac2e794d42d28278d31" "the migration changes only that function"
+check "$GUARD_BEFORE" "5da926dee51bd8cc820250f79357bf21" "contacts_crm_guard is the post-604 body"
 check "$GUARD_BEFORE" "$GUARD_AFTER" "contacts_crm_guard is unchanged"
+check "$ROW_BEFORE" "bf376cb3c0c3a7dba142aa9539ad774b" "crm_row_guard is the post-604 body"
 check "$ROW_BEFORE" "$ROW_AFTER" "crm_row_guard is unchanged"
 check "$RESTORED" "31455b01e2489f261659fd9d2607dd16" "rollback restores the old function"
-check "$REAPPLIED" "3ddaf14fbee734ee99823fe93079ac2b" "the migration applies again after rollback"
+check "$REAPPLIED" "6f1592f4ae61cac2e794d42d28278d31" "the migration applies again after rollback"
 if [ "$fail" -ne 0 ]; then exit 1; fi
 echo "crm lead convert sql passed"
