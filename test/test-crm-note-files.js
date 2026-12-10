@@ -2,7 +2,7 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createMockAdapter } from '../js/data/mock-adapter.js?v=202612080540';
+import { createMockAdapter } from '../js/data/mock-adapter.js?v=202612092000';
 import { crmSupabase } from '../js/data/supabase-crm.js?v=202612080860';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -295,11 +295,11 @@ const chain = [
   ['js/pages/crm-home.js', '202612080740'],
   ['js/pages/crm.js', '202612080860'],
   ['js/data/mock-part-crm.js', '202612080860'],
-  ['js/data/mock-adapter.js', '202612091200'],
+  ['js/data/mock-adapter.js', '202612092000'],
   ['js/data/supabase-crm.js', '202612080860'],
-  ['js/data/supabase-adapter.js', '202612091200'],
-  ['js/data/adapter.js', '202612091200'],
-  ['js/app.js', '202612091200'],
+  ['js/data/supabase-adapter.js', '202612092000'],
+  ['js/data/adapter.js', '202612092000'],
+  ['js/app.js', '202612092000'],
 ];
 const issues = [];
 for (const [target, stamp] of chain) {
@@ -307,7 +307,7 @@ for (const [target, stamp] of chain) {
   if (stamps.length !== 1 || stamps[0] !== stamp) issues.push(target + ' ' + (stamps.join(',') || 'none'));
 }
 ok(issues.length === 0, 'cache stamps agree' + (issues.length ? ': ' + issues.join('; ') : ''));
-ok(read('index.html').includes('js/app.js?v=202612091200'), 'index.html loads the shell at 202612041300');
+ok(read('index.html').includes('js/app.js?v=202612092000'), 'index.html loads the shell at 202612041300');
 console.log('cache-stamp issues', issues.length);
 console.log('dual-stamp', dual.length);
 console.log(fail ? fail + ' failed' : 'crm note files passed');

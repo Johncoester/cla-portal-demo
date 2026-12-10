@@ -42,7 +42,7 @@ import { emailSendersSupabase } from './supabase-email-senders.js?v=202612080470
 import { gmailSupabase } from './supabase-gmail.js?v=202612032300';
 import { nov5Supabase } from './supabase-nov5.js?v=202612080470';
 import { orderOverviewSupabase, profileReadAllowed } from './supabase-order-overview.js?v=202612080740';
-import { agentInviteSupabase } from './supabase-agent-invite.js?v=202612080620';
+import { agentInviteSupabase } from './supabase-agent-invite.js?v=202612092000';
 import { staffSupabase } from './supabase-staff.js?v=202612080670';
 import { staffFeedbackSupabase } from './supabase-staff-feedback.js?v=202611312900';
 import { subscribeNotificationsChannel } from './notif-live.js?v=202612041430';
@@ -513,6 +513,7 @@ export async function createSupabaseAdapter(cfg) {
     if (rawReads.note) warmPut('note:' + h.id, () => rawReads.note(h.id));
     const cur = ident.current();
     if (h.templateCode === 'commissions' && cur && cur.role === 'Outside user' && rawReads.wire) warmPut('wire', () => rawReads.wire());
+    if (h.templateCode === 'commissions' && rawReads.wirePdf) warmPut('wirepdf:' + h.id, () => rawReads.wirePdf(h.id));   // FF-120: one small read, started with the task row
   };
   const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   // Round nine: the file's task list, when it is already held for this person (came from the Tasks tab), is handed to the task read as a hint (nothing is read for it).
@@ -1776,7 +1777,8 @@ export async function createSupabaseAdapter(cfg) {
   };
   // SPEED (Dec 8 2026, round three): the Agent fees, the agent's note and the saved wire default of a commission task are started with the task row
   // (primeTaskExtras) and handed to the page's own ask once. Anything else, or anything stale, asks the database as before. Saving drops them.
-  { const fees = a.getAgentFees, note = a.getAgentTaskNote, wire = a.getMyWireDefault;
+  { const fees = a.getAgentFees, note = a.getAgentTaskNote, wire = a.getMyWireDefault, wirePdf = a.getTaskWirePdf;
+    if (wirePdf) { rawReads.wirePdf = (id) => wirePdf.call(a, id); a.getTaskWirePdf = function (id) { return warmTake('wirepdf:' + id) || wirePdf.call(this, id); }; }
     if (fees) { rawReads.fees = (id) => fees.call(a, id); a.getAgentFees = function (dealId) { return warmTake('fees:' + dealId) || fees.call(this, dealId); }; }
     if (note) { rawReads.note = (id) => note.call(a, id); a.getAgentTaskNote = function (id) { return warmTake('note:' + id) || note.call(this, id); }; }
     if (wire) { rawReads.wire = () => wire.call(a); a.getMyWireDefault = function () { return warmTake('wire') || wire.call(this); }; } }
@@ -1800,7 +1802,7 @@ export async function createSupabaseAdapter(cfg) {
   const PRESENCE_WRITE = new Set(['hrSessionHeartbeat']);
   const SOFT_WRITE = { autoFillFees: (r, err) => (err ? !ACCOUNTING_REFUSED.has(err && err.message) : !(r && r.applied === false)) };
   // These change who is signed in, their profile, demo view, role or module switches: the next navigation does the full check.
-  const IDENTITY_WRITE = /^(signIn|signInDev|signOut|updatePassword|provisionPortalUser|updateMyProfile|updateMyAgentProfile|saveMyWireDefault|clearMyWireDefault|startDemoView|stopDemoView|resetDemoData|admin(Create|Update|Delete)User|setModuleLive|setRoleAccess|accept\w*Invite|(create|update|archive)HrEmployee|setHrManager)$/;
+  const IDENTITY_WRITE = /^(signIn|signInDev|signOut|updatePassword|provisionPortalUser|updateMyProfile|updateMyAgentProfile|saveMyWireDefault|clearMyWireDefault|saveMyWirePdf|clearMyWirePdf|startDemoView|stopDemoView|resetDemoData|admin(Create|Update|Delete)User|setModuleLive|setRoleAccess|accept\w*Invite|(create|update|archive)HrEmployee|setHrManager)$/;
   a.watchIdentity = (fn) => { if (typeof fn !== 'function') return () => {}; identityWatchers.add(fn); return () => identityWatchers.delete(fn); };
   Object.keys(a).forEach((name) => {
     const fn = a[name]; if (typeof fn !== 'function' || READ_ONLY.test(name)) return;
