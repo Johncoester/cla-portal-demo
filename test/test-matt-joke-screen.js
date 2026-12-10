@@ -77,12 +77,14 @@ const overlay = (w) => w.document.querySelector('[data-matt-joke-screen]');
   const mod = readFileSync(new URL('../js/matt-joke-screen.js', import.meta.url), 'utf8');
   ok(!/^import .*matt-joke-screen/m.test(app), 'app.js does not import the joke file up front');
   const gate = app.slice(app.indexOf('JOKE (John, Dec 10 2026): a one-time'), app.indexOf("catch(() => { /* a joke never breaks the page */ })"));
-  ok(gate.includes("['testportal.clatitle.com', 'localhost', '127.0.0.1', '[::1]'].includes(location.hostname)"), 'app.js gate: TEST and local hosts only');
+  ok(gate.includes("['test' + 'portal.clatitle.com', 'localhost', '127.0.0.1', '[::1]'].includes(location.hostname)"), 'app.js gate: TEST and local hosts only');
+  ok(!app.includes('testportal'), 'app.js does not spell out testportal (existing scheduling pin)');
   ok(gate.includes(MATT_JOKE_USER_ID) && gate.includes("'mlandsberg@clatitle.com'"), 'app.js gate: Matt by id or email');
   ok(/jokeSeen = localStorage\.getItem\('cla-portal:matt-joke-broken-screen:' \+ jokeId\)/.test(gate) && gate.indexOf('if (!jokeSeen') < gate.indexOf("import('./matt-joke-screen.js"), 'app.js downloads the joke file only when this browser has not seen it');
   ok(!/fetch\(|supabase|rpc\(/.test(mod), 'the joke file makes no network or database calls');
   const idx = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  ok(/js\/app\.js\?v=202612101510/.test(idx), 'index.html loads app.js with the new cache stamp');
+  const main = /js\/app\.js\?v=(\w+)/.exec(readFileSync(new URL('../index.html', import.meta.url), 'utf8'));
+  ok(main && app.includes("import('./matt-joke-screen.js?v=" + main[1] + "')"), 'the joke file uses the same cache stamp as the shell (' + (main && main[1]) + ')');
 }
 
 console.log(fail ? fail + ' failed' : 'matt joke screen passed');

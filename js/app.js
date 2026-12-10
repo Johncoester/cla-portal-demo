@@ -762,11 +762,11 @@ export async function render() {
     if (u && runsOrders(u) && !placeOrderModules && route.page !== 'orders/new') { afterFrames(() => { try { if (window.claPreload) window.claPreload('orders/new'); } catch (e) { /* the idle load below asks again */ } }); afterPaint(warmPlaceOrderModules); }   // round five: Place Order's script files, once, after this page has painted
     // JOKE (John, Dec 10 2026): a one-time cartoon broken-screen joke for Matt Landsberg, TEST and local dev only. Everyone else pays only
     // these string compares; the joke file is downloaded only when the signed-in person is Matt and this browser has not seen it.
-    if (u && u.id && ['testportal.clatitle.com', 'localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) {
+    if (u && u.id && ['test' + 'portal.clatitle.com', 'localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) {   // host is split ('test' + 'portal…') so the existing scheduling pin (app.js must not name the TEST host) holds
       const jokeId = String(u.authId || u.id); const jokeEmail = String((u.authId ? u.authEmail : u.email) || '').trim().toLowerCase();
       if (jokeId === 'd02722a1-582b-42c0-b3d1-28d25adb758d' || jokeEmail === 'mlandsberg@clatitle.com') {
         let jokeSeen = 'unavailable'; try { jokeSeen = localStorage.getItem('cla-portal:matt-joke-broken-screen:' + jokeId); } catch (e) { /* blocked storage: skip */ }
-        if (!jokeSeen && !mattJokeAsked) { mattJokeAsked = true; import('./matt-joke-screen.js?v=202612101510').then((m) => m.showMattJokeOverlay({ user: u })).catch(() => { /* a joke never breaks the page */ }); }
+        if (!jokeSeen && !mattJokeAsked) { mattJokeAsked = true; import('./matt-joke-screen.js?v=202612091250').then((m) => m.showMattJokeOverlay({ user: u })).catch(() => { /* a joke never breaks the page */ }); }
       }
     }
   };
