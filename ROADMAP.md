@@ -13,6 +13,34 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Wire instructions PDF on My Agent Profile (FF-120)
+
+**How it should work.** On My Agent Profile, under the typed Commission wire instructions, an agent can upload their bank's wire instructions as a PDF (up to 10 MB), view it, replace it or remove it. It is in addition to the typed fields. On the buyer's agent Commission information task, choosing Wire and answering Yes to "Send to the wire instructions previously provided?" attaches a copy of the PDF to the task, and CLA staff see it there with a View PDF button. Only the agent sees their profile PDF; CLA staff on the file see the task copy; buyers, sellers, other agents and outside coordinators see neither.
+
+**Status: In progress.** Asked by Francis Santos, Dec 9 2026 5:59 PM ET (Gmail 1a25d08e7d92de9f), confirmed 6:28 PM ET (Gmail 1a25d2326bf0e5eb). Pull request: see the FF-120 pull request. Database file `supabase/migrations/20261209200000_ff120_agent_wire_pdf.sql` (rollback in `supabase/rollbacks/`). Not applied. Not Live until merged, applied on TEST and checked there. Needs another builder's review before merge (AGENTS.md rule 27: storage, row security and who can see what).
+
+**What's built**
+
+- Profile: Upload a PDF / View PDF / Remove PDF, PDF only, 10 MB, checked before upload (name, type, size and the file's first bytes).
+- Commission task (buyer's agent): the wire question names the saved PDF; Yes attaches a copy on save; No or another payout method takes it off; the same PDF is not copied twice. A PDF already sent with a task stays when the agent later replaces or removes the profile PDF.
+- Staff see "Wire instructions PDF" with View PDF on the task page and the Tasks tab. Files open through 2-minute signed links; the bucket has no public URL.
+
+**What's still missing**
+
+- The listing agent's Commission task does not ask the wire question (MF-130 decision: buyers only), so no PDF is attached there. Question for Francis.
+- The database file is not applied on TEST.
+
+**Links**
+
+- Spec: [docs/specs/ff-120-agent-wire-pdf.md](docs/specs/ff-120-agent-wire-pdf.md)
+
+**Decisions**
+
+- "The same as the typed fields": staff never read the typed profile default, so staff do not read the profile PDF either. They read the copy attached to a task, with the same rule as the agent's task note (MF-122): CLA staff who can open the file.
+- The PDF lives in its own private bucket, not in Documents, so it cannot be shared with a client by mistake.
+
+---
+
 ## CLA e-sign: buyers and sellers sign in the portal (ESIGN-1)
 
 **How it should work.** The processor sends a PDF for signature from Documents, or the buyer's or seller's ALTA settlement statement straight from the ALTA tab. Each signer gets a Sign task. They open the document, accept the e-sign consent once per file, type or draw their signature, enter a 6-digit code emailed to them, adopt the signature and sign. A signer who finds a mistake tells CLA Title instead of signing. Staff see who signed and when, open the full signing record (the certificate), and save the signed copy (the document plus its certificate) to Documents. No outside e-sign service is used.
