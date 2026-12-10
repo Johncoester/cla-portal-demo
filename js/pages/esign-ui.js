@@ -4,7 +4,7 @@
 //   certificateModal       the signing record of one request, on screen
 //   saveSignedCopy         builds the signature certificate PDF and saves it to Documents next to the signed document
 import { html, raw, $, $$, guard, modal, closeModal, fmtDateTime, pill, toast } from '../ui.js?v=202611161500';
-import { sha256Hex, contentBytes, bytesToDataUrl, isPdf, DOC_KINDS, STATUS_LABELS, SIGNER_LABELS, LENDER_CHECK } from '../data/esign.js?v=202612091200';
+import { sha256Hex, contentBytes, bytesToDataUrl, isPdf, DOC_KINDS, STATUS_LABELS, SIGNER_LABELS, LENDER_CHECK, identityText } from '../data/esign.js?v=202612101710';
 
 const tone = (s) => (s === 'signed' ? 'ok' : s === 'requested' ? 'info' : s === 'declined' ? 'warn' : '');
 const baseName = (n) => String(n || 'document').replace(/\.pdf$/i, '');
@@ -14,10 +14,10 @@ export async function requestSignatureModal({ api, doc, kind = 'document', altaF
   if (!isPdf(doc)) { toast('Only a PDF can be sent for signature. Save the document as a PDF and upload it first.', 'err'); return; }
   const people = (await api.listSignatureCandidates(doc.id)).filter((p) => (kind === 'alta_buyer' ? p.fileRole === 'Client-Buyer' : kind === 'alta_seller' ? p.fileRole === 'Client-Seller' : true));
   const lender = kind === 'alta_buyer' && financed;
-  const why = (p) => (!p.canSee ? ' - cannot see this document' : !p.hasEmail ? ' - no email address, so no signing code can be sent' : '');
+  const why = (p) => (!p.canSee ? ' - cannot see this document' : !p.hasEmail ? ' - no email address, so nothing can be emailed to them' : '');
   const m = modal('Send for signature', html`<form id="esf" class="form-grid">
     <p class="span2"><strong>${doc.name}</strong>${kind !== 'document' ? html`<br><span class="muted small">${DOC_KINDS[kind]}</span>` : ''}</p>
-    <p class="span2 muted small" data-esign-how>Each signer gets a Sign task and an email in the portal. To sign, they open the document, accept the e-sign consent, type or draw their signature and enter a code emailed to them. Only they can sign; agents cannot sign for their clients.</p>
+    <p class="span2 muted small" data-esign-how>Each signer gets a Sign task and an email in the portal. To sign, they open the document, agree to sign electronically, check their name (filled in from their profile) and tap Adopt and sign. If they signed in to the portal more than 30 minutes ago, they also enter a code emailed to them. Only they can sign; agents cannot sign for their clients.</p>
     <fieldset class="span2"><legend>Who should sign?</legend>${people.length ? people.map((p) => html`<label class="check"><input type="checkbox" name="signer" value="${p.profileId}" ${p.canSee && p.hasEmail ? '' : raw('disabled')} ${preset.includes(p.profileId) && p.canSee && p.hasEmail ? raw('checked') : ''}> ${p.name} <span class="muted small">(${p.roleLabel})${why(p)}</span></label>`)
       : html`<p class="muted" data-esign-nobody>${kind === 'alta_buyer' ? 'No buyer on this file has a portal login yet. Invite the buyer first.' : kind === 'alta_seller' ? 'No seller on this file has a portal login yet. Invite the seller first.' : 'No buyers, sellers or agents with a portal login on this file.'}</p>`}</fieldset>
     ${lender ? html`<label class="check span2" data-esign-lender><input type="checkbox" name="lender"> ${LENDER_CHECK}. <span class="muted small">Check the closing instructions first. If they do not allow it, the buyer signs the ALTA at closing.</span></label>` : ''}
@@ -50,7 +50,7 @@ export function signaturesTable(sigs, { manage = false, staff = false, stale = {
       ${manage && r.status === 'signed' && !r.signedDocumentId ? html` <button class="ghost" data-sigsave="${r.id}">Save signed copy</button>` : ''}
       ${manage && (r.status === 'requested' || r.status === 'declined') ? html` <button class="ghost" data-sigcancel="${r.id}">Cancel request</button>` : ''}</td></tr>`);
   return html`<div class="box-title"><h2><span class="h-ico"></span>Signatures</h2></div>
-    <p class="muted small" data-esign-note>Signed through the CLA Title portal: each signer accepted the e-sign consent, used their own login and a code emailed to them. The certificate shows the full signing record.</p>
+    <p class="muted small" data-esign-note>Signed through the CLA Title portal: each signer accepted the e-sign consent and used their own login (a sign-in in the last 30 minutes, or a code emailed to them). The certificate shows how each person was identified and the full signing record.</p>
     <table class="tbl striped" id="sigtable"><thead><tr><th>Document</th><th>Signers</th><th>Status</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 
@@ -76,8 +76,8 @@ export async function certificateModal(api, requestId) {
       ${s.image ? html`<img src="${s.image}" alt="Signature of ${s.name}" style="max-height:60px;max-width:260px;border-bottom:1px solid #999">` : ''}
       <table class="tbl small"><tbody>
         <tr><th>Typed name</th><td>${s.typedName || '-'}</td><th>Email</th><td>${s.email || '-'}</td></tr>
-        <tr><th>Consent given</th><td>${when(s.consentAt)}</td><th>Code emailed</th><td>${when(s.codeSentAt)}</td></tr>
-        <tr><th>Code entered</th><td>${when(s.codeVerifiedAt)}</td><th>Signed</th><td>${s.signedAt ? when(s.signedAt) : s.declinedAt ? html`Did not sign ${when(s.declinedAt)}: "${s.declineReason || ''}"` : '-'}</td></tr>
+        <tr><th>Consent given</th><td>${when(s.consentAt)}</td><th>Identity checked by</th><td data-cert-identity>${identityText(s, when) || '-'}</td></tr>
+        <tr><th>Code emailed</th><td>${when(s.codeSentAt)}</td><th>Signed</th><td>${s.signedAt ? when(s.signedAt) : s.declinedAt ? html`Did not sign ${when(s.declinedAt)}: "${s.declineReason || ''}"` : '-'}</td></tr>
         <tr><th>IP address</th><td>${s.ip || '-'}</td><th>Method</th><td>${s.method ? (s.method === 'drawn' ? 'Drew their signature' : 'Typed their signature') : '-'}</td></tr>
       </tbody></table><p class="muted small">Device: ${s.userAgent || '-'}</p></div>`)}
     <h4>Signing record</h4>
@@ -88,7 +88,7 @@ export async function certificateModal(api, requestId) {
 
 // the certificate PDF, saved next to the signed document with the same "Who can see it"
 export async function saveSignedCopy(api, r, doc) {
-  const [{ certificatePdf }, cert] = await Promise.all([import('../data/esign-pdf.js?v=202612091200'), api.getSignatureCertificate(r.id)]);
+  const [{ certificatePdf }, cert] = await Promise.all([import('../data/esign-pdf.js?v=202612101710'), api.getSignatureCertificate(r.id)]);
   const bytes = await certificatePdf(cert);
   const name = `${baseName(r.docName)} - signature certificate.pdf`;
   const saved = await api.addDocument(r.dealId, { name, description: `Signature certificate for ${r.docName}: who signed, when, and how each signer was identified. Document fingerprint ${cert.docSha256 || ''}.`.slice(0, 500),

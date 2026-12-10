@@ -1,7 +1,7 @@
 /* mock adapter: CLA E-SIGN (ESIGN-1, John Coester, Dec 9 2026). Same names, shapes and rules as supabase/migrations/20261209190000_esign_cla.sql
  * (public.esign_* functions). Replaces the Oct 31 demo e-sign. Demo data only: the signing code is also returned as demoCode so the page can
  * show it (nothing is emailed from the demo). See esign.js for what makes a signature count. */
-import { ESIGN_PROVIDER, ESIGN_LABEL, CODE_MINUTES, CODE_TRIES, CODE_RESEND_SECONDS, CODE_MAX_SENDS, normName, maskEmail, validImage, codeDigits, sha256Hex } from './esign.js?v=202612091200';
+import { ESIGN_PROVIDER, ESIGN_LABEL, FRESH_LOGIN_MINUTES, MOCK_SIGNED_IN_AT_KEY, CODE_MINUTES, CODE_TRIES, CODE_RESEND_SECONDS, CODE_MAX_SENDS, normName, maskEmail, validImage, codeDigits, sha256Hex } from './esign.js?v=202612101710';
 
 export function esignMock(x) {
   const { load, save, nid, needUser, isManager, onDeal, scopeTo, prof, nameOf, notify, log, clone, now, fail, str, localDate, C, docVisible, isStaffView } = x;
@@ -30,6 +30,8 @@ export function esignMock(x) {
       canSign: s.profileId === u.id && s.status === 'requested' && r.status === 'requested' })).sort((a, b) => a.name.localeCompare(b.name)) });
   const propertyOf = (deal) => [deal.street, deal.city, [deal.state, deal.zip].filter(Boolean).join(' ')].filter(Boolean).join(', ');
   const signerOf = (u, r) => r.signers.find((z) => z.profileId === u.id);
+  // when the signer's current sign-in began, if it was in the last 30 minutes (the real database reads this from the signer's own session)
+  const freshLogin = () => { const t = Number(x.sess.getItem(MOCK_SIGNED_IN_AT_KEY)); return t && Date.now() - t >= 0 && Date.now() - t < FRESH_LOGIN_MINUTES * 60000 ? new Date(t).toISOString() : null; };
 
   // what tasks.js puts on a Sign task (older callers); the signing page reads getSigningView
   x.signInfo = (u, t) => { const r = arr('signatureRequests').find((z) => z.id === t.signatureRequestId); return r ? clone(view(u, r, isStaffView(u))) : null; };
@@ -87,8 +89,10 @@ export function esignMock(x) {
       if (!staff && !s) fail('Signature request not found.');
       const deal = d0().deals.find((z) => z.id === r.dealId) || {};
       const out = { ...view(u, r, staff), property: propertyOf(deal), fileNumber: deal.fileNumber || '' };
+      const fresh = s ? freshLogin() : null;
       if (s) Object.assign(out, { mine: { status: s.status, signedAt: s.signedAt || null, typedName: s.typedName || null, method: s.method || null, consentAt: consentAt(r.dealId, u.id),
-        codeSentAt: s.codeSentAt || null, codeExpiresAt: s.codeExpiresAt || null, codeSends: s.codeSends || 0, maskedEmail: maskEmail(s.signerEmail) },
+        codeSentAt: s.codeSentAt || null, codeExpiresAt: s.codeExpiresAt || null, codeSends: s.codeSends || 0, maskedEmail: maskEmail(s.signerEmail),
+          freshLogin: !!fresh, loginAt: fresh, freshMinutes: FRESH_LOGIN_MINUTES },
         expectedName: nameOf(u.id), canSign: s.status === 'requested' && r.status === 'requested' });
       else Object.assign(out, { mine: null, expectedName: '', canSign: false });
       return clone(out);
@@ -120,16 +124,18 @@ export function esignMock(x) {
       if (!['typed', 'drawn'].includes(method)) fail('Type or draw your signature.');
       if (!validImage(image)) fail('Your signature did not come through. Type or draw it again.');
       if (!(adopt === true || adopt === 'on' || adopt === 'true')) fail('Tick "I adopt this as my signature" to sign.');
-      if (!s.codeHash) fail('Press "Email me a code" first.');
-      if (Date.parse(s.codeExpiresAt) < Date.now()) fail('That code has expired. Press "Email me a new code".');
-      if ((s.codeAttempts || 0) >= CODE_TRIES) fail('Too many wrong codes. Press "Email me a new code".');
-      if (await sha256Hex(`${codeDigits(code)}:${r.id}:${u.id}`) !== s.codeHash) {
+      const fresh = freshLogin();   // a sign-in in the last 30 minutes replaces the emailed code
+      if (!fresh && !s.codeHash) { const e = new Error('For your security, please get a code by email first. Press "Email me a code".'); e.needCode = true; throw e; }
+      if (!fresh && Date.parse(s.codeExpiresAt) < Date.now()) fail('That code has expired. Press "Email me a new code".');
+      if (!fresh && (s.codeAttempts || 0) >= CODE_TRIES) fail('Too many wrong codes. Press "Email me a new code".');
+      if (!fresh && await sha256Hex(`${codeDigits(code)}:${r.id}:${u.id}`) !== s.codeHash) {
         s.codeAttempts = (s.codeAttempts || 0) + 1; event(r, u, 'code_wrong', 'A wrong signing code was entered', userAgent); save();
         const left = CODE_TRIES - s.codeAttempts; fail(left > 0 ? `That code is not right. ${left} tries left.` : 'That code is not right. Press "Email me a new code".');
       }
-      Object.assign(s, { status: 'signed', signedAt: now(), typedName: str(typedName, 120), method, signatureImage: image, consentAt: consent, codeVerifiedAt: now(), codeHash: null,
+      Object.assign(s, { status: 'signed', signedAt: now(), typedName: str(typedName, 120), method, signatureImage: image, consentAt: consent, codeVerifiedAt: fresh ? null : now(), identityMethod: fresh ? 'portal_login' : 'email_code', loginAt: fresh || null, codeHash: null,
         signerIp: '', userAgent: str(userAgent, 300), certificate: `CLA-${r.envelopeId}-${nid('c').slice(-8)}` });
-      event(r, u, 'code_verified', 'Signing code entered correctly', userAgent);
+      if (fresh) event(r, u, 'login_verified', `Identity confirmed: signed in to the portal ${Math.max(0, Math.floor((Date.now() - Date.parse(fresh)) / 60000))} minutes before signing (no emailed code needed)`, userAgent);
+      else event(r, u, 'code_verified', 'Identity confirmed: signing code from email entered correctly', userAgent);
       event(r, u, 'signed', `${full} (${s.roleLabel}) signed by ${method === 'drawn' ? 'drawing' : 'typing'} their signature and adopting it`, userAgent);
       const t = d0().tasks.find((z) => z.id === s.taskId); if (t) { t.status = 'done'; t.completedAt = now(); t.completedBy = u.id; }
       if (r.signers.every((z) => z.status === 'signed')) { r.status = 'signed'; r.completedAt = now(); event(r, null, 'completed', 'Every signer has signed'); }
@@ -157,7 +163,7 @@ export function esignMock(x) {
         // staff see everyone's evidence; a signer sees their own in full and only the name, status and time of anyone else (rule 27 review, PR 603)
         evidence: r.signers.map((s) => (!staff && s.profileId !== u.id ? { name: nameOf(s.profileId), roleLabel: s.roleLabel, status: s.status, signedAt: s.signedAt || null, typedName: s.typedName || null } : {
           name: nameOf(s.profileId), roleLabel: s.roleLabel, email: s.signerEmail || '', status: s.status, signedAt: s.signedAt || null, typedName: s.typedName || null,
-          method: s.method || null, image: s.signatureImage || null, consentAt: s.consentAt || null, codeSentAt: s.codeSentAt || null, codeVerifiedAt: s.codeVerifiedAt || null,
+          method: s.method || null, image: s.signatureImage || null, consentAt: s.consentAt || null, codeSentAt: s.codeSentAt || null, codeVerifiedAt: s.codeVerifiedAt || null, identityMethod: s.identityMethod || (s.codeVerifiedAt ? 'email_code' : null), loginAt: s.loginAt || null,
           ip: s.signerIp || '', userAgent: s.userAgent || '', certificate: s.certificate || null, declinedAt: s.declinedAt || null, declineReason: s.declineReason || null })).sort((a, b) => a.name.localeCompare(b.name)),
         events: arr('signatureEvents').filter((e) => e.requestId === r.id).map((e) => ({ at: e.at, event: e.event, detail: e.detail, who: e.profileId ? nameOf(e.profileId) : '', ip: e.ip })) });
     },

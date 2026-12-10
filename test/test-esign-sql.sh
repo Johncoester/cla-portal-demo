@@ -5,6 +5,9 @@
 # ESIGN-2 (John, verbal on a call, Dec 10 2026): also applies 20261210160000_esign_request_email.sql and checks the "please sign" email queued
 # for each signer (recipient, subject, link, sender), none for non-signers, one per signer per request, skipped on cancel / decline / sign,
 # never blocking a request, and its rollback.
+# ESIGN-SIMPLE (John, chat Dec 10 2026 3:50-3:53 PM ET): also applies 20261210170000_esign_fresh_login.sql and checks that a portal sign-in from the last
+# 30 minutes (read from auth.sessions through the verified JWT's session_id, never from anything the browser sends) replaces the emailed code,
+# that an older, missing, ended, foreign or made-up session still needs the code, who was verified how, every signer role, and its rollback.
 set -eu
 ROOT=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
 DB=cla_esign_$$
@@ -16,6 +19,8 @@ fails=0
 ok() { if [ "$1" = "$2" ]; then echo "ok $3"; else echo "FAIL $3 (got [$1], expected [$2])"; fails=$((fails + 1)); fi; }
 # as <profile-uuid> <sql> : one statement as that person (role authenticated), prints the value or ERR:<message>
 as() { out=$(sudo -u postgres psql -X -q -t -A -d "$DB" -v ON_ERROR_STOP=1 -c "set role authenticated; select set_config('request.jwt.claim.sub', '$1', false); select set_config('request.headers', '{\"x-forwarded-for\": \"203.0.113.9, 10.0.0.1\"}', false);" -c "$2" 2>&1) && printf '%s' "$out" | tail -n 1 || printf 'ERR:%s' "$(printf '%s' "$out" | grep -o 'ERROR: .*' | head -n 1 | sed 's/^ERROR:  *//')"; }
+# as_s <profile-uuid> <session-id> <sql> : the same, with the session_id claim a verified Supabase JWT carries
+as_s() { out=$(sudo -u postgres psql -X -q -t -A -d "$DB" -v ON_ERROR_STOP=1 -c "set role authenticated; select set_config('request.jwt.claim.sub', '$1', false); select set_config('request.jwt.claims', '{\"sub\": \"$1\", \"role\": \"authenticated\", \"session_id\": \"$2\"}', false); select set_config('request.headers', '{\"x-forwarded-for\": \"203.0.113.9, 10.0.0.1\"}', false);" -c "$3" 2>&1) && printf '%s' "$out" | tail -n 1 || printf 'ERR:%s' "$(printf '%s' "$out" | grep -o 'ERROR: .*' | head -n 1 | sed 's/^ERROR:  *//')"; }
 q() { sudo -u postgres psql -X -q -t -A -d "$DB" -c "$1"; }
 
 psql_super <<'SQL'
@@ -26,6 +31,8 @@ do $$ begin
   if not exists (select 1 from pg_roles where rolname = 'anon') then create role anon nologin; end if;
 end $$;
 create or replace function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+-- the slice of Supabase's auth.sessions the ESIGN-SIMPLE sign-in test reads (id, user, when this sign-in began, optional end time)
+create table auth.sessions (id uuid primary key default gen_random_uuid(), user_id uuid not null, created_at timestamptz not null default now(), not_after timestamptz);
 grant usage on schema auth, public, private, extensions to authenticated;
 grant execute on function auth.uid() to authenticated;
 create table public.profiles (id uuid primary key, email text not null default '', first_name text not null, last_name text not null default '', role text not null, status text not null default 'active', is_admin boolean default false);
@@ -137,6 +144,8 @@ ok "$(q "select pg_get_constraintdef(oid) from pg_constraint where conname = 'si
 
 # ESIGN-2: the "please sign" email (applied once, after ESIGN-1 and the provider fix)
 psql_super -f "$ROOT/supabase/migrations/20261210160000_esign_request_email.sql"
+# ESIGN-SIMPLE: a recent portal sign-in replaces the emailed code (applied once, after ESIGN-2)
+psql_super -f "$ROOT/supabase/migrations/20261210170000_esign_fresh_login.sql"
 
 P=00000000-0000-0000-0000-0000000000a1; B=00000000-0000-0000-0000-0000000000b1; B2=00000000-0000-0000-0000-0000000000b2; S=00000000-0000-0000-0000-0000000000c1; A=00000000-0000-0000-0000-0000000000d1
 DEAL=00000000-0000-0000-0000-000000000d00; DOCS=00000000-0000-0000-0000-0000000d0c01; DOCB=00000000-0000-0000-0000-0000000d0c02; DOCX=00000000-0000-0000-0000-0000000d0c03; DOCP=00000000-0000-0000-0000-0000000d0c04
@@ -170,7 +179,8 @@ ok "$(as "$S" "select (public.esign_view('$RQ') ->> 'canSign') || '/' || (public
 r=$(as "$B" "select public.esign_view('$RQ')"); case "$r" in ERR:*not\ found*) echo "ok the buyer cannot open the seller's request";; *) echo "FAIL buyer opened seller request: $r"; fails=$((fails + 1));; esac
 r=$(as "$S" "select public.esign_sign('$RQ', '000000', 'Sam Seller', 'typed', 'data:image/png;base64,' || repeat('A', 300), true)"); case "$r" in ERR:*Consent*) echo "ok signing waits for the e-consent";; *) echo "FAIL signed without consent: $r"; fails=$((fails + 1));; esac
 q "insert into public.agreement_acks (deal_id, agreement_code, version, profile_id, role_label) values ('$DEAL', 'e_consent', 1, '$S', 'Seller')" >/dev/null
-r=$(as "$S" "select public.esign_sign('$RQ', '000000', 'Sam Seller', 'typed', 'data:image/png;base64,' || repeat('A', 300), true)"); case "$r" in ERR:*Email\ me\ a\ code*) echo "ok signing needs a code";; *) echo "FAIL signed without a code: $r"; fails=$((fails + 1));; esac
+# ESIGN-SIMPLE (rule 5): this one used to expect an error. With no recent sign-in the database now answers {ok:false, needCode:true, error:'...Email me a code'} (not an error) so the page can show the code box; the rule it checks is the same.
+ok "$(as "$S" "select (public.esign_sign('$RQ', '000000', 'Sam Seller', 'typed', 'data:image/png;base64,' || repeat('A', 300), true) ->> 'needCode') || '/' || (public.esign_sign('$RQ', '000000', 'Sam Seller', 'typed', 'data:image/png;base64,' || repeat('A', 300), true) ->> 'error')")" 'true/For your security, please get a code by email first. Press "Email me a code".' "signing needs a code when there is no recent sign-in"
 r=$(as "$S" "select public.esign_send_code('$RQ', 'TestAgent/1') ->> 'maskedEmail'"); ok "$r" "c***@gmail.com" "the seller gets a code by email"
 CODE=$(q "select substring(body from 'code is ([0-9]{6})') from public.outbox where to_profile_id = '$S' and kind = 'esign_code' order by created_at desc limit 1")
 ok "$(printf '%s' "$CODE" | grep -c '^[0-9]\{6\}$')" "1" "the email holds a 6-digit code"
@@ -290,6 +300,93 @@ ok "$(q "select count(*) from public.outbox o join public.signature_signers s on
 # a signer without a usable login email gets no email (esign_request refuses them first)
 r=$(as "$P" "select public.esign_request('$DOC1', array['$B2']::uuid[], '', '$SHA', 'document')"); case "$r" in ERR:*no\ email*) echo "ok a person with no email cannot be asked to sign, so none is queued";; *) echo "FAIL no-email signer: $r"; fails=$((fails + 1));; esac
 
+
+# ---- ESIGN-SIMPLE: a portal sign-in from the last 30 minutes replaces the emailed code --------------------------------------------------
+IMG="'data:image/png;base64,' || repeat('A', 300)"
+SF=00000000-0000-0000-0000-00000000e5f1   # a session that began 5 minutes ago (the seller's)
+SO=00000000-0000-0000-0000-00000000e5f2   # a session that began 31 minutes ago
+SB=00000000-0000-0000-0000-00000000e5f3   # the buyer's, 2 minutes ago
+SA=00000000-0000-0000-0000-00000000e5f4   # the listing agent's, 10 minutes ago
+SBA=00000000-0000-0000-0000-00000000e5f5  # the buyer agent's, 45 minutes ago
+SEND=00000000-0000-0000-0000-00000000e5f6 # the seller's, began 3 minutes ago but already ended
+q "insert into auth.sessions (id, user_id, created_at, not_after) values
+   ('$SF', '$S', now() - interval '5 minutes', null), ('$SO', '$S', now() - interval '31 minutes', null),
+   ('$SB', '$B', now() - interval '2 minutes', null), ('$SA', '$A', now() - interval '10 minutes', now() + interval '1 day'),
+   ('$SBA', '$BA', now() - interval '45 minutes', null), ('$SEND', '$S', now() - interval '3 minutes', now() - interval '1 minute')" >/dev/null
+for who in "$B:Client-Buyer" "$S:Client-Seller" "$A:Listing Agent" "$BA:Buyer Agent"; do
+  q "insert into public.agreement_acks (deal_id, agreement_code, version, profile_id, role_label) values ('$DEAL', 'e_consent', 1, '${who%%:*}', '${who#*:}')" >/dev/null
+done
+# one document to all four signer roles: Client-Buyer, Client-Seller, Listing Agent, Buyer Agent
+q "insert into public.documents (id, deal_id, name, mime_type) values ('00000000-0000-0000-0000-0000000d0c08', '$DEAL', 'Fresh one.pdf', 'application/pdf'), ('00000000-0000-0000-0000-0000000d0c09', '$DEAL', 'Fresh two.pdf', 'application/pdf'), ('00000000-0000-0000-0000-0000000d0c0a', '$DEAL', 'Fresh three.pdf', 'application/pdf')" >/dev/null
+DOCN1=00000000-0000-0000-0000-0000000d0c08; DOCN2=00000000-0000-0000-0000-0000000d0c09; DOCN3=00000000-0000-0000-0000-0000000d0c0a
+RQN=$(as "$P" "select public.esign_request('$DOCN1', array['$B', '$S', '$A', '$BA']::uuid[], 'Please sign', '$SHA', 'document')")
+case "$RQN" in ERR:*) echo "FAIL four signers for ESIGN-SIMPLE: $RQN"; fails=$((fails + 1));; *) echo "ok one document goes to a buyer, a seller, a listing agent and a buyer agent";; esac
+ok "$(as_s "$S" "$SF" "select (public.esign_view('$RQN') -> 'mine' ->> 'freshLogin') || '/' || (public.esign_view('$RQN') -> 'mine' ->> 'freshMinutes') || '/' || ((public.esign_view('$RQN') -> 'mine' ->> 'loginAt') is not null)")" "true/30/true" "a sign-in 5 minutes old: the page is told the code is not needed"
+ok "$(as_s "$S" "$SO" "select (public.esign_view('$RQN') -> 'mine' ->> 'freshLogin') || '/' || ((public.esign_view('$RQN') -> 'mine' ->> 'loginAt') is null)")" "false/true" "a sign-in 31 minutes old: the code is still needed"
+ok "$(as "$S" "select (public.esign_view('$RQN') -> 'mine' ->> 'freshLogin')")" "false" "no session claim at all: the code is needed (fails closed)"
+ok "$(as_s "$S" "not-a-uuid" "select (public.esign_view('$RQN') -> 'mine' ->> 'freshLogin')")" "false" "a session claim that is not a uuid: the code is needed"
+ok "$(as_s "$S" "00000000-0000-0000-0000-00000000dead" "select (public.esign_view('$RQN') -> 'mine' ->> 'freshLogin')")" "false" "a session id the database never issued: the code is needed"
+ok "$(as_s "$S" "$SB" "select (public.esign_view('$RQN') -> 'mine' ->> 'freshLogin')")" "false" "another person's fresh session cannot make the seller fresh"
+ok "$(as_s "$S" "$SEND" "select (public.esign_view('$RQN') -> 'mine' ->> 'freshLogin')")" "false" "a session that already ended does not count"
+ok "$(as_s "$A" "$SA" "select (public.esign_view('$RQN') -> 'mine' ->> 'freshLogin')")" "true" "a session with a future end time still counts"
+ok "$(as_s "$P" "$SF" "select coalesce((public.esign_view('$RQN') -> 'mine' ->> 'freshLogin'), 'none')")" "none" "staff open the page but have no signing state of their own"
+ok "$(q "select has_function_privilege('authenticated', 'private.esign_fresh_login(uuid)', 'execute')::text || has_function_privilege('anon', 'private.esign_fresh_login(uuid)', 'execute')::text")" "falsefalse" "nobody can call the sign-in check directly"
+ok "$(q "select count(*) from pg_proc p where p.proname in ('esign_sign', 'rpc_esign_sign') and pg_get_function_arguments(p.oid) ~* '(fresh|login|skip|session)'")" "0" "the signing functions take no sign-in time or skip flag from the browser"
+
+# no sign-in info or an old one: refused, nothing recorded, and a wrong code is counted as before
+ok "$(as_s "$S" "$SO" "select public.esign_sign('$RQN', '', 'Sam Seller', 'typed', $IMG, true) ->> 'needCode'")" "true" "an old sign-in and no code: the database asks for the code"
+ok "$(as "$S" "select public.esign_sign('$RQN', '123456', 'Sam Seller', 'typed', $IMG, true) ->> 'needCode'")" "true" "no session claim and a made-up code: still asks for the code"
+ok "$(q "select count(*) from public.signature_signers where request_id = '$RQN' and status = 'signed'")" "0" "nobody is recorded as signed after those refusals"
+ok "$(as_s "$S" "$SEND" "select public.esign_sign('$RQN', '', 'Sam Seller', 'typed', $IMG, true) ->> 'needCode'")" "true" "an ended sign-in cannot sign without the code"
+ok "$(as_s "$S" "$SB" "select public.esign_sign('$RQN', '', 'Sam Seller', 'typed', $IMG, true) ->> 'needCode'")" "true" "the buyer's fresh session id presented by the seller cannot sign without the code"
+
+ok "$(q "select count(*) || '/' || bool_and(body like '%If you signed in to the portal more than 30 minutes before, we will also ask for a 6-digit code%' and body not like '%Email me a code%') from public.outbox where kind = 'esign_request' and task_id in (select task_id from public.signature_signers where request_id = '$RQN')")" "4/true" "the please-sign email no longer says everyone needs a code (4 signers)"
+# a fresh sign-in signs without a code: one tap, and the record says how the person was identified
+r=$(as_s "$S" "$SF" "select public.esign_sign('$RQN', '', 'sam  seller', 'typed', $IMG, true, 'TestAgent/9') ->> 'status'"); ok "$r" "requested" "the seller (Client-Seller, sign-in 5 minutes old) signs with no code"
+ok "$(q "select identity_method || '/' || (login_at is not null) || '/' || (code_verified_at is null) || '/' || (code_hash is null) || '/' || (login_at > now() - interval '30 minutes') from public.signature_evidence where request_id = '$RQN' and profile_id = '$S'")" "portal_login/true/true/true/true" "the record keeps the sign-in method, the sign-in time and no code time"
+ok "$(q "select detail like 'Identity confirmed: signed in to the portal at % ET, 5 minutes before signing (no emailed code needed)' from public.signature_events where request_id = '$RQN' and event = 'login_verified'")" "t" "the audit trail says it was a portal sign-in, with the time"
+ok "$(q "select count(*) from public.signature_events where request_id = '$RQN' and event = 'code_verified'")" "0" "no code was recorded for the seller"
+ok "$(as_s "$P" "$SF" "select (c ->> 'identityMethod') || '/' || (c ->> 'loginAt' is not null) || '/' || (c ->> 'codeVerifiedAt' is null) from jsonb_array_elements(public.esign_certificate('$RQN') -> 'evidence') c where c ->> 'name' = 'Sam Seller'")" "portal_login/true/true" "staff see how the seller was identified on the certificate"
+ok "$(as_s "$S" "$SF" "select count(*) from jsonb_array_elements(public.esign_certificate('$RQN') -> 'evidence') c where c ->> 'name' = 'Sam Seller' and c ? 'loginAt'")" "1" "the seller sees their own record"
+# the buyer (Client-Buyer) signs, fresh
+ok "$(as_s "$B" "$SB" "select public.esign_sign('$RQN', '', 'Bea Buyer', 'drawn', $IMG, true) ->> 'ok'")" "true" "the buyer (Client-Buyer) signs with a 2-minute-old sign-in"
+# the listing agent signs, fresh with an end time
+ok "$(as_s "$A" "$SA" "select public.esign_sign('$RQN', '', 'Lia Agent', 'typed', $IMG, true) ->> 'ok'")" "true" "the listing agent signs with a 10-minute-old sign-in"
+# the buyer agent's sign-in is 45 minutes old: needs the code, gets it, signs with it
+ok "$(as_s "$BA" "$SBA" "select public.esign_sign('$RQN', '', 'Ben Buyeragent', 'typed', $IMG, true) ->> 'needCode'")" "true" "the buyer agent (45-minute-old sign-in) is asked for the code"
+as_s "$BA" "$SBA" "select public.esign_send_code('$RQN', 'TestAgent/2')" >/dev/null
+CODEBA=$(q "select substring(body from 'signing code is ([0-9]{6})') from public.outbox where kind = 'esign_code' and to_profile_id = '$BA' order by created_at desc limit 1")
+WRONGBA=$([ "$CODEBA" = "000000" ] && echo 111111 || echo 000000)
+ok "$(as_s "$BA" "$SBA" "select public.esign_sign('$RQN', '$WRONGBA', 'Ben Buyeragent', 'typed', $IMG, true) ->> 'error'")" "That code is not right. 4 tries left." "an old sign-in with a wrong code: counted as before"
+ok "$(as_s "$BA" "$SBA" "select public.esign_sign('$RQN', '$CODEBA', 'Ben Buyeragent', 'typed', $IMG, true) ->> 'status'")" "signed" "an old sign-in with the right code signs, as before (and everyone has now signed)"
+ok "$(q "select s.role_label || ':' || e.identity_method || ':' || (e.login_at is not null) || ':' || (e.code_verified_at is not null) from public.signature_evidence e join public.signature_signers s using (request_id, profile_id) where e.request_id = '$RQN' order by s.role_label")" "Buyer Agent:email_code:false:true
+Client-Buyer:portal_login:true:false
+Client-Seller:portal_login:true:false
+Listing Agent:portal_login:true:false" "all four roles are on the record: sign-in for three of them, the emailed code for the one with an old sign-in"
+ok "$(q "select string_agg(event, ',' order by at, id) from public.signature_events where request_id = '$RQN' and event in ('login_verified', 'code_verified', 'signed', 'completed')")" "login_verified,signed,login_verified,signed,login_verified,signed,code_verified,signed,completed" "the signing record lists each person's identity check right before their signature"
+ok "$(q "select count(*) from public.tasks t join public.signature_signers s on s.task_id = t.id where s.request_id = '$RQN' and t.status = 'done'")" "4" "all four Sign tasks are done"
+r=$(sudo -u postgres psql -X -q -t -A -d "$DB" -c "set role authenticated; select set_config('request.jwt.claim.sub', '$A', false); select set_config('request.jwt.claims', '{\"sub\": \"$A\", \"session_id\": \"$SA\"}', false); select set_config('cla.test_view_as', 'on', false);" -c "select public.esign_sign('$RQN', '', 'Lia Agent', 'typed', 'data:image/png;base64,' || repeat('A', 300), true)" 2>&1 | grep -o 'ERROR: .*' | head -n 1); case "$r" in *View\ as*) echo "ok View as still cannot sign, even with a fresh sign-in";; *) echo "FAIL view-as signed: $r"; fails=$((fails + 1));; esac
+# a person who is fresh but sends a wrong code is not blocked or counted (the code is not looked at)
+RQF=$(as "$P" "select public.esign_request('$DOCN2', array['$S']::uuid[], '', '$SHA', 'document')")
+ok "$(as_s "$S" "$SF" "select public.esign_sign('$RQF', '999999', 'Sam Seller', 'typed', $IMG, true) ->> 'ok'")" "true" "a fresh sign-in signs even if a stray code was typed in"
+ok "$(q "select code_attempts from public.signature_evidence where request_id = '$RQF' and profile_id = '$S'")" "0" "no wrong-code try is counted on the fresh path"
+
+# rollback of ESIGN-SIMPLE: the code is needed again for everyone; the columns stay; the record of who used a sign-in stays
+psql_super -f "$ROOT/supabase/rollbacks/20261210170000_esign_fresh_login.sql"
+ok "$(q "select to_regprocedure('private.esign_fresh_login(uuid)') is null")" "t" "the ESIGN-SIMPLE rollback drops the sign-in check"
+ok "$(q "select count(*) from information_schema.columns where table_name = 'signature_evidence' and column_name in ('identity_method', 'login_at')")" "2" "the ESIGN-SIMPLE rollback keeps the two record columns"
+ok "$(q "select count(*) from public.signature_evidence where identity_method = 'portal_login'")" "4" "the ESIGN-SIMPLE rollback keeps the record of who was identified by sign-in"
+RQG=$(as "$P" "select public.esign_request('$DOCN3', array['$S']::uuid[], '', '$SHA', 'document')")
+ok "$(q "select bool_and(body like '%confirm it is you with a 6-digit code that we email you when you press \"Email me a code\"%') from public.outbox where kind = 'esign_request' and task_id in (select task_id from public.signature_signers where request_id = '$RQG')")" "t" "after the ESIGN-SIMPLE rollback the please-sign email has its old sentence back"
+r=$(as_s "$S" "$SF" "select public.esign_sign('$RQG', '', 'Sam Seller', 'typed', $IMG, true)"); case "$r" in ERR:*Email\ me\ a\ code*) echo "ok after the ESIGN-SIMPLE rollback a fresh sign-in no longer replaces the code";; *) echo "FAIL fresh sign-in signed after rollback: $r"; fails=$((fails + 1));; esac
+ok "$(as_s "$S" "$SF" "select (public.esign_view('$RQG') -> 'mine') ? 'freshLogin'")" "f" "after the ESIGN-SIMPLE rollback the page is not told about a sign-in shortcut"
+# it can be applied again, twice
+psql_super -f "$ROOT/supabase/migrations/20261210170000_esign_fresh_login.sql"
+psql_super -f "$ROOT/supabase/migrations/20261210170000_esign_fresh_login.sql"
+ok "$(as_s "$S" "$SF" "select public.esign_sign('$RQG', '', 'Sam Seller', 'typed', $IMG, true) ->> 'ok'")" "true" "re-applied: the fresh sign-in signs again with no code"
+
+# last in, first out: ESIGN-SIMPLE comes off before ESIGN-2 does
+psql_super -f "$ROOT/supabase/rollbacks/20261210170000_esign_fresh_login.sql"
 # rollback of ESIGN-2: the triggers, helpers and index go; waiting emails are skipped; later requests queue no email; the old sender rule is back
 q "update public.outbox set status = 'queued', status_reason = null where task_id in (select task_id from public.signature_signers where request_id = '$RQ5')" >/dev/null
 psql_super -f "$ROOT/supabase/rollbacks/20261210160000_esign_request_email.sql"

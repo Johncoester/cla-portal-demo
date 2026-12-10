@@ -3,14 +3,17 @@
  *
  * A signature counts (ESIGN Act / UETA) because the portal records all four of these:
  *   consent   the signer accepted "Consent to Electronic Records and Signatures" on the file (agreement e_consent)
- *   intent    they typed or drew a signature, ticked "I adopt this as my signature" and pressed Sign
- *   identity  their own login plus a 6-digit code emailed to them (15 minutes, 5 tries)
+ *   intent    they typed or drew a signature and pressed "Adopt and sign" (the adoption wording is printed beside the button)
+ *   identity  their own login, plus a 6-digit code emailed to them (15 minutes, 5 tries) unless they signed in to the portal in the last 30
+ *             minutes (ESIGN-SIMPLE, John, Dec 10 2026): the database checks that from the signer's own session, and the record says which was used
  *   record    the PDF's SHA-256 fingerprint is kept when it is sent; every step goes into a permanent signing record; the signed copy
  *             (the document plus a certificate page) is saved back to Documents
  * Only PDFs. Wire instructions are never sent for signature. Notarized documents (deeds, deeds of trust) still need a notary. */
 export const ESIGN_PROVIDER = 'cla';
 export const ESIGN_LABEL = 'CLA Title e-sign';
 export const CODE_MINUTES = 15;
+export const MOCK_SIGNED_IN_AT_KEY = 'cla-portal-new:signed-in-at:v1';   // demo data only: when the fake person signed in
+export const FRESH_LOGIN_MINUTES = 30;   // a portal sign-in this recent replaces the emailed code (decided by the database, not the browser)
 export const CODE_TRIES = 5;
 export const CODE_RESEND_SECONDS = 60;
 export const CODE_MAX_SENDS = 6;
@@ -74,5 +77,12 @@ export function typedSignatureImage(name, fontKey = 'script', doc = globalThis.d
 // what the signing page needs to show for one step
 export function signingSteps(v) {
   const mine = (v && v.mine) || {};
-  return { consent: !!mine.consentAt, codeSent: !!mine.codeSentAt, signed: mine.status === 'signed', declined: mine.status === 'declined', canSign: !!(v && v.canSign) };
+  return { consent: !!mine.consentAt, codeSent: !!mine.codeSentAt, freshLogin: !!mine.freshLogin, needsCode: !mine.freshLogin, signed: mine.status === 'signed', declined: mine.status === 'declined', canSign: !!(v && v.canSign) };
+}
+// how a signer was identified, for the certificate (fmt turns an ISO time into text): 'Signed in to the portal <time>' or 'Emailed code entered <time>'
+export function identityText(s, fmt = (t) => t) {
+  const m = s && (s.identityMethod || (s.codeVerifiedAt ? 'email_code' : null));
+  if (m === 'portal_login') return `Signed in to the portal ${s.loginAt ? fmt(s.loginAt) : ''}`.trim();
+  if (m === 'email_code') return `Emailed code entered ${s.codeVerifiedAt ? fmt(s.codeVerifiedAt) : ''}`.trim();
+  return '';
 }

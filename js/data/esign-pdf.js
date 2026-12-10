@@ -4,7 +4,7 @@
  *                   It names the signed document's SHA-256 fingerprint, so anyone can check the document was not changed afterwards.
  * Together, the document and its certificate are the signed copy kept in Documents. */
 import { createPdf, wrap, jpegFromDataUrl } from './pdf-mini.js?v=202612091200';
-import { DOC_KINDS } from './esign.js?v=202612091200';
+import { DOC_KINDS, identityText } from './esign.js?v=202612101710';
 
 const money = (n) => (n == null || n === '' || Number(n) === 0 ? '' : Number(n).toLocaleString('en-US', { style: 'currency', currency: 'USD' }));
 const ET = (iso) => { if (!iso) return ''; try { return new Date(iso).toLocaleString('en-US', { timeZone: 'America/New_York', year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit' }) + ' ET'; } catch (e) { return String(iso); } };
@@ -72,8 +72,8 @@ export async function certificatePdf(cert) {
   row('Sent by', `${cert.requestedByName || ''} on ${ET(cert.requestedAt)}`); row('Status', cert.status === 'signed' ? `Signed by everyone on ${ET(cert.completedAt)}` : cert.status);
   if (cert.docKind === 'alta_buyer' && cert.lenderConfirmed) row('Lender check', "The processor confirmed the lender's closing instructions allow the buyer to e-sign the ALTA.");
   y -= 6;
-  room(40); wrap('How each signer was identified: they signed in to the CLA Title portal with their own login, accepted the Consent to Electronic Records and Signatures for this file, '
-    + 'entered a one-time code emailed to them, typed their full name, and adopted their signature. Every step below is kept in a permanent signing record that cannot be changed or deleted.', 8.5, RIGHT - M)
+  room(40); wrap('How each signer was identified: they used their own login to the CLA Title portal and accepted the Consent to Electronic Records and Signatures for this file. '
+    + 'They then either had signed in to the portal in the last 30 minutes or entered a one-time code emailed to them (each signer\'s box below says which), typed their full name, and adopted their signature. Every step below is kept in a permanent signing record that cannot be changed or deleted.', 8.5, RIGHT - M)
     .forEach((t) => { pdf.text(M, y, t, { size: 8.5, font: 'F4' }); y -= 11; });
   y -= 8;
   for (const s of cert.evidence || []) {
@@ -81,8 +81,8 @@ export async function certificatePdf(cert) {
     pdf.text(M + 10, y - 4, `${s.name}  (${s.roleLabel || ''})`, { size: 11, font: 'F2' }); y -= 20;
     if (s.image) { try { const j = await jpegFromDataUrl(s.image); if (j) { const h = 42; const w = Math.min(200, (j.w / j.h) * h); pdf.image(j.bytes, j.w, j.h, M + 10, y - h + 4, w, h); } } catch (e) { /* the text below still records the signature */ } }
     pdf.line(M + 10, y - 42, M + 220, y - 42, { gray: 0.5 }); pdf.text(M + 10, y - 52, s.status === 'signed' ? `Signature (${s.method === 'drawn' ? 'drawn' : 'typed'})` : (s.status === 'declined' ? 'Did not sign' : 'Not signed yet'), { size: 7.5 });
-    const facts = [['Typed name', s.typedName || '-'], ['Email', s.email || '-'], ['Consent given', ET(s.consentAt) || '-'], ['Code emailed', ET(s.codeSentAt) || '-'],
-      ['Code entered', ET(s.codeVerifiedAt) || '-'], ['Signed', ET(s.signedAt) || (s.declinedAt ? `Declined ${ET(s.declinedAt)}: ${s.declineReason || ''}` : '-')],
+    const facts = [['Typed name', s.typedName || '-'], ['Email', s.email || '-'], ['Consent given', ET(s.consentAt) || '-'], ['Identity', identityText(s, ET) || '-'],
+      ['Code emailed', ET(s.codeSentAt) || '-'], ['Signed', ET(s.signedAt) || (s.declinedAt ? `Declined ${ET(s.declinedAt)}: ${s.declineReason || ''}` : '-')],
       ['IP address', s.ip || '-'], ['Certificate no.', s.certificate || '-']];
     let fy = top - 24; facts.forEach(([k, v]) => { pdf.text(M + 240, fy, k, { size: 7.5, font: 'F2' }); pdf.text(M + 320, fy, String(v).slice(0, 52), { size: 8 }); fy -= 11; });
     const ua = String(s.userAgent || ''); pdf.text(M + 10, top - 132, `Device: ${ua ? ua.slice(0, 110) : '-'}`, { size: 7 }); if (ua.length > 110) pdf.text(M + 10, top - 141, ua.slice(110, 220), { size: 7 });

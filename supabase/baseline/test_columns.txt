@@ -1837,6 +1837,8 @@ public.signature_evidence.code_verified_at
 public.signature_evidence.consent_at
 public.signature_evidence.decline_reason
 public.signature_evidence.declined_at
+public.signature_evidence.identity_method
+public.signature_evidence.login_at
 public.signature_evidence.method
 public.signature_evidence.profile_id
 public.signature_evidence.request_id

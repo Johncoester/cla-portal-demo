@@ -26,11 +26,14 @@ The Sign task opens the signing page:
 
 1. Open and read the document. If something is wrong (for example the ALTA figures), do not sign: "tell CLA Title what is wrong". The
    processor is told and the request shows the reason.
-2. Accept the Consent to Electronic Records and Signatures (once per file).
-3. Type the full name exactly as shown, then either keep it as typed (three styles) or draw a signature with a mouse, finger or pen.
-4. Press "Email me a code", then enter the 6-digit code from the email. The code works for 15 minutes and allows 5 tries; a new code can be
-   asked for after a minute, up to 6 codes per document.
-5. Tick "I adopt the signature above as my electronic signature" and press Sign.
+2. On the same screen: tick the Consent to Electronic Records and Signatures (once per file; the first signing records it before anything else).
+3. The full name comes filled in from the signer's profile (they can fix spelling, but it must match the profile name). Keep the typed
+   signature (three styles) or draw one with a mouse, finger or pen.
+4. A signer whose portal sign-in began in the last 30 minutes enters no code. A signer with an older sign-in presses "Email me a code" and
+   enters the 6-digit code from the email (15 minutes, 5 tries, a new code after a minute, 6 codes per document). The database decides which;
+   if the sign-in turns out to be too old when Sign is pressed, the code box appears and nothing is lost.
+5. Press "Adopt and sign". The adoption wording ("I have read this document. I adopt the signature above as my electronic signature...") is printed
+   right above the button.
 
 Only the signer can sign. An agent cannot sign for a client, and "View as" cannot sign or ask for a code.
 
@@ -103,6 +106,27 @@ Database file: `supabase/migrations/20261210160000_esign_request_email.sql`; rol
 Tests: `test/test-esign-sql.sh` (recipient, subject, link, sender, each of the four signer roles, one per signer, cancel, decline, sign, failure,
 rollback) and `test/test-esign-email.js` (sender rule in the edge function).
 
+## Simpler signing (ESIGN-SIMPLE)
+
+Asked by John Coester in chat, Dec 10 2026, 3:50-3:53 PM ET: the emailed code and typing the name felt redundant for someone already signed in
+("do it" after the design below).
+
+- **Name:** comes filled in from the profile name, one tap to adopt. Edit or draw instead. The signature itself stays (it is the act of signing).
+- **Code:** skipped when the signer signed in to the portal in the last 30 minutes. `private.esign_fresh_login(profile)` reads the `session_id` claim of the
+  JWT PostgREST already verified for the request, finds that row in `auth.sessions` and uses its `created_at` (when that sign-in began). It counts only if
+  the session is the signer's own (`auth.uid()`), has not ended (`not_after`) and still exists (signing out deletes it). Anything else (no claim,
+  not a uuid, unknown id, another person's session) gives no fresh login, so the code is required. The browser sends no time and no "skip" flag.
+- **Record:** `signature_evidence.identity_method` (`portal_login` or `email_code`) and `login_at`. The signing record gets `login_verified`
+  ("Identity confirmed: signed in to the portal at ... ET, N minutes before signing") or `code_verified`; the certificate (screen and PDF) shows it.
+- **Consent:** now a tick on the signing screen. The consent record (`agreement_acks`) is written first, exactly as when it was its own step.
+- **Email:** the ESIGN-2 "please sign" email's one sentence about the code now says the code is asked for only after an older sign-in.
+- **Gives up:** someone at a signer's unlocked computer within 30 minutes of the sign-in could sign without the email code. The signer's own Sign task,
+  the consent, the sign-in time, IP and device are on the record. After 30 minutes the code comes back.
+
+Database file: `supabase/migrations/20261210170000_esign_fresh_login.sql`; rollback: `supabase/rollbacks/20261210170000_esign_fresh_login.sql`
+(puts the three functions and the email sentence back; the two new columns stay so no record is lost). Tests: `test/test-esign-sql.sh`
+(fresh, old, missing, ended, someone else's and made-up sessions; each of the four signer roles; View as; rollback and re-apply) and `test/test-esign.js`.
+
 ## Why a signature counts
 
 The federal ESIGN Act and the state UETA give an electronic signature the same effect as ink when the record shows consent, intent, who signed,
@@ -112,7 +136,7 @@ and a record that cannot be changed. For each signature the portal keeps:
 |---|---|
 | Consent | The time the signer accepted the e-sign consent on the file |
 | Intent | Typed or drawn signature (kept as a picture), "I adopt" ticked, Sign pressed |
-| Who signed | Their own login, plus the code emailed to their address on file (only a hash of the code is stored) |
+| Who signed | Their own login, plus either a portal sign-in from the last 30 minutes (the sign-in time is kept) or the code emailed to their address on file (only a hash of the code is stored). Which one is kept in `identity_method` |
 | Record | The PDF's SHA-256 fingerprint when it was sent; IP address and device; every step in `signature_events`, which cannot be changed or deleted |
 
 Fannie Mae and Freddie Mac accept electronic signatures that meet ESIGN and UETA; they do not require a particular vendor. A lender's own

@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { createMockAdapter } from '../js/data/mock-adapter.js';
 import { toText } from '../js/ui.js';
-import { sha256Hex, contentBytes, bytesToDataUrl, altaFingerprint, maskEmail, isPdf, validImage } from '../js/data/esign.js';
+import { sha256Hex, contentBytes, bytesToDataUrl, altaFingerprint, maskEmail, isPdf, validImage, identityText, signingSteps, MOCK_SIGNED_IN_AT_KEY } from '../js/data/esign.js';
 import { altaPdf, certificatePdf } from '../js/data/esign-pdf.js';
 import { signaturesTable } from '../js/pages/esign-ui.js';
 
@@ -31,7 +31,11 @@ ok(new TextDecoder('latin1').decode(pdf).includes('ALTA Settlement Statement - S
 const fp1 = await altaFingerprint(st); const fp2 = await altaFingerprint({ ...st, totals: { sellerDebit: 1, sellerCredit: 388000 } });
 ok(fp1.length === 32 && fp1 !== fp2, 'a change in the figures changes the ALTA fingerprint');
 
-const api = createMockAdapter({ storage: mem(), sessionStorage: mem() });
+const sess = mem();
+const api = createMockAdapter({ storage: mem(), sessionStorage: sess });
+// ESIGN-SIMPLE (rule 5): signing in on demo data now counts as a fresh sign-in, which replaces the emailed code. The existing code checks below are
+// about the code path, so they age the sign-in first (45 minutes old, as the database sees an old session). The fresh path has its own checks further down.
+const aged = (minutes) => sess.setItem(MOCK_SIGNED_IN_AT_KEY, String(Date.now() - minutes * 60000));
 await api.signInDev('u-proc');
 const doc = await api.addDocument('deal-1', { name: 'MD-26-97183 - ALTA Settlement Statement - Seller.pdf', mimeType: 'application/pdf', size: pdf.length, dataUrl: bytesToDataUrl(pdf), visibility: 'seller' });
 const sha = await sha256Hex(await contentBytes(await api.getDocumentContent(doc.id)));
@@ -49,14 +53,15 @@ ok(req.status === 'requested' && req.docKind === 'alta_seller' && req.docSha256 
 await refused(api.requestSignature(doc.id, { signerIds: ['u-seller'], docSha256: sha, docKind: 'alta_seller' }), /already has an open/, 'no second open request for the same person');
 const taskId = req.signers[0].taskId;
 
-await api.signInDev('u-seller');
+await api.signInDev('u-seller'); aged(45);
 let v = await api.getSigningView({ taskId });
-ok(v.canSign && v.mine.maskedEmail === 's***@example.test' && v.expectedName === 'Sally Seller' && !v.mine.consentAt, 'the seller opens the signing page');
+ok(v.canSign && v.mine.freshLogin === false && v.mine.maskedEmail === 's***@example.test' && v.expectedName === 'Sally Seller' && !v.mine.consentAt, 'the seller opens the signing page');
 await refused(api.signDocument(req.id, { code: '123456', typedName: 'Sally Seller', method: 'typed', image: PNG, adopt: true }), /Consent/, 'signing waits for the e-sign consent');
 await api.acknowledgeAgreement('deal-1', 'e_consent');
 v = await api.getSigningView({ requestId: req.id });
 ok(!!v.mine.consentAt, 'the consent is recorded');
-await refused(api.signDocument(req.id, { code: '123456', typedName: 'Sally Seller', method: 'typed', image: PNG, adopt: true }), /Email me a code/, 'signing needs a code');
+await refused(api.signDocument(req.id, { code: '123456', typedName: 'Sally Seller', method: 'typed', image: PNG, adopt: true }), /Email me a code/, 'with an old sign-in signing needs a code');
+try { await api.signDocument(req.id, { code: '', typedName: 'Sally Seller', method: 'typed', image: PNG, adopt: true }); ok(false, 'no code, old sign-in: refused'); } catch (e) { ok(e.needCode === true, 'the refusal says the code is needed, so the page can show the code box'); }
 const sent = await api.sendSigningCode(req.id);
 ok(/^\d{6}$/.test(sent.demoCode) && sent.maskedEmail === 's***@example.test', 'a 6-digit code is sent (shown on demo data only)');
 await refused(api.sendSigningCode(req.id), /wait a minute/, 'no second code within a minute');
@@ -69,7 +74,7 @@ await refused(api.signDocument(req.id, { code: sent.demoCode, typedName: 'Sally 
 await api.signInDev('u-lagent');
 await refused(api.signDocument(req.id, { code: sent.demoCode, typedName: 'Sally Seller', method: 'typed', image: PNG, adopt: true }), /agent cannot sign/i, 'an agent cannot sign for the seller');
 
-await api.signInDev('u-seller');
+await api.signInDev('u-seller'); aged(45);
 const done = await api.signDocument(req.id, { code: ` ${sent.demoCode.slice(0, 3)} ${sent.demoCode.slice(3)} `, typedName: 'sally  seller', method: 'drawn', image: PNG, adopt: true, userAgent: 'TestAgent/1' });
 ok(done.status === 'signed', 'the seller signs (spaces in the code and name are fine)');
 await refused(api.signDocument(req.id, { code: sent.demoCode, typedName: 'Sally Seller', method: 'typed', image: PNG, adopt: true }), /already signed/, 'no second signature');
@@ -111,6 +116,35 @@ const mineOnly = (await api.getSignatureCertificate(req3.id)).evidence;
 ok(mineOnly.filter((e) => 'email' in e).length === 1 && mineOnly.find((e) => 'email' in e).name !== 'Sally Seller', "a co-signer's email, IP and device stay hidden");
 await api.signInDev('u-proc');
 ok((await api.getSignatureCertificate(req3.id)).evidence.every((e) => 'email' in e), 'staff see every signer\'s evidence');
+
+// ESIGN-SIMPLE (John, Dec 10 2026 3:50-3:53 PM ET): a portal sign-in from the last 30 minutes replaces the emailed code
+ok(cert.evidence[0].identityMethod === 'email_code' && identityText(cert.evidence[0]).startsWith('Emailed code entered'), 'an old sign-in with the code is recorded as the emailed code');
+await api.signInDev('u-proc');
+const fdoc = await api.addDocument('deal-1', { name: 'Fresh sign.pdf', mimeType: 'application/pdf', size: pdf.length, dataUrl: bytesToDataUrl(pdf), visibility: 'seller' });
+const reqF = await api.requestSignature(fdoc.id, { signerIds: ['u-seller', 'u-lagent'], docSha256: await sha256Hex(pdf) });
+await api.signInDev('u-seller');
+const vf = await api.getSigningView({ requestId: reqF.id });
+ok(vf.mine.freshLogin === true && vf.mine.freshMinutes === 30 && !!vf.mine.loginAt && vf.expectedName === 'Sally Seller' && signingSteps(vf).freshLogin && !signingSteps(vf).needsCode, 'just signed in: the page is told no code is needed, and the profile name is there to prefill');
+const sf = await api.signDocument(reqF.id, { code: '', typedName: 'Sally Seller', method: 'typed', image: PNG, adopt: true });
+ok(sf.status === 'requested', 'the seller signs with no code (one co-signer is still to sign)');
+await api.signInDev('u-lagent'); aged(31);
+await api.acknowledgeAgreement('deal-1', 'e_consent');
+try { await api.signDocument(reqF.id, { code: '', typedName: 'Larry Listing-Agent', method: 'typed', image: PNG, adopt: true }); ok(false, 'a 31-minute-old sign-in is refused without a code'); } catch (e) { ok(e.needCode === true, 'a 31-minute-old sign-in still needs the code'); }
+ok((await api.getSigningView({ requestId: reqF.id })).mine.freshLogin === false, 'the page is told the code is needed after 31 minutes');
+await api.signInDev('u-lagent');
+ok((await api.signDocument(reqF.id, { code: '', typedName: 'Larry Listing-Agent', method: 'drawn', image: PNG, adopt: true })).status === 'signed', 'a listing agent who signs in again signs with no code (every signer has signed)');
+await api.signInDev('u-proc');
+const certF = await api.getSignatureCertificate(reqF.id);
+ok(certF.evidence.every((e) => e.identityMethod === 'portal_login' && !!e.loginAt && !e.codeVerifiedAt), 'the certificate says each signer was identified by a portal sign-in, with its time');
+ok(certF.events.map((e) => e.event).join(',') === 'requested,signer_added,signer_added,login_verified,signed,login_verified,signed,completed' && !certF.events.some((e) => e.event === 'code_verified'), 'the signing record shows the sign-in check, not a code');
+ok(/^Signed in to the portal /.test(identityText(certF.evidence[0], (t) => t)), 'the certificate wording for a portal sign-in');
+ok(new TextDecoder('latin1').decode(await certificatePdf(certF)).includes('Signed in to the portal'), 'the certificate PDF says how each signer was identified');
+ok(toText(signaturesTable(await api.listSignatureRequests('deal-1'), { staff: true })).includes('a sign-in in the last 30 minutes, or a code emailed'), 'the staff note explains both ways');
+// the database file reads the sign-in from the verified session, never from the browser
+const fsql = readFileSync('supabase/migrations/20261210170000_esign_fresh_login.sql', 'utf8'); const fsign = fsql.slice(fsql.indexOf('create or replace function private.rpc_esign_sign('));
+ok(/request\.jwt\.claims/.test(fsql) && /from auth\.sessions/.test(fsql) && /interval '30 minutes'/.test(fsql) && /auth\.uid\(\) is distinct from p_profile/.test(fsql), 'the 30-minute check reads the verified session and the signer');
+ok(/fresh_at := private\.esign_fresh_login\(me\)/.test(fsign) && !/p_fresh|p_login|p_skip/.test(fsql), 'signing asks the database function; the browser passes no time or skip flag');
+ok(/revoke all on function private\.esign_fresh_login\(uuid\) from public, anon, authenticated/.test(fsql) && /drop function if exists private\.esign_fresh_login/.test(readFileSync('supabase/rollbacks/20261210170000_esign_fresh_login.sql', 'utf8')), 'the helper is private and the rollback drops it');
 
 // the live site calls exactly the database functions the migration creates
 const sql = readFileSync('supabase/migrations/20261209190000_esign_cla.sql', 'utf8'); const live = readFileSync('js/data/supabase-esign.js', 'utf8');

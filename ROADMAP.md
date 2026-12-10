@@ -44,7 +44,7 @@ This file lists the portal's major features: how each one should work, how far a
 
 ## CLA e-sign: buyers and sellers sign in the portal (ESIGN-1)
 
-**How it should work.** The processor sends a PDF for signature from Documents, or the buyer's or seller's ALTA settlement statement straight from the ALTA tab. Each signer gets a Sign task. They open the document, accept the e-sign consent once per file, type or draw their signature, enter a 6-digit code emailed to them, adopt the signature and sign. A signer who finds a mistake tells CLA Title instead of signing. Staff see who signed and when, open the full signing record (the certificate), and save the signed copy (the document plus its certificate) to Documents. No outside e-sign service is used.
+**How it should work.** The processor sends a PDF for signature from Documents, or the buyer's or seller's ALTA settlement statement straight from the ALTA tab. Each signer gets a Sign task. They open the document, then sign on one screen: agree to the e-sign consent (once per file), check their name (filled in from their profile), keep the typed signature or draw one, and tap Adopt and sign. If they signed in to the portal more than 30 minutes ago they also enter a 6-digit code emailed to them (ESIGN-SIMPLE, below). A signer who finds a mistake tells CLA Title instead of signing. Staff see who signed and when, open the full signing record (the certificate), and save the signed copy (the document plus its certificate) to Documents. No outside e-sign service is used.
 
 **Status: In progress.** Asked by John Coester, Dec 8-9 2026 ("Create a esigning platform"; buyers and sellers sign the ALTA). Built by Claude. Pull request: [PR 603](https://github.com/Johncoester/cla-portal-demo/pull/603). Not Live until `supabase/migrations/20261209190000_esign_cla.sql` is applied on TEST and someone signs a test ALTA there.
 
@@ -64,6 +64,7 @@ This file lists the portal's major features: how each one should work, how far a
 
 **What's still missing**
 
+- **ESIGN-SIMPLE, simpler signing (John, chat, Dec 10 2026 3:50-3:53 PM ET: "The signing code and asking for type your name. Seems a little redundant since you're already logged into the portal." ... "do it"). In progress.** The name comes filled in from the signer's profile (editable, or draw instead); consent is a tick on the signing screen (still recorded first, exactly as before); "Adopt and sign" is one tap. The emailed 6-digit code is skipped when the signer's portal sign-in began in the last 30 minutes. The database decides that from the signer's own session (`auth.sessions`, through the verified JWT `session_id`), never from anything the browser sends; an older, missing, ended or someone else's session still needs the code. The record keeps how each signer was identified (`signature_evidence.identity_method` / `login_at`, a `login_verified` or `code_verified` event) and the certificate (screen and PDF) shows it. Rule 27 review on the pull request. Cache stamp 202612101710. Not Live until its database file is applied on TEST and a signed-in test passes.
 - Apply the database file on TEST (rule 4). Until then the live site's Send for signature returns an error.
 - ID check (driver's license + selfie, Stripe Identity, $1.50 each). Needs John's Stripe account. Planned as ESIGN-3 (ESIGN-2 is the "please sign" email below).
 - Signatures are not stamped onto the document's own pages; the certificate PDF is saved beside the unchanged document.
@@ -76,6 +77,7 @@ This file lists the portal's major features: how each one should work, how far a
 - Spec: [docs/specs/esign.md](docs/specs/esign.md)
 - Database file: `supabase/migrations/20261209190000_esign_cla.sql`; rollback: `supabase/rollbacks/20261209190000_esign_cla.sql`
 - Provider fix: `supabase/migrations/20261210150000_esign_provider_cla.sql`; rollback: `supabase/rollbacks/20261210150000_esign_provider_cla.sql`
+- ESIGN-SIMPLE: `supabase/migrations/20261210170000_esign_fresh_login.sql`; rollback: `supabase/rollbacks/20261210170000_esign_fresh_login.sql`
 - Tests: `test/test-esign.js`, `test/test-esign-sql.sh`, `test/test-esign-email.js`
 
 **Decisions**
