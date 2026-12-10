@@ -38,7 +38,7 @@ This file lists the portal's major features: how each one should work, how far a
 **Decisions**
 
 - `private.crm_row_guard()` is not replaced. Pull request 599 still sees md5 `bf376cb3c0c3a7dba142aa9539ad774b` until that pull request applies its own patch.
-- Cache stamp 202612091230, above main's 202612091210.
+- Cache stamp 202612091250, above main's 202612091240.
 
 ---
 
@@ -82,6 +82,37 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Deals email templates
+
+**How it should work.** Clone, the new-template form, and the template list offer Deals, the portal's orders, as well as Leads, Clients, Companies, and Opportunities. A template cloned onto Deals keeps the subject and the email as written. On a Deal, Insert Template fills the fields the Deal page already shows. A Processor still cannot create or change a template.
+
+**Status: In progress.** Asked by Janine Santos, Dec 9 2026, after she retested Clone. The lead approved building it. Pull request: [PR 605](https://github.com/Johncoester/cla-portal-demo/pull/605). Not Live until the database file is applied on TEST and someone checks it there. Do not apply it to production.
+
+**What's built**
+
+- Deals is a template module. Create, the list filter, and Clone include it.
+- Merge fields are the Deal page fields: Deal Name, File Number, Property Address, State, Amount, Loan Amount, Stage, Closing Date, Open Date, Deal Owner, Sales Reps, Transaction Type, Lender, Loan Officer, Buyer Agent TC, Listing Agent TC, and Processor.
+- Insert Template on a Deal uses Deals templates and fills those fields.
+- Migration `supabase/migrations/20261210130000_crm_email_template_deal.sql` adds `deal` to the module check. The template policies do not mention module, so they are unchanged. Rollback `supabase/rollbacks/20261210130000_crm_email_template_deal.sql` refuses while a Deals template exists.
+- Spec: [docs/specs/jn-crm-templates-1.md](docs/specs/jn-crm-templates-1.md).
+
+**What's still missing**
+
+- The database file applied on TEST, and a check there. Not Live until that.
+
+**Links**
+
+- Spec: [docs/specs/jn-crm-templates-1.md](docs/specs/jn-crm-templates-1.md)
+- Pull request: [PR 605](https://github.com/Johncoester/cla-portal-demo/pull/605)
+
+**Decisions**
+
+- Branched from main, not from the template-fixes pull request. Clone on main already uses the shared module list.
+- Cache stamp 202612091240. Main's e-sign stamp is 202612091200. The deal-task pull request is 202612091220. 202612091250 is left for the read-only pull request.
+- No change to who can see a template.
+
+---
+
 ## Clone a CRM email template (JN-CRM-TEMPLATES-1)
 
 **How it should work.** On a CRM email template, Clone asks for a new name and a module (Leads, Clients, Companies, or Opportunities). Saving creates a new template with that name and module, copies the subject and the email as written, keeps the folder when it still fits, and opens the copy. The copy belongs to the person who cloned it. The original template is unchanged. A Processor does not see Clone and cannot clone.
@@ -103,7 +134,7 @@ This file lists the portal's major features: how each one should work, how far a
 **What's still missing**
 
 - A check on TEST by Janine. Not Live until that.
-- An order Deal is not an email-template module, so Clone cannot put a template on the Deals list. Opportunities can be cloned onto Leads.
+- Opportunities can still be cloned onto Leads. Deals templates are a separate change, below.
 
 **Links**
 
