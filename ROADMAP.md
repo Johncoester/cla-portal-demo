@@ -85,7 +85,7 @@ This file lists the portal's major features: how each one should work, how far a
 
 **How it should work.** On a CRM email template, Clone asks for a new name and a module (Leads, Clients, Companies, or Opportunities). Saving creates a new template with that name and module, copies the subject and the email as written, keeps the folder when it still fits, and opens the copy. The copy belongs to the person who cloned it. The original template is unchanged. A Processor does not see Clone and cannot clone.
 
-**Status: In progress.** Asked by Janine Santos. Tracker JN-CRM-TEMPLATES-1. Pull request: [PR 601](https://github.com/Johncoester/cla-portal-demo/pull/601). No database file. Not Live until someone checks it on TEST.
+**Status: In progress.** Asked by Janine Santos. Tracker JN-CRM-TEMPLATES-1. Clone is merged: [PR 601](https://github.com/Johncoester/cla-portal-demo/pull/601). Follow-up: [PR 602](https://github.com/Johncoester/cla-portal-demo/pull/602) (one Save, the attachment message, Detach before the first save, the Clone warning, and a partial file copy). Not Live until someone checks it on TEST. No database file.
 
 **What's built**
 
@@ -93,6 +93,10 @@ This file lists the portal's major features: how each one should work, how far a
 - The copy can stay on the same module or move to another one. Merge fields are not renamed.
 - The demo copy and the hosted copy both keep attached files. A detached file is left off. The hosted copy points at the same stored file. No new file is uploaded and no storage rule is added.
 - A Processor is refused. A Super admin and a Sales person each own the copy they make.
+- Save creates one template. A second click while that save is running does not create another. The buttons stay disabled until it finishes.
+- The attachment message shows only when a file is added or saved. Detach removes a file that has not been uploaded yet.
+- Clone asks "Close without saving?" when there are unsaved edits. No leaves the editor. Yes continues.
+- If a hosted clone cannot copy every file, it says which files are missing and opens the copy. The copy is not deleted. The database refuses that delete.
 - Spec: [docs/specs/jn-crm-templates-1.md](docs/specs/jn-crm-templates-1.md).
 
 **What's still missing**
@@ -103,11 +107,12 @@ This file lists the portal's major features: how each one should work, how far a
 **Links**
 
 - Spec: [docs/specs/jn-crm-templates-1.md](docs/specs/jn-crm-templates-1.md)
-- Pull request: [PR 601](https://github.com/Johncoester/cla-portal-demo/pull/601)
+- Pull request: [PR 601](https://github.com/Johncoester/cla-portal-demo/pull/601) (merged). Follow-up: [PR 602](https://github.com/Johncoester/cla-portal-demo/pull/602)
 
 **Decisions**
 
-- No SQL and no change to who can see a template. Clone uses the same save that Save As already uses, and adds the module plus the file rows. Cache stamp 202612080860. Main's Place Order speed change is 202612080850 (PR 600). This stamp stays 202612080860, above that. Place Order's own stamp stays 202612080850. The deal-task pull request is moving to 202612091220.
+- No SQL and no change to who can see a template. Clone uses the same save that Save As already uses, and adds the module plus the file rows. PR 601 used cache stamp 202612080860. This follow-up uses 202612091210, above main's e-sign stamp 202612091200. Place Order stays at 202612080850 (PR 600).
+- A half-copied file list is not rolled back. Deleting the new template would need a database change, and the database refuses that delete. The person is told which files did not copy.
 - Folders are not tied to a module. The copy keeps the folder when the person may save there (a shared folder, or their own).
 - Detach and retire do not remove the stored file. A clone can point at the same stored file as the original. A later cleanup must leave the file when another attachment row still uses that path.
 
