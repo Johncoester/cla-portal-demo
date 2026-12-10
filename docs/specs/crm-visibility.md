@@ -29,3 +29,11 @@ Portal orders stay on `public.deals`. Those policies are not changed. The CRM De
 ## What this does not change
 
 Who can open the CRM. Who can be picked as an owner. Portal contact edits on a file by a processor. The Deals tab policies.
+
+## Convert a lead you own
+
+A Sales Person who owns a lead can open it and click Convert to client. The screen already shows that button to the owner. On TEST the database refused the new client with "Only the owner or an admin can change this record." An Admin could convert the same lead.
+
+Convert calls `public.crm_convert_lead`, which calls `private.rpc_crm_convert_lead`. For a new client that function inserted the contact without an owner (`supabase/baseline/test_schema.sql` lines 6729-6730) and then updated the new row to copy the lead's CRM fields (lines 6731-6734). `private.contacts_crm_guard` runs before that update. The replacement in `supabase/migrations/20261125330000_crm_visibility_edit_own.sql` (the `contacts_crm_guard` entry) raises the owner message when the old owner is blank and a CRM field changes. An admin skips the check. The lead update itself is allowed when the sales person owns the lead.
+
+The fix writes the owner and the copied fields on the insert, so the new client is not updated. A Processor or a Preprocessor is still refused, including one who owns the lead, by `crm_need(true)` ("The Processor has read-only access to the CRM."). `contacts_crm_guard` and `crm_row_guard` are not changed. Database file `supabase/migrations/20261210140000_crm_convert_lead_owner.sql`. Rollback `supabase/rollbacks/20261210140000_crm_convert_lead_owner.sql`. Not applied on TEST by the pull request.
