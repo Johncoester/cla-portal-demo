@@ -59,8 +59,8 @@ ok(same(snap(await api.getCrmEmailTemplate('et-3')), beforeSnap), 'the original 
 
 let badModule = '';
 await api.signInDev('u-admin');
-try { await api.duplicateCrmEmailTemplate('et-3', { name: 'Onto an order', module: 'deal' }); } catch (e) { badModule = e.message; }
-ok(badModule === 'Choose the module (Leads, Clients, Companies or Opportunities).', 'an order Deal is not an email-template module');
+try { await api.duplicateCrmEmailTemplate('et-3', { name: 'Onto a report', module: 'report' }); } catch (e) { badModule = e.message; }
+ok(badModule === 'Choose the module (Leads, Clients, Companies, Opportunities or Deals).', 'a report is not an email-template module');
 
 const shared = await api.duplicateCrmEmailTemplate('et-3', { name: 'Shared flyer', module: 'contact' });
 const sharedFile = shared.attachments[0].id;
@@ -197,7 +197,7 @@ else {
   const name = document.querySelector('[data-clone-name]');
   const module = document.querySelector('[data-clone-module]');
   const options = [...module.options].map((o) => o.value);
-  ok(name && name.value.startsWith('Copy of ') && same(options, ['lead', 'contact', 'account', 'opportunity']), 'the Clone window asks for a name and any template module');
+  ok(name && name.value.startsWith('Copy of ') && same(options, ['lead', 'contact', 'account', 'opportunity', 'deal']), 'the Clone window asks for a name and any template module, including Deals');
   name.value = '   ';
   document.querySelector('#clone-form').dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
   ok(document.querySelector('[data-form-err]').textContent === 'Template Name is required.' && document.querySelector('#clone-form'), 'a blank name stays on the Clone window');

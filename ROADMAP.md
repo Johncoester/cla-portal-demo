@@ -39,7 +39,38 @@ This file lists the portal's major features: how each one should work, how far a
 **Decisions**
 
 - The database file is required so a hosted save accepts a processor or another sales rep as the deal task owner. The screen list was already loaded. No new row-security policy.
-- Cache stamp 202612091220, above main's 202612091200. Place Order stays at 202612080850.
+- Cache stamp 202612091260, above main's 202612091250. Place Order stays at 202612080850.
+
+---
+
+## Read-only CRM access wins over ownership
+
+**How it should work.** A Processor or Preprocessor who can open the CRM can look at records. They cannot edit, save, delete, or complete a record even when they are the owner. A Sales Person can still change a record they own. An Admin and a Super admin can still change any record. Place Order can still add a company that has no owner.
+
+**Status: In progress.** Janine Santos, Dec 9 2026, 7:02 PM ET: "If a Processor or Preprocessor has read-only access, they should not be able to edit the record even if they are made the owner. The read-only restriction should take precedence." Pull request: [PR 604](https://github.com/Johncoester/cla-portal-demo/pull/604). Not Live until the database file is applied on TEST.
+
+**What's built**
+
+- Edit, Archive, Close, and Convert stay off for a Processor or Preprocessor, including on a record they own.
+- Saving a lead, client, company, opportunity, note, or task they own is refused with "You have read-only access to the CRM."
+- Spec: [docs/specs/crm-readonly-wins.md](docs/specs/crm-readonly-wins.md).
+
+**What's still missing**
+
+- Apply `supabase/migrations/20261210040000_crm_readonly_wins.sql` on TEST. Do not mark Live before that.
+
+**Links**
+
+- Spec: [docs/specs/crm-readonly-wins.md](docs/specs/crm-readonly-wins.md)
+- Pull request: [PR 604](https://github.com/Johncoester/cla-portal-demo/pull/604)
+- Source: Janine Santos, Dec 9 2026, 7:02 PM ET.
+
+**Decisions**
+
+- `private.crm_row_guard()` is not replaced. Pull request 599 still sees md5 `bf376cb3c0c3a7dba142aa9539ad774b` until that pull request applies its own patch.
+- Cache stamp 202612091250, above main's 202612091240.
+
+---
 
 ## CLA e-sign: buyers and sellers sign in the portal (ESIGN-1)
 
@@ -81,6 +112,37 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Deals email templates
+
+**How it should work.** Clone, the new-template form, and the template list offer Deals, the portal's orders, as well as Leads, Clients, Companies, and Opportunities. A template cloned onto Deals keeps the subject and the email as written. On a Deal, Insert Template fills the fields the Deal page already shows. A Processor still cannot create or change a template.
+
+**Status: In progress.** Asked by Janine Santos, Dec 9 2026, after she retested Clone. The lead approved building it. Pull request: [PR 605](https://github.com/Johncoester/cla-portal-demo/pull/605). Not Live until the database file is applied on TEST and someone checks it there. Do not apply it to production.
+
+**What's built**
+
+- Deals is a template module. Create, the list filter, and Clone include it.
+- Merge fields are the Deal page fields: Deal Name, File Number, Property Address, State, Amount, Loan Amount, Stage, Closing Date, Open Date, Deal Owner, Sales Reps, Transaction Type, Lender, Loan Officer, Buyer Agent TC, Listing Agent TC, and Processor.
+- Insert Template on a Deal uses Deals templates and fills those fields.
+- Migration `supabase/migrations/20261210130000_crm_email_template_deal.sql` adds `deal` to the module check. The template policies do not mention module, so they are unchanged. Rollback `supabase/rollbacks/20261210130000_crm_email_template_deal.sql` refuses while a Deals template exists.
+- Spec: [docs/specs/jn-crm-templates-1.md](docs/specs/jn-crm-templates-1.md).
+
+**What's still missing**
+
+- The database file applied on TEST, and a check there. Not Live until that.
+
+**Links**
+
+- Spec: [docs/specs/jn-crm-templates-1.md](docs/specs/jn-crm-templates-1.md)
+- Pull request: [PR 605](https://github.com/Johncoester/cla-portal-demo/pull/605)
+
+**Decisions**
+
+- Branched from main, not from the template-fixes pull request. Clone on main already uses the shared module list.
+- Cache stamp 202612091240. Main's e-sign stamp is 202612091200. The deal-task pull request is 202612091260. 202612091250 is left for the read-only pull request.
+- No change to who can see a template.
+
+---
+
 ## Clone a CRM email template (JN-CRM-TEMPLATES-1)
 
 **How it should work.** On a CRM email template, Clone asks for a new name and a module (Leads, Clients, Companies, or Opportunities). Saving creates a new template with that name and module, copies the subject and the email as written, keeps the folder when it still fits, and opens the copy. The copy belongs to the person who cloned it. The original template is unchanged. A Processor does not see Clone and cannot clone.
@@ -102,7 +164,7 @@ This file lists the portal's major features: how each one should work, how far a
 **What's still missing**
 
 - A check on TEST by Janine. Not Live until that.
-- An order Deal is not an email-template module, so Clone cannot put a template on the Deals list. Opportunities can be cloned onto Leads.
+- Opportunities can still be cloned onto Leads. Deals templates are a separate change, below.
 
 **Links**
 
@@ -3239,6 +3301,7 @@ Rollback: `supabase/rollbacks/20261131420000_mf079_email_message_reads.sql`.
 - Two extra policies on clients. They match only a contact that has a CRM stage, which is how a CRM client is marked. A person on a file is not included. Staff profile ids are looked up once per query. The portal's own contact policies are unchanged.
 - The screen greys Edit and Archive and shows the plain note. Bulk actions skip records the person does not own.
 - The rollback puts the company list and company detail back by a phrase that appears once. A shorter phrase also sat on the order counts, so the rollback stopped before it changed anything.
+- Convert of a lead the sales person owns was still refused. The new client was inserted without an owner and then updated, and the client guard treated that update as a change by someone who is not the owner. Admins were not refused. The fix puts the owner on the insert. A Processor or Preprocessor is still refused, with "You have read-only access to the CRM." Pull request: [PR 607](https://github.com/Johncoester/cla-portal-demo/pull/607). Database file `supabase/migrations/20261210140000_crm_convert_lead_owner.sql`. Rollback `supabase/rollbacks/20261210140000_crm_convert_lead_owner.sql`. Not applied on TEST by this pull request.
 
 **What's still missing**
 
@@ -3254,8 +3317,9 @@ Rollback: `supabase/rollbacks/20261131420000_mf079_email_message_reads.sql`.
 - `public.deals` is the shared portal order table. Its policies were read and were not changed. The CRM Deals tab stays on that table.
 - Pipeline opportunities are `public.crm_opportunities`. They follow the same owner rule.
 - Records are still archived, not erased. Archive is the delete on the screen.
-- Cache stamp 202611247100.
+- Cache stamp 202611247100. The convert fix does not change a script. After the read-only change merged, the shell stamp on this branch is main's 202612091250. A Processor or Preprocessor who tries to convert a lead they own is refused with "You have read-only access to the CRM."
 - The rollback finds the company-list contacts count and the company-detail contact list, because `private.crm_in_pool(c.id)` also sits on the order counts. The forward file is unchanged.
+- Convert does not change `private.contacts_crm_guard` or `private.crm_row_guard`. Those stay at the TEST md5s `fe94e67c6f71a002590aea2be4892f28` and `bf376cb3c0c3a7dba142aa9539ad774b`, so the open read-only file and the deal-task file can still match them.
 
 ## CRM owner on the User List (CRM-OWNER-2)
 

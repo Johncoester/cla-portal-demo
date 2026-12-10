@@ -1,6 +1,6 @@
 /* CRM visibility: an admin can change every record. Anyone else can change only a record they own. */
 import { canChangeCrmRecord, splitOwnedRecords, skippedLine, CRM_LOCK_NOTE } from '../js/data/crm-visibility.js?v=202611247100';
-import { editControl, archiveControl, lockNote } from '../js/pages/crm-kit.js?v=202612091220';
+import { editControl, archiveControl, lockNote } from '../js/pages/crm-kit.js?v=202612091260';
 import { toText } from '../js/ui.js?v=202611161500';
 
 let fail = 0;
@@ -18,6 +18,13 @@ ok(canChangeCrmRecord(ada, mine), 'the owner can change their own record');
 ok(!canChangeCrmRecord(ada, theirs), 'someone else cannot change a record they do not own');
 ok(!canChangeCrmRecord(ada, none), 'an unassigned record is not theirs to change');
 ok(!canChangeCrmRecord(null, mine), 'a signed-out person cannot change a record');
+const proc = { id: 'pat', isAdmin: false, role: 'Processor' };
+const pre = { id: 'pia', isAdmin: false, role: 'Preprocessor' };
+ok(!canChangeCrmRecord(proc, { ownerId: 'pat' }), 'a processor cannot change a record they own');
+ok(!canChangeCrmRecord(pre, { ownerId: 'pia' }), 'a preprocessor cannot change a record they own');
+ok(toText(editControl(proc, { id: 'L9', ownerId: 'pat' }, 'data-edit-lead')).includes('disabled'), 'Edit stays off for a processor who owns the record');
+ok(toText(archiveControl(proc, { id: 'L9', ownerId: 'pat' }, 'lead', 'L9', false)).includes('disabled'), 'Archive stays off for a processor who owns the record');
+ok(toText(lockNote(proc, { ownerId: 'pat' })).includes('You have read-only access to the CRM.'), 'the screen tells a processor the CRM is read-only');
 
 const split = splitOwnedRecords([mine, theirs, none], ada);
 ok(split.owned.length === 1 && split.owned[0].id === 'L1', 'bulk keeps the owned record');

@@ -17,9 +17,9 @@ import { crmJaninePart, janineLazyUpgrade } from './mock-part-crm-janine.js?v=20
 import { ensureSettings, findOption, defaultOption, optionsOf, optLabel, activeFields, cleanCustomValue, isBlankValue, builtinRequired, gatherCustom } from './crm-config.js?v=202612022100';
 import { crmSettingsPart } from './mock-part-crm-settings.js?v=202612022100';
 import { fieldCan, COMPUTED_TYPES, FILE_TYPES, IMAGE_EXT, dupKey, autoNumberText, parseFormula, evalFormula, FORMULA_BUILTINS } from './crm-fields.js?v=202611070139';
-import { crmNov3bPart } from './mock-part-crm-nov3b.js?v=202612080470';
+import { crmNov3bPart } from './mock-part-crm-nov3b.js?v=202612091240';
 import { feedbackNov4Part } from './mock-part-feedback-nov4.js?v=202612022100';
-import { crmTemplatesPart } from './mock-part-crm-templates.js?v=202612080860';
+import { crmTemplatesPart } from './mock-part-crm-templates.js?v=202612091240';
 import { crmCallsPart } from './mock-part-crm-calls.js?v=202612022100';
 import { callOpen, callSeconds, durationText, callStatusOf } from './crm-calls.js?v=202611247700';
 
@@ -708,9 +708,11 @@ export function crmPart(x, flags) {
   };
   Object.assign(api, crmSettingsPart(x, { db, cfg, crmUser }).api);
   // EMAIL TEMPLATES (Nov 3, Zoho video 6): nothing is ever sent. Template files ride in crmAttachments (entity 'template'), so getCrmAttachmentContent is extended.
-  Object.assign(api, crmTemplatesPart(x, { db, cfg, crmUser, crmEditor, entityOf, leadOut, contactOut, accountOut, oppOut, actOut, baseApi: { getCrmAttachmentContent: api.getCrmAttachmentContent } }).api);
+  const dealMerge = {};
+  Object.assign(api, crmTemplatesPart(x, { db, cfg, crmUser, crmEditor, entityOf, leadOut, contactOut, accountOut, oppOut, actOut, dealMerge, baseApi: { getCrmAttachmentContent: api.getCrmAttachmentContent } }).api);
   // Nov 3 (b): Janine's videos 7, 9, 10 (search, Send Email, dashboards, reports) + file / image custom fields (video 8)
   const nb = crmNov3bPart(x, { db, cfg, cfgFor, crmUser, crmEditor, entityOf, seen, contactSeen, leadSeen, accountSeen, oppSeen, inCrm, leadOut, contactOut, accountOut, oppOut, actOut, actsFor, invitedTo, recordFiles, salesOf: x.salesOf });
+  dealMerge.row = nb.dealForMerge;
   Object.assign(api, nb.api);
   // video 11: Schedule a call / Log a call / Mark as Completed; CSV downloads of the lists = Admin / Super admin only
   Object.assign(api, crmCallsPart(x, { db, cfg, crmUser, crmEditor, entityOf, seen, assignee, opt, dt, actOut, leadSeen, contactSeen, accountSeen }).api);
