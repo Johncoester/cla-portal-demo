@@ -5865,3 +5865,9 @@ Matt Landsberg, Portal Feedback Nov 25 2026. Tracker item MF-068.
 - The required flag of Brokerage and License ID is cleared in every commissions template version in the database (database file `supabase/migrations/20261210180000_ff121_commission_brokerage_license_optional.sql`, rollback in `supabase/rollbacks/`). No new template version, no task is moved, no answers change.
 - Sample data (`js/data/templates.js`) matches, and stored sample data is relaxed on load.
 - Spec: [docs/specs/ff-121-commission-optional.md](docs/specs/ff-121-commission-optional.md)
+
+## Joke: one-time fake broken screen for Matt (TEST only)
+- **Status:** Built (PR open). Asked by John Coester, Dec 10 2026: make Matt's login look like the system crashed, like a broken screen. No tracker row (John's own joke).
+- **What's built:** after Matt Landsberg signs in on testportal.clatitle.com (or local dev), a full-screen cartoon cracked-glass overlay with a silly fake fatal error shows once per browser. After about 5 seconds it flips to "Just kidding, Matt! Nothing is broken. Love, John" with a Close button. Close (X) and Esc work from the start.
+- **How it is limited:** only Matt (TEST profile d02722a1-582b-42c0-b3d1-28d25adb758d / mlandsberg@clatitle.com, signed-in id, not a demo-view target), only TEST/local hosts, once per browser via localStorage `cla-portal:matt-joke-broken-screen:<id>`. No database change, no network calls; other users never download the joke file.
+- **Missing:** nothing. To see it again in a browser, clear that localStorage key.
