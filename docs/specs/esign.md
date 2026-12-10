@@ -34,6 +34,74 @@ The Sign task opens the signing page:
 
 Only the signer can sign. An agent cannot sign for a client, and "View as" cannot sign or ask for a code.
 
+## The "please sign" email (ESIGN-2)
+
+Asked by John Coester, verbally on a call, Dec 10 2026 about 1:05 PM ET: when staff press Send for signature, each signer must get an email
+telling them there is something to sign, with a link straight to their Sign task. Before this, the send made only a Sign task and an
+in-portal notice; the only email was the 6-digit code.
+
+**What the signer gets**, one email per signer per request, queued in `public.outbox` (kind and template `esign_request`):
+
+- **To:** the signer's own portal login email (the address the 6-digit code goes to). Only the people `esign_request` accepted: a buyer, seller,
+  buyer agent or listing agent on the file with an active login, who can see the document. Nobody else.
+- **From:** `CLA Title Portal <testportal@clatitle.com>` (John's rule 8: portal emails come from testportal@clatitle.com), sent through the
+  Gmail connection that holds that mailbox, not the file processor's Gmail. See "Sender" below.
+- **Subject:** `You have a document to sign for MD-26-97260` (the file number; the street address if the file has no number).
+- **Body** (plain text, like every outbox email; Gmail turns the web address into a link):
+
+  ```
+  Hello Sam,
+
+  Pat Processor at C.L.A. Title & Escrow has asked you to sign a document for this order:
+
+  File number: MD-26-97260
+  Property: 3425 Winmoor Drive, Ijamsville, MD 21754
+  Document: ALTA Settlement Statement - Buyer.pdf
+
+  Open your Sign task here (sign in with your portal login):
+  https://testportal.clatitle.com/#/deals/<file id>/tasks/<Sign task id>
+
+  You will read the document, agree to sign electronically, and confirm it is you with a 6-digit code that we email you when you press
+  "Email me a code". Nothing is signed until you finish those steps.
+
+  For your security this email does not include the document or any code, and the link only works for you after you sign in. Please do not
+  forward it. If you were not expecting it, do not open the link: call C.L.A. Title & Escrow at a phone number you already know.
+
+  C.L.A. Title & Escrow
+  ```
+
+- **Never in it:** the document, the staff member's message, the document fingerprint, wire details or any code. The link is the same deep link
+  as the in-portal notice; the signer must sign in, and the file's access rules still apply when the page opens.
+
+**Once only.** The email is queued when the signer is added to the request (a trigger on `signature_signers`), so it is exactly one per signer
+per request: one Sign task per signer, a unique index on `outbox.task_id` for these rows, and `esign_request` refuses a second open request for the
+same person and document, so pressing Send again sends nothing new. There is no separate "resend" button. After a cancel or a decline, a new
+request is a new Sign task with a new link and so one new email, on purpose.
+
+**Cancel.** If the request is cancelled or declined, or that signer signs or declines, before the email has gone out (the sender runs every minute),
+the waiting email is marked `skipped` with the reason, so a dead link is never sent. An email that already went out cannot be recalled; the link
+then says the request was cancelled.
+
+**Sender.** The outbox sender normally sends every file email from the processor's own Gmail, and fails the email when that Gmail is not connected.
+The invite emails do not use the outbox at all (they go through Supabase Auth's own mail, which can only invite a new login). So this email follows
+the one existing exception in the outbox, "added to order": the row names the profile whose Gmail sends it (`sender_profile_id`), and
+`private.outbox_sender_of` and the edge function's `senderIdFor` honour it. For `esign_request` that profile is the one whose connected Gmail
+is testportal@clatitle.com (`private.esign_portal_mailbox()`); the row also carries `from_email` testportal@clatitle.com and `from_name`
+CLA Title Portal, and the sender uses that display name instead of the connection holder's name. On TEST that connection belongs to the test
+profile TEST PROCESSOR01. If the mailbox is not connected the row falls back to the file processor's Gmail (`sender_fallback` true, with a plain
+reason). The edge function `outbox-send` must be redeployed for the portal mailbox to be used; until then the same row is sent from the
+processor's Gmail, as the code email is.
+
+**Never stops the request.** If queueing the email fails, a warning is logged and the request and Sign task still exist.
+
+**Other rules that still apply to this email:** the TC-only rule (an agent who works through a TC has portal email redirected to the TC), the
+outbox's Test mode, and `send_blocked`. Queueing adds no database call from the browser and no extra page load: the work is in the same database
+call that makes the request (a handful of lookups by key per signer).
+
+Database file: `supabase/migrations/20261210160000_esign_request_email.sql`; rollback: `supabase/rollbacks/20261210160000_esign_request_email.sql`.
+Tests: `test/test-esign-sql.sh` (recipient, subject, link, sender, each of the four signer roles, one per signer, cancel, decline, sign, failure,
+rollback) and `test/test-esign-email.js` (sender rule in the edge function, screen wording).
+
 ## Why a signature counts
 
 The federal ESIGN Act and the state UETA give an electronic signature the same effect as ink when the record shows consent, intent, who signed,
@@ -81,9 +149,10 @@ not the file itself).
 
 ## Not in this version
 
-- ID check (driver's license + selfie through Stripe Identity, $1.50 each). Needs a Stripe account from John. Planned as ESIGN-2.
+- ID check (driver's license + selfie through Stripe Identity, $1.50 each). Needs a Stripe account from John. Planned as ESIGN-3 (ESIGN-2 is the "please sign" email below).
 - Signatures stamped onto the document's own pages. The signed copy is the unchanged PDF plus the certificate PDF.
 - Text-message codes (CLA's RingCentral numbers could send them later).
 - Signing order (one signer after another). Everyone on a request can sign in any order.
+- A styled button in the "please sign" email. The outbox sends plain text; the link is the web address on its own line.
 - The code still sits in the sent email itself (in the processor's Gmail Sent folder and the file's email log). It expires after 15 minutes
   and only the signer's own login can use it.
