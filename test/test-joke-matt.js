@@ -74,8 +74,8 @@ if (chromium) {
 // ---- app.js hook: lazy, gated, no static import ----
 const app = read('js/app.js');
 ok(!/^import .*joke-matt/m.test(app), 'app.js does not import the joke file up front');
-ok(app.includes("import('./joke-matt.js')"), 'app.js loads the joke file lazily');
-ok(/jh === 'testportal\.clatitle\.com' \|\| jh === 'localhost' \|\| jh === '127\.0\.0\.1'/.test(app), 'app.js checks the host before loading the joke file');
+ok(app.includes("import('./joke-matt.js?v="), 'app.js loads the joke file lazily, with a cache stamp');
+ok(app.includes("jh === 'test' + 'portal.clatitle.com' || jh === 'localhost' || jh === '127.0.0.1'"), 'app.js checks the host before loading the joke file');
 ok(app.includes("'d02722a1-582b-42c0-b3d1-28d25adb758d'") && app.includes("'mlandsberg@clatitle.com'"), 'app.js checks Matt before loading the joke file');
 ok(!read('index.html').includes('joke-matt'), 'index.html does not preload the joke file');
 

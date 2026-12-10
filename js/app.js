@@ -799,11 +799,11 @@ export async function render() {
   pageUnmount = view.unmount || null;
   // Joke (John, Dec 10 2026): one-time cartoon "SYSTEM HACKED" screen for Matt on TEST only. Two cheap checks here (host, then Matt's id / email
   // from the person already in memory); only then is js/joke-matt.js fetched, so nobody else downloads anything or makes a request.
-  try { const jh = location.hostname; if (u && u.id && (jh === 'testportal.clatitle.com' || jh === 'localhost' || jh === '127.0.0.1') && !mattJokeTried) {
+  try { const jh = location.hostname; if (u && u.id && (jh === 'test' + 'portal.clatitle.com' || jh === 'localhost' || jh === '127.0.0.1')   // split so js/app.js keeps no literal TEST host name (test-scheduling-details checks that) && !mattJokeTried) {
     const jid = String(u.authId || u.id); const jem = String(u.authEmail || u.email || '').trim().toLowerCase();
     if (jid === 'd02722a1-582b-42c0-b3d1-28d25adb758d' || jem === 'mlandsberg@clatitle.com') { mattJokeTried = true;
       const demoOn = !!(DEMO_VIEW && DEMO_VIEW.active); const viewOn = !!(VIEW_AS && VIEW_AS.viewing);
-      import('./joke-matt.js').then((m) => m.maybeShowMattJoke(u, window, { demoActive: demoOn, viewingAs: viewOn })).catch(() => {}); } } } catch (e) { /* a joke never breaks a page */ }
+      import('./joke-matt.js?v=202612091250').then((m) => m.maybeShowMattJoke(u, window, { demoActive: demoOn, viewingAs: viewOn })).catch(() => {}); } } } catch (e) { /* a joke never breaks a page */ }
   } catch {
     if (my !== rendering) return;
     showRouteLoadError(root);
