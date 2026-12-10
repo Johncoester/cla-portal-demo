@@ -74,6 +74,11 @@ in-portal notice; the only email was the 6-digit code.
 - **Never in it:** the document, the staff member's message, the document fingerprint, wire details or any code. The link is the same deep link
   as the in-portal notice; the signer must sign in, and the file's access rules still apply when the page opens.
 
+- **After sign-in (follow-up, John Coester, Dec 10 2026, 3:36 PM ET).** A signed-out signer who opens the link is sent to Sign in; the portal saves the link
+  and returns to it after sign-in (`js/data/agent-open-tasks.js`, `readSavedFileReturn`). That check used to allow only a file or a file tab, so the Sign task
+  link (`#/deals/<file>/tasks/<task>`) was dropped and the signer landed on their home page (Open Orders for a buyer). It now keeps one task page too. The
+  email link is unchanged, so emails already sent work. A signer who is already signed in opens the Sign task directly.
+
 **Once only.** The email is queued when the signer is added to the request (a trigger on `signature_signers`), so it is exactly one per signer
 per request: one Sign task per signer, a unique index on `outbox (task_id, to_profile_id)` for these rows (per recipient, so the copies the TC-only rule makes for a TC-only agent's TCs are not rejected), and `esign_request` refuses a second open request for the
 same person and document, so pressing Send again sends nothing new. There is no separate "resend" button. After a cancel or a decline, a new
