@@ -1,7 +1,7 @@
 /* [SUPABASE] CLA E-SIGN (ESIGN-1, John Coester, Dec 9 2026). Same names and shapes as mock-part-esign.js. Every call goes through a public.esign_*
  * function (supabase/migrations/20261209190000_esign_cla.sql): the database checks who may do what, keeps the permanent signing record, and
  * queues the signing-code email in the outbox (sent from the file's processor's Gmail, like every portal email). */
-import { ESIGN_LABEL } from './esign.js?v=202612101710';
+import { ESIGN_LABEL } from './esign.js?v=202612101730';
 
 const agent = () => (globalThis.navigator && navigator.userAgent ? String(navigator.userAgent).slice(0, 300) : '');
 const camel = (o) => Array.isArray(o) ? o.map(camel) : o && typeof o === 'object'

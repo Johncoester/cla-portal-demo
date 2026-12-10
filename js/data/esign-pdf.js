@@ -4,7 +4,7 @@
  *                   It names the signed document's SHA-256 fingerprint, so anyone can check the document was not changed afterwards.
  * Together, the document and its certificate are the signed copy kept in Documents. */
 import { createPdf, wrap, jpegFromDataUrl } from './pdf-mini.js?v=202612091200';
-import { DOC_KINDS, identityText } from './esign.js?v=202612101710';
+import { DOC_KINDS, identityText } from './esign.js?v=202612101730';
 
 const money = (n) => (n == null || n === '' || Number(n) === 0 ? '' : Number(n).toLocaleString('en-US', { style: 'currency', currency: 'USD' }));
 const ET = (iso) => { if (!iso) return ''; try { return new Date(iso).toLocaleString('en-US', { timeZone: 'America/New_York', year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit' }) + ' ET'; } catch (e) { return String(iso); } };

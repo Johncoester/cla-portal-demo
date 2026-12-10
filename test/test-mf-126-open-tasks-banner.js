@@ -56,6 +56,22 @@ ok(readSavedFileReturn({ consume: true }) === '#/deals/abc-123' && readSavedFile
 sessionStorage.setItem(FILE_RETURN_KEY, '#/orders');
 ok(readSavedFileReturn({ consume: true }) === '', 'a non-file return is ignored');
 
+// ESIGN-2 follow-up (John Coester, Dec 10 2026, 3:36 PM ET): the "please sign" email link is one Sign task, two segments after the file id.
+// Before, the saved link was thrown away and the signer landed on their home page (Open Orders for a buyer) after signing in.
+{
+  const sign = '#/deals/feefa4a8-2e90-44c5-b516-1ae2054092d1/tasks/50503a09-c8b3-4a23-9f0e-526c52345917';
+  sessionStorage.setItem(FILE_RETURN_KEY, sign);
+  ok(readSavedFileReturn({ consume: true }) === sign, 'a saved Sign task link (file / tasks / task) is kept for after sign-in');
+  sessionStorage.setItem(FILE_RETURN_KEY, '#/deals/abc/tasks?mine=1');
+  ok(readSavedFileReturn({ consume: true }) === '#/deals/abc/tasks?mine=1', 'a file link with a query is kept');
+  for (const bad of ['#/deals/x/tasks/y/z', 'https://evil.example/#/deals/x', '#//evil.example', '#/deals/x/../../login', 'javascript:alert(1)', '#/login']) {
+    sessionStorage.setItem(FILE_RETURN_KEY, bad);
+    ok(readSavedFileReturn({ consume: true }) === '', 'a return outside a file page is still ignored: ' + bad);
+  }
+  const buyer = { id: 'b1', role: 'Outside user', fileRoles: ['Client-Buyer'] };
+  ok(await agentAfterLoginHash({ listMyTasks: async () => [] }, buyer, sign) === sign, 'a buyer who opened the email link goes back to the Sign task after sign-in');
+}
+
 const calls = [];
 const api = { listMyTasks: async () => { calls.push('list'); return [t1, t3]; } };
 ok(await agentAfterLoginHash(api, { role: 'Processor' }, '') === '' && calls.length === 0, 'staff are not redirected and no extra task list is read');

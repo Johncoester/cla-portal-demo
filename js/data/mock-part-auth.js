@@ -1,6 +1,6 @@
 /* mock adapter, auth part: DEV/FAKE sign-in only (pick a fake user from a list, no password).
  * After John confirms the login switch, the Supabase adapter implements signIn(email, password). This portal stays CLA Portal Live Test. */
-import { MOCK_SIGNED_IN_AT_KEY } from './esign.js?v=202612101710';
+import { MOCK_SIGNED_IN_AT_KEY } from './esign.js?v=202612101730';
 
 export function devAuth(x) {
   const { load, me, clone, fail } = x;

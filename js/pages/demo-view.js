@@ -1,5 +1,5 @@
 import { html, $, guard } from '../ui.js?v=202611161500';
-import { clearOpenTasksState } from '../data/agent-open-tasks.js?v=202612080650';
+import { clearOpenTasksState } from '../data/agent-open-tasks.js?v=202612101700';
 
 // Super admin only. The list and the session come from the database. Mock identity links are not used here.
 export async function render({ api, go }) {
