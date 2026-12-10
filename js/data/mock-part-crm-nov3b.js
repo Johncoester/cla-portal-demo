@@ -12,7 +12,7 @@ import { withFileColumns, withTaskColumns, taskTitlesInUse, reportKeys, isTaskKe
 import { ensureNov3b } from './crm-nov3b.js?v=202611070139';
 import { DISBURSEMENT_KEYS } from './crm-disbursement.js?v=202611070139';
 import { flattenCustom, optLabel, optionsOf } from './crm-config.js?v=202612022100';
-import { sanitizeHtml, htmlToText, GMAIL_NOTE, isPersonalFolder, personalFolderId } from './crm-templates.js?v=202612022100';
+import { sanitizeHtml, htmlToText, GMAIL_NOTE, isPersonalFolder, personalFolderId } from './crm-templates.js?v=202612091240';
 import { crmReadOnly } from './crm.js?v=202612022100';
 import { crmDealOwnerOption } from './crm-owner.js?v=202612072300';
 import { dealDisplayName } from './nov5-rules.js?v=202612080470';
@@ -498,5 +498,6 @@ export function crmNov3bPart(x, h) {
       return homeChartView(u, row, cfgFor(u));
     },
   };
-  return { api, rowsOf, relMap };
+  function dealForMerge(u, id) { const q = crmDealsFor(u).find((z) => z.id === str(id, 60)); if (!q) fail('Deal not found.'); return dealRow(u, q, cfgFor(u)); }
+  return { api, rowsOf, relMap, dealForMerge };
 }

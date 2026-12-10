@@ -14,7 +14,7 @@ The template they started from is unchanged. A blank name is not saved. The mess
 
 Save As is still there. Save As stays on the same module and still asks for a folder. Clone is the way to put a copy on a different module.
 
-An order Deal is not one of the email-template modules, so it is not in the list. An Opportunities template (the pipeline people sometimes call deals) can be cloned onto Leads.
+Deals, the portal's orders, is its own template module. See Deals below. An Opportunities template can still be cloned onto Leads.
 
 ## Attachments
 
@@ -43,6 +43,18 @@ Detach on a file that has not been uploaded yet removes it from the list. Save t
 ## Clone and unsaved edits
 
 If the template has unsaved edits, Clone asks "Close without saving? Your changes will be lost." That is the same question Close already asks. No leaves the editor as it is. Yes opens Clone, and the edits that were not saved are not written to the original.
+
+## Deals
+
+Deals is its own template module, the same Deals list as the portal's orders. It is not Opportunities.
+
+The new-template form, the template list filter, and Clone offer Deals. A Leads template can be cloned onto Deals. The original stays a Leads template. Merge fields in the copy stay written as they were.
+
+On a Deal, Insert Template offers Deals templates. The fields are the ones the Deal page already shows: Deal Name (the property address), File Number, Property Address, State, Amount, Loan Amount, Stage, Closing Date, Open Date, Deal Owner, Sales Reps, Transaction Type, Lender, Loan Officer, Buyer Agent TC, Listing Agent TC, and Processor.
+
+A Processor still cannot create or change a template.
+
+The database check on `crm_email_templates.module` adds `deal`. The read, insert, and update policies do not look at the module, so they are unchanged. Migration `supabase/migrations/20261210130000_crm_email_template_deal.sql`. Rollback `supabase/rollbacks/20261210130000_crm_email_template_deal.sql` refuses while a Deals template exists. Pull request: [PR 605](https://github.com/Johncoester/cla-portal-demo/pull/605).
 
 ## What this does not change
 
