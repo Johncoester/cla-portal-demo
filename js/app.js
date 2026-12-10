@@ -102,6 +102,7 @@ const pages = {
   underwriters: () => loadRoute(() => import('./pages/underwriters.js?v=202611247900')),
   'tax-rates': () => loadRoute(() => import('./pages/tax-rates.js?v=202612080470')),
   hr: () => loadRoute(() => import('./pages/hr.js?v=202612080470')),                   // HR workspace (John + Francis, Nov 4; Zoho People style)
+  'sign': () => loadRoute(() => import('./pages/esign-link.js?v=202612102000')),   // ESIGN-ROOM (John, Dec 10): DocuSign-style signing from the email link (no sign-in)
   'hr-invite': () => loadRoute(() => import('./pages/hr-invite.js?v=202611310300')),   // the employee's one-time login setup link (no sign-in; nothing sent)   // John, Nov 3 call: per-state underwriter split (Admin / Super admin)
   offices: () => loadRoute(() => import('./pages/offices.js?v=202612080470')),   // John, Nov 4: Admin > Offices (the closing office picker reads them)
   'admin/email-templates': () => loadRoute(() => import('./pages/email-templates.js?v=202612080470')),   // John, Nov 9: Admin > Email Templates (file Email tab)
@@ -112,7 +113,7 @@ const pages = {
   'staff-feedback': () => loadRoute(() => import('./pages/staff-feedback.js?v=202611312900')),};
 // pages behind a feature flag: when the flag is off the route is "Page not found" and the module is never loaded
 const FLAGGED = { crm: 'crm' };
-const PUBLIC = new Set(['login', 'schedule', 'schedule-party', 'agent-invite', 'hr-invite']);
+const PUBLIC = new Set(['login', 'schedule', 'schedule-party', 'agent-invite', 'hr-invite', 'sign']);
 // MODULE SWITCHES (John, Nov 3): which switchable module a route belongs to (data/modules.js). Not Live = beta: only Admins / Super admins get it.
 export function routeModule(route) {
   const p = route.page;
@@ -135,6 +136,7 @@ function parse() {
   if (seg[0] === 'users') return { page: 'users', params: { mode: seg[1] || 'list', id: seg[2] } };
   if (seg[0] === 'crm') return { page: 'crm', params: { section: seg[1] || 'home', id: seg[2] || '', sub: seg[3] || '' } };
   if (seg[0] === 'agent-invite') return { page: 'agent-invite', params: { token: seg[1] || '' } };
+  if (seg[0] === 'sign') return { page: 'sign', params: { token: seg[1] || '' } };   // ESIGN-ROOM: the please-sign email link (no sign-in)
   if (seg[0] === 'hr') return { page: 'hr', params: { section: seg[1] === 'employees' && seg[2] ? 'employee' : (seg[1] || 'home'), id: seg[1] === 'employees' ? (seg[2] || '') : '' } };
   if (seg[0] === 'hr-invite') return { page: 'hr-invite', params: { token: seg[1] || '' } };
   if (seg[0] === 'schedule') return { page: 'schedule', params: { token: seg[1] || '' } };
