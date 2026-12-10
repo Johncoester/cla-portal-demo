@@ -19,6 +19,7 @@ drop function if exists private.trg_esign_request_closed();
 drop function if exists private.trg_esign_signer_done();
 drop function if exists private.esign_skip_queued_email(uuid, uuid, text);
 drop function if exists private.esign_portal_mailbox();
+drop function if exists private.esign_mail_text(text);
 drop index if exists public.outbox_esign_request_once;
 
 create or replace function private.outbox_sender_of(p_template text, p_sender uuid, p_deal uuid) returns uuid

@@ -53,11 +53,11 @@ ok(/never includes the document or a code/.test(ui), 'and that the email never i
 const mig = read('supabase/migrations/20261210160000_esign_request_email.sql');
 const rb = read('supabase/rollbacks/20261210160000_esign_request_email.sql');
 ok(/^begin;\nset local lock_timeout = '3s';/m.test(mig) && /\ncommit;\s*$/.test(mig) && /^begin;\nset local lock_timeout = '3s';/m.test(rb) && /\ncommit;\s*$/.test(rb), 'migration and rollback are atomic with a lock timeout');
-ok(/create unique index if not exists outbox_esign_request_once on public\.outbox \(task_id\) where template_key = 'esign_request'/.test(mig) && /on conflict \(task_id\) where template_key = 'esign_request' do nothing/.test(mig), 'one email per Sign task (one per signer per request)');
+ok(/create unique index if not exists outbox_esign_request_once on public\.outbox \(task_id, to_profile_id\) where template_key = 'esign_request'/.test(mig) && /on conflict \(task_id, to_profile_id\) where template_key = 'esign_request' do nothing/.test(mig), 'one email per Sign task (one per signer per request)');
 ok(/exception when others then\s+-- the email is extra/.test(mig), 'queueing the email never stops a request');
 ok(/'https:\/\/testportal\.clatitle\.com\/#\/deals\/' \|\| q\.deal_id \|\| '\/tasks\/' \|\| new\.task_id/.test(mig), 'the link is the same deep link as the in-portal notice');
 ok(!/q\.message|p_message|doc_sha256|code_hash|wire_instructions|signature_evidence/.test(mig.split('create or replace function private.trg_esign_request_email')[1].split('revoke all on function private.trg_esign_request_email')[0].replace(/--.*$/gm, '')), 'the email body never reads the staff message, the fingerprint, any code or wire flags');
-ok((mig.match(/revoke all on function private\./g) || []).length === 5, 'every new function is closed to signed-in and signed-out users');
+ok((mig.match(/revoke all on function private\./g) || []).length === 6, 'every new function is closed to signed-in and signed-out users');
 ok(/create or replace function private\.outbox_sender_of/.test(rb) && /drop trigger if exists signature_signers_request_email/.test(rb) && /drop index if exists public\.outbox_esign_request_once/.test(rb), 'the rollback removes the triggers and index and restores the sender rule');
 console.log(fail ? `${fail} failed` : 'all passed');
 process.exit(fail ? 1 : 0);

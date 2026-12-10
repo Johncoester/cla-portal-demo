@@ -70,11 +70,12 @@ in-portal notice; the only email was the 6-digit code.
   C.L.A. Title & Escrow
   ```
 
+- **Typed text is cleaned:** the document name, street, file number and names are flattened to one line with link prefixes (`https:`, `www.`, `//`, `mailto:` and similar) removed, so a document or street name typed by someone cannot add lines or a link to an email the portal sends.
 - **Never in it:** the document, the staff member's message, the document fingerprint, wire details or any code. The link is the same deep link
   as the in-portal notice; the signer must sign in, and the file's access rules still apply when the page opens.
 
 **Once only.** The email is queued when the signer is added to the request (a trigger on `signature_signers`), so it is exactly one per signer
-per request: one Sign task per signer, a unique index on `outbox.task_id` for these rows, and `esign_request` refuses a second open request for the
+per request: one Sign task per signer, a unique index on `outbox (task_id, to_profile_id)` for these rows (per recipient, so the copies the TC-only rule makes for a TC-only agent's TCs are not rejected), and `esign_request` refuses a second open request for the
 same person and document, so pressing Send again sends nothing new. There is no separate "resend" button. After a cancel or a decline, a new
 request is a new Sign task with a new link and so one new email, on purpose.
 
