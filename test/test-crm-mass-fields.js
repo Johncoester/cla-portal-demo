@@ -53,7 +53,7 @@ ok(/list/.test(retiredThrow), 'a retired lead status is refused');
 const page = readFileSync(new URL('../js/pages/crm-bulk.js', import.meta.url), 'utf8');
 ok(page.includes('o.label') && page.includes('value="${value}"'), 'the value box shows the label and sends the stored value');
 ok(page.includes('data-bulk-assignee') && page.includes('Assign to') && page.includes('ownerId'), 'Create a task offers a CRM user lookup');
-ok(page.includes("Assigned to the file's Processor") && page.includes("assignedRole: 'Processor'"), 'a deal task does not ask who to assign; it goes to the file Processor');
+ok(page.includes("entity: 'deal'") && page.includes('ownerId') && !page.includes("Assigned to the file's Processor") && !page.includes("assignedRole: 'Processor'"), 'a deal task asks who to assign and is not forced onto the file processor');
 ok(page.includes("type: 'date'") || page.includes('type="date"') && page.includes('inputmode="decimal"'), 'the value box matches the field type');
 ok(page.includes('crmMassUpdate'), 'selected rows and matching rows use the one bulk write');
 

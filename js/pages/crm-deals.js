@@ -8,19 +8,19 @@ import { runsOrders, fmtPhone } from '../data/constants.js?v=202612080470';
 import { crmDealName, beginColumnPrefs, schedulePageSizeSave } from '../data/crm-columns.js?v=202612080470';
 import { allListCatalogKeys, allListDefaultKeys, allListFirstPaint } from '../data/crm-all-columns.js?v=202612080470';
 import { columnChooserHtml, wireColumnChooser } from './crm-columns.js?v=202612080470';
-import { tabs, head, money, wireRowOpen, pageSizeControl, pageNav, dateOpControl, wireDateOps, activityUses, mergeActivityFields, takeList } from './crm-kit.js?v=202612091250';
+import { tabs, head, money, wireRowOpen, pageSizeControl, pageNav, dateOpControl, wireDateOps, activityUses, mergeActivityFields, takeList } from './crm-kit.js?v=202612101840';
 import { matchesDateWindow } from '../data/crm-date-filter.js?v=202611141300';
 import { sendEmailBtn, wireSendEmail, emailsCard, wireEmails } from './crm-compose.js?v=202612091240';
-import { relatedHtml, wireRelated } from './crm-forms.js?v=202612091250';
+import { relatedHtml, wireRelated } from './crm-forms.js?v=202612101840';
 import { recordShell, wireShortcuts } from './crm-shortcuts.js?v=202612041400';
-import { viewsBar, wireViewsBar } from './crm-views.js?v=202612091250';
+import { viewsBar, wireViewsBar } from './crm-views.js?v=202612101840';
 import { sortServed } from '../data/crm-page-criteria.js?v=202612080770';
 import { savedFiltersHtml, wireSavedFilters } from './crm-saved-filters.js?v=202611161500';
 import { DISBURSEMENT_FIELDS } from '../data/crm-disbursement.js?v=202611070139';
 import { pageOf, selectionState, selectPage, loadPageSize } from '../data/crm-bulk.js?v=202612080470';
 import { filterFromValues, matchBannerState } from '../data/crm-match.js?v=202612080470';
 import { applyOrderFields } from '../data/crm-deal-order-fields.js?v=202612021300';
-import { bulkBar, wireBulk } from './crm-bulk.js?v=202612091250';
+import { bulkBar, wireBulk } from './crm-bulk.js?v=202612101840';
 
 export async function dealsPage(c) { return c.params.id ? dealPage(c) : dealsList(c); }
 
@@ -318,7 +318,7 @@ async function dealsList(c) {
         if (el.matches('[data-bulk-page]')) { if (!el.checked) allMatching = false; selected = selectPage(selected, viewRows, el.checked); apply(); return; }
         if (!el.matches('[data-bulk-row]')) return; if (el.checked) selected.add(el.value); else selected.delete(el.value); apply();
       });
-      wireBulk(root, { module: 'deal', api, me, owners: fl.owners || [], getPageRows: () => viewRows.filter((r) => selected.has(r.id)), getMatch: () => ({ all: allMatching, filter: matchFilter, count: matchCount }), clear: () => { selected = new Set(); allMatching = false; apply(); }, refresh: c.refresh });
+      wireBulk(root, { module: 'deal', api, me, owners: fl.owners || [], assignees: c.owners || [], getPageRows: () => viewRows.filter((r) => selected.has(r.id)), getMatch: () => ({ all: allMatching, filter: matchFilter, count: matchCount }), clear: () => { selected = new Set(); allMatching = false; apply(); }, refresh: c.refresh });
     }
     root.addEventListener('click', (e) => { const t = e.target; if (!(t && t.matches)) return;
       if (t.matches('[data-select-all-matching]')) { allMatching = true; apply(); return; }
@@ -338,7 +338,7 @@ async function loadDisb(api, id) {
   try { return disbView(await api.getCrmDealDisbursement(id)); } catch { return disbView(null); }
 }
 async function dealPage(c) {
-  const { api, me, params, refresh, cfg = null, assignees = [] } = c;
+  const { api, me, params, refresh, cfg = null, assignees = [], owners = [] } = c;
   // Disbursement details only need the deal id, so they start with the deal instead of after it.
   const [d, disb] = await Promise.all([api.getCrmDeal(params.id), loadDisb(api, params.id)]);
   if (typeof api.noteCrmRecent === 'function') { try { const p = api.noteCrmRecent('deal', d.id); if (p && typeof p.catch === 'function') p.catch(() => {}); } catch { /* recent items are optional */ } }
@@ -359,7 +359,7 @@ async function dealPage(c) {
     ${emailsCard(emails)}`)}`;
   return { title: dealName, crumbs: [['CRM', '#/crm'], ['Deals', '#/crm/deals'], [d.fileNumber]], body, mount(root) {
     wireShortcuts(root);
-    wireRelated(root, api, refresh, { entity: 'deal', entityId: d.id, parentName: dealName, me, assignees, cfg, rec: d });
+    wireRelated(root, api, refresh, { entity: 'deal', entityId: d.id, parentName: dealName, me, assignees, owners, crmUsers: owners, cfg, rec: d });
     wireSendEmail(root, api, me, refresh); wireEmails(root, api, emails); wireDisb(root, api, d.id, disb, refresh);
     const stageSel = $('[data-deal-stage]', root);
     if (stageSel && canSetStage) stageSel.addEventListener('change', guard(async () => {

@@ -4,7 +4,7 @@ Janine Santos, Feedback 26 video, confirmed Nov 11 2026. She followed up Dec 2 2
 
 Update a field on Leads, Clients, Companies, and Deals lists every editable field, not only Notes and a few picklists. The box matches the field: text, number, date, or a picklist. Email stays off the list, because a mass change of email is not a save of the address on the record. Notes are still appended. A salesperson still changes only records they own. Select all matching and the ticked rows use one bulk save, not one save per row.
 
-Create a task asks who the task is for. The list is the CRM users. On a lead, client, or company the task is assigned to that person. On a deal the task is still a portal task, and it is assigned to the file's Processor. The page says that, and does not ask for a person, because the CRM user list has no file role to put on the order.
+Create a task asks who the task is for. The list is the CRM users. On a lead, client, or company the task is assigned to that person. On a deal the task is also assigned to a CRM user (see [crm-deal-task-any-user.md](crm-deal-task-any-user.md)). It used to go to the file's Processor without asking.
 
 A deal mass update does not change street, city, state, ZIP, closing date, purchase price, or loan amount. Those fields belong to the order. Writing them for every matching deal would renumber files, start closing-date task flows, and recalculate commissions. Notes and the lender name can still be updated.
 

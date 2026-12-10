@@ -3,12 +3,12 @@
 import { html, raw, $, $$, guard, toast, toText, fmtDate, fmtDateTime, fmtMoney, pill, modal, closeModal } from '../ui.js?v=202611161500';
 import { localDate } from '../data/constants.js?v=202612080470';
 import { HOME_TASK_FILTERS, HOME_TASK_DEFAULT, homeTaskFilter, sortTasks, amountByStage, entityLabel, REPEAT_EVERY, dueTone, daysOverdue, taskOpen } from '../data/crm.js?v=202612022100';
-import { tabs, head } from './crm-kit.js?v=202612091250';
-import { taskModal, meetingModal, fmtWhen } from './crm-forms.js?v=202612091250';
+import { tabs, head } from './crm-kit.js?v=202612101840';
+import { taskModal, meetingModal, fmtWhen } from './crm-forms.js?v=202612101840';
 import { canChangeCrmRecord, CRM_LOCK_NOTE } from '../data/crm-visibility.js?v=202612091250';
-import { inviteBtn, invitePreview } from './crm-janine.js?v=202612091250';
+import { inviteBtn, invitePreview } from './crm-janine.js?v=202612101840';
 import { optionsOf, optLabel } from '../data/crm-config.js?v=202612022100';
-import { lbl } from './crm-custom.js?v=202612091250';
+import { lbl } from './crm-custom.js?v=202612101840';
 import { chartSvg, kpiHtml, targetHtml, funnelHtml } from './crm-charts.js?v=202611161500';
 import { homeChartsSkip, writeProbe, homeChartMessage, pageSession } from '../data/crm-home-charts.js?v=202611247000';
 const subj = (cfg, s) => optLabel(cfg, 'taskSubject', s, { mark: false });   // Task Subject is free text; a subject that is a list option shows its current name
@@ -28,7 +28,7 @@ export function startHomeCharts(api, me) {
   if (!api || typeof api.listCrmHomeCharts !== 'function' || !me || !me.id || homeChartsSkip(pageSession(), me.id)) return null;
   const p = api.listCrmHomeCharts(); p.catch(() => {}); return p;
 }
-export async function homePage({ api, me, params, cfg, refresh, assignees, homePack = null, homeCharts = null }) {
+export async function homePage({ api, me, params, cfg, refresh, assignees, owners = [], homePack = null, homeCharts = null }) {
   if (!me || !me.id) throw new Error('Sign in to see your tasks.');
   // Every Home view is this person's tasks. The owner filter is on the query (indexed owner_id), including for an admin.
   const [tasks, leads, opps, callRem] = homePack || await Promise.all([api.listCrmTasks({ ownerId: me.id, limit: 50, offset: 0 }), api.listCrmHomeLeads ? api.listCrmHomeLeads() : api.listCrmLeads(), api.listCrmHomeStages ? api.listCrmHomeStages() : api.listCrmOpportunities(), api.listCrmCallReminders ? api.listCrmCallReminders().catch(() => []) : []]);   // video 11: call reminders (recorded only)
@@ -314,7 +314,7 @@ export async function homePage({ api, me, params, cfg, refresh, assignees, homeP
       if (!edit && !close) return;
       const id = (edit || close).dataset.quickEdit || (edit || close).dataset.quickClose;
       const t = tasks.find((z) => z.id === id); if (!t || !canChangeCrmRecord(me, t) || t.system) return;
-      if (edit) { taskModal(api, { entity: t.entity, entityId: t.entityId, parentName: t.relatedTo || t.contactName, me, assignees: assignees || [], cfg }, t, (r) => {
+      if (edit) { taskModal(api, { entity: t.entity, entityId: t.entityId, parentName: t.relatedTo || t.contactName, me, assignees: assignees || [], owners, crmUsers: t.entity === 'deal' ? owners : [], cfg }, t, (r) => {
         const i = tasks.findIndex((z) => z.id === (r && r.id));
         if (r && r.ownerId && r.ownerId !== me.id) { if (i >= 0) tasks.splice(i, 1); }
         else if (r && i >= 0) tasks[i] = { ...tasks[i], ...r };
@@ -408,7 +408,7 @@ export async function tasksPage({ api, me, cfg }) {
 }
 
 // ---------------- TASK detail (Zoho: Edit, Close Task, prev / next) ----------------
-export async function taskPage({ api, me, assignees, params, refresh, go, cfg }) {
+export async function taskPage({ api, me, assignees, owners = [], params, refresh, go, cfg }) {
   const t = await api.getCrmTask(params.id);
   const profile = taskProfile(t);
   let order = []; try { order = JSON.parse(SS('order') || '[]'); } catch (e) { order = []; }
@@ -437,7 +437,7 @@ export async function taskPage({ api, me, assignees, params, refresh, go, cfg })
         <dt>Reminder</dt><dd data-f="reminder">${t.reminder ? html`${fmtWhen(t.reminderAt)}${t.reminderDue ? html` ${pill('Due', 'warn')}` : ''} <span class="muted small">(in the portal only; never emailed)</span>` : 'None'}</dd>
         <dt>Repeat</dt><dd data-f="repeat">${rep}</dd><dt>Description</dt><dd data-f="description">${t.body || '—'}</dd></dl></div>`;
   return { title: 'Task ' + t.subject, crumbs: crumbs('Home', ['#/crm', t.subject]), body, mount(root) {
-    const e = $('[data-edit-task]', root); if (e) e.addEventListener('click', () => taskModal(api, { entity: t.entity, entityId: t.entityId, parentName: t.parentName, me, assignees, cfg }, t, () => refresh()));
+    const e = $('[data-edit-task]', root); if (e) e.addEventListener('click', () => taskModal(api, { entity: t.entity, entityId: t.entityId, parentName: t.parentName, me, assignees, owners, crmUsers: t.entity === 'deal' ? owners : [], cfg }, t, () => refresh()));
     const c = $('[data-close-task]', root); if (c) c.addEventListener('click', guard(async () => { const r = await api.closeCrmTask(t.id); toast(r.nextTaskId ? 'Task closed; next occurrence created' : 'Task closed'); refresh(); })); } };
 }
 
