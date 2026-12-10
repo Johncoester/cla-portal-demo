@@ -9,7 +9,10 @@ export const BANNER_DISMISS_KEY = 'cla-mf-126-banner-dismissed';
 export const ASK_COMPLETE_KEY = 'cla-mf-126-ask-complete';
 export const SUMMARY_CACHE_KEY = 'cla-mf-126-summary';
 const OPEN = ['todo', 'in_progress', 'blocked'];
-const FILE_RETURN = /^#\/deals\/[\w-]+(\/[\w-]+)?$/;
+// ESIGN-2 follow-up (John Coester, Dec 10 2026, 3:36 PM ET): the "please sign" email links to one Sign task,
+// #/deals/<file id>/tasks/<Sign task id>. That is two segments after the file id, so the old pattern (at most one) threw the
+// saved link away and the signer landed on their home page after signing in. One task page (or another tab's sub page) is kept now.
+const FILE_RETURN = /^#\/deals\/[\w-]+(\/[\w-]+){0,2}(\?[\w=&%.,~-]*)?$/;
 
 const store = {
   get(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } },

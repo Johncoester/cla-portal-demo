@@ -12,7 +12,7 @@ import { canManageRoleAccess } from './data/role-access.js?v=202611100100';
 import { canUseGmail } from './data/gmail-email.js?v=202611191000';
 import { canSeeGmailStatus } from './data/gmail-status.js?v=202611314630';
 import { gmailAlertApplies, loadGmailProblem, gmailAlertBanner } from './data/gmail-alert.js?v=202611314620';
-import { readSavedFileReturn, dismissOpenTasksBanner, shouldLoadOpenTasksBanner, cachedOpenTaskSummary, loadAgentOpenTaskSummary, agentAfterLoginHash, hideBannerOnThisPage, openTasksBannerCopy, clearOpenTasksState } from './data/agent-open-tasks.js?v=202612080650';
+import { readSavedFileReturn, dismissOpenTasksBanner, shouldLoadOpenTasksBanner, cachedOpenTaskSummary, loadAgentOpenTaskSummary, agentAfterLoginHash, hideBannerOnThisPage, openTasksBannerCopy, clearOpenTasksState } from './data/agent-open-tasks.js?v=202612101700';
 import { acctCanRead } from './data/accounting.js?v=202611247900';
 import { setModuleMap, modOn, modBeta, moduleById, canManageModules, BETA_LABEL } from './data/modules.js?v=202612080470';
 import { phaseOf } from './data/agent-portal.js?v=202612080470';
@@ -76,7 +76,7 @@ export function useRouteLoader(next) {
 }
 const loadRoute = (load) => importWithRetry(() => fetchRoute(load));
 const pages = {
-  login: () => loadRoute(() => import('./pages/entry.js?v=202612080650')),
+  login: () => loadRoute(() => import('./pages/entry.js?v=202612101700')),
   dashboard: () => loadRoute(() => import('./pages/dashboard.js?v=202612091200')),
   orders: () => loadRoute(() => import('./pages/orders.js?v=202612080810')),
   'orders/new': () => loadRoute(() => import('./pages/ordernew.js?v=202612080850')),
@@ -107,7 +107,7 @@ const pages = {
   'admin/email-templates': () => loadRoute(() => import('./pages/email-templates.js?v=202612080470')),   // John, Nov 9: Admin > Email Templates (file Email tab)
   'admin/gmail': () => loadRoute(() => import('./pages/gmail-status.js?v=202611314630')),   // GMAIL-ONLY-C: Admin > Gmail Status
   'task-builder': () => loadRoute(() => import('./pages/task-builder.js?v=202611310000')),   // John, Nov 13: Admin > Task Builder (Admin / Super admin; TB-1 list of flows)
-  demo: () => loadRoute(() => import('./pages/demo-view.js?v=202612080650')),   // permanent Demo mode: Super admin views a seeded demo user
+  demo: () => loadRoute(() => import('./pages/demo-view.js?v=202612101700')),   // permanent Demo mode: Super admin views a seeded demo user
   'voice-demo': () => loadRoute(() => import('./pages/voice-demo.js?v=202611161500')),   // signed-in Live Test only; the header Voice test panel is the test, this route is not a file
   'staff-feedback': () => loadRoute(() => import('./pages/staff-feedback.js?v=202611312900')),};
 // pages behind a feature flag: when the flag is off the route is "Page not found" and the module is never loaded
