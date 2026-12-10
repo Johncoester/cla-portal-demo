@@ -746,6 +746,15 @@ do $pk96$ begin
     alter table public.signature_requests add primary key (id);
   end if;
 end $pk96$;
+-- The provider check TEST has (read Dec 10 2026). It was missing here, so the e-sign tests could not see that
+-- ESIGN-1's provider 'cla' is refused on TEST (John, Dec 10 2026). 20261210150000_esign_provider_cla.sql adds 'cla'.
+do $sigprov$ begin
+  if to_regclass('public.signature_requests') is not null and not exists (
+    select 1 from pg_constraint where conrelid = 'public.signature_requests'::regclass and conname = 'signature_requests_provider_check'
+  ) then
+    alter table public.signature_requests add constraint signature_requests_provider_check check (provider = any (array['demo'::text, 'docusign'::text, 'dropbox_sign'::text]));
+  end if;
+end $sigprov$;
 do $pk97$ begin
   if to_regclass('public.signature_signers') is not null and not exists (
     select 1 from pg_constraint where conrelid = 'public.signature_signers'::regclass and contype = 'p'
