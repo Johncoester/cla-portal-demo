@@ -39,7 +39,7 @@ This file lists the portal's major features: how each one should work, how far a
 **Decisions**
 
 - The database file is required so a hosted save accepts a processor or another sales rep as the deal task owner. The screen list was already loaded. No new row-security policy.
-- Cache stamp 202612091260, above main's 202612091250. Place Order stays at 202612080850.
+- Cache stamp 202612101840, above main's 202612091250. Place Order stays at 202612080850.
 
 ---
 
@@ -142,7 +142,7 @@ This file lists the portal's major features: how each one should work, how far a
 **Decisions**
 
 - Branched from main, not from the template-fixes pull request. Clone on main already uses the shared module list.
-- Cache stamp 202612091240. Main's e-sign stamp is 202612091200. The deal-task pull request is 202612091260. 202612091250 is left for the read-only pull request.
+- Cache stamp 202612091240. Main's e-sign stamp is 202612091200. The deal-task pull request is 202612101840. 202612091250 is left for the read-only pull request.
 - No change to who can see a template.
 
 ---

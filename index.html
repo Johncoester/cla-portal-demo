@@ -189,7 +189,7 @@
       list.forEach(function (href) { var l = document.createElement('link'); l.rel = 'modulepreload'; l.href = href; document.head.appendChild(l); }); } catch (e) { /* the page loads its own files */ } };
     if (/^#\/deals\/[^/?]+\/tasks\/[^/?]+/.test(location.hash)) window.claPreload('deal/task');
     if (/^#\/orders\/new(\?|\/|$)/.test(location.hash)) window.claPreload('orders/new');</script>
-  <script type="module" src="js/app.js?v=202612091260"></script>
+  <script type="module" src="js/app.js?v=202612101840"></script>
 </head>
 <body class="theme-cards">
   <div id="app"></div>
@@ -199,6 +199,6 @@
      download. app.js gets these same copies (same address and stamp), so nothing loads twice and nothing is asked of the database here. */
     var cfg = window.CLA_PORTAL_CONFIG || {};
     if (cfg.mode === 'supabase') import('https://esm.sh/@supabase/supabase-js@2.45.4').catch(function () { /* the adapter loads it again and shows any error */ });
-    import('./js/data/adapter.js?v=202612091260').then(function (m) { return m.getAdapter(); }).catch(function () { /* app.js asks again and shows any error */ });</script>
+    import('./js/data/adapter.js?v=202612101840').then(function (m) { return m.getAdapter(); }).catch(function () { /* app.js asks again and shows any error */ });</script>
 </body>
 </html>

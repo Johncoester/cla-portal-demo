@@ -5,13 +5,13 @@ import { html, raw, toText, $, $$, guard, formData, toast, fmtDate, fmtDateTime,
 import { CONTACT_TYPES, contactTypeLabel, US_STATE_NAMES, localDate, AGENT_TC_TYPE_NOTE } from '../data/constants.js?v=202612080470';
 import { ROLES_IN_COMPANY, LEAD_SOURCES, RELATIONSHIP_STATUSES, LINK_FIELDS, safeHref, TASK_SUBJECTS, TASK_STATUSES, TASK_PRIORITIES, REPEAT_EVERY, MEETING_TYPES, relatedLists,
   activityKindLabel, ACTIVITY_KINDS, entityLabel, localStamp } from '../data/crm.js?v=202612022100';
-import { sel, pairs, ownerSel, sameLookup, changedFields, syncSelects } from './crm-kit.js?v=202612091260';
+import { sel, pairs, ownerSel, sameLookup, changedFields, syncSelects } from './crm-kit.js?v=202612101840';
 import { canChangeCrmRecord, CRM_LOCK_NOTE } from '../data/crm-visibility.js?v=202612091250';
 import { CONVERTED_STATUS } from '../data/crm.js?v=202612022100';
 import { fieldsInSection, builtinRequired, activeOptions, defaultOption } from '../data/crm-config.js?v=202612022100';
-import { optSel, lbl, lblOrDash, hiddenField, cfInputs, cfRows, cfExtraSections } from './crm-custom.js?v=202612091260';
-import { activityBoard, wireCalls } from './crm-calls.js?v=202612091260';
-import { wireZipCounty, wireSubjectTypeahead, inviteBtn, invitePreview } from './crm-janine.js?v=202612091260';
+import { optSel, lbl, lblOrDash, hiddenField, cfInputs, cfRows, cfExtraSections } from './crm-custom.js?v=202612101840';
+import { activityBoard, wireCalls } from './crm-calls.js?v=202612101840';
+import { wireZipCounty, wireSubjectTypeahead, inviteBtn, invitePreview } from './crm-janine.js?v=202612101840';
 
 const readFile = (f) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(new Error('Could not read the file.')); r.readAsDataURL(f); });
 // Company is an account id. Match that id even when only the letter case differs, or the typed company name when the id was never stored.
