@@ -175,7 +175,7 @@ export function esignMock(x) {
     async cancelSignatureRequest(id) {
       let u = needUser(); const r = reqOr404(id); u = onDeal(u, r.dealId); if (!isManager(u)) fail('Only the processor or coordinator can cancel a signature request.');
       if (!['requested', 'declined'].includes(r.status)) fail('Only an open or declined request can be cancelled.');
-      r.status = 'cancelled'; r.cancelledAt = now(); r.cancelledBy = u.id; r.signers.forEach((s) => { s.accessHash = null; });   // the email links stop working
+      r.status = 'cancelled'; r.cancelledAt = now(); r.cancelledBy = u.id; 
       r.signers.forEach((s) => { const t = d0().tasks.find((z) => z.id === s.taskId); if (t && ['todo', 'in_progress', 'blocked'].includes(t.status)) t.status = 'cancelled'; });
       event(r, u, 'cancelled', `Request cancelled by ${nameOf(u.id)}`);
       log(r.dealId, u.id, 'signature.cancelled', 'document', r.docId, `Signature request on ${docName(r.docId)} cancelled`); save(); return true;

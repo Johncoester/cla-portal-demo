@@ -16,16 +16,16 @@ export function esignRoomMock(x, h) {
   const find = async (token) => {
     if (!isRoomToken(token)) return { bad: 'invalid' };
     const hash = await sha256Hex(token);
-    for (const r of arr('signatureRequests')) { const s = (r.signers || []).find((z) => z.accessHash === hash); if (s) {
+    for (const r of arr('signatureRequests')) { const s = (r.signers || []).find((z) => z.accessHash === hash || z.portalHash === hash); if (s) {
+      const via = s.accessHash === hash ? 'email' : 'portal'; const exp = via === 'email' ? s.accessExpiresAt : s.portalExpiresAt;
       if (r.status === 'cancelled') return { bad: 'cancelled' };
       if (s.status === 'signed') return { bad: 'signed', r, s }; if (s.status === 'declined') return { bad: 'declined', r, s };
       if (r.status !== 'requested') return { bad: r.status === 'declined' ? 'cancelled' : 'invalid' };
-      if (Date.parse(s.accessExpiresAt) < Date.now()) return { bad: 'expired' };
-      return { r, s }; } }
+      if (!exp || Date.parse(exp) < Date.now()) return { bad: 'expired' };
+      return { r, s, via }; } }
     // a used link (signed, declined, cancelled) has its hash cleared; remember the last state for a friendly message
-    const used = arr('signatureRoomUsed').find((z) => z.hash === hash); return { bad: used ? used.status : 'invalid', used };
+    return { bad: 'invalid' };
   };
-  const retire = (s, status) => { arr('signatureRoomUsed').push({ hash: s.accessHash, status, docName: '', at: now() }); s.accessHash = null; };
   const fieldsFor = (r, s) => (r.fields || []).filter((f) => f.signerId === s.profileId).map((f) => ({ id: f.id, kind: f.kind, page: f.page, x: f.x, y: f.y, w: f.w, h: f.h, required: f.required }));
   const view = (r, s, access) => { const deal = d0().deals.find((z) => z.id === r.dealId) || {}; const name = nameOf(s.profileId);
     return { status: 'ready', access, requestId: r.id, docName: docName(r.docId), docKind: r.docKind || 'document', fileNumber: deal.fileNumber || '', property: propertyOf(deal),
@@ -53,8 +53,8 @@ export function esignRoomMock(x, h) {
       async openSigningRoom(token) {
         hit(token); const f = await find(token);
         if (f.bad) return { status: f.bad, docName: f.r ? docName(f.r.docId) : '', signedAt: f.s ? f.s.signedAt : null };
-        event(f.r, prof(f.s.profileId), 'link_opened', `${nameOf(f.s.profileId)} opened the signing link from their email`); save();
-        return clone(view(f.r, f.s, 'email'));
+        event(f.r, prof(f.s.profileId), 'link_opened', `${nameOf(f.s.profileId)} opened the signing page (${f.via === 'email' ? 'email link' : 'portal sign-in'})`); save();
+        return clone(view(f.r, f.s, f.via));
       },
       async signingRoomPdf(token) {
         hit(token); const f = await find(token); if (f.bad) fail('This signing link no longer works.');
@@ -69,7 +69,7 @@ export function esignRoomMock(x, h) {
         const r = reqOr404(t.signatureRequestId); const s = r.signers.find((z) => z.profileId === u.id && z.taskId === taskId);
         if (!s) fail('Only the person asked to sign can open the signing page. Agents and CLA staff cannot sign for them.');
         if (r.status !== 'requested' || s.status !== 'requested') return { token: null, status: s.status === 'signed' ? 'signed' : s.status === 'declined' ? 'declined' : 'cancelled' };
-        const token = await issue(s); event(r, u, 'link_opened', `${nameOf(u.id)} opened the signing page from their portal Sign task`); save(); return { token, status: 'ready' };
+        const token = newRoomToken(); s.portalHash = await sha256Hex(token); s.portalExpiresAt = new Date(Date.now() + 2 * 3600000).toISOString(); save(); return { token, status: 'ready' };
       },
       async finishSigningRoom(token, { consent, typedName, initials, method, style, signatureImage, initialsImage, values, userAgent = '' } = {}) {
         hit(token); const f = await find(token); if (f.bad) fail(f.bad === 'signed' ? 'You already signed this document.' : 'This signing link no longer works. Call C.L.A. Title & Escrow.');
@@ -84,8 +84,7 @@ export function esignRoomMock(x, h) {
         if (!consentAt(r.dealId, s.profileId)) { const a = agreementOf('e_consent'); arr('agreementAcks').push({ id: nid('ack'), dealId: r.dealId, code: 'e_consent', version: a ? a.version : 1, profileId: s.profileId, roleLabel: s.roleLabel, at }); }
         Object.assign(s, { status: 'signed', signedAt: at, typedName: name, initials: str(initials, 4), method, style: style || null, signatureImage, initialsImage: initialsImage || null,
           fieldValues: Object.fromEntries(mine.map((z) => [z.id, z.kind === 'date' ? str((values || {})[z.id], 20) : z.kind])), consentAt: consentAt(r.dealId, s.profileId),
-          accessMethod: 'email link', signerIp: '', userAgent: str(userAgent, 300), certificate: `CLA-${r.envelopeId}-${nid('c').slice(-8)}` });
-        retire(s, 'signed');
+          signedVia: f.via === 'email' ? 'email link' : 'portal sign-in', signerIp: '', userAgent: str(userAgent, 300), certificate: `CLA-${r.envelopeId}-${nid('c').slice(-8)}` });
         event(r, prof(s.profileId), 'signed', `${nameOf(s.profileId)} (${s.roleLabel}) signed ${mine.length} field(s) by ${method === 'drawn' ? 'drawing' : 'adopting a typed'} signature`, userAgent);
         const t = d0().tasks.find((z) => z.id === s.taskId); if (t) { t.status = 'done'; t.completedAt = at; t.completedBy = s.profileId; }
         const all = r.signers.every((z) => z.status === 'signed');
@@ -97,8 +96,8 @@ export function esignRoomMock(x, h) {
       async declineSigningRoom(token, reason, { userAgent = '' } = {}) {
         hit(token); const f = await find(token); if (f.bad) fail('This signing link no longer works.');
         const { r, s } = f; const why = str(reason, 500).trim(); if (!why) fail('Tell CLA Title why you are not signing, so they can fix it.');
-        Object.assign(s, { status: 'declined', declinedAt: now(), declineReason: why }); r.status = 'declined'; retire(s, 'declined');
-        r.signers.forEach((z) => { if (z.accessHash) retire(z, 'cancelled'); const t = d0().tasks.find((k) => k.id === z.taskId); if (t && ['todo', 'in_progress', 'blocked'].includes(t.status)) t.status = 'cancelled'; });
+        Object.assign(s, { status: 'declined', declinedAt: now(), declineReason: why }); r.status = 'declined';
+        r.signers.forEach((z) => { const t = d0().tasks.find((k) => k.id === z.taskId); if (t && ['todo', 'in_progress', 'blocked'].includes(t.status)) t.status = 'cancelled'; });
         event(r, prof(s.profileId), 'declined', `${nameOf(s.profileId)} declined to sign: ${why}`, userAgent);
         log(r.dealId, s.profileId, 'signature.declined', 'document', r.docId, `${nameOf(s.profileId)} declined to sign ${docName(r.docId)}: ${why}`);
         notify([r.requestedBy], { kind: 'task', dealId: r.dealId, title: `${nameOf(s.profileId)} declined to sign ${docName(r.docId)}: ${why.slice(0, 120)}`, link: `#/deals/${r.dealId}/documents` }, s.profileId);
