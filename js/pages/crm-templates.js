@@ -7,7 +7,7 @@
 // shown but cannot send until Gmail is connected; Stats (Opened / Bounced / Clicked) wait for Gmail too. Function first, minimal styling.
 import { html, raw, $, $$, guard, toast, modal, closeModal, pill, fmtDateTime, fmtSize } from '../ui.js?v=202611161500';
 import { TEMPLATE_MODULES, moduleLabel, GALLERY_TABS, GALLERY, starterBlocks, VIEW_FOLDERS, templatesInView, GMAIL_NOTE, STATS_NOTE, templateHtml, textToHtml, ATTACH_EXT, isPersonalFolder } from '../data/crm-templates.js?v=202612022100';
-import { tabs, head } from './crm-kit.js?v=202612080870';
+import { tabs, head } from './crm-kit.js?v=202612091220';
 import { richEditor, wireInputPicker, insertIntoInput, openPicker, copyText, readFile } from './crm-rte.js?v=202612022100';
 import { builder } from './crm-builder.js?v=202612022100';
 
@@ -105,6 +105,27 @@ async function selectFolder(api, { title = 'Select Folder', current = '', name =
       closeModal(); resolve({ folderId, name: f.name ? f.name.value : undefined }); });
   });
 }
+// Clone (JN-CRM-TEMPLATES-1): a new name and any template module. The folder stays when it is one this person may use.
+function cloneTemplateDialog(t) {
+  const suggested = `Copy of ${t.name}`.slice(0, 120);
+  return new Promise((resolve) => {
+    const body = html`<form id="clone-form" class="form-grid" novalidate>
+      <label class="span2">Name *<input name="name" maxlength="120" value="${suggested}" data-clone-name></label>
+      <label class="span2">Module<select name="module" data-clone-module>${TEMPLATE_MODULES.map(([c, l]) => html`<option value="${c}" ${c === t.module ? raw('selected="selected"') : ''}>${l}</option>`)}</select></label>
+      <p class="muted small span2">The copy keeps the subject, the email, and the folder. Merge fields stay as written, even on another module.</p>
+      <p class="err-text span2" data-form-err></p>
+      <div class="span2"><button class="ghost" type="button" data-clone-cancel>Cancel</button> <button class="m-btn" type="submit" data-clone-save>Save</button></div></form>`;
+    const m = modal('Clone template', body);
+    const form = $('#clone-form', m);
+    $('[data-clone-cancel]', m).addEventListener('click', () => { closeModal(); resolve(null); });
+    $('[data-clone-name]', m).addEventListener('input', () => { $('[data-form-err]', m).textContent = ''; });
+    form.addEventListener('submit', (e) => { e.preventDefault(); const name = $('[data-clone-name]', m).value.trim();
+      const sel = $('[data-clone-module]', m); const chosen = [...sel.options].filter((o) => o.selected).pop(); const module = (chosen && chosen.value) || sel.value;
+      if (!name) { $('[data-form-err]', m).textContent = 'Template Name is required.'; return; }
+      if (!TEMPLATE_MODULES.some(([c]) => c === module)) { $('[data-form-err]', m).textContent = 'Choose the module (Leads, Clients, Companies or Opportunities).'; return; }
+      closeModal(); resolve({ name, module }); });
+  });
+}
 export function testEmailDialog(me) {
   modal('Send Test Email', html`<form id="test-form" class="form-grid" onsubmit="return false"><label class="span2">Email Address(es)<input name="to" value="${me.email || ''}" data-test-to placeholder="you@example.test, other@example.test"></label>
     <p class="muted span2" data-gmail-note>${GMAIL_NOTE} Nothing is sent from this test portal.</p>
@@ -140,9 +161,10 @@ async function editorPage({ api, me, params, go, refresh }) {
   const pending = [];   // files picked before the first save (uploaded right after it)
   let dirty = false; const mark = () => { dirty = true; const s = document.querySelector('[data-dirty]'); if (s) s.textContent = 'Unsaved changes'; };
   const ed = t.kind === 'html' ? richEditor('tpl', t.body, { fields: getFields, pageBg: t.pageBg }) : builder(t, { fields: getFields, onChange: mark, readOnly: ro });
-  const btns = ro ? html`<button type="button" class="ghost" data-preview-btn>Preview</button> ${me.canEdit ? html`<button type="button" class="ghost" data-save-as>Save As</button> ` : ''}<a class="ghost" href="#/crm/templates" data-close-editor>Close</a>`
+  const cloneBtn = me.canEdit && t.id ? html` <button type="button" class="ghost" data-clone-tpl aria-label="Clone" title="Clone this template">&#10697; Clone</button>` : '';
+  const btns = ro ? html`<button type="button" class="ghost" data-preview-btn>Preview</button> ${me.canEdit ? html`<button type="button" class="ghost" data-save-as>Save As</button>` : ''}${cloneBtn} <a class="ghost" href="#/crm/templates" data-close-editor>Close</a>`
     : html`${t.kind === 'html' ? html`<button type="button" class="m-btn" data-save>Save Now</button>` : html`<button type="button" class="m-btn" data-save>Save</button>`}
-      <button type="button" class="ghost" data-save-draft>Save as Draft</button>${t.id ? html` <button type="button" class="ghost" data-save-as>Save As</button>` : ''}
+      <button type="button" class="ghost" data-save-draft>Save as Draft</button>${t.id ? html` <button type="button" class="ghost" data-save-as>Save As</button>` : ''}${cloneBtn}
       <button type="button" class="ghost" data-preview-btn>Preview</button> <button type="button" class="ghost" data-attach-btn title="Attachments">&#128206; Attachments</button>
       <button type="button" class="ghost" data-test-btn title="${GMAIL_NOTE}">Send Test Email</button> <button type="button" class="ghost" data-close-editor>Close</button>`;
   const atts = (list) => html`${list.length ? html`<ul data-att-list>${list.map((a) => html`<li data-tpl-att="${a.id}"><a href="#" data-open-file="${a.id}">${a.name}</a> <span class="muted small">${fmtSize(a.size)}</span>
@@ -150,10 +172,10 @@ async function editorPage({ api, me, params, go, refresh }) {
     ${t.detachedAttachments && t.detachedAttachments.length && !ro ? html`<p class="small">Detached (kept, never deleted): ${t.detachedAttachments.map((a) => html`${a.name} <button type="button" class="ghost small" data-reattach="${a.id}">Re-attach</button> `)}</p>` : ''}`;
   const body = html`${head(`CRM: ${isNew ? 'New' : ro ? 'View' : 'Edit'} Email Template`, me)}${tabs('templates')}
     <div class="card" data-tpl-editor="${t.kind}"><div class="tpl-head-btns">${btns} <span class="muted small" data-dirty></span></div>
-      ${ro ? html`<p class="muted" data-tpl-readonly>${me.canEdit ? 'Only the person who made this template (or an Admin) can change it. Save As makes your own copy.' : 'Read-only: the Processor can view and use templates but not create or change them.'}</p>` : ''}
+      ${ro ? html`<p class="muted" data-tpl-readonly>${me.canEdit ? 'Only the person who made this template (or an Admin) can change it. Clone makes your own copy, including on another module.' : 'Read-only: the Processor can view and use templates but not create or change them.'}</p>` : ''}
       <div class="form-grid" data-tpl-fields>
         <label>Template Name *<input name="name" maxlength="120" value="${t.name}" data-tpl-name ${ro ? raw('disabled') : ''}></label>
-        <label>Module<input value="${moduleLabel(t.module)}" disabled data-tpl-module-shown> <span class="muted small">(fixed: a template works in one module)</span></label>
+        <label>Module<input value="${moduleLabel(t.module)}" disabled data-tpl-module-shown> ${t.id && me.canEdit ? html`<span class="muted small">(fixed on this template. Clone copies it onto another module.)</span>` : html`<span class="muted small">(fixed: a template works in one module)</span>`}</label>
         <label class="span2">Subject * <span class="muted small">(type # for a merge field)</span><span class="inline-form"><input name="subject" maxlength="250" value="${t.subject}" data-tpl-subject style="flex: 1" ${ro ? raw('disabled') : ''}>
           ${ro ? '' : html`<button type="button" class="ghost" data-subject-field># Insert field</button>`}</span></label>
         ${t.id ? html`<p class="muted small span2">Folder: <strong data-tpl-folder>${t.folderName}</strong> · ${t.status === 'draft' ? pill('Draft') : 'Active'}${t.retired ? html` ${pill('Retired')}` : ''} · created by ${t.createdByName}, modified by ${t.modifiedByName} ${fmtDateTime(t.modifiedAt)}</p>` : ''}
@@ -180,6 +202,8 @@ async function editorPage({ api, me, params, go, refresh }) {
     const sa = $('[data-save-as]', root); if (sa) sa.addEventListener('click', guard(async () => { const where = await selectFolder(api, { title: 'Save As', current: t.personal && !t.canEdit ? '' : t.folderId, name: `Copy of ${t.name}`.slice(0, 120) }); if (!where) return;
       if (!ro && dirty) await api.updateCrmEmailTemplate(t.id, { ...draft(), module: undefined });
       const r = await api.duplicateCrmEmailTemplate(t.id, { name: where.name, folderId: where.folderId }); toast('Saved as a new template'); go('/crm/templates/' + r.id); }));
+    const cb = $('[data-clone-tpl]', root); if (cb) cb.addEventListener('click', guard(async () => { const picked = await cloneTemplateDialog(t); if (!picked) return;
+      const r = await api.duplicateCrmEmailTemplate(t.id, { name: picked.name, module: picked.module, ...(t.folderId ? { folderId: t.folderId } : {}) }); toast('Template cloned'); go('/crm/templates/' + r.id); }));
     $('[data-preview-btn]', root).addEventListener('click', guard(() => previewModal(api, me, t.module, (rid) => (ro || (!dirty && t.id) ? api.previewCrmEmail({ templateId: t.id, recordId: rid }) : api.previewCrmEmail({ draft: draft(), recordId: rid })))));
     const tb = $('[data-test-btn]', root); if (tb) tb.addEventListener('click', () => testEmailDialog(me));
     const cl = $('[data-close-editor]', root); if (cl && cl.tagName === 'BUTTON') cl.addEventListener('click', () => { if (dirty && !confirm('Close without saving? Your changes will be lost.')) return; PENDING = null; go('/crm/templates'); });

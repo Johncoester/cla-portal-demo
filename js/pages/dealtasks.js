@@ -25,7 +25,7 @@ export async function render(ctx) {
   const { api, user, deal, refresh } = ctx;
   if (intakeDeal !== deal.id) { intakeDeal = deal.id; intakeOpen.clear(); }
   // Matt, Nov 3 (b): "Intake by person" = every buyer / seller / agent with all their intake sections and answers on one page (dealintake.js)
-  if (new URLSearchParams(location.hash.split('?')[1] || '').get('view') === 'people') return (await import('./dealintake.js?v=202612080820')).render(ctx);
+  if (new URLSearchParams(location.hash.split('?')[1] || '').get('view') === 'people') return (await import('./dealintake.js?v=202612091200')).render(ctx);
   const { isPureClient, isPureSeller, agreementTasks, sellerAgreementLink, tasksWithLenderOnFile } = await import('./client-overview.js?v=202612080740');
   // MF-061 (Matt, Nov 22): name the buyer / seller on each task. The tab opens on the file shell, so the parties are read on their own.
   const partiesP = (deal.participants && deal.participants.length) || !api.listTaskParties ? Promise.resolve(deal.participants || []) : api.listTaskParties(deal.id).catch(() => []);
@@ -78,7 +78,7 @@ export async function render(ctx) {
     : agTodo.length ? html`<table class="tbl striped" data-agreement-todos><tbody>${agTodo.map((a) => html`<tr data-co-agreement="${a.agreement}"><td><strong><a href="${a.href}">${a.title}</a></strong><br><span class="muted small">${a.agreement === 'all' ? 'Opens the agreements to read and acknowledge each one' : 'Opens the agreement to read and acknowledge'}</span></td><td class="nowrap"><a class="ghost" href="${a.href}">Open</a></td></tr>`)}</tbody></table>`
     : html`<p class="muted" data-agreements-state="done">All agreements acknowledged.</p>`;
   const kindBit = (t, inline) => t.kind === 'form' ? (inline ? html`<span class="muted small">Form v${t.templateVersion}</span>` : html`<br><span class="muted small">Form &middot; template v${t.templateVersion}</span>`)
-    : t.kind === 'sign' ? (inline ? html`<span class="muted small">Signature</span>` : html`<br><span class="muted small">Signature (demo e-sign)</span>`)
+    : t.kind === 'sign' ? (inline ? html`<span class="muted small">Signature</span>` : html`<br><span class="muted small">Signature (CLA e-sign)</span>`)
     : t.kind === 'agent' ? (inline ? html`<span class="muted small">Agent task</span>` : html`<br><span class="muted small">Agent task</span>`) : '';
   const actions = (t) => html`${t.kind === 'agent' && taskOpenHref(t) ? html`<a class="ghost" href="${taskOpenHref(t)}" data-agent-task="${t.id}">${t.status === 'done' ? 'View Submission' : t.mine ? 'Start' : 'View'}</a>` : ''}${t.kind === 'sign' && taskOpenHref(t) ? html`<a class="ghost" href="${taskOpenHref(t)}">${t.mine && open(t) ? 'Sign' : 'View'}</a>` : ''}${t.kind === 'form' && t.canFill ? html`<a class="ghost" href="${taskOpenHref(t)}">${t.status === 'done' ? 'View' : t.mine ? 'Fill in' : t.forClient ? (t.ownerName ? `Fill in for ${t.ownerName}` : 'Fill in') : 'Open'}</a>` : ''}
         ${manage ? html`<button class="ghost" data-edit="${t.id}">Edit</button>` : ''}${manage && open(t) ? html` <button class="ghost" data-remind="${t.id}" title="Queues an email in the outbox. Nothing is sent from this build.">Remind</button>` : ''}`;
@@ -129,7 +129,7 @@ export async function render(ctx) {
     const slotOf = (id) => $(`[data-intake-slot="${(globalThis.CSS && CSS.escape ? CSS.escape(String(id)) : String(id).replace(/(["\\])/g, '\\$1'))}"]`, root);
     const showIntake = async (ids) => {
       if (!ids.length) return;
-      const { intakeFormHtml, mountIntakeForm, prepareWireDefault } = await import('./dealtaskform.js?v=202612080820');
+      const { intakeFormHtml, mountIntakeForm, prepareWireDefault } = await import('./dealtaskform.js?v=202612091200');
       const { loadSpouseRows, applySpouse } = await import('./spouse.js?v=202612080470');
       const { prepareCommissionEdit } = await import('../data/commission-task-edit.js?v=202612080470');
       const { prepareAgentNote } = await import('../data/agent-task-note.js?v=202612080490');

@@ -23,6 +23,19 @@ export function crmTemplatesSupabase({ sb, ok, camel, me, on, one, self }) {
   const favIds = async (u) => (ok(await sb.from('crm_email_favorites').select('template_id, on').eq('user_id', u.id)) || []).filter((r) => r.on).map((r) => r.template_id);
   const row = async (id) => { const t = ok(await sb.from('crm_email_templates').select('*').eq('id', id).maybeSingle()); if (!t) throw new Error('Template not found.'); return t; };
   const where = (u, folderId) => { const id = folderId || personalFolderId(u.id); if (isPersonalFolder(id)) { if (id !== personalFolderId(u.id)) throw new Error('You can only save into shared folders or your own folder.'); return { folder_id: null, personal_owner: u.id }; } return { folder_id: id, personal_owner: null }; };
+  // A file link is allowed only when the attachment row belongs to that template. Clone inserts a new attachment row
+  // that points at the same stored file (storage_path). No new file is uploaded and no storage policy is added.
+  async function copyTemplateFiles(fromId, toId) {
+    const links = ok(await sb.from('crm_email_template_files').select('attachment_id, detached_at').eq('template_id', fromId)) || [];
+    const live = links.filter((l) => l && !l.detached_at && l.attachment_id);
+    if (!live.length) return;
+    const files = ok(await sb.from('crm_attachments').select('id, name, mime_type, size, storage_path').in('id', live.map((l) => l.attachment_id))) || [];
+    for (const f of files) {
+      const id = globalThis.crypto.randomUUID();
+      ok(await sb.from('crm_attachments').insert({ id, entity: 'template', entity_id: toId, name: f.name, mime_type: f.mime_type || 'application/octet-stream', size: Number(f.size) || 0, storage_path: f.storage_path || '' }));
+      ok(await sb.from('crm_email_template_files').insert({ template_id: toId, attachment_id: id }));
+    }
+  }
   const tIn = (v) => { const o = {}; if (v.name !== undefined) o.name = String(v.name).trim(); if (v.subject !== undefined) o.subject = String(v.subject).replace(/[\r\n]+/g, ' ').trim();
     if (v.body !== undefined) o.body = sanitizeHtml(v.body); if (v.blocks !== undefined) o.blocks = cleanBlocks(v.blocks); if (v.pageBg !== undefined) o.page_bg = cssColor(v.pageBg); if (v.status !== undefined) o.status = v.status; return o; };
   const record = async (m, id) => (m === 'lead' ? self.getCrmLead(id) : m === 'contact' ? self.getCrmContact(id) : m === 'account' ? self.getCrmAccount(id) : (await self.listCrmOpportunities()).find((o) => o.id === id) || Promise.reject(new Error('Opportunity not found.')));
@@ -54,8 +67,18 @@ export function crmTemplatesSupabase({ sb, ok, camel, me, on, one, self }) {
       const t = await one(sb.from('crm_email_templates').insert({ module: v.module, kind: v.kind === 'builder' ? 'builder' : 'html', ...tIn(v), ...where(u, v.folderId) })); return out(u, t, await folders(), []); },
     async updateCrmEmailTemplate(id, v = {}) { const u = await who(); const o = tIn(v); if (v.folderId !== undefined) Object.assign(o, where(u, v.folderId));
       return out(u, await one(sb.from('crm_email_templates').update(o).eq('id', id)), await folders(), await favIds(u)); },
-    async duplicateCrmEmailTemplate(id, { name, folderId } = {}) { const u = await who(); const s = await row(id);
-      const t = await one(sb.from('crm_email_templates').insert({ name: name || `Copy of ${s.name}`.slice(0, 120), module: s.module, kind: s.kind, subject: s.subject, body: s.body, blocks: s.blocks, page_bg: s.page_bg, status: s.status, copied_from: s.id, ...where(u, folderId) }));
+    async duplicateCrmEmailTemplate(id, { name, folderId, module } = {}) { const u = await who();
+      if (crmReadOnly(u)) throw new Error('The Processor has read-only access to the CRM.');
+      if (name != null && !String(name).trim()) throw new Error('Template Name is required.');
+      const mod = module == null || String(module).trim() === '' ? '' : String(module);
+      if (mod && !MODULE_CODES.includes(mod)) throw new Error('Choose the module (Leads, Clients, Companies or Opportunities).');
+      const s = await row(id);
+      const use = mod || s.module;
+      if (!MODULE_CODES.includes(use)) throw new Error('Choose the module (Leads, Clients, Companies or Opportunities).');
+      const wanted = folderId !== undefined ? folderId : (s.personal_owner ? personalFolderId(s.personal_owner) : s.folder_id);
+      let place; try { place = where(u, wanted); } catch (err) { if (folderId !== undefined) throw err; place = where(u, personalFolderId(u.id)); }
+      const t = await one(sb.from('crm_email_templates').insert({ name: (name == null || !String(name).trim() ? `Copy of ${s.name}` : String(name).trim()).slice(0, 120), module: use, kind: s.kind, subject: s.subject, body: s.body, blocks: s.blocks, page_bg: s.page_bg, status: s.status, copied_from: s.id, created_by: u.id, ...place }));
+      await copyTemplateFiles(s.id, t.id);
       return out(u, t, await folders(), []); },
     async retireCrmEmailTemplate(id, retired = true) { const u = await who(); return out(u, await one(sb.from('crm_email_templates').update({ retired_at: retired ? new Date().toISOString() : null }).eq('id', id)), await folders(), await favIds(u)); },
     async setCrmTemplateFavorite(id, on2 = true) { const u = await who(); ok(await sb.from('crm_email_favorites').upsert({ user_id: u.id, template_id: id, on: !!on2 })); return { favorite: !!on2 }; },
