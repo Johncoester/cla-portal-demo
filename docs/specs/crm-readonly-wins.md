@@ -8,11 +8,11 @@ Janine Santos, Dec 9 2026, 7:02 PM ET: a Processor or Preprocessor with read-onl
 
 ## What the database does
 
-`private.crm_readonly_guard()` runs before insert, update, or delete on leads, companies, opportunities, and activities. If the signed-in person is not a CRM editor, it refuses with "The Processor has read-only access to the CRM." A repeating task (`crm.spawn`) is still written. Place Order can still add a company with no owner when the person is a Processor and not a Preprocessor.
+`private.crm_readonly_guard()` runs before insert, update, or delete on leads, companies, opportunities, and activities. If the signed-in person is not a CRM editor, it refuses with "You have read-only access to the CRM." A repeating task (`crm.spawn`) is still written. Place Order can still add a company with no owner when the person is a Processor and not a Preprocessor.
 
-`private.contacts_crm_guard()` refuses a CRM-field change by someone who is not a CRM editor. A file-party edit that does not change CRM fields is unchanged.
+`private.contacts_crm_guard()` refuses a CRM-field change by someone who is not a CRM editor. The client update policy `crm_clients_change` also requires a CRM editor, on both the old row and the new row. The portal policy that lets a Processor edit a file party is unchanged.
 
-`private.crm_row_guard()` is not replaced. Its checksum stays whatever it was when this file runs, so pull request 599 can still require md5 `bf376cb3c0c3a7dba142aa9539ad774b` before its own patch.
+`private.crm_row_guard()` is not replaced. The migration reads its checksum at the start and raises if that checksum is different at the end. It does not look for a particular checksum.
 
 ## Database file
 
@@ -24,4 +24,4 @@ Not applied on TEST. Never production. Pull request: [PR 604](https://github.com
 
 ## Cache stamp
 
-202612091230, above main's 202612091200.
+202612091230, above main's 202612091210.

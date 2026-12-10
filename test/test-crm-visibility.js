@@ -24,7 +24,7 @@ ok(!canChangeCrmRecord(proc, { ownerId: 'pat' }), 'a processor cannot change a r
 ok(!canChangeCrmRecord(pre, { ownerId: 'pia' }), 'a preprocessor cannot change a record they own');
 ok(toText(editControl(proc, { id: 'L9', ownerId: 'pat' }, 'data-edit-lead')).includes('disabled'), 'Edit stays off for a processor who owns the record');
 ok(toText(archiveControl(proc, { id: 'L9', ownerId: 'pat' }, 'lead', 'L9', false)).includes('disabled'), 'Archive stays off for a processor who owns the record');
-ok(toText(lockNote(proc, { ownerId: 'pat' })).includes('read-only access to the CRM'), 'the screen tells a processor the CRM is read-only');
+ok(toText(lockNote(proc, { ownerId: 'pat' })).includes('You have read-only access to the CRM.'), 'the screen tells a processor the CRM is read-only');
 
 const split = splitOwnedRecords([mine, theirs, none], ada);
 ok(split.owned.length === 1 && split.owned[0].id === 'L1', 'bulk keeps the owned record');

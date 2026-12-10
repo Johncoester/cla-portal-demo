@@ -9,15 +9,15 @@ set local search_path = pg_catalog, public, extensions;
 
 do $contact$
 declare src text; got text; n int; guard_before text;
-  needle text := 'if private.effective_uid() is not null and not private.crm_editor() then raise exception ''The Processor has read-only access to the CRM.'' using errcode = ''42501''; end if; if private.effective_uid() is not null and coalesce(private.is_admin(), false) is not true and old.crm_owner_id is distinct from auth.uid() and';
+  needle text := 'if private.effective_uid() is not null and not private.crm_editor() then raise exception ''You have read-only access to the CRM.'' using errcode = ''42501''; end if; if private.effective_uid() is not null and coalesce(private.is_admin(), false) is not true and old.crm_owner_id is distinct from auth.uid() and';
   repl text := 'if private.effective_uid() is not null and coalesce(private.is_admin(), false) is not true and old.crm_owner_id is distinct from auth.uid() and';
 begin
   if to_regprocedure('private.crm_readonly_guard()') is null then
     raise exception 'drift: private.crm_readonly_guard() is missing';
   end if;
   got := md5(pg_get_functiondef('private.crm_readonly_guard()'::regprocedure));
-  if got is distinct from '865979c74635180f840943a63be0d986' then
-    raise exception 'drift: private.crm_readonly_guard() md5 % (expected 865979c74635180f840943a63be0d986)', got;
+  if got is distinct from '5ff5a73600ac7051c2f686590cc402b1' then
+    raise exception 'drift: private.crm_readonly_guard() md5 % (expected 5ff5a73600ac7051c2f686590cc402b1)', got;
   end if;
   if to_regprocedure('private.crm_row_guard()') is not null then
     guard_before := md5(pg_get_functiondef('private.crm_row_guard()'::regprocedure));
@@ -25,8 +25,8 @@ begin
   end if;
   src := pg_get_functiondef('private.contacts_crm_guard()'::regprocedure);
   got := md5(src);
-  if got is distinct from '1c94df6e9b1c0404191925c0b22b5562' then
-    raise exception 'drift: private.contacts_crm_guard() md5 % (expected 1c94df6e9b1c0404191925c0b22b5562)', got;
+  if got is distinct from '5da926dee51bd8cc820250f79357bf21' then
+    raise exception 'drift: private.contacts_crm_guard() md5 % (expected 5da926dee51bd8cc820250f79357bf21)', got;
   end if;
   n := (length(src) - length(replace(src, needle, ''))) / length(needle);
   if n <> 1 then raise exception 'drift: read-only line occurs % times', n; end if;
@@ -37,6 +37,44 @@ begin
   end if;
 end
 $contact$;
+
+do $pol$
+declare q text; c text; portal_q text; portal_c text;
+  before_q text := '(( SELECT private.crm_user() AS crm_user) AND (crm_stage IS NOT NULL) AND ((profile_id IS NULL) OR (NOT (profile_id = ANY (( SELECT private.crm_staff_profile_ids() AS crm_staff_profile_ids)::uuid[])))) AND (( SELECT private.is_admin() AS is_admin) OR (crm_owner_id = ( SELECT auth.uid() AS uid))))';
+  before_c text := '(( SELECT private.crm_user() AS crm_user) AND (crm_stage IS NOT NULL) AND ((profile_id IS NULL) OR (NOT (profile_id = ANY (( SELECT private.crm_staff_profile_ids() AS crm_staff_profile_ids)::uuid[])))))';
+  portal text := '((private.me_role() <> ''Preprocessor''::text) AND private.is_processor())';
+begin
+  select qual, with_check into q, c from pg_policies
+   where schemaname = 'public' and tablename = 'contacts' and policyname = 'crm_clients_change';
+  if q is null or position('crm_editor' in q) = 0 or position('crm_editor' in c) = 0 then
+    raise exception 'drift: crm_clients_change is not the read-only policy qual=% check=%', q, c;
+  end if;
+  drop policy crm_clients_change on public.contacts;
+  create policy crm_clients_change on public.contacts
+    for update to authenticated
+    using (
+      (select private.crm_user())
+      and crm_stage is not null
+      and (profile_id is null or not (profile_id = any (((select private.crm_staff_profile_ids()))::uuid[])))
+      and ((select private.is_admin()) or crm_owner_id = (select auth.uid()))
+    )
+    with check (
+      (select private.crm_user())
+      and crm_stage is not null
+      and (profile_id is null or not (profile_id = any (((select private.crm_staff_profile_ids()))::uuid[])))
+    );
+  select qual, with_check into q, c from pg_policies
+   where schemaname = 'public' and tablename = 'contacts' and policyname = 'crm_clients_change';
+  if q is distinct from before_q or c is distinct from before_c then
+    raise exception 'rollback: crm_clients_change qual=% check=%', q, c;
+  end if;
+  select qual, with_check into portal_q, portal_c from pg_policies
+   where schemaname = 'public' and tablename = 'contacts' and policyname = 'contacts_update';
+  if portal_q is distinct from portal or portal_c is distinct from portal then
+    raise exception 'rollback changed contacts_update qual=% check=%', portal_q, portal_c;
+  end if;
+end
+$pol$;
 
 do $trg$
 declare t text; got text;

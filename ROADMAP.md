@@ -22,7 +22,7 @@ This file lists the portal's major features: how each one should work, how far a
 **What's built**
 
 - Edit, Archive, Close, and Convert stay off for a Processor or Preprocessor, including on a record they own.
-- Saving a lead, client, company, opportunity, note, or task they own is refused with "The Processor has read-only access to the CRM."
+- Saving a lead, client, company, opportunity, note, or task they own is refused with "You have read-only access to the CRM."
 - Spec: [docs/specs/crm-readonly-wins.md](docs/specs/crm-readonly-wins.md).
 
 **What's still missing**
@@ -38,7 +38,7 @@ This file lists the portal's major features: how each one should work, how far a
 **Decisions**
 
 - `private.crm_row_guard()` is not replaced. Pull request 599 still sees md5 `bf376cb3c0c3a7dba142aa9539ad774b` until that pull request applies its own patch.
-- Cache stamp 202612091230, above main's 202612091200 and above open pull request 599 (202612091220) and 602 (202612091210).
+- Cache stamp 202612091230, above main's 202612091210.
 
 ---
 
