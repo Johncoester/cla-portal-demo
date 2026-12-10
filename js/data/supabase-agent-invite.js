@@ -3,6 +3,7 @@
  * shows the link. Photos go to the private 'agent-photos' bucket at <uid>/avatar.jpg and are shown through short-lived signed URLs. */
 import { cleanAgentProfile, canInviteAgents, cardOf, PHOTO_STORED_MAX } from './agent-profile.js?v=202612080470';
 import { cleanWireDefault } from './wire-default.js?v=202612080540';
+import { wirePdfSupabase } from './supabase-wire-pdf.js?v=202612092000';
 import { assertUploadSize, mapUploadError } from './upload-limit.js?v=202611312900';
 import { acceptInviteRemote } from './accept-invite-client.js?v=202611070139';
 import { canEditAgentProfiles, cleanAdminAgentPatch, AGENT_EDIT_DENIED, AGENT_EDIT_NOT_FOUND } from './agent-profile-admin.js?v=202612080470';
@@ -53,6 +54,7 @@ export function agentInviteSupabase({ sb, ok, me }) {
     async getMyWireDefaultMasked() { const r = ok(await sb.rpc('get_my_wire_default_masked')); return r ? { bankName: r.bankName, accountName: r.accountName, routing: r.routing, account: r.account, masked: true, updatedAt: r.updatedAt } : null; },
     async saveMyWireDefault(v) { const x = cleanWireDefault(v); ok(await sb.rpc('save_my_wire_default', { p: x })); return this.getMyWireDefault(); },
     async clearMyWireDefault() { ok(await sb.rpc('clear_my_wire_default')); },
+    ...wirePdfSupabase({ sb, ok, me }),   // FF-120: the wire instructions PDF
     async updateMyAgentProfile(patch = {}) { const u = await me(); const p = { ...patch }; delete p.email; const v = cleanAgentProfile(p, { partial: true });
       const keep = typeof v.photo === 'string' && !/^data:image\/jpeg/.test(v.photo); const path = v.photo === null ? '' : keep ? undefined : await upload(u.id, v.photo);
       ok(await sb.rpc('update_my_agent_profile', { p: toJson(v, path) })); return this.getMyAgentProfile(); },

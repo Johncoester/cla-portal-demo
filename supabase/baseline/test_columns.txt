@@ -237,6 +237,11 @@ public.agent_task_revisions.created_at
 public.agent_task_revisions.id
 public.agent_task_revisions.n
 public.agent_task_revisions.task_id
+public.agent_wire_pdf.file_name
+public.agent_wire_pdf.profile_id
+public.agent_wire_pdf.size_bytes
+public.agent_wire_pdf.storage_path
+public.agent_wire_pdf.uploaded_at
 public.agreement_acks.acknowledged_at
 public.agreement_acks.agreement_code
 public.agreement_acks.deal_id
@@ -2020,6 +2025,13 @@ public.task_templates.retired_by
 public.task_templates.roles
 public.task_templates.title
 public.task_templates.version
+public.task_wire_pdf.attached_at
+public.task_wire_pdf.file_name
+public.task_wire_pdf.profile_id
+public.task_wire_pdf.size_bytes
+public.task_wire_pdf.source_path
+public.task_wire_pdf.storage_path
+public.task_wire_pdf.task_id
 public.tasks.assigned_role
 public.tasks.audiences
 public.tasks.completed_at

@@ -44,6 +44,7 @@ import { MODULES, moduleAccess, moduleAvailable, betaRefusal } from './modules.j
 import { underwriterPart } from './mock-part-underwriter.js?v=202611247900';
 import { agentInfoPart } from './mock-part-agentinfo.js?v=202612080470';
 import { agentInvitePart } from './mock-part-agent-invite.js?v=202612080540';
+import { wirePdfPart } from './mock-part-wire-pdf.js?v=202612092000';
 import { agentTcLinksPart } from './mock-part-agent-tc.js?v=202612080470';
 import { tcOnlyPart } from './mock-part-tc-only.js?v=202611300700';
 import { agentFeesPart, backfillCommissionTasks } from './mock-part-agent-fees.js?v=202612080470';
@@ -531,6 +532,7 @@ export function createMockAdapter({ storage, sessionStorage, fileStore, features
   Object.assign(api, agentInfoPart(ctx));     // John, Nov 3 call: optional agent birthdate (agent + staff only)
   Object.assign(api, agentFeesPart(ctx));       // AF-2 (John, Nov 12): agent fees per side (commission, admin fee, other fees)
   Object.assign(api, agentInvitePart(ctx));   // John, Nov 4: agent invites (link shown, nothing sent), agent profiles, the clients' "Your agent" card
+  Object.assign(api, wirePdfPart(ctx));   // FF-120: the agent's wire instructions PDF (profile + Commission task)
   Object.assign(api, agentTcLinksPart(ctx));   // TC-2: link outside transaction coordinators to a real estate agent
   Object.assign(api, tcOnlyPart(ctx));   // TC-ONLY-2: Only communicate with TC on a file's agent
   Object.assign(api, recordingPart(ctx, flags, api));

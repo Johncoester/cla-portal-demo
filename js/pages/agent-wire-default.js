@@ -1,6 +1,7 @@
 /* MF-130: the agent's saved commission wire instructions, on My Agent Profile. Shown to an agent only. */
 import { html, $, guard, toast } from '../ui.js?v=202611161500';
 import { cleanWireDefault, wireDefaultSummary } from '../data/wire-default.js?v=202612080540';
+import { wirePdfBlockHtml, mountWirePdfBlock } from './agent-wire-pdf.js?v=202612092000';
 
 export function wireDefaultSectionHtml() {
   return html`<section class="card" data-wire-default-card>
@@ -15,6 +16,7 @@ export function wireDefaultSectionHtml() {
       <p class="err-text span2" data-wire-default-err role="alert" hidden></p>
       <div class="span2"><button class="m-btn" type="submit" data-wire-default-save>Save wire instructions</button> <button type="button" class="ghost" data-wire-default-clear hidden>Remove saved wire instructions</button></div>
     </form>
+    ${wirePdfBlockHtml() /* FF-120 */}
   </section>`;
 }
 
@@ -28,6 +30,7 @@ export async function mountWireDefaultSection(root, { api }) {
     clearBtn.hidden = !d;
     ['bankName', 'accountName', 'routing', 'account'].forEach((k) => { form.elements[k].value = ''; });
   };
+  mountWirePdfBlock(box, { api }).catch(() => {});   // FF-120: its one small read runs alongside the masked read below (not awaited)
   try { paint(await api.getMyWireDefaultMasked()); } catch (e) { state.textContent = 'Your saved wire instructions could not be loaded.'; }
   form.addEventListener('submit', guard(async (e) => {
     e.preventDefault(); showErr('');

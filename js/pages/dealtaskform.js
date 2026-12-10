@@ -4,12 +4,14 @@ import { html, raw, $, $$, toast, fmtDate, fmtDateTime, pill } from '../ui.js?v=
 import { STALE_WIRE_DEFAULT_SENTENCE, fieldActive, fieldsForRole, fieldsForFile, withWireSettlementLine, accountHolderMessage, mortgageSummaryLines, totalCommissionAmount, formatCommissionMoney, moneyAmountOrZero, CITIZENSHIP_OPTS } from '../data/templates.js?v=202612080700';
 import { AGENT_NOTE_LABEL, AGENT_NOTE_STAFF_LABEL, AGENT_NOTE_HINT, AGENT_NOTE_MAX, AGENT_NOTE_FIELD, prepareAgentNote, cleanAgentNote } from '../data/agent-task-note.js?v=202612080490';
 import { WIRE_DEFAULT_QUESTION, WIRE_DEFAULT_YES, WIRE_DEFAULT_NO, WIRE_DEFAULT_FIELDS, wireDefaultSummary, wireDefaultAnswers } from '../data/wire-default.js?v=202612080540';
+import { wirePdfTaskAction, wirePdfSummary } from '../data/wire-pdf.js?v=202612092000';
+import { taskWirePdfHtml, bindTaskWirePdf } from './agent-wire-pdf.js?v=202612092000';
 import { withCommissionNotesUnderAmounts } from '../data/commission-notes-order.js?v=202612080430';
 import { ssnStaff } from '../data/buyer-ssn.js?v=202611120200';
 import { spouseSectionHtml, spouseSectionHidden, spousePayload, spousePhoneError, loadSpouseRows, applySpouse, bindSsnDash, showSsnMask } from './spouse.js?v=202612080470';
 import { MAX_UPLOAD_BYTES, ALLOWED_UPLOAD_EXT, isRefi } from '../data/constants.js?v=202612080470';
 import { formatUploadMax, assertUploadSize } from '../data/upload-limit.js?v=202611312900';
-import { CLS, LABEL } from './dealtasks.js?v=202612091200';
+import { CLS, LABEL } from './dealtasks.js?v=202612092000';
 import { bindAddressFill } from '../data/address-fill.js?v=202612080470';
 import { brokerMailPrompt, fillMailFromBroker, isFedExOvernightPayout } from '../data/broker-mail-address.js?v=202612080460';
 import { AGENT_ROLE_SIDE } from '../data/agent-fees.js?v=202611246500';
@@ -30,8 +32,12 @@ const agentNoteBlock = (n) => {
 
 // MF-130: the agent's saved commission wire instructions. The question shows when they choose Wire. Yes fills the four bank fields; No clears them.
 // The two radios are named wd_choice, which is never saved with the answers.
-const wireDefaultPrompt = (d) => html`<fieldset class="span2 note-box" data-wire-default-prompt hidden><legend><strong>${WIRE_DEFAULT_QUESTION}</strong></legend>
-  <p class="small" data-wire-default-summary>${wireDefaultSummary(d)}</p>
+// FF-120: the question also shows when the agent saved only a PDF; Yes then attaches the PDF and fills nothing.
+const savedWirePdf = (t) => (t && t.wirePdfOwner && t.wirePdf && t.wirePdf.mine && t.wirePdf.mine.path ? t.wirePdf.mine : null);
+const wantsWirePrompt = (t) => !!(t.wireDefault || savedWirePdf(t));
+const wireDefaultPrompt = (t) => html`<fieldset class="span2 note-box" data-wire-default-prompt hidden><legend><strong>${WIRE_DEFAULT_QUESTION}</strong></legend>
+  ${t.wireDefault ? html`<p class="small" data-wire-default-summary>${wireDefaultSummary(t.wireDefault)}</p>` : ''}
+  ${savedWirePdf(t) ? html`<p class="small" data-wire-pdf-summary>Your wire instructions PDF: ${wirePdfSummary(savedWirePdf(t))}. Yes attaches a copy to this task for CLA Title.</p>` : ''}
   <label><input type="radio" name="wd_choice" value="yes"> ${WIRE_DEFAULT_YES}</label><br><label><input type="radio" name="wd_choice" value="no"> ${WIRE_DEFAULT_NO}</label></fieldset>`;
 export async function prepareWireDefault({ api, user, t }) {
   try {
@@ -40,11 +46,15 @@ export async function prepareWireDefault({ api, user, t }) {
     // An outside account is one whose role is 'Outside user', or whose accountRole is 'Outside user' after that rewrite.
     const outsideAccount = !!user && (user.role === 'Outside user' || user.accountRole === 'Outside user');
     // Buyers only: the question is for the Buyer Agent's Commission task, never the Listing Agent's.
+    // FF-120: CLA staff opening a Commission task read the PDF the agent attached (one small read; the file opens only on View PDF).
+    if (!outsideAccount) { if (user && t.templateCode === 'commissions' && AGENT_ROLE_SIDE[t.assignedRole] && api.getTaskWirePdf) t.wirePdf = await api.getTaskWirePdf(t.id).catch(() => null); return t; }
     if (t.templateCode !== 'commissions' || t.assignedRole !== 'Buyer Agent' || !t.canFill || t.formHidden || !api.getMyWireDefault || !outsideAccount) return t;
     if (!(t.fields || []).some((f) => f.k === 'payout_method')) return t;
-    const d = await api.getMyWireDefault();
+    // FF-120: the saved PDF and the one already on this task come in one small read, alongside the saved default (not after it).
+    const [d, pdf] = await Promise.all([api.getMyWireDefault(), api.getTaskWirePdf ? api.getTaskWirePdf(t.id).catch(() => null) : null]);
     // MF-130 follow-up: during View as the database returns masked numbers (d.masked). Do not offer them, so no bullets land in the boxes.
     if (d && d.bankName && !d.masked) t.wireDefault = d;
+    if (pdf) { t.wirePdf = pdf; t.wirePdfOwner = true; }
   } catch (e) { /* no saved default: the form works as before */ }
   return t;
 }
@@ -98,7 +108,7 @@ export function intakeFormHtml(t, { page = false, state = '', doneReadOnly = fal
     return html`<label class="fld${ro ? ' fld-readonly' : ''}" data-k="${f.k}">${f.label} ${req}<input type="${type}" name="${f.k}" value="${val}" ${extra ? raw(extra) : ''} ${ro}>${hint}<span class="ferr"></span></label>`;
   };
   const tplLabel = t.template ? html`${t.template.code} v${t.template.version}` : (t.templateCode ? html`${t.templateCode} v${t.templateVersion}` : 'n/a');
-  const answers = html`${t.maskedAnswers ? html`<p class="muted small" data-masked>Bank account numbers show the last 4 digits only. The client and the processor see them in full.</p>` : ''}<dl class="answers">${fields.filter((f) => f.type !== 'info' && fieldActive(f, v) && v[f.k] !== undefined).map((f) => html`<dt>${f.label}</dt><dd>${f.type === 'checkbox' ? 'Yes' : f.type === 'doc' ? docName(v[f.k]) : f.type === 'mortgages' ? html`${mortgageSummaryLines(v[f.k]).map((l) => html`<div>${l}</div>`)}` : v[f.k]}</dd>`)}</dl>`;
+  const answers = html`${t.maskedAnswers ? html`<p class="muted small" data-masked>Bank account numbers show the last 4 digits only. The client and the processor see them in full.</p>` : ''}<dl class="answers">${fields.filter((f) => f.type !== 'info' && fieldActive(f, v) && v[f.k] !== undefined).map((f) => html`<dt>${f.label}</dt><dd>${f.type === 'checkbox' ? 'Yes' : f.type === 'doc' ? docName(v[f.k]) : f.type === 'mortgages' ? html`${mortgageSummaryLines(v[f.k]).map((l) => html`<div>${l}</div>`)}` : v[f.k]}</dd>`)}</dl>${taskWirePdfHtml(t) /* FF-120 */}`;
   if (t.formError) return html`<p class="notice warn" data-task-form-state="error">This form could not be loaded. Nothing was marked complete.</p>`;
   if (t.formHidden) return html`<p class="muted" data-task-form-state="hidden">Only the assigned person, the processor, and the coordinator can see these answers.</p>`;
   if (!t.canFill) return answers;
@@ -108,8 +118,8 @@ export function intakeFormHtml(t, { page = false, state = '', doneReadOnly = fal
   const ssn = askSsn ? buyerSsnHtml(t.ssnShown || '', !!t.ssnStaff) : '';
   // Buyer and seller share this form. Single hides Spouse information for both (MF-098).
   const spouse = askSsn ? spouseSectionHtml(t.spouseRow, !!t.spouseStaff, { hidden: spouseSectionHidden(v.marital_status) }) : '';
-  return html`<form ${page ? raw('id="tform"') : ''} class="form-grid" data-intake-form="${t.id}" novalidate>${!(fields || []).length ? html`<p class="notice warn span2" data-task-no-fields>This task has no form fields yet (template ${tplLabel}). Tell CLA Title — nothing was marked complete.</p>` : ''}${fields.flatMap((f) => (f.k === 'payout_method' && t.wireDefault ? [input(f), wireDefaultPrompt(t.wireDefault)] : [input(f)]))}
-    ${agentNoteBlock(t.agentNote)}${ssn}${spouse}
+  return html`<form ${page ? raw('id="tform"') : ''} class="form-grid" data-intake-form="${t.id}" novalidate>${!(fields || []).length ? html`<p class="notice warn span2" data-task-no-fields>This task has no form fields yet (template ${tplLabel}). Tell CLA Title — nothing was marked complete.</p>` : ''}${fields.flatMap((f) => (f.k === 'payout_method' && wantsWirePrompt(t) ? [input(f), wireDefaultPrompt(t)] : [input(f)]))}
+    ${taskWirePdfHtml(t) /* FF-120 */}${agentNoteBlock(t.agentNote)}${ssn}${spouse}
     <div class="span2"><button class="ghost" type="submit" data-mode="save">Save progress</button> ${completeBtn}</div>
     <p class="muted small span2">Fields marked * are needed to mark the task complete. You can save partial work any time.${askSsn ? ' The Social Security number is saved separately and is not emailed.' : ''}</p></form>`;
 }
@@ -140,6 +150,7 @@ export function intakeCompletes(t, data, mode) {
 }
 
 export function mountIntakeForm(root, { api, t, afterSave }) {
+  bindTaskWirePdf(root, { api });   // FF-120: View PDF on a Commission task (answers or form)
   const form = $('form[data-intake-form]', root); if (!form || form.dataset.bound === '1') return;
   form.dataset.bound = '1';
   const sync = () => { const cur = {}; new FormData(form).forEach((val, k) => { cur[k] = val; }); t.fields.filter((f) => f.type === 'checkbox').forEach((f) => { if (cur[f.k]) cur[f.k] = true; });   /* a ticked box counts as true ("+ Add entity") */ t.fields.forEach((f) => { const el = $(`.fld[data-k="${f.k}"]`, form); if (el) el.hidden = !fieldActive(f, cur); }); const spouseBox = $('[data-spouse-section]', form); if (spouseBox) { const statusEl = form.querySelector('[name="marital_status"]'); spouseBox.hidden = spouseSectionHidden(statusEl ? statusEl.value : cur.marital_status); } };
@@ -171,12 +182,12 @@ export function mountIntakeForm(root, { api, t, afterSave }) {
   $$('[data-help]', form).forEach((b) => b.addEventListener('click', () => { const pnl = $(`[data-help-panel="${b.dataset.help}"]`, form); pnl.hidden = !pnl.hidden; b.setAttribute('aria-expanded', String(!pnl.hidden)); }));
   // MF-130: when the agent chooses Wire and has a saved default, fill it in and ask the question. A blank wire section fills on its own; typed answers are never overwritten.
   const wdBox = $('[data-wire-default-prompt]', form);
-  if (wdBox && t.wireDefault) {
+  if (wdBox && wantsWirePrompt(t)) {
     const payout = form.querySelector('[name="payout_method"]'); const saved = wireDefaultAnswers(t.wireDefault);
     const box = (k) => form.querySelector(`[name="${k}"]`);
     const blank = () => WIRE_DEFAULT_FIELDS.every((k) => !box(k) || !String(box(k).value || '').trim());
-    const same = () => WIRE_DEFAULT_FIELDS.every((k) => box(k) && box(k).value === saved[k]);
-    const fill = (on) => { WIRE_DEFAULT_FIELDS.forEach((k) => { if (box(k)) box(k).value = on ? saved[k] : ''; }); sync(); };
+    const same = () => !!t.wireDefault && WIRE_DEFAULT_FIELDS.every((k) => box(k) && box(k).value === saved[k]);
+    const fill = (on) => { if (!t.wireDefault) return; WIRE_DEFAULT_FIELDS.forEach((k) => { if (box(k)) box(k).value = on ? saved[k] : ''; }); sync(); };   // FF-120: a PDF-only default fills nothing
     const pick = (v) => { const r = $(`input[name="wd_choice"][value="${v}"]`, wdBox); if (r) r.checked = true; };
     const paintWd = () => { const wire = !!payout && payout.value === 'Wire'; wdBox.hidden = !wire; if (wire && !$('input[name="wd_choice"]:checked', wdBox)) { if (blank()) { fill(true); pick('yes'); } else if (same()) pick('yes'); } };
     if (payout) payout.addEventListener('change', paintWd);
@@ -207,6 +218,15 @@ export function mountIntakeForm(root, { api, t, afterSave }) {
     for (const fi of $$('input[data-file]', form)) { const file = fi.files[0]; if (!file) continue;
       assertUploadSize(file.size, MAX_UPLOAD_BYTES);
       const up = await api.uploadForTask(t.id, { name: file.name, mimeType: file.type, size: file.size, dataUrl: await readFile(file), field: fi.dataset.file }); form.elements[fi.dataset.file].value = up.id; fi.value = ''; }   // stored once: a retry after a form error must not upload it again
+    // FF-120: Wire + Yes attaches the agent's saved PDF to this task (copied once; a retry after a form error does not copy it again); No or another payout takes it off.
+    if (t.wirePdfOwner && t.wirePdf && api.syncTaskWirePdf) {
+      const payoutEl = form.querySelector('[name="payout_method"]'); const choiceEl = $$('input[name="wd_choice"]', form).find((r) => r.checked);
+      const action = wirePdfTaskAction({ payout: payoutEl ? payoutEl.value : '', choice: choiceEl ? choiceEl.value : '', mine: t.wirePdf.mine, onTask: t.wirePdf.task });
+      if (action !== 'none') {
+        const r = await api.syncTaskWirePdf(t.id, action, t.wirePdf.mine);
+        t.wirePdf.task = action === 'detach' ? null : { path: '', fileName: (r && r.fileName) || t.wirePdf.mine.fileName, sizeBytes: t.wirePdf.mine.sizeBytes, sourcePath: t.wirePdf.mine.path };
+      }
+    }
     writeMortgages();
     const data = {}; new FormData(form).forEach((val, k) => { if (typeof val === 'string' && !k.startsWith('spouse') && !k.startsWith('wd_') && k !== AGENT_NOTE_FIELD) data[k] = val; });
     const spouseBox = $('[data-spouse-section]', form);
@@ -349,7 +369,7 @@ export async function render(c0) {
 }
 
 // Francis, Nov 3: agent tasks (kind 'agent') have their own page
-async function ctx0(c, taskP) { const t = await (taskP || c.api.getTask(c.params.sub)).catch(() => null); if (!t || t.kind !== 'agent') return null; const m = await import('./dealagenttask.js?v=202612091200'); return m.render(c); }
+async function ctx0(c, taskP) { const t = await (taskP || c.api.getTask(c.params.sub)).catch(() => null); if (!t || t.kind !== 'agent') return null; const m = await import('./dealagenttask.js?v=202612092000'); return m.render(c); }
 
 /* MF-129: when FedEx overnight is selected, offer the Broker address from the agent profile. */
 async function bindBrokerMailAddress(form, { api } = {}) {
