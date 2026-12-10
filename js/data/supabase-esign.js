@@ -7,8 +7,27 @@ const agent = () => (globalThis.navigator && navigator.userAgent ? String(naviga
 const camel = (o) => Array.isArray(o) ? o.map(camel) : o && typeof o === 'object'
   ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k.replace(/_([a-z])/g, (_, c) => c.toUpperCase()), camel(v)])) : o;
 
+// ESIGN-ROOM (John, Dec 10 2026): the DocuSign-style signing page talks to the esign-room edge function. The signer has no portal session;
+// the link's token is the credential. The publishable key only identifies the project (no service-role key here).
+const ROOM_ERR = 'This signing link is not valid. Please call C.L.A. Title & Escrow at a phone number you already know.';
+async function room(sb, body) {
+  const base = String(sb.supabaseUrl || '').replace(/\/$/, ''); const key = sb.supabaseKey;
+  if (!base || !key) throw new Error(ROOM_ERR);
+  let res;
+  try { res = await fetch(base + '/functions/v1/esign-room', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: key, Authorization: 'Bearer ' + key }, body: JSON.stringify(body) }); }
+  catch (e) { throw new Error('The signing page could not reach CLA Title. Check your internet connection and try again.'); }
+  let payload = {}; try { payload = await res.json(); } catch { payload = {}; }
+  if (!res.ok || !payload.ok) throw new Error((payload && payload.error) || ROOM_ERR);
+  return payload;
+}
+
 export function esignSupabase({ sb, ok }) {
   return {
+    async openSigningRoom(token) { return (await room(sb, { action: 'open', token })).view; },
+    async signingRoomPdf(token) { return { url: (await room(sb, { action: 'pdf', token })).url }; },
+    async finishSigningRoom(token, payload) { return (await room(sb, { action: 'finish', token, payload })).result; },
+    async declineSigningRoom(token, reason) { await room(sb, { action: 'decline', token, reason }); return true; },
+    async signingRoomTokenForTask(taskId) { return ok(await sb.rpc('esign_room_token', { p_task: taskId })); },
     async listSignatureCandidates(docId) { return camel(ok(await sb.rpc('esign_candidates', { p_doc: docId })) || []); },
     async requestSignature(docId, { signerIds, message = '', docSha256 = null, docKind = 'document', altaFingerprint = null, lenderConfirmed = false } = {}) {
       const id = ok(await sb.rpc('esign_request', { p_doc: docId, p_signers: Array.isArray(signerIds) ? signerIds : [], p_message: message || '', p_doc_sha256: docSha256,

@@ -1,7 +1,7 @@
 /* Tab modules retry a failed import the same way route scripts do. No hosted project and no secrets. */
 import { readFileSync } from 'node:fs';
-import { render } from '../js/pages/deal.js?v=202612101830';
-import { prefetchDealTab, useDealTabImport } from '../js/pages/deal-tab.js?v=202612101830';
+import { render } from '../js/pages/deal.js?v=202612102300';
+import { prefetchDealTab, useDealTabImport } from '../js/pages/deal-tab.js?v=202612102300';
 
 let fail = 0;
 const ok = (c, m) => { if (c) console.log('ok', m); else { fail += 1; console.log('FAIL', m); } };
