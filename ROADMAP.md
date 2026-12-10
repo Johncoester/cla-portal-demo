@@ -5855,3 +5855,13 @@ Matt Landsberg, Portal Feedback Nov 25 2026. Tracker item MF-068.
 - First Place Order open after a reload: it was five script loads in a row (the page, its 11 helpers, then three more levels, 18 files) and then a second staff-logins read. Both are now ahead of the click: the Place Order script files are fetched once after the first page paints for a person who can place orders (and when the button is pointed at, touched or focused), and the staff-logins read is kept for 90 seconds like the people list (same person, View-as state and write count; a save, sign-out or View-as change drops it). Script files only; no new data call.
 - Cancel and the saved Place Order draft: not changed. The draft is kept on purpose when the person leaves the page (any click outside the form saves it, and Cancel is a link out of the form); it was added in a0a14368 and no ticket in the repo says Cancel should clear it. Reported for John / Matt to decide.
 - Test: `test/test-speed-0740.js`. `test/test-speed-0720.js` has one source-text pin changed (rememberCounts now passes `{ light: true }`; rule 5, explained in the PR). No SQL.
+
+## Commission information: Brokerage and License ID optional (FF-121)
+
+**How it should work.** On the agent's Commission information task, Brokerage and License ID are optional. The agent (buyer agent or listing agent) can complete the task with either or both left blank. The questions stay on the form; only the required star and the "is required" check go away. Everything else on the task is unchanged, including the required "How should we send your commission?" question.
+
+**Status: Built, not yet live.** Tracker row 607. Francis Santos, Dec 9 2026 6:28 PM ET (Gmail 1a25d2326bf0e5eb); confirmed for both agents Dec 10 2026 9:10 AM ET (Gmail 1a2604aa805ad7bb, "Yes please thanks").
+
+- The required flag of Brokerage and License ID is cleared in every commissions template version in the database (database file `supabase/migrations/20261210180000_ff121_commission_brokerage_license_optional.sql`, rollback in `supabase/rollbacks/`). No new template version, no task is moved, no answers change.
+- Sample data (`js/data/templates.js`) matches, and stored sample data is relaxed on load.
+- Spec: [docs/specs/ff-121-commission-optional.md](docs/specs/ff-121-commission-optional.md)
