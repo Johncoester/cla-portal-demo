@@ -101,7 +101,7 @@ call that makes the request (a handful of lookups by key per signer).
 
 Database file: `supabase/migrations/20261210160000_esign_request_email.sql`; rollback: `supabase/rollbacks/20261210160000_esign_request_email.sql`.
 Tests: `test/test-esign-sql.sh` (recipient, subject, link, sender, each of the four signer roles, one per signer, cancel, decline, sign, failure,
-rollback) and `test/test-esign-email.js` (sender rule in the edge function, screen wording).
+rollback) and `test/test-esign-email.js` (sender rule in the edge function).
 
 ## Why a signature counts
 

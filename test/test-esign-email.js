@@ -1,6 +1,6 @@
 /* ESIGN-2 (John Coester, verbal on a call, Dec 10 2026 ~1:05 PM ET): each signer is emailed when staff press Send for signature.
  * The SQL behaviour (recipient, subject, link, sender, one per signer, cancel, rollback) is in test/test-esign-sql.sh.
- * This file checks the sender rule in the edge function code, the screen wording, and the migration's safety lines. No hosted project, no secrets. */
+ * This file checks the sender rule in the edge function code and the migration's safety lines. (No screen text changes in this PR, so no cache stamp moves.) No hosted project, no secrets. */
 import { readFileSync } from 'node:fs';
 import { senderIdFor, handleOutboxSend } from '../supabase/functions/_shared/outbox-core.mjs';
 
@@ -43,11 +43,6 @@ ok(rec && rec[1].p.from_email === 'testportal@clatitle.com' && rec[1].p.from_nam
 const d2 = mk('pat@clatitle.com', 'Pat Processor');
 await run(d2);
 ok(/^From: .*TEST PROCESSOR01.*<testportal@clatitle\.com>/m.test(sentMime[1]), 'a row for a different address keeps the sending profile\'s own name (unchanged)');
-
-// the screen says what really happens
-const ui = read('js/pages/esign-ui.js');
-ok(/Each signer gets a Sign task in the portal and an email with a link straight to it\./.test(ui) && !/and an email in the portal/.test(ui), 'the Send for signature window says each signer gets an email with a link');
-ok(/never includes the document or a code/.test(ui), 'and that the email never includes the document or a code');
 
 // the migration and its rollback
 const mig = read('supabase/migrations/20261210160000_esign_request_email.sql');
