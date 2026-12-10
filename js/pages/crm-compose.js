@@ -74,6 +74,7 @@ export async function composeOverlay(api, me, entity, id, opts = {}) {
   $('[data-discard]', m).addEventListener('click', () => { if (dirty() && !confirm('Discard this email? Nothing is saved.')) return; closeOverlay(); });
   $('[data-cancel-email]', m).addEventListener('click', () => { if (dirty() && !confirm('Close without saving this email?')) return; closeOverlay(); });
   $('[data-insert-template]', m).addEventListener('click', guard(async () => {
+    if (ctx.entity === 'report') { toast('Email templates belong to Leads, Clients, Companies, Opportunities or Deals; there are no report templates yet.', 'err'); return; }
     if (!TEMPLATE_ENTITIES.includes(ctx.entity)) { toast('Email templates belong to Leads, Clients, Companies, Opportunities or Deals. There are no templates for this page.', 'err'); return; }
     const pick = await selectTemplate(api, ctx.entity); if (!pick) return;
     const r = await api.composeCrmEmail(pick, ctx.entity, ctx.id); templateId = pick; $('[data-compose-subject]', m).value = r.subject || '';

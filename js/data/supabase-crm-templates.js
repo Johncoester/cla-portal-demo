@@ -25,15 +25,30 @@ export function crmTemplatesSupabase({ sb, ok, camel, me, on, one, self }) {
   const where = (u, folderId) => { const id = folderId || personalFolderId(u.id); if (isPersonalFolder(id)) { if (id !== personalFolderId(u.id)) throw new Error('You can only save into shared folders or your own folder.'); return { folder_id: null, personal_owner: u.id }; } return { folder_id: id, personal_owner: null }; };
   // A file link is allowed only when the attachment row belongs to that template. Clone inserts a new attachment row
   // that points at the same stored file (storage_path). No new file is uploaded and no storage policy is added.
+  // The database refuses to delete a template or a file row, so a half-copied file list cannot be rolled back.
+  // Name the files that did not copy and leave the new template in place. The page shows that message.
   async function copyTemplateFiles(fromId, toId) {
-    const links = ok(await sb.from('crm_email_template_files').select('attachment_id, detached_at').eq('template_id', fromId)) || [];
-    const live = links.filter((l) => l && !l.detached_at && l.attachment_id);
-    if (!live.length) return;
-    const files = ok(await sb.from('crm_attachments').select('id, name, mime_type, size, storage_path').in('id', live.map((l) => l.attachment_id))) || [];
-    for (const f of files) {
-      const id = globalThis.crypto.randomUUID();
-      ok(await sb.from('crm_attachments').insert({ id, entity: 'template', entity_id: toId, name: f.name, mime_type: f.mime_type || 'application/octet-stream', size: Number(f.size) || 0, storage_path: f.storage_path || '' }));
-      ok(await sb.from('crm_email_template_files').insert({ template_id: toId, attachment_id: id }));
+    let links = []; let files = [];
+    try {
+      links = ok(await sb.from('crm_email_template_files').select('attachment_id, detached_at').eq('template_id', fromId)) || [];
+      const live = links.filter((l) => l && !l.detached_at && l.attachment_id);
+      if (!live.length) return;
+      files = ok(await sb.from('crm_attachments').select('id, name, mime_type, size, storage_path').in('id', live.map((l) => l.attachment_id))) || [];
+      const seen = new Set(); const missed = [];
+      for (const f of files) {
+        seen.add(f.id); const label = f.name || 'a file';
+        try {
+          const id = globalThis.crypto.randomUUID();
+          ok(await sb.from('crm_attachments').insert({ id, entity: 'template', entity_id: toId, name: f.name, mime_type: f.mime_type || 'application/octet-stream', size: Number(f.size) || 0, storage_path: f.storage_path || '' }));
+          ok(await sb.from('crm_email_template_files').insert({ template_id: toId, attachment_id: id }));
+        } catch (err) { missed.push(label); }
+      }
+      live.forEach((l) => { if (!seen.has(l.attachment_id)) missed.push('a file'); });
+      if (missed.length) { const err = new Error(`The template was copied, but these files were not: ${missed.join(', ')}. Open the copy and attach them again.`); err.templateId = toId; throw err; }
+    } catch (err) {
+      if (err && err.templateId) throw err;
+      const e = new Error('The template was copied, but its files were not copied. Open the copy and attach them again.');
+      e.templateId = toId; throw e;
     }
   }
   const tIn = (v) => { const o = {}; if (v.name !== undefined) o.name = String(v.name).trim(); if (v.subject !== undefined) o.subject = String(v.subject).replace(/[\r\n]+/g, ' ').trim();
@@ -78,7 +93,8 @@ export function crmTemplatesSupabase({ sb, ok, camel, me, on, one, self }) {
       const wanted = folderId !== undefined ? folderId : (s.personal_owner ? personalFolderId(s.personal_owner) : s.folder_id);
       let place; try { place = where(u, wanted); } catch (err) { if (folderId !== undefined) throw err; place = where(u, personalFolderId(u.id)); }
       const t = await one(sb.from('crm_email_templates').insert({ name: (name == null || !String(name).trim() ? `Copy of ${s.name}` : String(name).trim()).slice(0, 120), module: use, kind: s.kind, subject: s.subject, body: s.body, blocks: s.blocks, page_bg: s.page_bg, status: s.status, copied_from: s.id, created_by: u.id, ...place }));
-      await copyTemplateFiles(s.id, t.id);
+      try { await copyTemplateFiles(s.id, t.id); }
+      catch (err) { if (err && !err.templateId) err.templateId = t.id; throw err; }
       return out(u, t, await folders(), []); },
     async retireCrmEmailTemplate(id, retired = true) { const u = await who(); return out(u, await one(sb.from('crm_email_templates').update({ retired_at: retired ? new Date().toISOString() : null }).eq('id', id)), await folders(), await favIds(u)); },
     async setCrmTemplateFavorite(id, on2 = true) { const u = await who(); ok(await sb.from('crm_email_favorites').upsert({ user_id: u.id, template_id: id, on: !!on2 })); return { favorite: !!on2 }; },
