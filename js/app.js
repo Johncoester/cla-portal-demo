@@ -797,6 +797,13 @@ export async function render() {
   if (view.mount) view.mount($('#view') || root, { api, user: u, refresh: render, go });
   if (my !== rendering) { if (view.unmount) view.unmount(); return; }
   pageUnmount = view.unmount || null;
+  // Joke (John, Dec 10 2026): one-time cartoon "SYSTEM HACKED" screen for Matt on TEST only. Two cheap checks here (host, then Matt's id / email
+  // from the person already in memory); only then is js/joke-matt.js fetched, so nobody else downloads anything or makes a request.
+  try { const jh = location.hostname; if (u && u.id && (jh === 'testportal.clatitle.com' || jh === 'localhost' || jh === '127.0.0.1') && !mattJokeTried) {
+    const jid = String(u.authId || u.id); const jem = String(u.authEmail || u.email || '').trim().toLowerCase();
+    if (jid === 'd02722a1-582b-42c0-b3d1-28d25adb758d' || jem === 'mlandsberg@clatitle.com') { mattJokeTried = true;
+      const demoOn = !!(DEMO_VIEW && DEMO_VIEW.active); const viewOn = !!(VIEW_AS && VIEW_AS.viewing);
+      import('./joke-matt.js').then((m) => m.maybeShowMattJoke(u, window, { demoActive: demoOn, viewingAs: viewOn })).catch(() => {}); } } } catch (e) { /* a joke never breaks a page */ }
   } catch {
     if (my !== rendering) return;
     showRouteLoadError(root);
@@ -932,6 +939,7 @@ window.addEventListener('hashchange', () => { if (bounce) { bounce = false; from
 window.addEventListener('beforeunload', (e) => { if (typeof window.claDirty === 'function' && window.claDirty()) { e.preventDefault(); e.returnValue = ''; } });
 // PORTAL TIME LOG (John, Nov 4 HR review): a heartbeat every 60 s while the tab is visible; 15 min without one ends the session (adapter / SQL).
 // Only people linked to an HR employee record are recorded; the time log is read by HR managers, Super admins and the reporting manager.
+let mattJokeTried = false;   // joke for Matt (TEST only): ask for the joke file at most once per page load
 let hbTimer = null; let hbUser = null;
 async function beat() { if (document.visibilityState !== 'visible') return; try { const api = await getAdapter(); if (api.hrSessionHeartbeat) await api.hrSessionHeartbeat(); } catch (e) { /* best effort */ } }
 function startHeartbeat(u) { if (!u || !u.hrEmployeeId) { stopHeartbeat(); return; } if (hbTimer && hbUser === u.id) return; stopHeartbeat(); hbUser = u.id; beat(); hbTimer = setInterval(beat, HR_HEARTBEAT_MS); }
