@@ -256,7 +256,8 @@ export const COMMISSION_WIRE = ['payout_method', 'Wire'];
 export const STALE_WIRE_DEFAULT_SENTENCE = ' How you want to be paid can later be saved on your agent profile as a default; that profile default is not built yet.';
 export const COMMISSION_BROKER_NOTE = 'Your commission amount is kept in the Agent fees box under your agent task section on Tasks (percent and dollars stay in step there, including any additional amount). Enter a broker fee here if you have one. Total commission is your commission plus the broker fee.';
 const COMMISSIONS_V3_FIELDS = [
-  F('brokerage', 'Brokerage', 'text', true), F('license_id', 'License ID', 'text', true),
+  // FF-121 (Francis confirmed Dec 10 2026 9:10 AM ET, Gmail 1a2604aa805ad7bb): Brokerage and License ID are optional for both agents.
+  F('brokerage', 'Brokerage', 'text', false), F('license_id', 'License ID', 'text', false),
   F('agent_fees_note', 'Your commission', 'info', false, { text: COMMISSION_BROKER_NOTE }),
   F('commission_shown', 'Commission ($)', 'money', false, { readonly: true }),
   F('broker_fee', 'Broker fee ($)', 'money', false),
@@ -347,13 +348,13 @@ export const TEMPLATE_DEFS = [
       F('paid_by', 'Who is paying', 'select', true, { opts: ['Buyer', 'Seller', "Buyer's agent", 'Listing agent', 'Other'] }),
       F('paid_by_other', 'Paid by (other)', 'text', true, { when: ['paid_by', 'Other'] }), F('notes', 'Notes', 'textarea')] },
   { code: 'commissions', version: 1, title: 'Commission information', roles: ['Buyer Agent', 'Listing Agent'], dueDays: 10, agentRoles: [], description: 'Confirm your commission for the settlement statement.',
-    fields: [F('brokerage', 'Brokerage', 'text', true), F('license_id', 'License ID', 'text', true), F('commission_amount', 'Commission ($)', 'money', true),
+    fields: [F('brokerage', 'Brokerage', 'text', false), F('license_id', 'License ID', 'text', false), F('commission_amount', 'Commission ($)', 'money', true),
       F('paid_by', 'Paid by', 'select', true, { opts: ['Seller', 'Buyer', 'Split'] }), F('notes', 'Notes', 'textarea')] },
   // AF-8 (John, Nov 14; migration 124 = SQL 20261123010000): the commission is no longer asked here. It is an Agent fee (one place);
   // the amount and Paid by are replaced by a note pointing to the Agent fees box. Brokerage, License ID and Notes stay.
   { code: 'commissions', version: 2, title: 'Commission information', roles: ['Buyer Agent', 'Listing Agent'], dueDays: 10, agentRoles: [], migration: 124,
     description: 'Confirm your brokerage and license. Your commission and fees are entered in the Agent fees box under your agent task section on Tasks.',
-    fields: [F('brokerage', 'Brokerage', 'text', true), F('license_id', 'License ID', 'text', true),
+    fields: [F('brokerage', 'Brokerage', 'text', false), F('license_id', 'License ID', 'text', false),
       F('agent_fees_note', 'Your commission', 'info', false, { text: AGENT_FEES_NOTE }), F('notes', 'Notes', 'textarea')] },
   // FF-101b (Francis Nov 18; migration 125 = SQL 20261125290000): broker fee, total commission, payout method (At settlement / FedEx overnight / Wire).
   { code: 'commissions', version: 3, title: 'Commission information', roles: ['Buyer Agent', 'Listing Agent'], dueDays: 10, agentRoles: [], migration: 125,
@@ -1014,3 +1015,18 @@ export function applyCitizenshipDropdown(d) {
   return { changed };
 }
 
+
+/* FF-121 (Francis Santos, confirmed Dec 10 2026 9:10 AM ET, Gmail 1a2604aa805ad7bb, "Yes please thanks"): Brokerage and License ID are optional
+ * on the Commission information task, for the buyer agent and the listing agent alike. Sample data only: clears the required flag on those two
+ * questions in every stored commissions template version, so copies that stay on an older version (finished copies) behave the same.
+ * No new template version and no task moves. Mirrored in SQL 20261210180000_ff121_commission_brokerage_license_optional.sql. Idempotent. */
+export function applyCommissionOptionalBrokerageLicense(d) {
+  let changed = 0;
+  for (const t of (d && d.taskTemplates) || []) {
+    if (t.code !== 'commissions') continue;
+    for (const f of t.fields || []) {
+      if ((f.k === 'brokerage' || f.k === 'license_id') && f.req) { f.req = false; changed++; }
+    }
+  }
+  return { changed };
+}
