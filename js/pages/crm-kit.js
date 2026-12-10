@@ -2,7 +2,7 @@
 // Function first, minimal styling. Every rule is enforced by the adapter (and RLS in migration 22), not by these screens.
 import { html, raw, toText, $, $$, guard, formData, toast, fmtDate, fmtMoney, pill } from '../ui.js?v=202611161500';
 import { CONTACT_TYPES, contactTypeLabel, AGENT_TC_TYPE_NOTE } from '../data/constants.js?v=202612080470';
-import { crmFilter, crmSort, toCsv } from '../data/crm.js?v=202612022100';
+import { crmFilter, crmSort, toCsv, crmReadOnly } from '../data/crm.js?v=202612022100';
 import { modOn, modBeta, BETA_LABEL } from '../data/modules.js?v=202612080470';   // module switches: Deals hidden when not Live (beta badge for Admins)
 import { columnChooserHtml, columnState, wireColumnChooser } from './crm-columns.js?v=202612080470';
 import { beginColumnPrefs, schedulePageSizeSave } from '../data/crm-columns.js?v=202612080470';
@@ -10,8 +10,8 @@ import { savedFiltersHtml, wireSavedFilters } from './crm-saved-filters.js?v=202
 import { pageOf, selectionState, selectPage, loadPageSize, normalizePageSize, PAGE_SIZE_OPTIONS } from '../data/crm-bulk.js?v=202612080470';
 import { filterFromValues, matchBannerState } from '../data/crm-match.js?v=202612080470';
 import { DATE_OPS, DATE_UNITS, matchesDateWindow } from '../data/crm-date-filter.js?v=202611141300';
-import { bulkBar, wireBulk } from './crm-bulk.js?v=202612080770';
-import { canChangeCrmRecord, CRM_LOCK_NOTE } from '../data/crm-visibility.js?v=202611247100';
+import { bulkBar, wireBulk } from './crm-bulk.js?v=202612091250';
+import { canChangeCrmRecord, CRM_LOCK_NOTE, CRM_READONLY_NOTE } from '../data/crm-visibility.js?v=202612091250';
 import { sortServed } from '../data/crm-page-criteria.js?v=202612080770';
 
 // A click on the row (not on a link, button, or checkbox) opens the record. The name link still navigates on its own.
@@ -536,7 +536,8 @@ export function archiveControl(me, record, entity, id, archived) {
   return greyBtn(archived ? 'Restore from archive' : 'Archive', raw('data-locked-archive'));
 }
 export function lockNote(me, record) {
-  return canChangeCrmRecord(me, record) ? '' : html`<span class="muted" data-lock-note>${CRM_LOCK_NOTE}</span>`;
+  if (canChangeCrmRecord(me, record)) return '';
+  return html`<span class="muted" data-lock-note>${crmReadOnly(me) ? CRM_READONLY_NOTE : CRM_LOCK_NOTE}</span>`;
 }
 export function wireArchive(root, api, refresh) {
   $$('[data-archive]', root).forEach((b) => b.addEventListener('click', guard(async () => { const [e, id, on] = b.dataset.archive.split(':');
