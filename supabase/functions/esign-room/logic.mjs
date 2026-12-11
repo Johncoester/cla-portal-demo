@@ -4,11 +4,15 @@
 // ESIGN-ROOM-2: box values may be up to 100 characters (Text boxes).
 // Actions: open (what the page shows), pdf (a 60-second download link for that one document), finish (sign), decline,
 // hop (ESIGN-LIST: open another of the same signer's open requests on the same order; the database checks it and returns a fresh link).
+// ESIGN-DONE: when the last signer finishes, the completed PDF is made (signatures, initials, dates and text drawn into their boxes, and a
+// Certificate of Completion page), saved on the order, and the "Completed" emails are queued; the finish answer carries a 60-second link to it.
+// done (the completed-document email link: the completed PDF, no sign-in, no code) and donepdf (from a signing link: the completed PDF of one
+// of the link holder's own completed requests on the same order).
 export const PORTAL_ORIGINS = ['https://testportal.clatitle.com', 'https://johncoester.github.io'];
 export const GENERIC = 'This signing link is not valid. Please call C.L.A. Title & Escrow at a phone number you already know.';
 export const BUSY = 'Too many tries. Wait a few minutes and open the link from your email again.';
 export const TOKEN_RE = /^[A-Za-z0-9_-]{43}$/;
-export const ACTIONS = new Set(['open', 'pdf', 'finish', 'decline', 'hop']);
+export const ACTIONS = new Set(['open', 'pdf', 'finish', 'decline', 'hop', 'done', 'donepdf']);
 export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const PDF_SECONDS = 60;
 export const MAX_BODY = 600000;
@@ -36,11 +40,14 @@ export function checkBody(body) {
   }
   if (action === 'decline') out.reason = String(body.reason || '').slice(0, 500);
   if (action === 'hop') { const id = typeof body.requestId === 'string' ? body.requestId.trim() : ''; if (!UUID_RE.test(id)) return null; out.requestId = id.toLowerCase(); }
+  if (action === 'donepdf') { const id = typeof body.requestId === 'string' ? body.requestId.trim() : ''; if (id && !UUID_RE.test(id)) return null; out.requestId = id ? id.toLowerCase() : null; }
   return out;
 }
 
 // deps: { sha256(text), gate(key)->bool, open(token, ip, ua)->json, doc(token)->path|null, signedUrl(path, seconds)->url|null,
-//         finish(token, payload, ip, ua)->json, decline(token, reason, ip, ua)->json, hop(token, requestId)->json }   (each RPC throws { code, message } on a database error)
+//         finish(token, payload, ip, ua)->json, decline(token, reason, ip, ua)->json, hop(token, requestId)->json,
+//         complete(token)->{ name, path }|null (ESIGN-DONE: makes and saves the completed PDF once), doneOpen(token, ip, ua)->json, doneDoc(token, requestId)->{ name, path } }
+//         (each RPC throws { code, message } on a database error)
 export async function handleRoom(req, deps) {
   const origin = req.headers.get('origin') || '';
   const { allow, headers } = corsFor(origin);
@@ -57,15 +64,64 @@ export async function handleRoom(req, deps) {
     if (!b) return json(headers, 400, { error: GENERIC });
     if (!(await deps.gate(await deps.sha256('esign-link:' + b.token)))) return json(headers, 429, { error: BUSY });
     try {
-      if (b.action === 'open') return json(headers, 200, { ok: true, view: await deps.open(b.token, ip, ua) });
+      if (b.action === 'open') {
+        const view = await deps.open(b.token, ip, ua);
+        // ESIGN-DONE: everyone signed but the completed copy was not made yet (it failed at Finish): make it now
+        if (view && view.status === 'signed' && view.completePending === true && deps.complete) {
+          try { const c = await deps.complete(b.token); if (c && c.name) { view.completed = { name: c.name }; view.completePending = false; } } catch { /* still pending; tried again next time */ }
+        }
+        return json(headers, 200, { ok: true, view });
+      }
+      if (b.action === 'done') {
+        const view = await deps.doneOpen(b.token, ip, ua);
+        if (!view || view.status !== 'ready' || !view.path) return json(headers, 200, { ok: true, view: { status: (view && view.status) || 'invalid' } });
+        const url = await deps.signedUrl(view.path, PDF_SECONDS); if (!url) return json(headers, 502, { error: 'The document could not be opened. Reload the page to try again.' });
+        const { path, ...rest } = view; void path;
+        return json(headers, 200, { ok: true, view: rest, url });
+      }
+      if (b.action === 'donepdf') {
+        const d = await deps.doneDoc(b.token, b.requestId); if (!d || !d.path) return json(headers, 404, { error: 'The completed document is not ready yet. Try again in a minute.' });
+        const url = await deps.signedUrl(d.path, PDF_SECONDS); if (!url) return json(headers, 502, { error: 'The document could not be opened. Reload the page to try again.' });
+        return json(headers, 200, { ok: true, name: d.name, url });
+      }
       if (b.action === 'pdf') {
         const path = await deps.doc(b.token); if (!path) return json(headers, 404, { error: 'This signing link no longer works.' });
         const url = await deps.signedUrl(path, PDF_SECONDS); if (!url) return json(headers, 502, { error: 'The document could not be opened. Reload the page to try again.' });
         return json(headers, 200, { ok: true, url });
       }
-      if (b.action === 'finish') return json(headers, 200, { ok: true, result: await deps.finish(b.token, b.payload, ip, ua) });
+      if (b.action === 'finish') {
+        const result = await deps.finish(b.token, b.payload, ip, ua);
+        // ESIGN-DONE: the last signer: make the completed PDF now and show it on their done screen
+        if (result && result.allSigned && deps.complete) {
+          try {
+            const c = await deps.complete(b.token);
+            if (c && c.path) result.completed = { name: c.name, url: await deps.signedUrl(c.path, PDF_SECONDS) };
+          } catch { result.completePending = true; }
+        }
+        return json(headers, 200, { ok: true, result });
+      }
       if (b.action === 'hop') { const r = await deps.hop(b.token, b.requestId); return json(headers, 200, { ok: true, token: r && typeof r.token === 'string' ? r.token : null }); }
       return json(headers, 200, { ok: true, result: await deps.decline(b.token, b.reason, ip, ua) });
     } catch (e) { return json(headers, 400, { error: safeMessage(e) }); }
   } catch { return json(headers, 500, { error: 'Something went wrong. Please try again in a minute.' }); }
+}
+
+// ESIGN-DONE: make the completed PDF once and save it on the order. deps: { rpc(fn, args), download(path)->Uint8Array, upload(path, bytes),
+// remove(path), build(originalBytes, data)->Uint8Array (js/data/esign-done-pdf.js with pdf-lib), sha256Bytes(bytes)->hex, uuid() }
+export function makeComplete(deps) {
+  return async function complete(token) {
+    const d = await deps.rpc('service_esign_done_data', { p_token: token });
+    if (!d) return null;
+    if (d.doneDocumentId && d.donePath) return { name: d.doneName || 'Completed document', path: d.donePath };
+    if (!d.docPath || !UUID_RE.test(String(d.dealId || ''))) throw { code: 'P0001', message: 'The completed document could not be made.' };
+    const original = await deps.download(d.docPath);
+    const bytes = await deps.build(original, d);
+    const id = deps.uuid(); const path = `${d.dealId}/${id}/completed.pdf`;
+    await deps.upload(path, bytes);
+    let r;
+    try { r = await deps.rpc('service_esign_done_save', { p_token: token, p_doc: id, p_path: path, p_size: bytes.length, p_sha256: await deps.sha256Bytes(bytes) }); }
+    catch (e) { try { await deps.remove(path); } catch { /* left for clean-up */ } throw e; }
+    if (r && r.created === false) { try { await deps.remove(path); } catch { /* another finish saved first */ } }
+    return r ? { name: r.name, path: r.path } : null;
+  };
 }

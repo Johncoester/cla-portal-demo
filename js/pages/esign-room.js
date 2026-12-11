@@ -10,7 +10,7 @@ import { FIELD_KINDS, MAX_TEXT, ROOM_CONSENT_TEXT, ROOM_ADOPT_TEXT, progress, pa
 
 const PDFJS = '../data/vendor/pdfjs/pdf.min.mjs?v=202612102300';
 const PDFJS_WORKER = '../data/vendor/pdfjs/pdf.worker.min.mjs?v=202612102300';
-const CSS = 'css/esign-room.css?v=202612110400';
+const CSS = 'css/esign-room.css?v=202612110500';
 // handwriting styles; the fonts ship with the portal (assets/fonts/signature, SIL Open Font License) so a signature looks the same on every device
 export const ROOM_FONTS = [
   { key: 'script', label: 'Script', css: '"CLA Sign Dancing", "Segoe Script", cursive' },
@@ -42,6 +42,50 @@ export async function pdfFrom(src) {
   return lib.getDocument({ data, isEvalSupported: false }).promise;
 }
 
+// ESIGN-DONE: a PDF shown on the page, every page fitted to the width, with a Download button (the bytes are fetched once; the download
+// link is made in the browser, so it keeps working after the 60-second link has run out)
+export async function viewPdf(el, src, name = 'document.pdf') {
+  el.innerHTML = '<p class="muted small" data-esr-pdf-loading>Opening the document...</p>';
+  let data;
+  if (src.dataUrl) { const b64 = String(src.dataUrl).split(',')[1] || ''; const bin = atob(b64); data = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) data[i] = bin.charCodeAt(i); }
+  else { const r = await fetch(src.url, { credentials: 'omit', cache: 'no-store' }); if (!r.ok) throw new Error('The document could not be opened. Reload the page to try again.'); data = new Uint8Array(await r.arrayBuffer()); }
+  const href = URL.createObjectURL(new Blob([data], { type: 'application/pdf' }));
+  const file = String(name || 'document.pdf').replace(/[\\/:*?"<>|]+/g, '-').slice(0, 150);
+  const lib = await import(PDFJS);
+  lib.GlobalWorkerOptions.workerSrc = new URL(PDFJS_WORKER, import.meta.url).href;
+  const pdf = await lib.getDocument({ data: data.slice(), isEvalSupported: false }).promise;
+  el.innerHTML = '';
+  const bar = document.createElement('p'); bar.className = 'esr-done-bar';
+  const a = document.createElement('a'); a.className = 'm-btn'; a.href = href; a.download = file.endsWith('.pdf') ? file : `${file}.pdf`; a.textContent = 'Download the completed PDF'; a.setAttribute('data-esr-download', '');
+  const n = document.createElement('span'); n.className = 'muted small'; n.textContent = `${pdf.numPages} page${pdf.numPages === 1 ? '' : 's'}, ends with the Certificate of Completion`;
+  bar.append(a, ' ', n); el.appendChild(bar);
+  const pages = document.createElement('div'); pages.className = 'esr-done-pages'; pages.setAttribute('data-esr-done-pages', String(pdf.numPages)); el.appendChild(pages);
+  const width = Math.min(900, Math.max(260, (el.clientWidth || 600) - 4));
+  for (let i = 1; i <= pdf.numPages; i++) {
+    const page = await pdf.getPage(i); const base = page.getViewport({ scale: 1 }); const scale = width / base.width; const vp = page.getViewport({ scale: scale * (globalThis.devicePixelRatio > 1 ? 2 : 1) });
+    const c = document.createElement('canvas'); c.width = Math.floor(vp.width); c.height = Math.floor(vp.height); c.className = 'esr-done-page'; c.setAttribute('aria-label', `Page ${i} of ${pdf.numPages}`);
+    pages.appendChild(c);
+    await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+  }
+  return pdf.numPages;
+}
+
+// ESIGN-DONE: a Completed item (side list) or "View the completed document": the server checks it is the link holder's own completed request
+// on this order and hands back a 60-second link; shown on the page (or in a window over the signing page)
+export async function openCompletedFrom(root, api, token, requestId) {
+  if (!api.completedSigningPdf) return;
+  const got = await api.completedSigningPdf(token, requestId || null);
+  let el = root.querySelector('[data-esr-doneview]:not([data-esr-completed])');
+  if (!el) {
+    const box = document.createElement('div'); box.className = 'esr-modal'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('data-esr-done-box', '');
+    box.innerHTML = toText(html`<div class="esr-modal-in esr-done-modal"><h3>${got.name || 'Completed document'}</h3><div data-esr-doneview></div><div class="esr-modal-btns"><button type="button" class="ghost" data-esr-done-close>Close</button></div></div>`);
+    document.body.appendChild(box);
+    box.querySelector('[data-esr-done-close]').addEventListener('click', () => box.remove());
+    el = box.querySelector('[data-esr-doneview]');
+  }
+  await viewPdf(el, got, got.name);
+}
+
 // the outer screens (bad link, already signed, cancelled) share the login card look
 const card = (inner) => html`<div class="login-page esr-msg-page"><div class="login-card"><img src="assets/img/login-logo-new.png" alt="C.L.A. Title &amp; Escrow" class="sched-logo">${inner}</div></div>`;
 // ESIGN-BACK (John, test video Dec 10 2026 7:04 PM ET): "Go to my portal" opens the signer's order; signed out, the portal asks them to
@@ -51,14 +95,17 @@ export const portalHref = (v, portalBack = '') => (portalBack || (v && DEAL_ID_R
 const portalBtn = (v, portalBack = '') => { const href = portalHref(v, portalBack); return href ? html`<p><a class="m-btn" href="${href}" data-esr-portal>Go to my portal</a></p>` : ''; };
 // ESIGN-LIST (John, test video Dec 10 2026 7:04 PM ET): this signer's own signature requests on the same order, with status, and a click
 // that opens the next one (the server checks it is theirs, on this order and still open, then hands back a link for it)
-const LIST_STATUS = { signed: 'Signed', needs: 'Needs signing', declined: 'Declined', cancelled: 'Cancelled' };
+// ESIGN-DONE: Completed once everyone has signed and the completed PDF is saved; a click opens the completed PDF
+const LIST_STATUS = { signed: 'Signed', completed: 'Completed', needs: 'Needs signing', declined: 'Declined', cancelled: 'Cancelled' };
 export const myList = (v) => (v && Array.isArray(v.myRequests) ? v.myRequests.filter((z) => z && z.requestId && LIST_STATUS[z.status]) : []);
 export const nextToSign = (v) => myList(v).find((z) => z.status === 'needs' && !z.current) || null;
 export function listPanel(v) {
   const m = myList(v); if (m.length < 2) return '';
   const left = m.filter((z) => z.status === 'needs').length;
-  return html`<details class="esr-list" data-esr-list open><summary>Your documents on this order <span class="esr-list-count" data-esr-list-count>${left ? `${left} to sign` : 'All signed'}</span></summary>
-    <ol>${m.map((z) => html`<li class="esr-li esr-li-${z.status}${z.current ? ' esr-li-on' : ''}" data-esr-item="${z.requestId}">${z.status === 'needs' && !z.current
+  return html`<details class="esr-list" data-esr-list open><summary>Your documents on this order <span class="esr-list-count" data-esr-list-count>${left ? `${left} to sign` : m.every((z) => z.status === 'completed') ? 'All completed' : 'All signed'}</span></summary>
+    <ol>${m.map((z) => html`<li class="esr-li esr-li-${z.status}${z.current ? ' esr-li-on' : ''}" data-esr-item="${z.requestId}">${z.status === 'completed'
+      ? html`<button type="button" class="esr-li-go" data-esr-done="${z.requestId}"><strong>${z.docName}</strong><span class="esr-li-st">Completed &middot; view &rsaquo;</span></button>`
+      : z.status === 'needs' && !z.current
       ? html`<button type="button" class="esr-li-go" data-esr-hop="${z.requestId}"><strong>${z.docName}</strong><span class="esr-li-st">${LIST_STATUS[z.status]} &rsaquo;</span></button>`
       : html`<div class="esr-li-go"><strong>${z.docName}</strong><span class="esr-li-st">${z.current ? (z.status === 'needs' ? 'Open now' : `${LIST_STATUS[z.status]} · this one`) : LIST_STATUS[z.status]}</span></div>`}</li>`)}</ol></details>`;
 }
@@ -66,7 +113,9 @@ const nextBtn = (v) => { const n = nextToSign(v); return n ? html`<p><button typ
 
 export function roomMessage(v, { portalBack = '' } = {}) {
   const s = v && v.status;
-  if (s === 'signed' || s === 'completed') return card(html`<h2 data-esr-state="signed">You already signed this</h2><p>${v.docName ? html`<strong>${v.docName}</strong> was signed ${v.signedAt ? `on ${fmtDateTime(v.signedAt)}` : ''}.` : ''}</p><p class="muted small">When everyone has signed, we email you a link to the completed document.</p>${nextBtn(v)}${portalBtn(v, portalBack)}${listPanel(v)}`);
+  if (s === 'signed' || s === 'completed') return card(html`<h2 data-esr-state="signed">You already signed this</h2><p>${v.docName ? html`<strong>${v.docName}</strong> was signed ${v.signedAt ? `on ${fmtDateTime(v.signedAt)}` : ''}.` : ''}</p>${v.completed && v.completed.name
+    ? html`<p>Everyone has signed. The completed document is ready.</p><p><button type="button" class="m-btn" data-esr-done="${v.requestId || ''}">View the completed document</button></p><div data-esr-doneview></div>`
+    : html`<p class="muted small">When everyone has signed, we email you a link to the completed document.</p>`}${nextBtn(v)}${portalBtn(v, portalBack)}${listPanel(v)}`);
   if (s === 'declined') return card(html`<h2 data-esr-state="declined">You declined to sign</h2><p>CLA Title was told and will contact you. If this was a mistake, call C.L.A. Title &amp; Escrow.</p>${nextBtn(v)}${portalBtn(v, portalBack)}${listPanel(v)}`);
   if (s === 'cancelled') return card(html`<h2 data-esr-state="cancelled">This signing request was cancelled</h2><p>C.L.A. Title &amp; Escrow cancelled it. If they still need your signature, they will send you a new email.</p>${nextBtn(v)}${portalBtn(v, portalBack)}${listPanel(v)}`);
   if (s === 'expired') return card(html`<h2 data-esr-state="expired">This signing link has expired</h2><p>Please call C.L.A. Title &amp; Escrow at a phone number you already know and ask them to send it again.</p>${portalBtn(v, portalBack)}`);
@@ -275,9 +324,14 @@ export async function mountRoom(root, v, { api, token, portalBack = '', onDone }
       const r = await api.finishSigningRoom(token, { consent: true, typedName: adopted.typedName, initials: adopted.initials || '', method: adopted.method, style: adopted.style,
         signatureImage: adopted.signatureImage, initialsImage: adopted.initialsImage || null, values, userAgent: (globalThis.navigator && navigator.userAgent) || '' });
       const done = { ...v, myRequests: myList(v).map((z) => (z.current ? { ...z, status: 'signed' } : z)) };   // ESIGN-LIST: this one is signed now
+      // ESIGN-DONE: the last signer sees the completed PDF (signatures in their boxes, Certificate of Completion at the end) right here
+      const completed = r && r.allSigned && r.completed && (r.completed.url || r.completed.dataUrl) ? r.completed : null;
+      if (completed) done.myRequests = done.myRequests.map((z) => (z.current ? { ...z, status: 'completed' } : z));
       root.innerHTML = toText(card(html`<h2 data-esr-state="finished">You're done signing</h2><p><strong>${v.docName}</strong></p>
-        <p>${r && r.allSigned ? 'Everyone has signed. C.L.A. Title & Escrow will send you the completed document.' : 'C.L.A. Title & Escrow will send you the completed document once everyone has signed.'}</p>
+        <p>${completed ? 'Everyone has signed. Here is the completed document. We also emailed you a link to it.' : r && r.allSigned ? 'Everyone has signed. C.L.A. Title & Escrow will email you the completed document.' : 'C.L.A. Title & Escrow will email you the completed document once everyone has signed.'}</p>
+        ${completed ? html`<div data-esr-doneview data-esr-completed></div>` : ''}
         ${nextBtn(done)}${portalHref(v, portalBack) ? html`${portalBtn(v, portalBack)}<p class="muted small">Or close this page.</p>` : html`<p class="muted small">You can close this page.</p>`}${listPanel(done)}`));
+      if (completed) { const el = root.querySelector('[data-esr-doneview]'); if (el) viewPdf(el, completed, completed.name).catch((e) => { el.textContent = e.message; }); }
       if (onDone) onDone('signed');
     } catch (ex) { busy = false; finishBtns.forEach((b) => { b.textContent = 'Finish'; }); refresh(); say(ex.message); toast(ex.message, 'err'); }
   }));

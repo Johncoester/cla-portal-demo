@@ -1,7 +1,7 @@
 // #/sign/<token>: the link in the "please sign" email (ESIGN-ROOM, John Coester, Dec 10 2026). Public: no portal sign-in. The long random
 // token in the link is the access check for that one signer and that one document (like DocuSign's email check), so the signer lands right
 // on the document with the Sign here tags. A bad, used, cancelled or expired link says so in plain words.
-import { roomBody, mountRoom } from './esign-room.js?v=202612110400';
+import { roomBody, mountRoom, openCompletedFrom } from './esign-room.js?v=202612110500';
 import { toast } from '../ui.js?v=202611161500';
 
 export async function render({ api, params }) {
@@ -23,7 +23,14 @@ export async function render({ api, params }) {
         try { const t = await api.hopSigningRoom(token, b.getAttribute('data-esr-hop')); if (t && t !== token) location.hash = `#/sign/${t}`; else b.disabled = false; }
         catch (ex) { b.disabled = false; toast(ex.message, 'err'); }
       };
-      root.addEventListener('click', onHop); off = () => root.removeEventListener('click', onHop);
+      // ESIGN-DONE: a Completed document (side list, or View the completed document) opens the completed PDF
+      const onDone = async (e) => {
+        const b = e.target.closest && e.target.closest('[data-esr-done]'); if (!b || b.disabled) return;
+        e.preventDefault(); b.disabled = true;
+        try { await openCompletedFrom(root, api, token, b.getAttribute('data-esr-done')); } catch (ex) { toast(ex.message, 'err'); } finally { b.disabled = false; }
+      };
+      root.addEventListener('click', onHop); root.addEventListener('click', onDone);
+      off = () => { root.removeEventListener('click', onHop); root.removeEventListener('click', onDone); document.querySelectorAll('[data-esr-done-box]').forEach((m) => m.remove()); };
       stop = await mountRoom(root, v, { api, token, portalBack });
     },
     unmount() { off(); stop(); } };

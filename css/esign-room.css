@@ -139,3 +139,13 @@ button.esr-li-go:disabled { opacity: .6; cursor: wait; }
   .esr-has-list .esr-status { width: calc(100% - 24px); }
   .esr-has-list .esr-guide { left: 0; }
 }
+
+/* ESIGN-DONE (John, Dec 10 2026): the completed PDF on the done screen, the Completed email page and the Completed list items */
+.esr-li-completed .esr-li-st { color: var(--ok, #1f7a3d); font-weight: 700; }
+.esr-li-completed .esr-li-go { cursor: pointer; }
+.esr-done-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0; }
+.esr-done-pages { display: grid; gap: 10px; justify-items: center; }
+.esr-done-page { width: 100%; max-width: 900px; height: auto; background: #fff; border: 1px solid var(--line-2); box-shadow: var(--sh-1, 0 1px 3px rgba(0, 0, 0, .12)); }
+.esr-msg-page .login-card:has([data-esr-doneview] canvas), .esr-signed-page .login-card { width: min(940px, calc(100vw - 24px)); max-width: none; }
+.esr-done-modal { width: min(940px, 100%); }
+@media (max-width: 700px) { .esr-msg-page .login-card:has([data-esr-doneview] canvas), .esr-signed-page .login-card { padding: 14px 10px; } }

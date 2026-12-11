@@ -4,7 +4,7 @@
 // Places are fractions of the page (0..1 from the top-left), the same as the signing page uses. Resolves with the boxes, or null on Back.
 import { html, $, $$, toText } from '../ui.js?v=202611161500';
 import { FIELD_KINDS, FIELD_SIZES, MAX_FIELDS, MAX_LABEL, signerColor, cleanField, checkPlacement } from '../data/esign-room.js?v=202612110400';
-import { pdfFrom, ensureCss } from './esign-room.js?v=202612110400';
+import { pdfFrom, ensureCss } from './esign-room.js?v=202612110500';
 
 const KIND_ORDER = ['signature', 'initial', 'date', 'text'];
 const r4 = (n) => Math.round(n * 10000) / 10000;
