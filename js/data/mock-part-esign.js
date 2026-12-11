@@ -2,6 +2,7 @@
  * (public.esign_* functions). Replaces the Oct 31 demo e-sign. Demo data only: the signing code is also returned as demoCode so the page can
  * show it (nothing is emailed from the demo). See esign.js for what makes a signature count. */
 import { ESIGN_PROVIDER, ESIGN_LABEL, CODE_MINUTES, CODE_TRIES, CODE_RESEND_SECONDS, CODE_MAX_SENDS, normName, maskEmail, validImage, codeDigits, sha256Hex } from './esign.js?v=202612091200';
+import { esignRoomMock } from './mock-part-esign-room.js?v=202612102300';
 
 export function esignMock(x) {
   const { load, save, nid, needUser, isManager, onDeal, scopeTo, prof, nameOf, notify, log, clone, now, fail, str, localDate, C, docVisible, isStaffView } = x;
@@ -34,14 +35,16 @@ export function esignMock(x) {
   // what tasks.js puts on a Sign task (older callers); the signing page reads getSigningView
   x.signInfo = (u, t) => { const r = arr('signatureRequests').find((z) => z.id === t.signatureRequestId); return r ? clone(view(u, r, isStaffView(u))) : null; };
 
+  const room = esignRoomMock(x, { arr, reqOr404, event, docOf, docName, propertyOf, consentAt });
   return {
+    ...room.api,
     async listSignatureCandidates(docId) {
       let u = needUser(); const doc = docOf(docId); if (!doc || !doc.dealId) fail('Document not found.'); u = onDeal(u, doc.dealId);
       if (!isManager(u)) fail('Only the processor, pre-processor or coordinator can ask for signatures.');
       return clone([...people(doc.dealId).values()].map((p) => ({ profileId: p.profileId, name: nameOf(p.profileId), roleLabel: fileText(p.profileId, doc.dealId), side: p.side, fileRole: p.role,
         canSee: docVisible(scopeTo(prof(p.profileId), doc.dealId), doc, { staffShare: true }), hasEmail: !!p.email })).sort((a, b) => a.name.localeCompare(b.name)));
     },
-    async requestSignature(docId, { signerIds, message, docSha256, docKind = 'document', altaFingerprint = null, lenderConfirmed = false } = {}) {
+    async requestSignature(docId, { signerIds, message, docSha256, docKind = 'document', altaFingerprint = null, lenderConfirmed = false, fields = null } = {}) {
       let u = needUser(); const d = d0(); const doc = docOf(docId); if (!doc || !doc.dealId) fail('Document not found.'); u = onDeal(u, doc.dealId);
       if (!isManager(u)) fail('Only the processor, pre-processor or coordinator can ask for signatures.');
       const kind = docKind || 'document'; if (!['document', 'alta_buyer', 'alta_seller'].includes(kind)) fail('Unknown kind of signing request.');
@@ -71,6 +74,7 @@ export function esignMock(x) {
           codeHash: null, codeSentAt: null, codeExpiresAt: null, codeSends: 0, codeAttempts: 0 });
         event(r, u, 'signer_added', `${nameOf(pid)} asked to sign`); });
       arr('signatureRequests').push(r);
+      await room.afterRequest(u, r, deal, doc, fields);   // ESIGN-ROOM: placed fields (or the default boxes), each signer's email link
       log(doc.dealId, u.id, 'signature.requested', 'document', docId, `Signature requested on ${doc.name} from ${r.signers.map((s) => nameOf(s.profileId)).join(', ')}`);
       r.signers.forEach((s) => notify([s.profileId], { kind: 'task', dealId: doc.dealId, title: `Please sign: ${doc.name}`, link: `#/deals/${doc.dealId}/tasks/${s.taskId}` }, u.id));
       save(); return clone(view(u, r, true));
@@ -171,7 +175,7 @@ export function esignMock(x) {
     async cancelSignatureRequest(id) {
       let u = needUser(); const r = reqOr404(id); u = onDeal(u, r.dealId); if (!isManager(u)) fail('Only the processor or coordinator can cancel a signature request.');
       if (!['requested', 'declined'].includes(r.status)) fail('Only an open or declined request can be cancelled.');
-      r.status = 'cancelled'; r.cancelledAt = now(); r.cancelledBy = u.id;
+      r.status = 'cancelled'; r.cancelledAt = now(); r.cancelledBy = u.id; 
       r.signers.forEach((s) => { const t = d0().tasks.find((z) => z.id === s.taskId); if (t && ['todo', 'in_progress', 'blocked'].includes(t.status)) t.status = 'cancelled'; });
       event(r, u, 'cancelled', `Request cancelled by ${nameOf(u.id)}`);
       log(r.dealId, u.id, 'signature.cancelled', 'document', r.docId, `Signature request on ${docName(r.docId)} cancelled`); save(); return true;
