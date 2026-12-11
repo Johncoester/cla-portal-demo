@@ -72,7 +72,7 @@ ok(rollback.includes("title = 'Privacy notice'") && rollback.includes("title = '
 const app = readFileSync('js/app.js', 'utf8');
 const html = readFileSync('index.html', 'utf8');
 const tab = readFileSync('js/pages/deal-tab.js', 'utf8');
-ok(tab.includes('dealagreements.js?v=202612080740') && app.includes('deal-tab.js?v=202612110500') && html.includes('js/app.js?v=202612110600'), 'the Agreements tab stays at stamp 202611314100 and the shell is 202611315800');
+ok(tab.includes('dealagreements.js?v=202612080740') && app.includes('deal-tab.js?v=202612110500') && html.includes('js/app.js?v=202612110700'), 'the Agreements tab stays at stamp 202611314100 and the shell is 202611315800');
 
 console.log(fail ? fail + ' failed' : 'ff-112 agreement wording passed');
 if (fail) process.exit(1);
