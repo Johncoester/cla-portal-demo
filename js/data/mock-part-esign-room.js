@@ -3,7 +3,7 @@
  * "please sign" email waits in the demo outbox with its link. */
 import { sha256Hex, maskEmail } from './esign.js?v=202612091200';
 import { agreementOf } from './agreements.js?v=202611314100';
-import { newRoomToken, isRoomToken, roomLink, cleanField, defaultFields, progress, initialsOf, checkPlacement, MAX_FIELDS, MAX_TEXT, ROOM_TOKEN_DAYS } from './esign-room.js?v=202612102300';
+import { newRoomToken, isRoomToken, roomLink, cleanField, defaultFields, progress, initialsOf, checkPlacement, MAX_FIELDS, MAX_TEXT, ROOM_TOKEN_DAYS } from './esign-room.js?v=202612110100';
 import { createPdf } from './pdf-mini.js?v=202612091200';
 
 export function esignRoomMock(x, h) {

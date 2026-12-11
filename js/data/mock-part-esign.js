@@ -2,7 +2,7 @@
  * (public.esign_* functions). Replaces the Oct 31 demo e-sign. Demo data only: the signing code is also returned as demoCode so the page can
  * show it (nothing is emailed from the demo). See esign.js for what makes a signature count. */
 import { ESIGN_PROVIDER, ESIGN_LABEL, CODE_MINUTES, CODE_TRIES, CODE_RESEND_SECONDS, CODE_MAX_SENDS, normName, maskEmail, validImage, codeDigits, sha256Hex } from './esign.js?v=202612091200';
-import { esignRoomMock } from './mock-part-esign-room.js?v=202612102300';
+import { esignRoomMock } from './mock-part-esign-room.js?v=202612110100';
 
 export function esignMock(x) {
   const { load, save, nid, needUser, isManager, onDeal, scopeTo, prof, nameOf, notify, log, clone, now, fail, str, localDate, C, docVisible, isStaffView } = x;
