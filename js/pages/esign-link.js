@@ -1,7 +1,7 @@
 // #/sign/<token>: the link in the "please sign" email (ESIGN-ROOM, John Coester, Dec 10 2026). Public: no portal sign-in. The long random
 // token in the link is the access check for that one signer and that one document (like DocuSign's email check), so the signer lands right
 // on the document with the Sign here tags. A bad, used, cancelled or expired link says so in plain words.
-import { roomBody, mountRoom } from './esign-room.js?v=202612110200';
+import { roomBody, mountRoom } from './esign-room.js?v=202612110300';
 import { toast } from '../ui.js?v=202611161500';
 
 export async function render({ api, params }) {
