@@ -87,7 +87,9 @@ ok "$(q "select (body like '%https://testportal.clatitle.com/#/deals/$D%') and (
 ok "$(q "select body !~* '(password:|code:|wire instructions:|account number)' from public.outbox where template_key = 'portal_access'")" t 'no password, code or wire details in the email'
 ok "$(call "$P" "$D" 00000000-0000-0000-0000-0000000000c1)" 'ERR:A portal invite was just sent to this person. Wait a minute before sending another.' 'a double click within a minute sends once'
 q "insert into public.mail_accounts (profile_id, email) values ('00000000-0000-0000-0000-0000000000a2', 'testportal@clatitle.com')" >/dev/null
+q "insert into public.outbox (to_profile_id, to_email, to_name, subject, body, deal_id, template_key, status) values ('00000000-0000-0000-0000-0000000000b2', 'buyer.fake@example.test', 'Ben', 'You''ve been added to order', 'x', '$D', 'added_to_order', 'blocked')" >/dev/null
 r=$(call "$P" "$D" 00000000-0000-0000-0000-0000000000c2 Client-Buyer)
+ok "$(q "select status || '|' || status_reason from public.outbox where template_key = 'added_to_order'")" 'skipped|Not sent: replaced by the portal invite from testportal@clatitle.com.' 'the unsent added-to-order email for the same person is replaced (one email, not two)'
 ok "$(q "select sender_type || '|' || from_email || '|' || sender_profile_id from public.outbox where template_key = 'portal_access' and to_profile_id = '00000000-0000-0000-0000-0000000000b2'")" 'other|testportal@clatitle.com|00000000-0000-0000-0000-0000000000a2' 'with the portal mailbox connected it goes from testportal@clatitle.com'
 ok "$(q "select private.outbox_sender_of('portal_access', '00000000-0000-0000-0000-0000000000a2', '$D')")" 00000000-0000-0000-0000-0000000000a2 'the sender rule names the portal mailbox for portal_access rows'
 ok "$(call "$P" "$D" 00000000-0000-0000-0000-0000000000c3)" 'ERR:This person has no portal login yet. Use Invite to portal.' 'no login: points to Invite to portal'

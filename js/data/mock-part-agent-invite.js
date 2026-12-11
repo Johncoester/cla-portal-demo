@@ -123,6 +123,7 @@ export function agentInvitePart(x) {
       const ob = { id: nid('ob'), channel: 'email', kind: 'portal_access', templateKey: 'portal_access', status: 'queued', sentAt: null, toEmail: to, toName: `${pr.firstName} ${pr.lastName}`.trim(), toProfileId: pr.id,
         subject: `Your CLA Title portal link for ${fno}`, body: `Hello ${pr.firstName || 'there'},\n\nOpen the order here:\n#/deals/${dealId}\n\nSign in with your email (${to}) and your portal password.\n\nC.L.A. Title & Escrow`,
         dealId, createdBy: u.id, createdAt: at, fromEmail: 'testportal@clatitle.com', fromName: 'CLA Title Portal', senderType: 'other', sendBlocked: '' };
+      d.outbox.filter((o) => o.templateKey === 'added_to_order' && o.dealId === dealId && o.toProfileId === pr.id && ['queued', 'blocked'].includes(o.status)).forEach((o) => { o.status = 'skipped'; o.statusReason = 'Not sent: replaced by the portal invite from testportal@clatitle.com.'; });
       d.outbox.push(ob); log(dealId, u.id, 'portal.access_resent', 'outbox', ob.id, `${c.firstName} ${c.lastName} (${r}) was emailed a portal invite (already has a login)`); save();
       return { queued: true, to, from: 'testportal@clatitle.com', blocked: '', role: r, outboxId: ob.id }; },
     async inviteAfterEmailChange({ dealId = null, contactId = null } = {}) { const u = needInviter(); const d = db();

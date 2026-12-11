@@ -16,6 +16,8 @@
 --   TEST      like the e-sign emails and the account invites (both go from testportal@clatitle.com), this invite is NOT held by
 --             private.outbox_send_settings.retry_safe_only. That guard is why Matt's logins never saw the "added to order" email on TEST
 --             (held: "... is not a test inbox"). Recipients are only people on the file with an active portal login.
+--   once      an "added to order" email (MF-094) for the same person and file that has not gone out yet is marked skipped, so they
+--             get one email, not two.
 --   never     the email has no password, code, document or wire details. Closed and Cancelled files are refused.
 -- Changed: private.outbox_sender_of also honours sender_profile_id for template 'portal_access' (outbox-send's senderIdFor matches,
 -- supabase/functions/_shared/outbox-core.mjs; redeploy outbox-send on TEST after merge).
@@ -98,6 +100,9 @@ begin
           case when boxer is null then 'The portal mailbox (testportal@clatitle.com) is not connected, so this goes from the file processor''s Gmail.' end,
           v_block)
   returning id into v_id;
+  -- one email per person: an "added to order" email for the same person and file that has not gone out yet is replaced by this one
+  update public.outbox o set status = 'skipped', status_reason = 'Not sent: replaced by the portal invite from testportal@clatitle.com.', processed_at = now()
+   where o.template_key = 'added_to_order' and o.deal_id = p_deal and o.to_profile_id = pr.id and o.status in ('queued', 'blocked');
   if to_regprocedure('private.log_activity(uuid,text,text,uuid,text)') is not null then
     perform private.log_activity(p_deal, 'portal.access_resent', 'outbox', v_id,
       left(btrim(concat_ws(' ', c.first_name, c.last_name)) || ' (' || r || ') was emailed a portal invite (already has a login)', 300));
