@@ -61,7 +61,8 @@ function placedPanel(d) {
       <ul class="checklist">
         <li>${who.length ? html`Added ${who.join(', ')}` : 'No people added yet (add them on the Contacts tab)'}${p.tasks ? html`; <strong>${p.tasks}</strong> intake task(s) created for them` : ''}.</li>
         <li>${p.docs ? html`${p.docs} document(s) saved to the Documents tab.` : 'No documents attached yet.'}</li>
-        <li>No emails, texts or portal invites were sent.</li>
+        ${(() => { const iv = p.invites || { sent: [], notSent: [] }; return html`${iv.sent.length ? html`<li data-placed-invites>Portal invite emailed from testportal@clatitle.com to ${iv.sent.join(', ')}.</li>` : html`<li data-placed-invites>No portal invites were sent (nobody with an email in a buyer, seller, agent or agent TC role).</li>`}${iv.notSent.length ? html`<li class="warn-text" data-placed-invites-not>Not invited: ${iv.notSent.join(' | ')}. Use Resend portal invite on the Contacts tab.</li>` : ''}`; })()}
+        <li>No texts were sent.</li>
         ${(p.skipped || []).length ? html`<li class="warn-text">Not added (nobody picked from the list): ${p.skipped.join(', ').toLowerCase()}.</li>` : ''}
         ${(p.problems || []).length ? html`<li class="err-text">Not added: ${p.problems.join(' | ')}</li>` : ''}
       </ul>
