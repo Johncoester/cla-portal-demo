@@ -71,7 +71,8 @@ const sql = read('supabase/migrations/20261211020000_esign_list.sql');
 ok(/join public\.signature_signers z on z\.request_id = r\.id and z\.profile_id = p_profile/.test(sql) && /r\.deal_id = c\.deal_id/.test(sql), 'database: only the signer\'s own requests on that order');
 ok(/q\.deal_id <> src\.deal_id/.test(sql) && /perform private\.assert_esign_service\(\)/.test(sql), 'database: hop is same-order and edge-function only');
 ok(read('supabase/rollbacks/20261211020000_esign_list.sql').includes('drop function if exists private.esign_room_hop(text, uuid)'), 'rollback included');
-ok(/css\/esign-room\.css\?v=202612110300/.test(page), 'the stylesheet stamp moved with the CSS change');
+// the stylesheet's stamp moves with every CSS change (a pin on one exact number would break on each restamp, so check the shape and that the page loads that stylesheet)
+ok(/const CSS = 'css\/esign-room\.css\?v=\d{12}'/.test(page) && /ESIGN-LIST: this signer's documents on the order/.test(read('css/esign-room.css')), 'the list styles are in the stylesheet the page loads, with a stamp');
 
 if (fail) { console.log(`${fail} failed`); process.exit(1); }
 console.log('esign list passed');

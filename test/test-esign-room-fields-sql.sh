@@ -1,6 +1,6 @@
 #!/bin/sh
 # ESIGN-ROOM-2 (John, Dec 10 2026: "the signing should act just like docusign"; staff place the boxes). Disposable database only: the same
-# stand-in schema as test-esign-room-sql.sh, then 20261210220000_esign_room.sql and 20261211030000_esign_room_fields.sql. Checks placed boxes
+# stand-in schema as test-esign-room-sql.sh, then 20261210220000_esign_room.sql, 20261211010000_esign_back.sql, 20261211020000_esign_list.sql and 20261211030000_esign_room_fields.sql. Checks placed boxes
 # (who, where, how many, a Sign here for everyone), Text boxes on the signing page and at Finish, the closed table, and the rollback. Never touches TEST.
 set -eu
 ROOT=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
@@ -143,6 +143,8 @@ create or replace function private.esign_mask_email(p_email text) returns text l
 SQL
 psql_super -c "select 1 from pg_proc where proname = 'esign_mask_email'" >/dev/null
 psql_super -f "$ROOT/supabase/migrations/20261210220000_esign_room.sql"
+psql_super -f "$ROOT/supabase/migrations/20261211010000_esign_back.sql"
+psql_super -f "$ROOT/supabase/migrations/20261211020000_esign_list.sql"
 P=00000000-0000-0000-0000-0000000000a1; B=00000000-0000-0000-0000-0000000000b1; S=00000000-0000-0000-0000-0000000000c1; A=00000000-0000-0000-0000-0000000000d1
 DEAL=00000000-0000-0000-0000-000000000d00; DOCS=00000000-0000-0000-0000-0000000d0c01; DOCB=00000000-0000-0000-0000-0000000d0c02; DOCP=00000000-0000-0000-0000-0000000d0c04
 SHA=$(printf 'a%.0s' $(seq 1 64))

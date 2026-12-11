@@ -10,7 +10,7 @@ import { nextAvailableDocumentName, cleanDocumentName, uploadDocumentBatch } fro
 import { addToQueue, removeFromQueue, queueKey, uploadFailureText } from '../data/document-queue.js?v=202611090935';
 import { downloadNamed } from '../data/file-open.js?v=202611091030';
 import { DOC_SORT_DIR, docMatches, sortDocs } from '../data/doc-list.js?v=202611161800';
-import { requestSignatureModal, signaturesTable, mountSignatures } from './esign-ui.js?v=202612110100';
+import { requestSignatureModal, signaturesTable, mountSignatures } from './esign-ui.js?v=202612110400';
 import { isPdf as isPdfDoc } from '../data/esign.js?v=202612091200';
 // Search text and sort stay put while you move between All files, Received and Sent on the same order (Matt, Nov 11).
 let keptView = { dealId: '', q: '', sort: 'date', dir: 'desc' };   // FF-071 #21: newest first by default

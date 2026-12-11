@@ -6,11 +6,11 @@
 // required tag is done. Decline is under Other actions. Works on a phone: the page fits the screen and Finish moves to the bottom bar.
 import { html, $, $$, toast, toText, fmtDateTime } from '../ui.js?v=202611161500';
 import { agreementOf } from '../data/agreements.js?v=202611314100';
-import { FIELD_KINDS, MAX_TEXT, ROOM_CONSENT_TEXT, ROOM_ADOPT_TEXT, progress, pageIn, initialsOf, todayText, checkFinish } from '../data/esign-room.js?v=202612110100';
+import { FIELD_KINDS, MAX_TEXT, ROOM_CONSENT_TEXT, ROOM_ADOPT_TEXT, progress, pageIn, initialsOf, todayText, checkFinish } from '../data/esign-room.js?v=202612110400';
 
 const PDFJS = '../data/vendor/pdfjs/pdf.min.mjs?v=202612102300';
 const PDFJS_WORKER = '../data/vendor/pdfjs/pdf.worker.min.mjs?v=202612102300';
-const CSS = 'css/esign-room.css?v=202612110300';
+const CSS = 'css/esign-room.css?v=202612110400';
 // handwriting styles; the fonts ship with the portal (assets/fonts/signature, SIL Open Font License) so a signature looks the same on every device
 export const ROOM_FONTS = [
   { key: 'script', label: 'Script', css: '"CLA Sign Dancing", "Segoe Script", cursive' },
