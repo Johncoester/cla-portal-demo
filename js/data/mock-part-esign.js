@@ -2,7 +2,7 @@
  * (public.esign_* functions). Replaces the Oct 31 demo e-sign. Demo data only: the signing code is also returned as demoCode so the page can
  * show it (nothing is emailed from the demo). See esign.js for what makes a signature count. */
 import { ESIGN_PROVIDER, ESIGN_LABEL, CODE_MINUTES, CODE_TRIES, CODE_RESEND_SECONDS, CODE_MAX_SENDS, normName, maskEmail, validImage, codeDigits, sha256Hex } from './esign.js?v=202612091200';
-import { esignRoomMock } from './mock-part-esign-room.js?v=202612102300';
+import { esignRoomMock } from './mock-part-esign-room.js?v=202612110500';
 
 export function esignMock(x) {
   const { load, save, nid, needUser, isManager, onDeal, scopeTo, prof, nameOf, notify, log, clone, now, fail, str, localDate, C, docVisible, isStaffView } = x;
@@ -54,6 +54,7 @@ export function esignMock(x) {
       const deal = d.deals.find((z) => z.id === doc.dealId) || {};
       if (kind === 'alta_buyer' && Number(deal.loanAmount || 0) > 0 && !lenderConfirmed) fail('Tick "The lender\'s closing instructions allow the buyer to e-sign the ALTA" first. If they do not, the buyer signs at closing.');
       const ids = Array.isArray(signerIds) ? signerIds : []; if (!ids.length) fail('Pick at least one person to sign.');
+      room.checkFields(fields, ids);
       const who = people(doc.dealId); const open = arr('signatureRequests').filter((r) => r.docId === docId && r.status === 'requested');
       ids.forEach((pid) => { const p = who.get(pid); if (!p) fail('Signers must be buyers, sellers or agents on this file who have a portal login.');
         if (kind === 'alta_buyer' && p.role !== 'Client-Buyer') fail(`Only the buyers sign the buyer's ALTA. ${nameOf(pid)} is not a buyer on this file.`);

@@ -10,7 +10,7 @@ import { allListCatalogKeys, allListDefaultKeys, allListFirstPaint } from '../da
 import { columnChooserHtml, wireColumnChooser } from './crm-columns.js?v=202612080470';
 import { tabs, head, money, wireRowOpen, pageSizeControl, pageNav, dateOpControl, wireDateOps, activityUses, mergeActivityFields, takeList } from './crm-kit.js?v=202612091250';
 import { matchesDateWindow } from '../data/crm-date-filter.js?v=202611141300';
-import { sendEmailBtn, wireSendEmail, emailsCard, wireEmails } from './crm-compose.js?v=202612091270';
+import { sendEmailBtn, wireSendEmail, emailsCard, wireEmails } from './crm-compose.js?v=202612110600';
 import { relatedHtml, wireRelated } from './crm-forms.js?v=202612091250';
 import { recordShell, wireShortcuts } from './crm-shortcuts.js?v=202612041400';
 import { viewsBar, wireViewsBar } from './crm-views.js?v=202612091250';

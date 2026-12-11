@@ -12,7 +12,7 @@ import { withFileColumns, withTaskColumns, taskTitlesInUse, reportKeys, isTaskKe
 import { ensureNov3b } from './crm-nov3b.js?v=202611070139';
 import { DISBURSEMENT_KEYS } from './crm-disbursement.js?v=202611070139';
 import { flattenCustom, optLabel, optionsOf } from './crm-config.js?v=202612022100';
-import { sanitizeHtml, htmlToText, GMAIL_NOTE, isPersonalFolder, personalFolderId, normalizeDealParties } from './crm-templates.js?v=202612091270';
+import { sanitizeHtml, htmlToText, GMAIL_NOTE, isPersonalFolder, personalFolderId, normalizeDealParties } from './crm-templates.js?v=202612110600';
 import { crmReadOnly } from './crm.js?v=202612022100';
 import { crmDealOwnerOption } from './crm-owner.js?v=202612072300';
 import { dealDisplayName } from './nov5-rules.js?v=202612080470';

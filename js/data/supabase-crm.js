@@ -8,14 +8,14 @@ import { canUseCrm, crmReadOnly, orderTotals, normTags, crmStageLabel, LINK_KEYS
 import { localDate, runsOrders as runsOrdersCI, MAX_UPLOAD_BYTES, ALLOWED_UPLOAD_EXT } from './constants.js?v=202612080470';
 import { uploadBytes, uploadFileName } from './upload-bytes.js?v=202611141400';
 import { ensureSettings, activeFields, cleanCustomValue, cleanLabel, gatherCustom } from './crm-config.js?v=202612022100';
-import { crmTemplatesSupabase } from './supabase-crm-templates.js?v=202612091270';
+import { crmTemplatesSupabase } from './supabase-crm-templates.js?v=202612110600';
 import { crmCallsSupabase } from './supabase-crm-calls.js?v=202612031300';
 import { withDealName, cleanUiModule, cleanUiPrefs } from './crm-columns.js?v=202612080470';
 import { dealStageOf } from './crm-analytics.js?v=202612022100';
 import { applyOrderFields } from './crm-deal-order-fields.js?v=202612021300';
-import { normalizeDealParties } from './crm-templates.js?v=202612091270';
+import { normalizeDealParties } from './crm-templates.js?v=202612110600';
 import { crmJanineSupabase } from './supabase-crm-janine.js?v=202612080470';
-import { crmSurfaceSupabase } from './supabase-crm-surface.js?v=202612091270';
+import { crmSurfaceSupabase } from './supabase-crm-surface.js?v=202612110600';
 import { contactTypeSaveError } from './contact-insert.js?v=202612080470';
 import { propertyAddressOf } from './nov5-rules.js?v=202612080470';
 

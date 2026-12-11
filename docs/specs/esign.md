@@ -156,7 +156,46 @@ John Coester, Dec 10 2026, 4:33–4:54 PM ET: "the signing should act just like 
 - **Page.** The document drawn on screen (PDF.js 4.10.38, vendored under `js/data/vendor/pdfjs`, loaded only on this page). Yellow tags: Sign here, Initial here, Date. Start goes to the first tag, Next to the next empty one. Adopt Your Signature once: name and initials filled in, three handwriting styles (bundled OFL fonts) or draw. Tapping a tag stamps it; the date fills in when the signature is stamped. Finish turns on when every required tag is done and the consent box is ticked. Decline is under Other actions. On phones the Finish button sits in a bar at the bottom.
 - **Record.** Finish saves the typed name, initials, signature and initials pictures, style, tag values, time, IP address, browser and how the page was opened (`signed_via`: email link or portal sign-in) on `signature_evidence`, and logs `link_opened` / `signed` / `declined` events. The signer's Sign task is marked done; when every signer has signed the request is marked signed.
 - **Boxes.** `signature_fields` holds placed boxes (part 2 adds the drag-and-drop). With none placed, each signer gets a signature box and a date box at the end of the last page.
-- **Not yet (parts 2 and 3).** Staff placing boxes; stamping signatures into the PDF; the certificate page; telling the processor; emailing signers the finished copy. The Finish screen says CLA will send the completed document.
+- **Not yet (part 3).** Stamping signatures into the PDF; the certificate page; telling the processor; emailing signers the finished copy. The Finish screen says CLA will send the completed document.
+
+## Placing the fields (ESIGN-ROOM, part 2 of 3)
+
+John Coester, Dec 10 2026: "the signing should act just like docusign".
+
+- **Where.** Documents (and the Accounting ALTA tab) > Send for signature > pick signers > **Next: place fields**. The send window hides while the place-fields screen is open; Back returns to it with the boxes kept.
+- **Screen.** Left (top on a phone): the signers, each with a color and a count of their boxes; the four fields; the selected box's settings (Required, Label for a Text box, Remove). Right: the PDF's pages. Drag a field onto a page, or tap a field then tap the page. Drag a box to move it, drag its corner to resize it, press its x (or Delete) to remove it.
+- **Rules.** At most 60 boxes. Every signer needs at least one Sign here box. Sign here and Date signed are always required; Initial here and Text can be optional. A Text label is at most 60 characters; the words typed into a Text box at most 100. Places are fractions of the page; a box past the document's last page moves to the last page on the signing page.
+- **Database.** `public.esign_request_fields(...esign_request arguments..., p_fields jsonb)` checks every box (signer is on the request, kind, page 1..2000, box on the page), then calls the same request function (Sign tasks, emails) and saves the boxes in the same transaction. `signature_fields` gains kind `text` and `label`; it stays closed to every role. Finish asks for initials only when an initials box is required or used.
+
+## Go to my portal after signing (ESIGN-BACK)
+
+John Coester, test video Dec 10 2026 7:04 PM ET: after signing, a way back to the portal.
+
+- The "You're done signing" screen (and the already signed, declined, cancelled and expired screens) has a **Go to my portal** button that opens the signer's order, `#/deals/<order id>`. When they came from their Sign task, it goes back there instead.
+- Signed out, the portal shows Sign in and then returns to that order (the saved-link rule from ESIGN-2 follow-up, PR 612).
+- `esign_room_open` (database file `20261211010000_esign_back.sql`) adds `dealId` for any link that belongs to a request. A made-up or broken link gets no order id. The order id opens nothing on its own: the order page needs the signer's own sign-in and the normal file rules. Rollback: `supabase/rollbacks/20261211010000_esign_back.sql`. No edge function change (it passes the answer through).
+
+## Your documents on this order (ESIGN-LIST)
+
+John Coester, test video Dec 10 2026 7:04 PM ET: a side panel on the signing page listing the signer's other documents on the file, with a click to open the next one.
+
+- **Panel.** When a signer has two or more signature requests on the same order, the signing page shows "Your documents on this order" (left side on a computer; a fold-out list on a phone, folded at first) with each document's status: Open now, Needs signing, Signed, Declined. Another document that still needs signing is a button.
+- **Only theirs.** `esign_room_open` adds `myRequests`: the link holder's own requests on that one order, documents they may see (`doc_visible_to`), oldest first, at most 50. Never other signers' documents, never another order. Cancelled requests are left out unless it is the one open. A used link (signed, declined, cancelled) still lists them while the link is within its time; an expired or made-up link gets none.
+- **Open the next one.** The button calls the esign-room edge function (action `hop`, rate-limited like every action) → `service_esign_room_hop` (service role only) → `private.esign_room_hop`. It checks that the link works, that the chosen request is on the same order with the same signer, and that it is still open. It then returns a fresh 2-hour link for that one request (SHA-256 only, in `signature_evidence.hop_hash`; `hop_via` keeps how the signer first came in). The emailed link for that request keeps working. Leaving a half-filled document asks first.
+- **After Finish.** "You're done signing" offers **Sign the next document: <name>** when one is left, then Go to my portal, then the list with this one marked Signed. The already-signed, declined and cancelled screens do the same.
+- Database file `20261211020000_esign_list.sql` (rollback `supabase/rollbacks/20261211020000_esign_list.sql`). The esign-room edge function needs a redeploy (new `hop` action).
+
+## Completed PDF, certificate and emails (ESIGN-DONE, part 3 of 3)
+
+John Coester, Dec 10 2026: "it must work just like DocuSign". When every signer on a request has finished:
+
+- **The completed PDF.** The esign-room edge function draws each signer's signature and initials pictures, the dates and the Text box words into the boxes they filled (page 0 = last page; positions are the same fractions the signing page uses), prints "CLA Title e-sign request ID: <id>" small at the top of every page, and appends a **Certificate of Completion**: the request id, document, file number, property, sender, sent and completed times, the original's SHA-256, and for each signer their name, email, role, sent / first viewed / signed times (Eastern, labelled ET), IP address ("not captured" when there is none), how they opened it (email link or portal sign-in), the name they signed as, their signature picture, and the e-sign consent they accepted (title, version, time), then the consent text. Code: `js/data/esign-done-pdf.js` (pdf-lib 1.17.1 passed in; `supabase/functions/esign-room/esign-done-pdf.js` is an exact copy, checked by a test).
+- **Saved on the order.** Uploaded to `deal-documents/<order>/<new document id>/completed.pdf` (never overwrites), then `service_esign_done_save` (service role only, row lock, once per request) adds the document "<name> - Completed.pdf" with type **Completed** and the original's visibility, and sets `signature_requests.signed_document_id` (the column ESIGN-1's Save signed copy used). Staff Documents lists it with type Completed; the staff Signatures list shows the request as Completed with "Completed copy: <name>". A second finish at the same moment keeps the first copy and removes its own upload. If making it fails, the signature still counts; the next open of a signed link makes it.
+- **The done screen.** The last signer's "You're done signing" shows the completed PDF on the page (every page, fitted to the width) with **Download the completed PDF** (the file is fetched once, so the button keeps working after the 60-second link runs out).
+- **The left list.** A completed request shows **Completed · view**; a click opens the completed PDF (server-checked: the link holder's own signed request on the same order). An already-signed link shows **View the completed document**.
+- **The emails.** Every signer and the staff sender get "Completed: <document> for <file#>" from testportal@clatitle.com through the outbox (template `esign_completed`; `outbox_sender_of` and the outbox-send function honour the portal mailbox like `esign_request`). Each has their own link `https://testportal.clatitle.com/#/signed/<token>` that opens the completed PDF straight away: no sign-in, no code. 30 days. Only the SHA-256 is kept (`private.esign_done_links`). A copy addressed to anyone else (the TC-only rule) gets the portal Documents link instead; the link is removed from the stored copy once sent. The email never carries the document or wire details.
+- **#/signed/<token>** (`js/pages/esign-signed.js`, public route): the edge function action `done` (rate-limited like every action) checks the link and returns a 60-second download link; opening is recorded ("opened the completed document", once per 10 minutes). Action `donepdf` does the same from a signing link for the list and the already-signed screen.
+- Database file `20261211040000_esign_done.sql` (rollback included). Redeploy esign-room (files `index.ts`, `logic.mjs`, `esign-done-pdf.js`) and outbox-send (sender list).
 
 ## Browser
 
@@ -168,7 +207,7 @@ John Coester, Dec 10 2026, 4:33–4:54 PM ET: "the signing should act just like 
 ## Not in this version
 
 - ID check (driver's license + selfie through Stripe Identity, $1.50 each). Needs a Stripe account from John. Planned as ESIGN-3 (ESIGN-2 is the "please sign" email below).
-- Signatures stamped onto the document's own pages. The signed copy is the unchanged PDF plus the certificate PDF.
+- Rotated pages: boxes are drawn on the page as stored (the fake documents are upright).
 - Text-message codes (CLA's RingCentral numbers could send them later).
 - Signing order (one signer after another). Everyone on a request can sign in any order.
 - A styled button in the "please sign" email. The outbox sends plain text; the link is the web address on its own line.
