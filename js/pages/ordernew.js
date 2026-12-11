@@ -37,6 +37,7 @@ import { partyDisplayName } from '../data/party-name.js?v=202611102000';
 import { BUYER_AGENT_TC, LISTING_AGENT_TC, agentTcLabel, coordinatorContactType, isAgentTcPick, isAgentTcRole, isAlreadyTcMessage, partyProblemLine, roleForPartyField, selfTcOnOrderProblem, uniqueProblems } from '../data/agent-tc.js?v=202612080470';
 import { lenderFieldsHtml, lenderContactRowHtml, mountLossPayee, mountCplSame } from './lender-section.js?v=202612080820';
 import { sameUploadId } from '../data/supabase-nov5.js?v=202612080470';
+import { inviteOnOpen, openInviteSummary } from '../data/open-invites.js?v=202612111300';
 // John, Nov 2 (a real contract had two buyers and two sellers): Buyer and Seller take one or more people. Each row is the same type-to-search picker;
 // "+ Add another buyer / seller" adds a row, rows can be removed before the order is created. Row 1 keeps the field name p:<role>, row n is p:<role>:<n>.
 // Each person becomes their own deal_participants row, so each buyer / seller gets their own copy of the client intake tasks (existing per-person behaviour).
@@ -76,7 +77,7 @@ const agentCard = (role, label) => html`<div class="agent-card party-dir" data-a
   ${dirFields(label)}
   <label>Role<select data-agent-role aria-label="${label} role"><option value="Buyer Agent" ${role === 'Buyer Agent' ? raw('selected') : ''}>Buyer agent</option><option value="Listing Agent" ${role === 'Listing Agent' ? raw('selected') : ''}>Listing agent</option></select></label>
   <input type="hidden" name="p:${role}" value="">
-  <p class="muted small">Choose a company or agent, or type the person and company. No portal login is created, and no invite is sent.</p></div>`;
+  <p class="muted small">Choose a company or agent, or type the person and company. No portal login is created now; they get a portal invite email when the order is placed.</p></div>`;
 // MF-121 (Matt, Dec 7): each side has its own Transaction coordinator box, under its own agent card. The stored role follows the box:
 // Buyer Agent TC under the buyer agent, Listing Agent TC under the listing agent. Both are optional.
 const TC_SIDES = [BUYER_AGENT_TC, LISTING_AGENT_TC];
@@ -85,7 +86,7 @@ const tcBoxLabel = (role) => (role === LISTING_AGENT_TC ? "Listing agent's trans
 const agentTcCard = (role) => html`<div class="agent-card party-dir" data-agent-tc="${role}" data-dir="p:${role}">${dirSelect(`${tcBoxLabel(role)} — existing contact`)}
   ${dirFields(tcBoxLabel(role))}
   <input type="hidden" name="p:${role}" value="">
-  <p class="muted small">Optional. Choose someone already saved, or type the person. No portal login is created, and no invite is sent.</p></div>`;
+  <p class="muted small">Optional. Choose someone already saved, or type the person. No portal login is created now; they get a portal invite email when the order is placed.</p></div>`;
 const partyBlock = (role, label) => html`<fieldset class="span2 multi-party" data-multi="${role}"><legend>${label}s</legend>
   <div class="multi-rows" data-rows>${Array.from({ length: MIN_ROWS }, (_, i) => partyRow(role, label, i + 1))}</div><button type="button" class="ghost" data-add-row="${role}">+ Add another ${MULTI[role]}</button></fieldset>`;
 
@@ -230,7 +231,7 @@ export async function render({ api, user, go }) {
         </fieldset></div>`,
         'Who at CLA Title works this order, plus notes and any documents you already have.')}
       ${panel('review', html`<div data-review></div>
-        <div class="wiz-submit"><button class="m-btn m-btn-lg" type="submit" data-place-order>Place order</button><span class="muted small">Creates the order and adds the people above. No emails, texts or invites are sent.</span></div>`,
+        <div class="wiz-submit"><button class="m-btn m-btn-lg" type="submit" data-place-order>Place order</button><span class="muted small">Creates the order and adds the people above. Each buyer, seller, agent and agent TC with an email gets a portal invite from testportal@clatitle.com. No other emails or texts are sent.</span></div>`,
         'Check everything below. Use Edit to change a section. Place order creates the file. Save draft does not.')}
       <fieldset id="addnew" class="addnew" data-wiz-home="parties"><legend>Add new user</legend>
         <p class="muted small addnew-hint">Someone not in the lists? Add them here and they are put on this order.</p>
@@ -657,7 +658,7 @@ export async function render({ api, user, go }) {
           <li>The order opens at stage <strong>Opened</strong> with a new file number, and the Processor gets the <em>Collect executed contract</em> task.</li>
           <li>Each person you added gets their own intake tasks, copied from the current Task Templates.</li>
           <li>The standard document folders are created${files.length + txFiles.length ? ` and your ${files.length + txFiles.length} document(s) are saved` : ''}.</li>
-          <li>It is recorded in the Activity Log. <strong>No emails, texts or portal invites are sent</strong> (invite people later from Contacts).</li></ul></div>`); paintDuplicates(); };
+          <li>It is recorded in the Activity Log. <strong>Each buyer, seller, agent and agent TC with an email gets a portal invite</strong> from testportal@clatitle.com (people who already have a login get the link to this file). No other emails or texts are sent.</li></ul></div>`); paintDuplicates(); };
     // ---------- Refinance: hide / restore ----------
     const anRole = $('#an-role', root);
     const applyRefi = () => { const on = refi();
@@ -722,7 +723,7 @@ export async function render({ api, user, go }) {
       $('#an-note', root).textContent = r === 'Sales Person' ? 'A Sales Person login is created in HR. Add the employee there and copy the invite link. Nothing is emailed.'
         : lender ? 'Adds the lender company as a contact. No portal login is created. A contact person is optional, and this does not change another lender\'s saved record.'
         : entity ? 'The entity name is the buyer or seller. First and last are only a representative and can be left blank. The entity name is not split into a first and last name. No portal login is created.'
-        : r ? `Adds a contact (no portal login, no email or invite is sent) and ${MULTI[r] ? `adds them to the ${MULTI[r]}s of this order (after any already chosen)` : `puts them in the ${NEW_ROLES.find((x) => x[0] === r)[1]} slot of this order`}.` : ''; };
+        : r ? `Adds a contact (no portal login yet; nothing is emailed until the order is placed) and ${MULTI[r] ? `adds them to the ${MULTI[r]}s of this order (after any already chosen)` : `puts them in the ${NEW_ROLES.find((x) => x[0] === r)[1]} slot of this order`}.` : ''; };
     $('#an-open', root).addEventListener('click', () => { anForm.hidden = false; if (cur === 'loan' && !anRole.value) { anRole.value = 'Lender'; anRole.dispatchEvent(new Event('change')); } else anRole.focus(); });
     $('#an-cancel', root).addEventListener('click', () => { reset(); anForm.hidden = true; });
     anRole.addEventListener('change', () => { anFields.hidden = !anRole.value; dup.hidden = true; paintNew(); });
@@ -931,6 +932,10 @@ export async function render({ api, user, go }) {
       for (const [side, fees] of Object.entries(agentFees)) { if (!fees || !api.saveAgentFees) continue;
         try { await api.saveAgentFees(deal.id, side, fees, ''); } catch (err) { problems.push(`${AF_SIDE_LABEL[side]} fees were not saved (${err.message}). Enter them in the Agent fees box under the agent task sections on Tasks`); } }
       if (referral) { try { await api.updateDeal(deal.id, { sourceOfBusiness: referral }); } catch (err) { problems.push(`Source of business was not saved: ${err.message}`); } }
+      // MF-137 (Matt, Dec 9 2026): every buyer, seller, agent and agent TC on the new file gets a portal invite from testportal@clatitle.com,
+      // including people who already have a login (they get the file's link). Done in parallel; a person who is not emailed is listed with why.
+      let invites = { sent: [], notSent: [] };
+      if (!asDraft) { try { const fresh = await api.getDeal(deal.id); invites = openInviteSummary(await inviteOnOpen(api, user, deal.id, (fresh && fresh.participants) || [])); } catch (err) { invites = { sent: [], notSent: [`Portal invites: ${err.message}. Send them from the Contacts tab`] }; } }
       let saved = 0;
       const uploadIds = new WeakMap();
       const uploadOne = async (file, visibility, docType, wire) => { try { let slot = uploadIds.get(file); if (!slot) uploadIds.set(file, slot = {}); const id = sameUploadId(slot, file); await api.addDocument(deal.id, { id, name: file.name, description: '', mimeType: file.type, size: file.size, dataUrl: await readFile(file), visibility, folderId: null, docType, wireInstructions: wire }); saved++; } catch (err) { problems.push(`${file.name}: ${mapUploadError(err, MAX_UPLOAD_BYTES)}`); } };
@@ -938,7 +943,7 @@ export async function render({ api, user, go }) {
       for (let i = 0; i < files.length; i++) { const sel = $(`[data-doctype="${i}"]`, root); await uploadOne(files[i], $('#nof-vis', root).value, sel ? sel.value : '', $('#nof-wire', root).checked); }
       const shown = uniqueProblems(problems);
       try { sessionStorage.setItem(PLACED_KEY, JSON.stringify({ dealId: deal.id, fileNumber: deal.fileNumber, address: `${deal.street}, ${deal.city}, ${deal.state} ${deal.zip || ''}`.trim(), transactionType: deal.transactionType,
-        added, tasks, docs: saved, skipped, problems: shown, at: Date.now() })); } catch (err) { /* private mode: no confirmation panel, the toasts above still say it */ }
+        added, tasks, docs: saved, skipped, problems: shown, invites, at: Date.now() })); } catch (err) { /* private mode: no confirmation panel, the toasts above still say it */ }
       if (problems.length) {
         const box = $('[data-wiz-step="review"] [data-wiz-errors]', root);
         if (box) { box.hidden = false; box.innerHTML = toText(html`<strong>Order ${deal.fileNumber} was created, but ${shown.every((m) => / fees were not saved /.test(m)) ? 'some agent fees were not saved' : 'these were not added'}.</strong><ul>${shown.map((m) => html`<li>${m}</li>`)}</ul><p>You are still on Place Order. <a href="#/deals/${deal.id}">Open ${deal.fileNumber}</a> and add ${shown.every((m) => / fees were not saved /.test(m)) ? 'them in the Agent fees box' : 'people on Contacts or Parties'}.</p>`); }

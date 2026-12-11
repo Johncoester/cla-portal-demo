@@ -105,7 +105,11 @@ if (!mine) {
   ok(buyerRow && buyerRow.contact.firstName === 'Typed' && buyerRow.contact.email === 'typed.buyer@example.test' && !buyerRow.contact.profileId, 'the typed buyer is on the file with no portal login');
   ok(agentRow && agentRow.contact.firstName === 'Rita' && agentRow.contact.company === 'New Brokerage (fake)' && !agentRow.contact.profileId, 'the typed buyer agent is on the file with no portal login');
   ok(lenderRow && lenderRow.contact.company === 'Typed Loans (fake)' && lenderRow.contact.lenderRole === 'loan_officer' && !lenderRow.contact.profileId, 'the typed lender is on the file with no portal login');
-  ok((await api.listAgentInvites()).length === beforeInvites, 'placing the order did not send an invite');
+  // MF-137 (Matt, Dec 9 2026): placing an order now sends the portal invite to the buyers, sellers, agents and agent TCs on it (never lenders),
+  // and still creates no login. Before MF-137 this line checked that placing sent no invite at all.
+  const placedInvites = await api.listAgentInvites(); const invitedIds = placedInvites.map((i) => i.contactId);
+  ok(placedInvites.length > beforeInvites && invitedIds.includes(buyerRow.contact.id) && !invitedIds.includes(lenderRow.contact.id), 'placing the order invited the buyer (not the lender) and created no login');
+  const afterPlace = placedInvites.length;
   const overview = await renderDeal({ api, user, params: { id: mine.id, tab: 'overview' }, go() {}, refresh() {} });
   document.body.innerHTML = toText(overview.body);
   overview.mount(document.body);
@@ -125,7 +129,7 @@ if (!mine) {
   await tick();
   const again = await api.getDeal(mine.id);
   const seller = (again.participants || []).find((p) => p.role === 'Client-Seller' && p.contact && p.contact.firstName === 'Typed');
-  ok(seller && !seller.contact.profileId && (await api.listAgentInvites()).length === beforeInvites, 'the typed seller is on the file and was not invited');
+  ok(seller && !seller.contact.profileId && (await api.listAgentInvites()).length === afterPlace, 'the typed seller added on the file (not at Place Order) was not invited');
 }
 
 console.log(fail ? fail + ' failed' : 'file party ui passed');
