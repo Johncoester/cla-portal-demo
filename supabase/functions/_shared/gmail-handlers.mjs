@@ -359,6 +359,15 @@ async function inviteSend(inv, user, ctx, deps) {
   return json(200, { ok: true, sent: true, via: 'auth', to, from: PORTAL_INVITE_SENDER, subject, authUserId: sent.id, taskNotice }, H);
 }
 
+/* MF-138 (Matt Landsberg, confirmed Dec 9 2026 5:39 PM ET, Gmail 1a25cf69c1565146; tracker row 624): an email that arrives in a
+ * Processor's Gmail with a CLA file number in the subject (e.g. "MD-26-97207") is also saved on that file's Email tab, even when it was
+ * not a reply to a portal email. Only Processors, Preprocessors and Admins (gmail_svc_subject_routing), only messages that arrive
+ * (not Sent, Draft, Spam or Trash), only file numbers that exist. Once saved, the thread is linked, so later replies follow it. */
+export const FILE_NUMBER_RE = /\b([A-Za-z]{2})-(\d{2})-(\d{4,6})\b/g;
+export function fileNumbersIn(subject) { const out = []; for (const m of String(subject || '').matchAll(FILE_NUMBER_RE)) { const n = `${m[1].toUpperCase()}-${m[2]}-${m[3]}`; if (!out.includes(n)) out.push(n); } return out.slice(0, 5); }
+export const SUBJECT_ROUTE_MAX = 150;   // metadata reads per mailbox per run (Gmail: 5 quota units each); more than that in 3 minutes are left for the mailbox owner
+const ARRIVED = (labels) => !['SENT', 'DRAFT', 'SPAM', 'TRASH'].some((l) => (labels || []).includes(l));
+
 /* ---------------- gmail-sync (cron every 3 minutes, or "Check for replies") ---------------- */
 export async function syncAccount(deps, acct, { maxMessages = 50 } = {}) {
   const out = { mailbox: acct.email, stored: 0, skipped: 0, error: null };
@@ -369,13 +378,15 @@ export async function syncAccount(deps, acct, { maxMessages = 50 } = {}) {
   catch (e) { if (e instanceof ReconnectError) await deps.svc('gmail_svc_update_account', { p_profile: acct.profile_id, p_status: 'needs_reconnect', p_error: e.message, p_history: null, p_synced: false }); out.error = e.message; return out; }
   const threads = new Map((await deps.svc('gmail_svc_linked_threads', { p_email: tok.email }) || []).map((t) => [t.gmail_thread_id, t]));
   const latest = async () => { const p = await gmail(deps, access, '/profile'); return p.ok && p.body ? String(p.body.historyId || '') : ''; };
-  if (!tok.history_id || !threads.size) { await deps.svc('gmail_svc_update_account', { p_profile: acct.profile_id, p_status: null, p_error: null, p_history: await latest(), p_synced: true }); return out; }
-  let ids = []; let newest = ''; let page = ''; let fallback = false;
+  const routeBySubject = (await deps.svc('gmail_svc_subject_routing', { p_profile: acct.profile_id })) === true;   // MF-138: Processors / Preprocessors / Admins
+  if (!tok.history_id || (!threads.size && !routeBySubject)) { await deps.svc('gmail_svc_update_account', { p_profile: acct.profile_id, p_status: null, p_error: null, p_history: await latest(), p_synced: true }); return out; }
+  let ids = []; let newest = ''; let page = ''; let fallback = false; const others = [];
   for (let i = 0; i < 5; i++) {
     const r = await gmail(deps, access, `/history?startHistoryId=${encodeURIComponent(tok.history_id)}&historyTypes=messageAdded&maxResults=500${page ? `&pageToken=${encodeURIComponent(page)}` : ''}`);
     if (r.status === 404) { fallback = true; break; }
     if (!r.ok || !r.body) { out.error = `history HTTP ${r.status}`; return out; }
-    for (const h of r.body.history || []) for (const ma of h.messagesAdded || []) { const m = ma.message || {}; if (threads.has(m.threadId) && !(m.labelIds || []).includes('DRAFT')) ids.push(m.id); }
+    for (const h of r.body.history || []) for (const ma of h.messagesAdded || []) { const m = ma.message || {}; if (threads.has(m.threadId) && !(m.labelIds || []).includes('DRAFT')) ids.push(m.id);
+      else if (routeBySubject && m.id && ARRIVED(m.labelIds)) others.push(m); }
     newest = String(r.body.historyId || newest); page = r.body.nextPageToken || ''; if (!page) break;
   }
   if (fallback) {   // cursor too old: re-read only the linked threads from the last 30 days
@@ -386,15 +397,35 @@ export async function syncAccount(deps, acct, { maxMessages = 50 } = {}) {
     }
     newest = await latest();
   }
+  // MF-138: new arrivals outside linked threads: read only the Subject header, and keep the ones naming an existing file
+  if (routeBySubject && !fallback && others.length) {
+    const seen = new Set(ids); const fresh = []; for (const m of others) if (!seen.has(m.id) && !threads.has(m.threadId)) { seen.add(m.id); fresh.push(m); }
+    const known0 = new Set(fresh.length ? (await deps.svc('gmail_svc_known_messages', { p_email: tok.email, p_ids: fresh.map((m) => m.id) }) || []).map((x) => (typeof x === 'string' ? x : x.gmail_svc_known_messages)) : []);
+    const look = fresh.filter((m) => !known0.has(m.id)); out.skipped += Math.max(0, look.length - SUBJECT_ROUTE_MAX);
+    const named = [];
+    for (const m of look.slice(0, SUBJECT_ROUTE_MAX)) {
+      const r = await gmail(deps, access, `/messages/${encodeURIComponent(m.id)}?format=metadata&metadataHeaders=Subject`);
+      if (!r.ok || !r.body) continue;   // a message that cannot be read now is not retried by subject (its owner still has it in Gmail)
+      const subj = ((r.body.payload && r.body.payload.headers) || []).find((x) => String(x.name || '').toLowerCase() === 'subject');
+      const nums = fileNumbersIn(subj && subj.value); if (nums.length) named.push({ m: { ...m, threadId: r.body.threadId || m.threadId }, nums });
+    }
+    if (named.length) {
+      const files = new Map((await deps.svc('gmail_svc_files_by_number', { p_profile: acct.profile_id, p_numbers: [...new Set(named.flatMap((x) => x.nums))] }) || []).map((f) => [f.file_number, f.deal_id]));
+      for (const { m, nums } of named) { const n = nums.find((x) => files.has(x)); if (!n) continue;
+        if (!threads.has(m.threadId)) threads.set(m.threadId, { gmail_thread_id: m.threadId, deal_id: files.get(n), linked_at: new Date(deps.now()).toISOString(), bySubject: true });
+        ids.push(m.id); }
+    }
+  }
   ids = [...new Set(ids)];
   const known = new Set(ids.length ? (await deps.svc('gmail_svc_known_messages', { p_email: tok.email, p_ids: ids }) || []).map((x) => (typeof x === 'string' ? x : x.gmail_svc_known_messages)) : []);
-  const todo = ids.filter((x) => !known.has(x)); out.skipped = ids.length - todo.length;
+  const todo = ids.filter((x) => !known.has(x)); out.skipped += ids.length - todo.length;
   let failed = false;
   for (const mid of todo.slice(0, maxMessages)) {
     try {
       const r = await gmail(deps, access, `/messages/${encodeURIComponent(mid)}?format=full`);
       if (!r.ok || !r.body) { failed = true; continue; }
       const m = parseGmailMessage(r.body); const link = threads.get(m.threadId); if (!link || m.labelIds.includes('DRAFT')) continue;
+      if (link.bySubject && !fileNumbersIn(m.subject).length) continue;   // MF-138: the full message must still name the file
       const docs = []; const names = [];
       for (const a of m.attachments) {
         const name = safeName(a.filename);
