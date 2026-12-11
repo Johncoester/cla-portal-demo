@@ -10,7 +10,7 @@ import { FIELD_KINDS, ROOM_CONSENT_TEXT, ROOM_ADOPT_TEXT, progress, pageOf, init
 
 const PDFJS = '../data/vendor/pdfjs/pdf.min.mjs?v=202612102300';
 const PDFJS_WORKER = '../data/vendor/pdfjs/pdf.worker.min.mjs?v=202612102300';
-const CSS = 'css/esign-room.css?v=202612102000';
+const CSS = 'css/esign-room.css?v=202612110300';
 // handwriting styles; the fonts ship with the portal (assets/fonts/signature, SIL Open Font License) so a signature looks the same on every device
 export const ROOM_FONTS = [
   { key: 'script', label: 'Script', css: '"CLA Sign Dancing", "Segoe Script", cursive' },
@@ -49,11 +49,26 @@ const card = (inner) => html`<div class="login-page esr-msg-page"><div class="lo
 const DEAL_ID_RE = /^[\w-]{1,64}$/;   // the same characters the saved-link rule (PR 612) accepts
 export const portalHref = (v, portalBack = '') => (portalBack || (v && DEAL_ID_RE.test(String(v.dealId || '')) ? `#/deals/${v.dealId}` : ''));
 const portalBtn = (v, portalBack = '') => { const href = portalHref(v, portalBack); return href ? html`<p><a class="m-btn" href="${href}" data-esr-portal>Go to my portal</a></p>` : ''; };
+// ESIGN-LIST (John, test video Dec 10 2026 7:04 PM ET): this signer's own signature requests on the same order, with status, and a click
+// that opens the next one (the server checks it is theirs, on this order and still open, then hands back a link for it)
+const LIST_STATUS = { signed: 'Signed', needs: 'Needs signing', declined: 'Declined', cancelled: 'Cancelled' };
+export const myList = (v) => (v && Array.isArray(v.myRequests) ? v.myRequests.filter((z) => z && z.requestId && LIST_STATUS[z.status]) : []);
+export const nextToSign = (v) => myList(v).find((z) => z.status === 'needs' && !z.current) || null;
+export function listPanel(v) {
+  const m = myList(v); if (m.length < 2) return '';
+  const left = m.filter((z) => z.status === 'needs').length;
+  return html`<details class="esr-list" data-esr-list open><summary>Your documents on this order <span class="esr-list-count" data-esr-list-count>${left ? `${left} to sign` : 'All signed'}</span></summary>
+    <ol>${m.map((z) => html`<li class="esr-li esr-li-${z.status}${z.current ? ' esr-li-on' : ''}" data-esr-item="${z.requestId}">${z.status === 'needs' && !z.current
+      ? html`<button type="button" class="esr-li-go" data-esr-hop="${z.requestId}"><strong>${z.docName}</strong><span class="esr-li-st">${LIST_STATUS[z.status]} &rsaquo;</span></button>`
+      : html`<div class="esr-li-go"><strong>${z.docName}</strong><span class="esr-li-st">${z.current ? (z.status === 'needs' ? 'Open now' : `${LIST_STATUS[z.status]} · this one`) : LIST_STATUS[z.status]}</span></div>`}</li>`)}</ol></details>`;
+}
+const nextBtn = (v) => { const n = nextToSign(v); return n ? html`<p><button type="button" class="m-btn esr-next" data-esr-hop="${n.requestId}">Sign the next document: ${n.docName}</button></p>` : ''; };
+
 export function roomMessage(v, { portalBack = '' } = {}) {
   const s = v && v.status;
-  if (s === 'signed' || s === 'completed') return card(html`<h2 data-esr-state="signed">You already signed this</h2><p>${v.docName ? html`<strong>${v.docName}</strong> was signed ${v.signedAt ? `on ${fmtDateTime(v.signedAt)}` : ''}.` : ''}</p><p class="muted small">When everyone has signed, we email you a link to the completed document.</p>${portalBtn(v, portalBack)}`);
-  if (s === 'declined') return card(html`<h2 data-esr-state="declined">You declined to sign</h2><p>CLA Title was told and will contact you. If this was a mistake, call C.L.A. Title &amp; Escrow.</p>${portalBtn(v, portalBack)}`);
-  if (s === 'cancelled') return card(html`<h2 data-esr-state="cancelled">This signing request was cancelled</h2><p>C.L.A. Title &amp; Escrow cancelled it. If they still need your signature, they will send you a new email.</p>${portalBtn(v, portalBack)}`);
+  if (s === 'signed' || s === 'completed') return card(html`<h2 data-esr-state="signed">You already signed this</h2><p>${v.docName ? html`<strong>${v.docName}</strong> was signed ${v.signedAt ? `on ${fmtDateTime(v.signedAt)}` : ''}.` : ''}</p><p class="muted small">When everyone has signed, we email you a link to the completed document.</p>${nextBtn(v)}${portalBtn(v, portalBack)}${listPanel(v)}`);
+  if (s === 'declined') return card(html`<h2 data-esr-state="declined">You declined to sign</h2><p>CLA Title was told and will contact you. If this was a mistake, call C.L.A. Title &amp; Escrow.</p>${nextBtn(v)}${portalBtn(v, portalBack)}${listPanel(v)}`);
+  if (s === 'cancelled') return card(html`<h2 data-esr-state="cancelled">This signing request was cancelled</h2><p>C.L.A. Title &amp; Escrow cancelled it. If they still need your signature, they will send you a new email.</p>${nextBtn(v)}${portalBtn(v, portalBack)}${listPanel(v)}`);
   if (s === 'expired') return card(html`<h2 data-esr-state="expired">This signing link has expired</h2><p>Please call C.L.A. Title &amp; Escrow at a phone number you already know and ask them to send it again.</p>${portalBtn(v, portalBack)}`);
   return card(html`<h2 data-esr-state="invalid">This signing link is not valid</h2><p>Check that you opened the whole link from your email. If it still does not open, call C.L.A. Title &amp; Escrow at a phone number you already know.</p>`);
 }
@@ -63,7 +78,8 @@ export function roomBody(v, { portalBack = '' } = {}) {
   if (!v || v.status !== 'ready') return roomMessage(v, { portalBack });
   const consent = agreementOf('e_consent');
   const sub = [v.fileNumber, v.property].filter(Boolean).join(' · ');
-  return html`<div class="esr" data-esign-room data-esr-access="${v.access}">
+  const list = listPanel(v);
+  return html`<div class="esr${list ? ' esr-has-list' : ''}" data-esign-room data-esr-access="${v.access}">
     <header class="esr-bar">
       <img src="assets/img/login-logo-new.png" alt="C.L.A. Title &amp; Escrow" class="esr-logo">
       <div class="esr-title"><strong data-esr-doc>${v.docName}</strong><span class="esr-sub">${sub}</span></div>
@@ -82,6 +98,7 @@ export function roomBody(v, { portalBack = '' } = {}) {
         <button type="button" class="m-btn" data-esr-continue disabled>Continue</button>
       </div>
     </div>
+    ${list}
     <div class="esr-status" data-esr-status role="status" aria-live="polite"></div>
     <main class="esr-doc" data-esr-pages><p class="muted esr-loading" data-esr-loading>Opening the document&hellip;</p></main>
     <button type="button" class="esr-guide" data-esr-guide hidden><span data-esr-guide-text>Start</span></button>
@@ -224,7 +241,7 @@ export async function mountRoom(root, v, { api, token, portalBack = '', onDone }
     $('[data-esr-decline-cancel]', box).addEventListener('click', () => box.remove());
     $('[data-esr-decline-ok]', box).addEventListener('click', async () => { const why = $('[data-esr-reason]', box).value.trim(); const err = $('[data-esr-decline-err]', box);
       if (!why) { err.textContent = 'Tell CLA Title why you are not signing, so they can fix it.'; return; }
-      try { await api.declineSigningRoom(token, why); box.remove(); root.innerHTML = toText(roomMessage({ status: 'declined', dealId: v.dealId }, { portalBack })); if (onDone) onDone('declined'); }
+      try { await api.declineSigningRoom(token, why); box.remove(); root.innerHTML = toText(roomMessage({ status: 'declined', dealId: v.dealId, myRequests: myList(v).map((z) => (z.current ? { ...z, status: 'declined' } : z)) }, { portalBack })); if (onDone) onDone('declined'); }
       catch (ex) { err.textContent = ex.message; } }); });
   // finish
   finishBtns.forEach((btn) => btn.addEventListener('click', async () => {
@@ -233,9 +250,10 @@ export async function mountRoom(root, v, { api, token, portalBack = '', onDone }
     try {
       const r = await api.finishSigningRoom(token, { consent: true, typedName: adopted.typedName, initials: adopted.initials || '', method: adopted.method, style: adopted.style,
         signatureImage: adopted.signatureImage, initialsImage: adopted.initialsImage || null, values, userAgent: (globalThis.navigator && navigator.userAgent) || '' });
+      const done = { ...v, myRequests: myList(v).map((z) => (z.current ? { ...z, status: 'signed' } : z)) };   // ESIGN-LIST: this one is signed now
       root.innerHTML = toText(card(html`<h2 data-esr-state="finished">You're done signing</h2><p><strong>${v.docName}</strong></p>
         <p>${r && r.allSigned ? 'Everyone has signed. C.L.A. Title & Escrow will send you the completed document.' : 'C.L.A. Title & Escrow will send you the completed document once everyone has signed.'}</p>
-        ${portalHref(v, portalBack) ? html`${portalBtn(v, portalBack)}<p class="muted small">Or close this page.</p>` : html`<p class="muted small">You can close this page.</p>`}`));
+        ${nextBtn(done)}${portalHref(v, portalBack) ? html`${portalBtn(v, portalBack)}<p class="muted small">Or close this page.</p>` : html`<p class="muted small">You can close this page.</p>`}${listPanel(done)}`));
       if (onDone) onDone('signed');
     } catch (ex) { busy = false; finishBtns.forEach((b) => { b.textContent = 'Finish'; }); refresh(); say(ex.message); toast(ex.message, 'err'); }
   }));

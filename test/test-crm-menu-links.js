@@ -137,7 +137,7 @@ const chain = [
   ['js/pages/crm-forms.js', '202612091250'],
   ['js/pages/crm-home.js', '202612091250'],
   ['js/pages/crm.js', '202612091250'],
-  ['js/app.js', '202612110200'],
+  ['js/app.js', '202612110300'],
 ];
 const issues = [];
 for (const [target, stamp] of chain) {
@@ -145,7 +145,7 @@ for (const [target, stamp] of chain) {
   if (got.length !== 1 || got[0] !== stamp) issues.push(target + ' ' + (got.join(',') || 'none'));
 }
 ok(issues.length === 0, 'cache stamps agree' + (issues.length ? ': ' + issues.join('; ') : ''));
-ok(read('index.html').includes('js/app.js?v=202612110200'), 'index.html loads the shell at 202612041300');
+ok(read('index.html').includes('js/app.js?v=202612110300'), 'index.html loads the shell at 202612041300');
 ok(!read('js/data/adapter.js').includes('202611246800') && !read('js/data/supabase-adapter.js').includes('202611246800') && !read('js/data/mock-adapter.js').includes('202611246800'), 'the shared adapters are not part of this stamp');
 
 console.log('cache-stamp issues', issues.length);

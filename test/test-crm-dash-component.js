@@ -257,11 +257,11 @@ ok(page.includes('return { name: f.name.value, type, config }') && page.includes
 const want = new Map([
   ['js/data/supabase-crm-surface.js', '202612091240'],
   ['js/data/supabase-crm.js', '202612091240'],
-  ['js/data/supabase-adapter.js', '202612110200'],
-  ['js/data/adapter.js', '202612110200'],
+  ['js/data/supabase-adapter.js', '202612110300'],
+  ['js/data/adapter.js', '202612110300'],
   ['js/pages/crm-dashboards.js', '202612091250'],
   ['js/pages/crm.js', '202612091250'],
-  ['js/app.js', '202612110200'],
+  ['js/app.js', '202612110300'],
 ]);
 function walkDir(dir, out = []) {
   for (const name of readdirSync(dir)) {
