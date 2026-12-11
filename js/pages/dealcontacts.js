@@ -6,7 +6,7 @@ import { directoryModel, directoryChoice, directoryGroups } from '../data/file-p
 import { canInviteAgents,  canInviteToPortal, inviteKindForRole } from '../data/agent-profile.js?v=202612080470';
 import { canEditAgentProfiles, agentProfileHref, AGENT_FILE_ROLES } from '../data/agent-profile-admin.js?v=202612080470';
 import { autoSendInvite, inviteSendNotice, inviteToast, inviteAfterEmailChange, inviteAfterEmailChangeToast, shouldInviteAfterEmailChange } from '../data/invite-send.js?v=202612080470';
-import { copyPlainText } from './deal.js?v=202612110500';
+import { copyPlainText } from './deal.js?v=202612110800';
 import { staffContactsMissingFromParties } from '../data/overview-contacts.js?v=202611315300';
 import { assertContactSaved, contactWritePatch, sameParty } from '../data/contact-save.js?v=202611101130';
 import { lenderSectionHtml, mountLenderSection } from './lender-section.js?v=202612080820';
@@ -106,7 +106,7 @@ export async function render({ api, user, deal, refresh }) {
     // TC-BTN-REMOVE (John, Nov 19 2026, screenshot of MD-26-97260): no Transaction coordinators button on this list.
     const removeOverview = p.overviewOnly ? html`<button type="button" class="ghost" data-overview-remove="${p.overviewKind}" data-profile-id="${p.profileId || ''}">Remove from order</button>` : '';
     return html`<tr data-contact-row="${p.contactId || p.id}" data-participant="${p.id}"${p.overviewOnly ? html` data-overview-contact="${p.overviewKind}"` : ''} data-row-ctype="${p.contact.contactType || 'none'}"><td>${who}${p.removed ? html` ${pill('removed', 'bad')}` : ''}${party.has(p.contactId) ? html` <span class="pill warn agent-party" title="Client and their own agent on this file">Agent is a party</span>` : ''}${dup}${p.contact.profileId ? '' : html` <span class="muted small">(no portal login)</span>`}</td><td data-contact-role="${shownRole}">${agentTcLabel(shownRole, sideAgentName(deal.participants, shownRole))}${isAgentTcRole(shownRole) ? '' : tcBox(p)}</td><td data-ctype="${p.contact.contactType || ''}">${contactTypeLabel(p.contact.contactType) || html`<span class="muted">&mdash;</span>`}${roleBit ? html` · ${roleBit}` : ''}</td><td>${p.contact.company}</td>${contactCells}
-    <td class="nowrap">${canInviteToPortal(user, p.role) && !p.contact.profileId && !p.removed ? html`<button type="button" class="ghost" data-invite-portal="${p.contactId}" data-invite-role="${p.role}" data-invite-resend="${pendingInviteFor(p.contactId) ? '1' : ''}">${pendingInviteFor(p.contactId) ? 'Resend portal invite' : 'Invite to portal'}</button> ` : ''}${canEditAgentProfiles(user) && AGENT_FILE_ROLES.includes(p.role) && p.contact.profileId && !p.removed ? html`<a class="ghost" href="${agentProfileHref(p.contact.profileId)}?back=${encodeURIComponent('#/deals/' + deal.id + '/contacts')}" data-edit-agent-profile="${p.contact.profileId}">Edit agent profile</a> ` : ''}${edit ? (p.overviewOnly ? removeOverview : html`<button type="button" class="ghost" data-edit="${p.id}">Edit</button> <button type="button" class="ghost" data-unlink="${p.id}" title="Removes this person from the order only">Remove from order</button>`) : ''}</td></tr>`;
+    <td class="nowrap">${canInviteToPortal(user, p.role) && !p.contact.profileId && !p.removed ? html`<button type="button" class="ghost" data-invite-portal="${p.contactId}" data-invite-role="${p.role}" data-invite-resend="${pendingInviteFor(p.contactId) ? '1' : ''}">${pendingInviteFor(p.contactId) ? 'Resend portal invite' : 'Invite to portal'}</button> ` : ''}${canInviteToPortal(user, p.role) && p.contact.profileId && !p.removed && !p.overviewOnly ? html`<button type="button" class="ghost" data-access-resend="${p.contactId}" data-invite-role="${p.role}">Resend portal invite</button> ` : ''}${canEditAgentProfiles(user) && AGENT_FILE_ROLES.includes(p.role) && p.contact.profileId && !p.removed ? html`<a class="ghost" href="${agentProfileHref(p.contact.profileId)}?back=${encodeURIComponent('#/deals/' + deal.id + '/contacts')}" data-edit-agent-profile="${p.contact.profileId}">Edit agent profile</a> ` : ''}${edit ? (p.overviewOnly ? removeOverview : html`<button type="button" class="ghost" data-edit="${p.id}">Edit</button> <button type="button" class="ghost" data-unlink="${p.id}" title="Removes this person from the order only">Remove from order</button>`) : ''}</td></tr>`;
   });
   const body = html`${staffView ? lenderSectionHtml(deal, { canEdit: edit }) : ''}<div class="box-title"><h2><span class="h-ico"></span>Order Contacts</h2>${edit ? html`<button class="m-btn right" id="addp">+ Add contact</button>` : ''}</div>
     <ul class="nav-tabs">${GROUPS.map(([k]) => html`<li><a class="${k === g ? 'active' : ''}" href="#/deals/${deal.id}/contacts?g=${k}">${k}</a></li>`)}</ul>
@@ -145,6 +145,7 @@ export async function render({ api, user, deal, refresh }) {
     }));
     $$('[data-pi-review]', root).forEach((b) => b.addEventListener('click', () => reviewAnswers(b.dataset.piReview)));
     $$('[data-invite-portal]', root).forEach((b) => b.addEventListener('click', () => invitePortal(b.dataset.invitePortal, b.dataset.inviteRole, b.dataset.inviteResend === '1')));
+    $$('[data-access-resend]', root).forEach((b) => b.addEventListener('click', () => resendAccess(b.dataset.accessResend, b.dataset.inviteRole)));
     const cf = $('#ctfilter [name=ctype]', root); cf.addEventListener('change', () => { $$('[data-contact-row]', root).forEach((tr) => { tr.hidden = !!cf.value && tr.dataset.rowCtype !== cf.value; }); });
     if (staffView) mountLenderSection(root, { api, deal, refresh: repaint });
   } };
@@ -295,6 +296,26 @@ export async function render({ api, user, deal, refresh }) {
   // Nov 9 (Francis: "can't invite buyers and sellers"; John: "a processor needs to be able to invite"): Invite to portal for a buyer, seller or agent
   // row with no login, right here on the file. A contact with no email gets one typed here (saved on the contact). The one-time link is shown to
   // copy. Since Nov 11 the portal emails it from testportal@clatitle.com (invite-send.js), never from the inviter's Gmail. Agents land on the agent account form, buyers / sellers on a short login form.
+  // MF-113 (Matt, Dec 9 2026): "Resend portal invite" for someone on the file who already has a portal login (most agents, repeat clients).
+  // They cannot get a new account invite, so this emails them the link to this file from testportal@clatitle.com (public.resend_portal_access).
+  function resendAccess(contactId, role) {
+    const p = deal.participants.find((x) => x.contactId === contactId && x.role === role); if (!p) return; const c = p.contact;
+    const m = modal('Resend portal invite', html`<form id="rpa" class="form-grid" data-access-resend-form><p class="span2"><strong>${partyDisplayName(p)}</strong> (${agentTcLabel(role, sideAgentName(deal.participants, role))}) already has a portal login. This emails them a link to this file and how to sign in.</p>
+      <label class="span2">Email<input type="email" value="${c.email || ''}" readonly data-access-email></label>
+      <div class="span2"><button class="m-btn" type="submit" data-access-send>Send portal invite</button> <button type="button" class="ghost" data-close>Close</button></div>
+      <p class="muted small span2">The portal emails it from testportal@clatitle.com within about a minute. No password or code is in the email.</p>
+      <div class="span2" data-access-result hidden></div></form>`, { wide: true });
+    let sent = false;
+    $('#rpa', m).addEventListener('submit', guard(async (e) => { e.preventDefault(); if (sent) return;
+      const res = $('[data-access-result]', m); const btn = $('[data-access-send]', m); btn.disabled = true;
+      let r;
+      try { r = await api.resendPortalAccess({ dealId: deal.id, contactId, role }); }
+      catch (err) { btn.disabled = false; res.hidden = false; res.innerHTML = html`<p class="notice warn" data-access-sent="no">Not sent: ${String((err && err.message) || 'please try again').replace(/[.\s]+$/, '')}.</p>`.toString(); return; }
+      sent = true; res.hidden = false;
+      res.innerHTML = (r.blocked ? html`<p class="notice warn" data-access-sent="held">${r.blocked}</p>`
+        : html`<p class="notice ok" data-access-sent="yes">Portal invite queued for <strong>${r.to}</strong>${r.from ? html` from ${r.from}` : ''}. It goes out within about a minute.</p>`).toString();
+      toast(r.blocked ? 'Portal invite held (test portal)' : `Portal invite queued for ${r.to}`); }));
+  }
   function invitePortal(contactId, role, resend = false) {
     const p = deal.participants.find((x) => x.contactId === contactId && x.role === role); if (!p) return; const c = p.contact; const hasEmail = !!String(c.email || '').trim();
     const who = inviteKindForRole(role) === 'agent' ? 'agent account' : 'portal login';
