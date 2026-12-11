@@ -2,7 +2,7 @@
 // time active today, this week and this month, and who is active now. Activity = clicks, typing, moving between pages, or coming back to
 // the portal tab. A gap over 10 minutes counts as inactive. One read (public.staff_activity_report); times are Eastern.
 import { html, fmtDateTime, pill } from '../ui.js?v=202611161500';
-import { canSeeActivityTime, fmtMinutes } from '../data/activity-time.js?v=202612111100';
+import { canSeeActivityTime, fmtMinutes } from '../data/activity-time.js?v=202612111500';
 
 export async function render({ api, user }) {
   if (!canSeeActivityTime(user) || !api.staffActivityReport) throw new Error('That page does not exist.');

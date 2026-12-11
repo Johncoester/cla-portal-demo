@@ -1,6 +1,6 @@
 /* MF-135 (Matt, Dec 9 2026): staff activity time, both adapters. Supabase: public.record_staff_activity / public.staff_activity_report
  * (supabase/migrations/20261211100000_mf135_staff_activity_time.sql). Mock: the same rule over d.staffActivity (fake data only). */
-import { tracksActivity, canSeeActivityTime, activitySummary, ACTIVITY_ROLES } from './activity-time.js?v=202612111100';
+import { tracksActivity, canSeeActivityTime, activitySummary, ACTIVITY_ROLES } from './activity-time.js?v=202612111500';
 
 const row = (r) => ({ profileId: r.profile_id, firstName: r.first_name || '', lastName: r.last_name || '', email: r.email || '', role: r.role || '',
   todayMin: Number(r.today_min) || 0, weekMin: Number(r.week_min) || 0, monthMin: Number(r.month_min) || 0, lastAt: r.last_at || null, activeNow: !!r.active_now });
