@@ -18,17 +18,17 @@ export function esignRoomMock(x, h) {
     const hash = await sha256Hex(token);
     for (const r of arr('signatureRequests')) { const s = (r.signers || []).find((z) => z.accessHash === hash || z.portalHash === hash); if (s) {
       const via = s.accessHash === hash ? 'email' : 'portal'; const exp = via === 'email' ? s.accessExpiresAt : s.portalExpiresAt;
-      if (r.status === 'cancelled') return { bad: 'cancelled' };
+      if (r.status === 'cancelled') return { bad: 'cancelled', r };
       if (s.status === 'signed') return { bad: 'signed', r, s }; if (s.status === 'declined') return { bad: 'declined', r, s };
       if (r.status !== 'requested') return { bad: r.status === 'declined' ? 'cancelled' : 'invalid' };
-      if (!exp || Date.parse(exp) < Date.now()) return { bad: 'expired' };
+      if (!exp || Date.parse(exp) < Date.now()) return { bad: 'expired', r };
       return { r, s, via }; } }
     // a used link (signed, declined, cancelled) has its hash cleared; remember the last state for a friendly message
     return { bad: 'invalid' };
   };
   const fieldsFor = (r, s) => (r.fields || []).filter((f) => f.signerId === s.profileId).map((f) => ({ id: f.id, kind: f.kind, page: f.page, x: f.x, y: f.y, w: f.w, h: f.h, required: f.required }));
   const view = (r, s, access) => { const deal = d0().deals.find((z) => z.id === r.dealId) || {}; const name = nameOf(s.profileId);
-    return { status: 'ready', access, requestId: r.id, docName: docName(r.docId), docKind: r.docKind || 'document', fileNumber: deal.fileNumber || '', property: propertyOf(deal),
+    return { status: 'ready', access, dealId: r.dealId, requestId: r.id, docName: docName(r.docId), docKind: r.docKind || 'document', fileNumber: deal.fileNumber || '', property: propertyOf(deal),
       requestedByName: nameOf(r.requestedBy), message: r.message || '', signer: { name, initials: initialsOf(name), roleLabel: s.roleLabel, maskedEmail: maskEmail(s.signerEmail), consentAt: consentAt(r.dealId, s.profileId) },
       fields: fieldsFor(r, s), others: r.signers.filter((z) => z !== s).map((z) => ({ name: nameOf(z.profileId), status: z.status })) }; };
   const hit = (token) => { const k = arr('signatureRoomHits'); const t = Date.now(); const recent = k.filter((z) => t - z.at < 60000); recent.push({ at: t }); d0().signatureRoomHits = recent.slice(-200);
@@ -52,7 +52,7 @@ export function esignRoomMock(x, h) {
     api: {
       async openSigningRoom(token) {
         hit(token); const f = await find(token);
-        if (f.bad) return { status: f.bad, docName: f.r ? docName(f.r.docId) : '', signedAt: f.s ? f.s.signedAt : null };
+        if (f.bad) return { status: f.bad, docName: f.r && ['signed', 'declined'].includes(f.bad) ? docName(f.r.docId) : '', signedAt: f.s ? f.s.signedAt : null, dealId: f.r ? f.r.dealId : null };   // ESIGN-BACK: Go to my portal
         event(f.r, prof(f.s.profileId), 'link_opened', `${nameOf(f.s.profileId)} opened the signing page (${f.via === 'email' ? 'email link' : 'portal sign-in'})`); save();
         return clone(view(f.r, f.s, f.via));
       },
