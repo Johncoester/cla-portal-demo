@@ -299,7 +299,7 @@ const chain = [
   ['js/data/supabase-crm.js', '202612110600'],
   ['js/data/supabase-adapter.js', '202612111200'],
   ['js/data/adapter.js', '202612111200'],
-  ['js/app.js', '202612111300'],
+  ['js/app.js', '202612111400'],
 ];
 const issues = [];
 for (const [target, stamp] of chain) {
