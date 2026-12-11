@@ -103,6 +103,29 @@ export function agentInvitePart(x) {
     // FF-073e: a new invite for a changed buyer / seller / agent email. Revokes this contact's
     // pending invites first. Does not refuse just because they already had a login on the old email;
     // it does refuse when the new email already belongs to someone else's login.
+    // MF-113: mirrors public.resend_portal_access (20261211070000). A buyer, seller, agent or agent TC on the file who already has an
+    // active login gets one "Your CLA Title portal link" email in the outbox, from testportal@clatitle.com. Nothing is really sent in the demo.
+    async resendPortalAccess({ dealId = null, contactId = null, role = null } = {}) { const u = needInviter(); const d = db();
+      if (!dealId || !dealsFor(u).some((z) => z.id === dealId)) fail('Order not found.');
+      const c = d.contacts.find((z) => z.id === contactId) || fail('Contact not found.');
+      const parts = d.participants.filter((p) => p.dealId === dealId && p.contactId === c.id && !p.removed && PORTAL_INVITE_ROLES.includes(p.role) && (!role || p.role === role));
+      if (!parts.length) fail("Only a buyer, seller, buyer agent or listing agent on this file, or an agent's transaction coordinator, can get a portal invite.");
+      const r = (parts.find((p) => inviteKindForRole(p.role) === 'agent') || parts[0]).role;
+      const pr = c.profileId ? prof(c.profileId) : null;
+      if (!pr || pr.status !== 'active') fail('This person has no portal login yet. Use Invite to portal.');
+      const to = String(pr.email || '').trim().toLowerCase(); if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) fail("This person's portal login has no email address, so nothing was sent.");
+      const deal = d.deals.find((z) => z.id === dealId);
+      if (['Closed', 'Cancelled'].includes(deal.status)) fail(`This order is ${deal.status.toLowerCase()} so no portal invite was sent.`);
+      d.outbox = d.outbox || [];
+      const at = now(); const recent = d.outbox.find((o) => o.templateKey === 'portal_access' && o.dealId === dealId && o.toProfileId === pr.id && Date.parse(at) - Date.parse(o.createdAt) < 60000);
+      if (recent) fail('A portal invite was just sent to this person. Wait a minute before sending another.');
+      const fno = deal.fileNumber || 'your order';
+      const ob = { id: nid('ob'), channel: 'email', kind: 'portal_access', templateKey: 'portal_access', status: 'queued', sentAt: null, toEmail: to, toName: `${pr.firstName} ${pr.lastName}`.trim(), toProfileId: pr.id,
+        subject: `Your CLA Title portal link for ${fno}`, body: `Hello ${pr.firstName || 'there'},\n\nOpen the order here:\n#/deals/${dealId}\n\nSign in with your email (${to}) and your portal password.\n\nC.L.A. Title & Escrow`,
+        dealId, createdBy: u.id, createdAt: at, fromEmail: 'testportal@clatitle.com', fromName: 'CLA Title Portal', senderType: 'other', sendBlocked: '' };
+      d.outbox.filter((o) => o.templateKey === 'added_to_order' && o.dealId === dealId && o.toProfileId === pr.id && ['queued', 'blocked'].includes(o.status)).forEach((o) => { o.status = 'skipped'; o.statusReason = 'Not sent: replaced by the portal invite from testportal@clatitle.com.'; });
+      d.outbox.push(ob); log(dealId, u.id, 'portal.access_resent', 'outbox', ob.id, `${c.firstName} ${c.lastName} (${r}) was emailed a portal invite (already has a login)`); save();
+      return { queued: true, to, from: 'testportal@clatitle.com', blocked: '', role: r, outboxId: ob.id }; },
     async inviteAfterEmailChange({ dealId = null, contactId = null } = {}) { const u = needInviter(); const d = db();
       if (!dealId || !dealsFor(u).some((z) => z.id === dealId)) fail('Order not found.');
       const c = d.contacts.find((z) => z.id === contactId) || fail('Contact not found.');

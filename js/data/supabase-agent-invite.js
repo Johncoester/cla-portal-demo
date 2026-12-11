@@ -28,6 +28,11 @@ export function agentInviteSupabase({ sb, ok, me }) {
       const r = (ok(await sb.rpc('create_portal_invite', { p_deal: dealId, p_contact: contactId, p_email: String(email || '').trim() || null })) || [])[0];
       if (!r) throw new Error('The invite was not created. Try again.');
       return { id: r.invite_id, status: 'pending', inviteKind: r.invite_kind, firstName: r.first_name, lastName: r.last_name, email: r.email, expiresAt: r.expires_at, link: '#/agent-invite/' + r.token, sent: false }; },
+    // MF-113: "Resend portal invite" for someone on the file who already has a login: one "Your CLA Title portal link" email in the outbox
+    // (from testportal@clatitle.com). The database checks who may send it and to whom (public.resend_portal_access).
+    async resendPortalAccess({ dealId = null, contactId = null, role = null } = {}) {
+      const r = ok(await sb.rpc('resend_portal_access', { p_deal: dealId, p_contact: contactId, p_role: role || null })) || {};
+      return { queued: r.queued === true, to: r.to || '', from: r.from || '', blocked: r.blocked || '', role: r.role || role || '', outboxId: r.outboxId || null }; },
     async inviteAfterEmailChange({ dealId = null, contactId = null } = {}) {
       const r = (ok(await sb.rpc('invite_after_email_change', { p_deal: dealId, p_contact: contactId })) || [])[0];
       if (!r) throw new Error('The invite was not created. Try again.');

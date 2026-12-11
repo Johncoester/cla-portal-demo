@@ -32,8 +32,10 @@ export function testModeProblem(row, regexSource) {
  * for an "added to order" email (template_key 'added_to_order' with sender_profile_id), else the file's processor.
  * ESIGN-2: a "please sign" email (template_key 'esign_request') names the profile that holds the portal mailbox's Gmail
  * (testportal@clatitle.com), so it does not depend on the processor's Gmail; with no sender_profile_id it is the processor as before.
- * ESIGN-DONE: the "Completed: <document> for <file#>" email (template_key 'esign_completed') goes from the portal mailbox the same way. */
-export const OWN_SENDER_TEMPLATES = ['added_to_order', 'esign_request', 'esign_completed'];
+ * ESIGN-DONE: the "Completed: <document> for <file#>" email (template_key 'esign_completed') goes from the portal mailbox the same way.
+ * MF-113: a "Your CLA Title portal link" email (template_key 'portal_access', File > Contacts > Resend portal invite for someone who already
+ * has a login) goes from the portal mailbox the same way. */
+export const OWN_SENDER_TEMPLATES = ['added_to_order', 'esign_request', 'esign_completed', 'portal_access'];
 export function senderIdFor(row, deal) {
   if (row && OWN_SENDER_TEMPLATES.includes(row.template_key) && row.sender_profile_id) return row.sender_profile_id;
   return (deal && deal.processor_id) || null;

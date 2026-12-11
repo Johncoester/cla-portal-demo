@@ -22,7 +22,7 @@ import { themeOn } from '../theme.js?v=202611070139';
 import { renderClientOverview, clientSide, isPureClient, clientTabChrome } from './client-overview.js?v=202612080740';
 import { renderTcOverview, tcTabChrome } from './tc-overview.js?v=202612080820';
 import { gatherReads } from '../data/read-batch.js?v=202611111200';
-import { prefetchDealTab, warmDealTabs } from './deal-tab.js?v=202612111000';
+import { prefetchDealTab, warmDealTabs } from './deal-tab.js?v=202612111400';
 import { placeText } from '../data/cla-offices.js?v=202612080470';
 import { CLA_REPRESENTATION, claRepresentationWritesEnabled } from '../data/cla-representation.js?v=202611090950';
 import { lenderRoleLabel } from '../data/lender-file.js?v=202612080470';
@@ -39,7 +39,7 @@ import { countyFieldHtml, mountCountySelect } from './county-field.js?v=20261208
 import { agentFeesPointer } from './agent-fees-box.js?v=202612080820';
 import { tcOnlyMap, tcOnlyPreviewNote, canReadTcOnly } from '../data/tc-only.js?v=202611301500';
 import { parseMilestones, milestonesDoneCount } from '../data/milestones.js?v=202612080470';
-import { applyActing, writeActing, kindOfRole } from '../data/acting-role.js?v=202612111000';
+import { applyActing, writeActing, kindOfRole } from '../data/acting-role.js?v=202612111400';
 // The Settlement card (with its agent dropdowns) is drawn only off the staff view, for someone who runs orders.
 export const autoFillToast = (r) => `Fees filled in from CLA rates: ${r.added} added, ${r.updated} updated${r.retired ? `, ${r.retired} retired` : ''}${r.kept ? `, ${r.kept} changed by hand kept` : ''}.`;
 const agentDropdownsShown = (user) => !!user && (!!user.accountRole || user.role === 'Outside user') && runsOrders(user);
@@ -197,7 +197,8 @@ function placedPanel(d) {
       <ul class="checklist">
         <li>${who.length ? html`Added ${who.join(', ')}` : 'No people added yet (add them on the Contacts tab)'}${p.tasks ? html`; <strong>${p.tasks}</strong> intake task(s) created for them` : ''}.</li>
         <li>${p.docs ? html`${p.docs} document(s) saved to the Documents tab.` : 'No documents attached yet.'}</li>
-        <li>No emails, texts or portal invites were sent.</li>
+        ${(() => { const iv = p.invites || { sent: [], notSent: [] }; return html`${iv.sent.length ? html`<li data-placed-invites>Portal invite emailed from testportal@clatitle.com to ${iv.sent.join(', ')}.</li>` : html`<li data-placed-invites>No portal invites were sent (nobody with an email in a buyer, seller, agent or agent TC role).</li>`}${iv.notSent.length ? html`<li class="warn-text" data-placed-invites-not>Not invited: ${iv.notSent.join(' | ')}. Use Resend portal invite on the Contacts tab.</li>` : ''}`; })()}
+        <li>No texts were sent.</li>
         ${(p.skipped || []).length ? html`<li class="warn-text">Not added (nobody picked from the list): ${p.skipped.join(', ').toLowerCase()}.</li>` : ''}
         ${(p.problems || []).length ? html`<li class="err-text">Not added: ${p.problems.join(' | ')}</li>` : ''}
       </ul>
