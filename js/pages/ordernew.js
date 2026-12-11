@@ -55,7 +55,7 @@ const entityPanel = (label) => html`<div class="entity-panel" data-entity-panel 
   <label>Representative's phone<input data-ent="repPhone" type="tel" inputmode="tel" placeholder="xxx-xxx-xxxx" data-phone aria-label="Representative's phone"></label>
   <label>Representative's email<input data-ent="repEmail" type="email" maxlength="200" aria-label="Representative's email"></label></div></div>`;
 const referralSlot = (role) => { const meta = referralPartyByRole(role); if (!meta) return '';
-  return html`<label class="referral-source" data-referral-slot="${meta.code}"><input type="radio" name="referralSource" value="pending" data-referral-code="${meta.code}" disabled aria-label="Source of business: ${meta.label}, pick a person first"> <span>Source of business</span></label>`; };
+  return html`<label class="referral-source" data-referral-slot="${meta.code}"><input type="radio" name="referralSource" value="pending:${meta.code}" data-referral-code="${meta.code}" aria-label="Source of business: ${meta.label}, pick or type a person first"> <span>Source of business</span></label>`; };
 const partyFields = (label) => html`<div class="form-grid party-fields" data-party-fields>
   <label>First name<input data-party="first" maxlength="80" aria-label="${label} first name" autocomplete="off"></label>
   <label>Last name<input data-party="last" maxlength="80" aria-label="${label} last name" autocomplete="off"></label>
@@ -685,15 +685,26 @@ export async function render({ api, user, go }) {
       <label>Document type<select data-doctype="${i}" aria-label="Document type for ${f.name}"><option value="">Choose&hellip;</option>${options(DOC_TYPES, '')}</select></label></div>`)}`);
     armFiles(txIn, txList, 'tx-vis', () => html`${[...txIn.files].map((f) => html`<div class="nof-file"><strong>${f.name}</strong> <span class="muted small">${fmtSize(f.size)}</span></div>`)}`);
     const syncMd = () => { const box = $('#md-occ', root); const on = showMdQuestions($('[name=state]', root).value, refi()); box.hidden = !on; if (!on) $$('select', box).forEach((s) => { s.value = ''; }); };
+    // MF-136: the name typed on a buyer / seller row (picker text, first + last, or entity name) or in an agent / lender box, '' when nothing is typed.
+    const typedReferralName = (role, slot) => {
+      if (MULTI[role]) { const wrap = slot.closest('[data-party-row]'); const row = (rows[role] || []).find((r) => r.el === wrap); if (!row) return '';
+        const ent = entityOf(row); if (ent && ent.name) return ent.name;
+        const g = (k) => String((($(`[data-party="${k}"]`, wrap) || {}).value) || '').trim();
+        return `${g('first')} ${g('last')}`.trim() || g('email') || String(row.pk.typed || '').trim(); }
+      const pk = pickers[role]; if (!pk || !pk.typed || typeof pk.read !== 'function') return '';
+      const r = pk.read() || {}; return String(r.person || r.name || r.company || r.email || '').trim() || 'typed on this file'; };
     const syncReferral = () => { const on = refi(); const clear = $('[data-referral-clear]', root);
       $$('[data-referral-slot]', root).forEach((slot) => { const input = $('input', slot); const code = input.dataset.referralCode; const meta = referralPartyByRole(ROLE_BY[code]); const role = ROLE_BY[code];
         const hiddenRole = on && code !== 'buyer' && code !== 'lender'; slot.hidden = hiddenRole; let contactId = '';
         if (MULTI[role]) { const wrap = slot.closest('[data-party-row]'); const row = (rows[role] || []).find((r) => r.el === wrap); contactId = row && row.pk.value || ''; }
         else if (pickers[role]) contactId = pickers[role].value || '';
-        const value = contactId ? encodeReferral(code, contactId) : ''; input.value = value; input.disabled = !value || hiddenRole;
-        const who = contactId ? `${meta.label} — ${nameOf(contactId)}` : `${meta.label}, pick a person first`; input.setAttribute('aria-label', `Source of business: ${who}`);
-        if (input.checked && (!value || hiddenRole)) { input.checked = false; if (clear) clear.checked = true; } });
-      const status = $('[data-referral-status]', root); if (!status) return; const picked = $$('[name=referralSource]', root).find((el) => el.checked && el.value);
+        // MF-136 (Matt, Dec 9): the radio always clicks. A person typed on the row (not picked from the list) can be marked too; that
+        // contact is saved when the order is placed and the mark moves to them. An empty row says what to do instead of doing nothing.
+        const typedWho = contactId ? '' : typedReferralName(role, slot); const rowEl = slot.closest('[data-party-row]'); const rowNo = (rowEl && rowEl.dataset.partyRow) || '1';
+        const value = contactId ? encodeReferral(code, contactId) : typedWho ? `typed:${code}:${rowNo}` : `pending:${code}:${rowNo}`; input.value = value; input.disabled = hiddenRole;
+        const who = contactId ? `${meta.label} — ${nameOf(contactId)}` : typedWho ? `${meta.label} — ${typedWho} (new on this file)` : `${meta.label}, pick or type a person first`; input.setAttribute('aria-label', `Source of business: ${who}`);
+        if (input.checked && (value.startsWith('pending:') || hiddenRole)) { input.checked = false; if (clear) clear.checked = true; } });
+      const status = $('[data-referral-status]', root); if (!status) return; const picked = $$('[name=referralSource]', root).find((el) => el.checked && el.value && !el.value.startsWith('pending:'));
       status.textContent = picked ? `Source of business: ${(picked.getAttribute('aria-label') || '').replace(/^Source of business:\s*/, '')}. One person only.` : 'Source of business: Not set. Mark one buyer, seller, buyer agent, listing agent, or lender. Nobody is selected for you.'; };
     const ROLE_BY = { buyer: 'Client-Buyer', seller: 'Client-Seller', buyer_agent: 'Buyer Agent', listing_agent: 'Listing Agent', lender: 'Lender' };
     $('[name=state]', root).addEventListener('change', syncMd);
@@ -766,6 +777,12 @@ export async function render({ api, user, go }) {
     };
     let draftTimer = 0;
     const queueDraft = () => { if (sealed) return; clearTimeout(draftTimer); draftTimer = setTimeout(persistDraft, 400); };
+    // MF-136: marking an empty row does not silently fail; it says to pick or type that person first and puts the cursor there.
+    form.addEventListener('change', (e) => { const t = e.target; if (!t || t.name !== 'referralSource' || !String(t.value).startsWith('pending:')) return;
+      t.checked = false; const clear = $('[data-referral-clear]', root); if (clear) clear.checked = true; syncReferral();
+      const meta = referralPartyByRole(ROLE_BY[t.dataset.referralCode]); const status = $('[data-referral-status]', root);
+      if (status) status.textContent = `Source of business: pick or type the ${meta ? meta.label.toLowerCase() : 'person'} on that row first, then mark Source of business.`;
+      const wrap = t.closest('[data-party-row]') || t.closest('.multi-row') || t.closest('label').parentElement; const box = wrap && ($('.picker-q', wrap) || $('input:not([type=radio]):not([type=hidden])', wrap)); if (box) box.focus(); });
     form.addEventListener('input', () => { syncReferral(); queueDraft(); }); form.addEventListener('change', queueDraft);
     const saveBtn = $('[data-save-draft]', root);
     if (saveBtn) saveBtn.addEventListener('click', () => { commitOrder({ asDraft: true }).catch((err) => (err && err.stepErrors ? stepErrorToast(err.message) : toast(err.message || String(err), 'err'))); });
@@ -784,7 +801,7 @@ export async function render({ api, user, go }) {
       syncPickers();
       syncReferral();
       const savedReferral = prior.fields && prior.fields.referralSource;
-      if (savedReferral) { const hit = $$('[name=referralSource]', root).find((el) => el.value === savedReferral && !el.disabled); if (hit) hit.checked = true; else { const clear = $('[data-referral-clear]', root); if (clear) clear.checked = true; } }
+      if (savedReferral) { const hit = $$('[name=referralSource]', root).find((el) => el.value === savedReferral && !el.disabled && !el.value.startsWith('pending:')); if (hit) hit.checked = true; else { const clear = $('[data-referral-clear]', root); if (clear) clear.checked = true; } }
       if (active().includes(prior.step)) cur = prior.step;
       const note = $('[data-draft-restored]', root);
       const names = (prior.fileNames || []).join(', ');
@@ -837,6 +854,7 @@ export async function render({ api, user, go }) {
       const f = formData(form);
       const skipped = [];
       await materializeTyped();
+      syncReferral();   // MF-136: a mark on a typed person moves to the contact just saved for them
       for (const role of Object.keys(MULTI).filter(counts)) { for (const r of rows[role]) { const ent = entityOf(r); if (!ent || !ent.name || r.pk.value) continue;
         const builtEnt = entityIdentity({ entityName: ent.name, entityType: ent.type, repName: ent.repName, repTitle: ent.repTitle, repEmail: ent.repEmail, repPhone: ent.repPhone });
         if (!builtEnt.ok) throw new Error(builtEnt.error);
