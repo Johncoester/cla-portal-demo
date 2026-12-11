@@ -5,7 +5,7 @@
  *    coordinator confirms a scheduled closing, which everyone on the file then sees.
  *  - E-sign: ESIGN-1 (John, Dec 9 2026) replaced the Oct 31 demo with CLA's own signing; it lives in mock-part-esign.js. */
 import { AGREEMENTS, agreementOf } from './agreements.js?v=202611314100';
-import { esignMock } from './mock-part-esign.js?v=202612110100';
+import { esignMock } from './mock-part-esign.js?v=202612110300';
 import { WIRE_FRAUD_NOTE, CLA_PHONE } from './constants.js?v=202612080470';
 import { OFFICE_LOCATION, placeText as placeText0 } from './offices.js?v=202612080470';
 import { closingOfficeChoices, officeById, officeNameOf } from './mock-part-offices.js?v=202612080470';   // Admin > Offices (migration 57): the stored office list

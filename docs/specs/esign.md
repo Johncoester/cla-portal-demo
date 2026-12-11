@@ -167,6 +167,24 @@ John Coester, Dec 10 2026: "the signing should act just like docusign".
 - **Rules.** At most 60 boxes. Every signer needs at least one Sign here box. Sign here and Date signed are always required; Initial here and Text can be optional. A Text label is at most 60 characters; the words typed into a Text box at most 100. Places are fractions of the page; a box past the document's last page moves to the last page on the signing page.
 - **Database.** `public.esign_request_fields(...esign_request arguments..., p_fields jsonb)` checks every box (signer is on the request, kind, page 1..2000, box on the page), then calls the same request function (Sign tasks, emails) and saves the boxes in the same transaction. `signature_fields` gains kind `text` and `label`; it stays closed to every role. Finish asks for initials only when an initials box is required or used.
 
+## Go to my portal after signing (ESIGN-BACK)
+
+John Coester, test video Dec 10 2026 7:04 PM ET: after signing, a way back to the portal.
+
+- The "You're done signing" screen (and the already signed, declined, cancelled and expired screens) has a **Go to my portal** button that opens the signer's order, `#/deals/<order id>`. When they came from their Sign task, it goes back there instead.
+- Signed out, the portal shows Sign in and then returns to that order (the saved-link rule from ESIGN-2 follow-up, PR 612).
+- `esign_room_open` (database file `20261211010000_esign_back.sql`) adds `dealId` for any link that belongs to a request. A made-up or broken link gets no order id. The order id opens nothing on its own: the order page needs the signer's own sign-in and the normal file rules. Rollback: `supabase/rollbacks/20261211010000_esign_back.sql`. No edge function change (it passes the answer through).
+
+## Your documents on this order (ESIGN-LIST)
+
+John Coester, test video Dec 10 2026 7:04 PM ET: a side panel on the signing page listing the signer's other documents on the file, with a click to open the next one.
+
+- **Panel.** When a signer has two or more signature requests on the same order, the signing page shows "Your documents on this order" (left side on a computer; a fold-out list on a phone, folded at first) with each document's status: Open now, Needs signing, Signed, Declined. Another document that still needs signing is a button.
+- **Only theirs.** `esign_room_open` adds `myRequests`: the link holder's own requests on that one order, documents they may see (`doc_visible_to`), oldest first, at most 50. Never other signers' documents, never another order. Cancelled requests are left out unless it is the one open. A used link (signed, declined, cancelled) still lists them while the link is within its time; an expired or made-up link gets none.
+- **Open the next one.** The button calls the esign-room edge function (action `hop`, rate-limited like every action) → `service_esign_room_hop` (service role only) → `private.esign_room_hop`. It checks that the link works, that the chosen request is on the same order with the same signer, and that it is still open. It then returns a fresh 2-hour link for that one request (SHA-256 only, in `signature_evidence.hop_hash`; `hop_via` keeps how the signer first came in). The emailed link for that request keeps working. Leaving a half-filled document asks first.
+- **After Finish.** "You're done signing" offers **Sign the next document: <name>** when one is left, then Go to my portal, then the list with this one marked Signed. The already-signed, declined and cancelled screens do the same.
+- Database file `20261211020000_esign_list.sql` (rollback `supabase/rollbacks/20261211020000_esign_list.sql`). The esign-room edge function needs a redeploy (new `hop` action).
+
 ## Browser
 
 - `js/data/esign.js`: rules and helpers (fingerprint, typed-signature picture, masks).

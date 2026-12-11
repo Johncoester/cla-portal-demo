@@ -1,6 +1,6 @@
 /* DocuSign-style signing (ESIGN-ROOM, John Coester, Dec 10 2026: "the signing should act just like docusign or any other signing system ...
  * the link will take them where to sign"). Rules shared by the signing page, the demo data and the tests. Mirrored by the database file
- * supabase/migrations/20261210220000_esign_room.sql and 20261211000000_esign_room_fields.sql (public.esign_room_* functions) and the esign-room edge function.
+ * supabase/migrations/20261210220000_esign_room.sql and 20261211030000_esign_room_fields.sql (public.esign_room_* functions) and the esign-room edge function.
  *
  *  - The "please sign" email carries a long random access link: #/sign/<token>. The token is 43 url-safe characters (32 random bytes).
  *    Only its SHA-256 is stored. It works for that one signer until they sign or decline, the request is cancelled, or it expires.

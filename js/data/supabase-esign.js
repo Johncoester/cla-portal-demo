@@ -27,6 +27,7 @@ export function esignSupabase({ sb, ok }) {
     async signingRoomPdf(token) { return { url: (await room(sb, { action: 'pdf', token })).url }; },
     async finishSigningRoom(token, payload) { return (await room(sb, { action: 'finish', token, payload })).result; },
     async declineSigningRoom(token, reason) { await room(sb, { action: 'decline', token, reason }); return true; },
+    async hopSigningRoom(token, requestId) { return (await room(sb, { action: 'hop', token, requestId })).token; },   // ESIGN-LIST
     async signingRoomTokenForTask(taskId) { return ok(await sb.rpc('esign_room_token', { p_task: taskId })); },
     async listSignatureCandidates(docId) { return camel(ok(await sb.rpc('esign_candidates', { p_doc: docId })) || []); },
     async requestSignature(docId, { signerIds, message = '', docSha256 = null, docKind = 'document', altaFingerprint = null, lenderConfirmed = false, fields = null } = {}) {

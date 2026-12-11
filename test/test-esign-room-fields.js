@@ -74,7 +74,7 @@ const live = read('js/data/supabase-esign.js');
 ok(/sb\.rpc\('esign_request_fields'/.test(live) && /list\.length \?/.test(live), 'the live site sends the boxes with the request in one call (no boxes: the old call)');
 const prep = read('js/pages/esign-prepare.js');
 ok(!/fetch\(|sb\.rpc|supabase/.test(prep), 'the prepare screen itself makes no database calls (the PDF is the one already read for the fingerprint)');
-const mig = read('supabase/migrations/20261211000000_esign_room_fields.sql');
+const mig = read('supabase/migrations/20261211030000_esign_room_fields.sql');
 ok(/revoke all on function public\.esign_request_fields[^;]*from public, anon/.test(mig) && /grant execute on function public\.esign_request_fields[^;]*to authenticated/.test(mig), 'only signed-in staff can call esign_request_fields (the request rules still decide who)');
 ok(/elsif fld ->> 'kind' = 'text' then v := left\(btrim\(v\), 100\)/.test(mig), 'Finish keeps up to 100 characters from a Text box');
 ok(/slice\(0, 100\)/.test(read('supabase/functions/esign-room/logic.mjs')), 'the edge function passes Text box words up to 100 characters');

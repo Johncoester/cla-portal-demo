@@ -1,6 +1,6 @@
 #!/bin/sh
 # ESIGN-ROOM-2 (John, Dec 10 2026: "the signing should act just like docusign"; staff place the boxes). Disposable database only: the same
-# stand-in schema as test-esign-room-sql.sh, then 20261210220000_esign_room.sql and 20261211000000_esign_room_fields.sql. Checks placed boxes
+# stand-in schema as test-esign-room-sql.sh, then 20261210220000_esign_room.sql and 20261211030000_esign_room_fields.sql. Checks placed boxes
 # (who, where, how many, a Sign here for everyone), Text boxes on the signing page and at Finish, the closed table, and the rollback. Never touches TEST.
 set -eu
 ROOT=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
@@ -150,8 +150,8 @@ SHA=$(printf 'a%.0s' $(seq 1 64))
 svc() { out=$(sudo -u postgres psql -X -q -t -A -d "$DB" -v ON_ERROR_STOP=1 -c "set role service_role; select set_config('request.jwt.claims', '{\"role\":\"service_role\"}', false);" -c "$1" 2>&1) && printf '%s' "$out" | tail -n 1 || printf 'ERR:%s' "$(printf '%s' "$out" | grep -o 'ERROR: .*' | head -n 1 | sed 's/^ERROR:  *//')"; }
 anon() { out=$(sudo -u postgres psql -X -q -t -A -d "$DB" -v ON_ERROR_STOP=1 -c "set role anon;" -c "$1" 2>&1) && printf '%s' "$out" | tail -n 1 || printf 'ERR:%s' "$(printf '%s' "$out" | grep -o 'ERROR: .*' | head -n 1 | sed 's/^ERROR:  *//')"; }
 q "insert into public.mail_accounts (profile_id, email) values ('00000000-0000-0000-0000-0000000000f1', 'testportal@clatitle.com')" >/dev/null
-psql_super -f "$ROOT/supabase/migrations/20261211000000_esign_room_fields.sql"
-psql_super -f "$ROOT/supabase/migrations/20261211000000_esign_room_fields.sql"
+psql_super -f "$ROOT/supabase/migrations/20261211030000_esign_room_fields.sql"
+psql_super -f "$ROOT/supabase/migrations/20261211030000_esign_room_fields.sql"
 q "update public.documents set storage_path = 'deal/x/doc.pdf'" >/dev/null 2>&1 || q "alter table public.documents add column storage_path text; update public.documents set storage_path = 'deal/x/doc.pdf'" >/dev/null
 fs() { printf '[%s]' "$1"; }
 BOX_S="{\"signer\":\"$S\",\"kind\":\"signature\",\"page\":2,\"x\":0.1,\"y\":0.7,\"w\":0.3,\"h\":0.055}"
@@ -203,12 +203,12 @@ TOK2=$(q "select substring(body from '#/sign/([A-Za-z0-9_-]{43})') from public.o
 ok "$(svc "select string_agg(f->>'kind', ',') from jsonb_array_elements(public.service_esign_room_open('$TOK2')->'fields') f")" "signature,date" "no boxes placed: the default Sign here and Date"
 
 # rollback, then apply again
-psql_super -f "$ROOT/supabase/rollbacks/20261211000000_esign_room_fields.sql"
+psql_super -f "$ROOT/supabase/rollbacks/20261211030000_esign_room_fields.sql"
 ok "$(q "select count(*) from pg_proc where proname like '%esign_request_fields%'")" "0" "the rollback removes esign_request_fields"
 ok "$(q "select count(*) from information_schema.columns where table_name = 'signature_fields' and column_name = 'label'")" "0" "the rollback removes the label"
 ok "$(q "select count(*) from public.signature_fields where kind = 'text'")" "0" "the rollback removes Text boxes"
 ok "$(svc "select jsonb_array_length(public.service_esign_room_open('$TOKA')->'fields')")" "1" "after the rollback the part-1 signing page still opens with the placed boxes"
-psql_super -f "$ROOT/supabase/migrations/20261211000000_esign_room_fields.sql"
+psql_super -f "$ROOT/supabase/migrations/20261211030000_esign_room_fields.sql"
 ok "$(q "select count(*) from pg_proc where proname = 'esign_request_fields'")" "1" "applies again after the rollback"
 
 [ "$fails" -eq 0 ] && echo "esign room fields sql passed" || { echo "$fails failed"; exit 1; }

@@ -1,4 +1,4 @@
--- Rollback for 20261211000000_esign_room_fields.sql (ESIGN-ROOM-2). Puts back the part-1 versions of the signing functions,
+-- Rollback for 20261211030000_esign_room_fields.sql (ESIGN-ROOM-2). Puts back the part-1 versions of the signing functions,
 -- removes Text boxes and labels, and drops esign_request_fields. Requests sent with placed boxes keep their other boxes.
 drop function if exists public.esign_request_fields(uuid, uuid[], text, text, text, text, boolean, jsonb);
 drop function if exists private.rpc_esign_request_fields(uuid, uuid[], text, text, text, text, boolean, jsonb);

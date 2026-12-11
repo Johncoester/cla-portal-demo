@@ -24,4 +24,5 @@ Deno.serve((req: Request) => handleRoom(req, {
   signedUrl: async (path: string, seconds: number) => { const r = await admin.storage.from('deal-documents').createSignedUrl(path, seconds); return r.error ? null : r.data.signedUrl; },
   finish: (token: string, payload: unknown, ip: string, ua: string) => rpc('service_esign_room_finish', { p_token: token, p: payload, p_ip: ip, p_user_agent: ua }),
   decline: (token: string, reason: string, ip: string, ua: string) => rpc('service_esign_room_decline', { p_token: token, p_reason: reason, p_ip: ip, p_user_agent: ua }),
+  hop: (token: string, requestId: string) => rpc('service_esign_room_hop', { p_token: token, p_request: requestId }),
 }));

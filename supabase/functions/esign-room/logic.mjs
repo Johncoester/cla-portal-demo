@@ -2,12 +2,14 @@
 // No service-role key and no network here: index.ts wires the Supabase service client; node tests call this file directly.
 // The signer has no portal session. The long random token in the link is the credential for one signer and one document.
 // ESIGN-ROOM-2: box values may be up to 100 characters (Text boxes).
-// Actions: open (what the page shows), pdf (a 60-second download link for that one document), finish (sign), decline.
+// Actions: open (what the page shows), pdf (a 60-second download link for that one document), finish (sign), decline,
+// hop (ESIGN-LIST: open another of the same signer's open requests on the same order; the database checks it and returns a fresh link).
 export const PORTAL_ORIGINS = ['https://testportal.clatitle.com', 'https://johncoester.github.io'];
 export const GENERIC = 'This signing link is not valid. Please call C.L.A. Title & Escrow at a phone number you already know.';
 export const BUSY = 'Too many tries. Wait a few minutes and open the link from your email again.';
 export const TOKEN_RE = /^[A-Za-z0-9_-]{43}$/;
-export const ACTIONS = new Set(['open', 'pdf', 'finish', 'decline']);
+export const ACTIONS = new Set(['open', 'pdf', 'finish', 'decline', 'hop']);
+export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const PDF_SECONDS = 60;
 export const MAX_BODY = 600000;
 
@@ -33,11 +35,12 @@ export function checkBody(body) {
       style: p.style == null ? null : String(p.style).slice(0, 20), signatureImage: String(p.signatureImage || '').slice(0, 200001), initialsImage: p.initialsImage ? String(p.initialsImage).slice(0, 200001) : null, values };
   }
   if (action === 'decline') out.reason = String(body.reason || '').slice(0, 500);
+  if (action === 'hop') { const id = typeof body.requestId === 'string' ? body.requestId.trim() : ''; if (!UUID_RE.test(id)) return null; out.requestId = id.toLowerCase(); }
   return out;
 }
 
 // deps: { sha256(text), gate(key)->bool, open(token, ip, ua)->json, doc(token)->path|null, signedUrl(path, seconds)->url|null,
-//         finish(token, payload, ip, ua)->json, decline(token, reason, ip, ua)->json }   (each RPC throws { code, message } on a database error)
+//         finish(token, payload, ip, ua)->json, decline(token, reason, ip, ua)->json, hop(token, requestId)->json }   (each RPC throws { code, message } on a database error)
 export async function handleRoom(req, deps) {
   const origin = req.headers.get('origin') || '';
   const { allow, headers } = corsFor(origin);
@@ -61,6 +64,7 @@ export async function handleRoom(req, deps) {
         return json(headers, 200, { ok: true, url });
       }
       if (b.action === 'finish') return json(headers, 200, { ok: true, result: await deps.finish(b.token, b.payload, ip, ua) });
+      if (b.action === 'hop') { const r = await deps.hop(b.token, b.requestId); return json(headers, 200, { ok: true, token: r && typeof r.token === 'string' ? r.token : null }); }
       return json(headers, 200, { ok: true, result: await deps.decline(b.token, b.reason, ip, ua) });
     } catch (e) { return json(headers, 400, { error: safeMessage(e) }); }
   } catch { return json(headers, 500, { error: 'Something went wrong. Please try again in a minute.' }); }

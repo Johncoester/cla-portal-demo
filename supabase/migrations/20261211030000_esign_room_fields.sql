@@ -6,7 +6,7 @@
 --    Boxes: at most 60; signer must be one of the signers; page 1..2000; x, y, w, h fractions of the page that stay on the page.
 --  * The signing page returns each box's label; Finish keeps up to 100 characters typed into a Text box.
 -- No new table access: signature_fields stays closed to every role (only security definer functions read and write it).
--- Rollback: supabase/rollbacks/20261211000000_esign_room_fields.sql. Safe to apply twice.
+-- Rollback: supabase/rollbacks/20261211030000_esign_room_fields.sql. Safe to apply twice.
 
 alter table public.signature_fields add column if not exists label text;
 alter table public.signature_fields drop constraint if exists signature_fields_kind_check;

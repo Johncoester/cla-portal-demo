@@ -113,7 +113,7 @@ await api.signInDev('u-proc');
 ok((await api.getSignatureCertificate(req3.id)).evidence.every((e) => 'email' in e), 'staff see every signer\'s evidence');
 
 // the live site calls exactly the database functions the migration creates
-const sql = readFileSync('supabase/migrations/20261209190000_esign_cla.sql', 'utf8') + readFileSync('supabase/migrations/20261210220000_esign_room.sql', 'utf8') + readFileSync('supabase/migrations/20261211000000_esign_room_fields.sql', 'utf8'); const live = readFileSync('js/data/supabase-esign.js', 'utf8');
+const sql = readFileSync('supabase/migrations/20261209190000_esign_cla.sql', 'utf8') + readFileSync('supabase/migrations/20261210220000_esign_room.sql', 'utf8') + readFileSync('supabase/migrations/20261211030000_esign_room_fields.sql', 'utf8'); const live = readFileSync('js/data/supabase-esign.js', 'utf8');
 for (const fn of [...live.matchAll(/sb\.rpc\('([a-z_]+)'/g)].map((m) => m[1])) ok(fn === 'cancel_signature_request' || sql.includes(`create or replace function public.${fn}(`), `public.${fn} exists in the migration`);
 const adapter = readFileSync('js/data/supabase-adapter.js', 'utf8');
 ok(adapter.includes('Object.assign(a, esignSupabase({ sb, ok }))') && !adapter.includes('E-sign is not enabled on CLA Portal Live Test'), 'the live site uses CLA e-sign');
