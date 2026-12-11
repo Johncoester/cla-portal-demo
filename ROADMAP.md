@@ -5879,6 +5879,11 @@ Matt Landsberg, Portal Feedback Nov 25 2026. Tracker item MF-068.
 - **How it is limited:** only Matt (TEST profile d02722a1-582b-42c0-b3d1-28d25adb758d / mlandsberg@clatitle.com, signed-in id, not a demo-view target), only TEST/local hosts, once per browser via localStorage `cla-portal:matt-joke-broken-screen:<id>`. No database change, no network calls; other users never download the joke file.
 - **Missing:** nothing. To see it again in a browser, clear that localStorage key.
 
+## Place Order: Source of business radio always clicks (MF-136)
+- **Status:** Built (PR open). Tracker row 619. Matt Landsberg, confirmed Dec 9 2026 5:39 PM ET (Gmail 1a25cf69c1565146): "clicking the Source of business radio button does nothing".
+- **Cause:** each Source of business radio stayed disabled until a person was picked from the list. A buyer, seller, agent or lender typed on the row (saved as a new contact when the order is placed, FF-049 / MF-046) could never be marked, and clicking an empty row did nothing at all.
+- **What's built:** every visible radio clicks. A typed person can be marked; when the order is placed their new contact is saved first and the mark moves to them. Clicking a row with nobody on it says "pick or type the seller on that row first" and puts the cursor in that row. Refinance still hides the seller and agent radios. Edit order (the select on the file's Parties) is unchanged.
+- **Missing:** nothing. Test: `test/test-mf-136-source-radio.js`. No SQL.
 ## Contacts: Resend portal invite on newly opened files (MF-113)
 - **Status:** Built (PR open). Tracker row 620. Matt Landsberg, confirmed Dec 9 2026 5:39 PM ET (Gmail 1a25cf69c1565146; repeat of Dec 2 #2): "Ok, I don't see it on newly opened files. Add it."
 - **Cause:** "Invite to portal" / "Resend portal invite" (MF-081, PR 474) only showed for a person with no portal login, because an account invite is refused for someone who already has one. On a new file most agents and repeat clients already have a login, so their rows had no button.
