@@ -61,6 +61,43 @@
 .esr-modal-btns .m-btn { background: #f5c518; color: #1a1a1a; border-color: #d9ab00; font-weight: 700; }
 .esr-modal-btns .m-btn.danger { background: var(--bad); color: #fff; border-color: var(--bad); }
 .esr-msg-page .login-card h2 { margin-top: 14px; }
+/* ESIGN-ROOM-2: staff place fields before sending (js/pages/esign-prepare.js) */
+body.esp-open { overflow: hidden; }
+.esp { position: fixed; inset: 0; z-index: 90; min-height: 0; }
+.esp-body { flex: 1; display: flex; min-height: 0; }
+.esp-tools { width: 270px; flex: none; background: #fff; border-right: 1px solid var(--line-2); padding: var(--s4); overflow: auto; display: flex; flex-direction: column; gap: var(--s2); }
+.esp-h { margin: 6px 0 0; font-weight: 700; font-size: var(--fs-sm); color: var(--ink-2); }
+.esp-signers, .esp-palette { display: grid; gap: 6px; }
+.esp-signer { display: flex; align-items: center; gap: 8px; text-align: left; padding: 8px 10px; border: 1px solid var(--line-2); border-radius: var(--r); background: #fff; font: inherit; cursor: pointer; }
+.esp-signer.on { border-color: var(--esp-line); box-shadow: 0 0 0 2px var(--esp-line) inset; background: var(--esp-fill); }
+.esp-dot { width: 14px; height: 14px; border-radius: 50%; flex: none; background: var(--esp-fill); border: 2px solid var(--esp-line); }
+.esp-signer > span:nth-child(2) { flex: 1; min-width: 0; }
+.esp-n { font-size: 11px; font-weight: 700; background: var(--surface-2); border-radius: 10px; padding: 1px 7px; }
+.esp-kind { padding: 10px 12px; border: 1px dashed var(--ink-4); border-radius: var(--r); background: var(--surface-2); font: 600 var(--fs-sm)/1 var(--font); text-align: left; cursor: grab; touch-action: none; }
+.esp-kind.on { border-style: solid; border-color: var(--navy-600); background: var(--navy-50); }
+.esp-sel { border-top: 1px solid var(--line); padding-top: var(--s2); display: grid; gap: 6px; }
+.esp-sel label { display: grid; gap: 4px; font-size: var(--fs-sm); }
+.esp-sel label.check { display: flex; gap: 6px; align-items: center; }
+.esp-sel .danger { color: var(--bad); border-color: var(--bad); justify-self: start; }
+.esp-doc { overflow: auto; height: 100%; padding-bottom: 40px; }
+.esp-page { cursor: crosshair; }
+.esp-box { position: absolute; border: 2px solid; border-radius: 4px; display: flex; align-items: center; justify-content: center; font: 700 clamp(9px, 1.3vw, 12px)/1 var(--font); color: #1f2937; cursor: move; touch-action: none; user-select: none; overflow: visible; }
+.esp-box.on { outline: 2px solid var(--navy-700); outline-offset: 2px; z-index: 2; }
+.esp-box-lbl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 4px; pointer-events: none; }
+.esp-x { position: absolute; top: -10px; right: -10px; width: 20px; height: 20px; border-radius: 50%; border: 0; background: var(--navy-900); color: #fff; font: 700 14px/20px var(--font); padding: 0; cursor: pointer; display: none; }
+.esp-box.on .esp-x, .esp-box:hover .esp-x { display: block; }
+.esp-grip { position: absolute; right: -5px; bottom: -5px; width: 12px; height: 12px; background: var(--navy-900); border: 2px solid #fff; border-radius: 2px; cursor: nwse-resize; }
+.esp-ghost { position: fixed; z-index: 120; transform: translate(-50%, -50%); padding: 8px 14px; border: 2px solid; border-radius: 4px; font: 700 12px/1 var(--font); pointer-events: none; box-shadow: var(--sh-3); }
+@media (max-width: 700px) {
+  .esp-body { flex-direction: column; }
+  .esp-tools { width: auto; max-height: 38vh; border-right: 0; border-bottom: 1px solid var(--line-2); padding: 10px; }
+  .esp-palette { grid-template-columns: repeat(4, 1fr); }
+  .esp-kind { padding: 10px 6px; text-align: center; font-size: 12px; }
+  .esp .esr-bar .esr-finish { display: inline-flex; }
+  .esp-doc { padding: 8px 4px 60px; }
+  .esp-grip { width: 18px; height: 18px; right: -8px; bottom: -8px; }
+  .esp-x { width: 26px; height: 26px; line-height: 26px; top: -13px; right: -13px; }
+}
 /* ESIGN-LIST: this signer's documents on the order (left panel on a computer, a fold-out list on a phone) */
 .esr-list { position: fixed; left: 0; top: 56px; bottom: 0; width: 250px; z-index: 20; background: #fff; border-right: 1px solid var(--line-2); overflow: auto; padding: 12px 10px; font-size: var(--fs-sm); }
 .esr-list summary { font-weight: 700; color: var(--navy-900); cursor: pointer; list-style: none; display: flex; flex-direction: column; gap: 2px; padding: 2px 4px 8px; }

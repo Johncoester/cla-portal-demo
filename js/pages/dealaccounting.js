@@ -18,7 +18,7 @@ import { booksHtml } from './dealaccounting-books.js?v=202611242700';
 import { contractView } from './dealaccounting-contract.js?v=202612080820';
 import { partyNames, withStatementParties } from '../data/statement-parties.js?v=202611222900';
 import { altaFingerprint, bytesToDataUrl, STATUS_LABELS } from '../data/esign.js?v=202612091200';
-import { requestSignatureModal } from './esign-ui.js?v=202612091200';
+import { requestSignatureModal } from './esign-ui.js?v=202612110400';
 
 const VIEWS = [['contract', 'Basic Info'], ['loan', 'Loan'], ['postclosing', 'Post-Closing'], ['payoffs', 'Payoffs'], ['taxes', 'Taxes & Prorations'], ['othercontacts', 'Other Contacts'], ['charges', 'Charges'], ['payments', 'Payment summary'], ['ledger', 'Ledger'], ['receipts', 'Receipts'], ['disbursements', 'Disbursements'], ['balances', 'Account Balances'], ['balancing', 'Balancing'], ['prorations', 'Prorations'], ['alta', 'ALTA Settlement Statement'], ['cd', 'Closing Disclosure'], ['cddetails', 'CD details & escrow'], ['history', 'Edit history']];
 const BOOK_VIEWS = new Set(['ledger', 'receipts', 'disbursements', 'balances', 'balancing']);

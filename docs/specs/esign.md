@@ -156,7 +156,16 @@ John Coester, Dec 10 2026, 4:33–4:54 PM ET: "the signing should act just like 
 - **Page.** The document drawn on screen (PDF.js 4.10.38, vendored under `js/data/vendor/pdfjs`, loaded only on this page). Yellow tags: Sign here, Initial here, Date. Start goes to the first tag, Next to the next empty one. Adopt Your Signature once: name and initials filled in, three handwriting styles (bundled OFL fonts) or draw. Tapping a tag stamps it; the date fills in when the signature is stamped. Finish turns on when every required tag is done and the consent box is ticked. Decline is under Other actions. On phones the Finish button sits in a bar at the bottom.
 - **Record.** Finish saves the typed name, initials, signature and initials pictures, style, tag values, time, IP address, browser and how the page was opened (`signed_via`: email link or portal sign-in) on `signature_evidence`, and logs `link_opened` / `signed` / `declined` events. The signer's Sign task is marked done; when every signer has signed the request is marked signed.
 - **Boxes.** `signature_fields` holds placed boxes (part 2 adds the drag-and-drop). With none placed, each signer gets a signature box and a date box at the end of the last page.
-- **Not yet (parts 2 and 3).** Staff placing boxes; stamping signatures into the PDF; the certificate page; telling the processor; emailing signers the finished copy. The Finish screen says CLA will send the completed document.
+- **Not yet (part 3).** Stamping signatures into the PDF; the certificate page; telling the processor; emailing signers the finished copy. The Finish screen says CLA will send the completed document.
+
+## Placing the fields (ESIGN-ROOM, part 2 of 3)
+
+John Coester, Dec 10 2026: "the signing should act just like docusign".
+
+- **Where.** Documents (and the Accounting ALTA tab) > Send for signature > pick signers > **Next: place fields**. The send window hides while the place-fields screen is open; Back returns to it with the boxes kept.
+- **Screen.** Left (top on a phone): the signers, each with a color and a count of their boxes; the four fields; the selected box's settings (Required, Label for a Text box, Remove). Right: the PDF's pages. Drag a field onto a page, or tap a field then tap the page. Drag a box to move it, drag its corner to resize it, press its x (or Delete) to remove it.
+- **Rules.** At most 60 boxes. Every signer needs at least one Sign here box. Sign here and Date signed are always required; Initial here and Text can be optional. A Text label is at most 60 characters; the words typed into a Text box at most 100. Places are fractions of the page; a box past the document's last page moves to the last page on the signing page.
+- **Database.** `public.esign_request_fields(...esign_request arguments..., p_fields jsonb)` checks every box (signer is on the request, kind, page 1..2000, box on the page), then calls the same request function (Sign tasks, emails) and saves the boxes in the same transaction. `signature_fields` gains kind `text` and `label`; it stays closed to every role. Finish asks for initials only when an initials box is required or used.
 
 ## Go to my portal after signing (ESIGN-BACK)
 

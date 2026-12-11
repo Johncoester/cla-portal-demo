@@ -6,11 +6,11 @@
 // required tag is done. Decline is under Other actions. Works on a phone: the page fits the screen and Finish moves to the bottom bar.
 import { html, $, $$, toast, toText, fmtDateTime } from '../ui.js?v=202611161500';
 import { agreementOf } from '../data/agreements.js?v=202611314100';
-import { FIELD_KINDS, ROOM_CONSENT_TEXT, ROOM_ADOPT_TEXT, progress, pageOf, initialsOf, todayText, checkFinish } from '../data/esign-room.js?v=202612102300';
+import { FIELD_KINDS, MAX_TEXT, ROOM_CONSENT_TEXT, ROOM_ADOPT_TEXT, progress, pageIn, initialsOf, todayText, checkFinish } from '../data/esign-room.js?v=202612110400';
 
 const PDFJS = '../data/vendor/pdfjs/pdf.min.mjs?v=202612102300';
 const PDFJS_WORKER = '../data/vendor/pdfjs/pdf.worker.min.mjs?v=202612102300';
-const CSS = 'css/esign-room.css?v=202612110300';
+const CSS = 'css/esign-room.css?v=202612110400';
 // handwriting styles; the fonts ship with the portal (assets/fonts/signature, SIL Open Font License) so a signature looks the same on every device
 export const ROOM_FONTS = [
   { key: 'script', label: 'Script', css: '"CLA Sign Dancing", "Segoe Script", cursive' },
@@ -19,7 +19,7 @@ export const ROOM_FONTS = [
 ];
 const fontsReady = () => (globalThis.document && document.fonts ? Promise.all(ROOM_FONTS.map((f) => document.fonts.load(`40px ${f.css}`).catch(() => null))) : Promise.resolve());
 
-function ensureCss(doc = document) {
+export function ensureCss(doc = document) {
   if (doc.querySelector('link[data-esign-room-css]')) return;
   const l = doc.createElement('link'); l.rel = 'stylesheet'; l.href = CSS; l.setAttribute('data-esign-room-css', ''); doc.head.appendChild(l);
 }
@@ -33,7 +33,7 @@ export function styleImage(text, fontKey = 'script', { w = 600, h = 160 } = {}, 
   g.fillText(t, w / 2, h / 2 + 2);
   return c.toDataURL('image/png');
 }
-async function pdfFrom(src) {
+export async function pdfFrom(src) {
   const lib = await import(PDFJS);
   lib.GlobalWorkerOptions.workerSrc = new URL(PDFJS_WORKER, import.meta.url).href;
   let data;
@@ -129,6 +129,25 @@ const declineDialog = () => html`<div class="esr-modal" data-esr-decline-box rol
   <label>Reason *<textarea data-esr-reason maxlength="500" rows="3"></textarea></label><p class="err-text" data-esr-decline-err role="alert"></p>
   <div class="esr-modal-btns"><button type="button" class="m-btn danger" data-esr-decline-ok>Decline to sign</button><button type="button" class="ghost" data-esr-decline-cancel>Back</button></div></div></div>`;
 
+const tagLabel = (f) => (f.kind === 'text' && f.label ? f.label : FIELD_KINDS[f.kind] || 'Field');
+// ESIGN-ROOM-2: the words for one Text box (null = cancelled, '' = cleared)
+function askText(f, now) {
+  return new Promise((resolve) => {
+    const holder = document.createElement('div');
+    holder.innerHTML = toText(html`<div class="esr-modal" data-esr-text-box role="dialog" aria-modal="true" aria-labelledby="esr-text-h"><div class="esr-modal-in">
+      <h3 id="esr-text-h">${tagLabel(f)}</h3><label>${f.required ? 'Type here *' : 'Type here (optional)'}<input data-esr-text value="${now}" maxlength="${MAX_TEXT}" autocomplete="off"></label>
+      <p class="err-text" data-esr-text-err role="alert"></p>
+      <div class="esr-modal-btns"><button type="button" class="m-btn" data-esr-text-ok>Done</button><button type="button" class="ghost" data-esr-text-cancel>Cancel</button></div></div></div>`);
+    const box = holder.firstElementChild; document.body.appendChild(box); const inp = $('[data-esr-text]', box);
+    const close = (v) => { box.remove(); resolve(v); };
+    const ok = () => { const v = inp.value.trim().slice(0, MAX_TEXT); if (!v && f.required) { $('[data-esr-text-err]', box).textContent = 'Type something in the box, or press Cancel.'; inp.focus(); return; } close(v); };
+    $('[data-esr-text-ok]', box).addEventListener('click', ok);
+    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); ok(); } if (e.key === 'Escape') close(null); });
+    $('[data-esr-text-cancel]', box).addEventListener('click', () => close(null));
+    setTimeout(() => inp.focus(), 30);
+  });
+}
+
 // draws the pages and tags, then runs the whole signing flow; returns a cleanup function
 export async function mountRoom(root, v, { api, token, portalBack = '', onDone } = {}) {
   ensureCss();
@@ -151,7 +170,7 @@ export async function mountRoom(root, v, { api, token, portalBack = '', onDone }
   let pdf;
   try { const src = await api.signingRoomPdf(token); pdf = await pdfFrom(src); }
   catch (e) { pagesEl.innerHTML = toText(html`<p class="err-text esr-loading">${e.message || 'The document could not be opened.'} Reload the page to try again.</p>`); return () => {}; }
-  pageCount = pdf.numPages; fields.forEach((f) => { f.pageNo = pageOf(f, pageCount); });
+  pageCount = pdf.numPages; fields.forEach((f) => { f.pageNo = pageIn(f, pageCount); });
   pagesEl.innerHTML = '';
   const width = Math.min(pagesEl.clientWidth || 900, 980); const dpr = Math.min(globalThis.devicePixelRatio || 1, 2);
   for (let n = 1; n <= pageCount; n++) {
@@ -162,8 +181,8 @@ export async function mountRoom(root, v, { api, token, portalBack = '', onDone }
     fields.filter((f) => f.pageNo === n).forEach((f) => {
       const b = document.createElement('button'); b.type = 'button'; b.className = `esr-tag esr-${f.kind}${f.required ? ' esr-req' : ''}`; b.dataset.esrField = f.id; b.dataset.kind = f.kind;
       Object.assign(b.style, { left: `${f.x * 100}%`, top: `${f.y * 100}%`, width: `${f.w * 100}%`, height: `${f.h * 100}%` });
-      b.innerHTML = toText(html`<span class="esr-tag-lbl">${FIELD_KINDS[f.kind]}${f.required ? '' : ' (optional)'}</span><span class="esr-tag-ico" aria-hidden="true">&#8595;</span>`);
-      b.setAttribute('aria-label', `${FIELD_KINDS[f.kind]}, page ${n}`); wrap.appendChild(b);
+      b.innerHTML = toText(html`<span class="esr-tag-lbl">${tagLabel(f)}${f.required ? '' : ' (optional)'}</span><span class="esr-tag-ico" aria-hidden="true">&#8595;</span>`);
+      b.setAttribute('aria-label', `${tagLabel(f)}, page ${n}`); wrap.appendChild(b);
     });
     pagesEl.appendChild(wrap);
     await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
@@ -171,12 +190,12 @@ export async function mountRoom(root, v, { api, token, portalBack = '', onDone }
   const tagOf = (id) => $(`[data-esr-field="${id}"]`, root);
   const stamp = (f) => {
     const b = tagOf(f.id); if (!b) return; b.classList.add('esr-done');
-    if (f.kind === 'date') b.innerHTML = toText(html`<span class="esr-val-date">${values[f.id]}</span>`);
+    if (f.kind === 'date' || f.kind === 'text') b.innerHTML = toText(html`<span class="esr-val-date">${values[f.id]}</span>`);
     else b.innerHTML = toText(html`${f.kind === 'signature' ? html`<span class="esr-val-by">CLA e-signed by:</span>` : ''}<img alt="${f.kind === 'initial' ? 'Your initials' : 'Your signature'}" src="${f.kind === 'initial' ? adopted.initialsImage : adopted.signatureImage}">`);
-    b.setAttribute('aria-label', `${FIELD_KINDS[f.kind]}, done. Press to undo.`);
+    b.setAttribute('aria-label', `${tagLabel(f)}, done. Press to change.`);
   };
   const unstamp = (f) => { delete values[f.id]; const b = tagOf(f.id); if (!b) return; b.classList.remove('esr-done');
-    b.innerHTML = toText(html`<span class="esr-tag-lbl">${FIELD_KINDS[f.kind]}</span><span class="esr-tag-ico" aria-hidden="true">&#8595;</span>`); };
+    b.innerHTML = toText(html`<span class="esr-tag-lbl">${tagLabel(f)}${f.required ? '' : ' (optional)'}</span><span class="esr-tag-ico" aria-hidden="true">&#8595;</span>`); };
   const goTo = (f) => { if (!f) return; const b = tagOf(f.id); if (!b) return; b.scrollIntoView({ behavior: 'smooth', block: 'center' }); b.classList.remove('esr-pulse'); void b.offsetWidth; b.classList.add('esr-pulse'); b.focus({ preventScroll: true }); };
   // adopt
   const openAdopt = () => new Promise((resolve) => {
@@ -217,6 +236,11 @@ export async function mountRoom(root, v, { api, token, portalBack = '', onDone }
   });
   const fill = async (f) => {
     if (!consent) { say('Tick "I agree to use electronic records and signatures" and press Continue first.'); $('[data-esr-agree]', root)?.focus(); return; }
+    if (f.kind === 'text') {   // ESIGN-ROOM-2: a Text box asks for the words, then shows them on the page
+      const t = await askText(f, values[f.id] || ''); if (t === null) return;
+      if (!t) unstamp(f); else { values[f.id] = t; stamp(f); lastId = f.id; }
+      const p = refresh(); say(p.complete ? 'All required fields are done. Press Finish.' : ''); if (p.complete) finishBtns.forEach((b) => b.classList.add('esr-pulse')); return;
+    }
     if (values[f.id]) { unstamp(f); lastId = null; refresh(); return; }
     if (f.kind !== 'date' && !adopted) { const a = await openAdopt(); if (!a) return; adopted = a; }
     if (f.kind === 'initial' && !adopted.initialsImage) { const a = await openAdopt(); if (!a || !a.initialsImage) return; adopted = a; }

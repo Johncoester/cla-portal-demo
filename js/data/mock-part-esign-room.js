@@ -1,9 +1,9 @@
 /* mock adapter: DocuSign-style signing (ESIGN-ROOM, John Coester, Dec 10 2026). Same names, shapes and rules as the esign_room_* database
- * functions and the esign-room edge function (supabase/migrations/20261210200000_esign_room.sql). Demo data only: nothing is emailed; the
+ * functions and the esign-room edge function (supabase/migrations/20261210220000_esign_room.sql and 20261211030000_esign_room_fields.sql). Demo data only: nothing is emailed; the
  * "please sign" email waits in the demo outbox with its link. */
 import { sha256Hex, maskEmail } from './esign.js?v=202612091200';
 import { agreementOf } from './agreements.js?v=202611314100';
-import { newRoomToken, isRoomToken, roomLink, cleanField, defaultFields, progress, initialsOf, MAX_FIELDS, ROOM_TOKEN_DAYS } from './esign-room.js?v=202612102300';
+import { newRoomToken, isRoomToken, roomLink, cleanField, defaultFields, progress, initialsOf, checkPlacement, MAX_FIELDS, MAX_TEXT, ROOM_TOKEN_DAYS } from './esign-room.js?v=202612110400';
 import { createPdf } from './pdf-mini.js?v=202612091200';
 
 export function esignRoomMock(x, h) {
@@ -29,7 +29,7 @@ export function esignRoomMock(x, h) {
     // a used link (signed, declined, cancelled) has its hash cleared; remember the last state for a friendly message
     return { bad: 'invalid' };
   };
-  const fieldsFor = (r, s) => (r.fields || []).filter((f) => f.signerId === s.profileId).map((f) => ({ id: f.id, kind: f.kind, page: f.page, x: f.x, y: f.y, w: f.w, h: f.h, required: f.required }));
+  const fieldsFor = (r, s) => (r.fields || []).filter((f) => f.signerId === s.profileId).map((f) => ({ id: f.id, kind: f.kind, page: f.page, x: f.x, y: f.y, w: f.w, h: f.h, required: f.required, label: f.label || '' }));
   // ESIGN-LIST: this signer's own requests on the same order (never another signer's or another order's), oldest first
   const mine = (cur, pid) => arr('signatureRequests').filter((r) => r.dealId === cur.dealId && (r.provider || 'cla') === (cur.provider || 'cla') && docOf(r.docId))
     .map((r) => ({ r, z: (r.signers || []).find((q) => q.profileId === pid) })).filter(({ r, z }) => z && (['signed', 'declined'].includes(z.status) || r.status === 'requested' || r.id === cur.id))
@@ -45,6 +45,13 @@ export function esignRoomMock(x, h) {
 
   return {
     // called by requestSignature: keep the placed fields (or the default boxes) and give every signer their own email link
+    // ESIGN-ROOM-2: placed boxes are checked before the request is made (same rules as esign_request_fields)
+    checkFields(fields, ids) {
+      if (!Array.isArray(fields) || !fields.length) return;
+      if (fields.length > MAX_FIELDS) fail(`Use at most ${MAX_FIELDS} fields.`);
+      const list = fields.map((f) => cleanField(f, 0)); if (list.some((f) => !f)) fail('A field could not be read. Place it again.');
+      const problem = checkPlacement(list, ids.map((id) => ({ profileId: id, name: nameOf(id) }))); if (problem) fail(problem);
+    },
     async afterRequest(u, r, deal, doc, fields) {
       const ids = r.signers.map((s) => s.profileId);
       let list = Array.isArray(fields) && fields.length ? fields.slice(0, MAX_FIELDS).map((f) => cleanField(f, 0)).filter((f) => f && ids.includes(f.signerId)) : [];
@@ -100,12 +107,12 @@ export function esignRoomMock(x, h) {
         const mine = (r.fields || []).filter((z) => z.signerId === s.profileId); const p = progress(mine, values || {}); if (!p.complete) fail(`${p.left} required fields are still empty.`);
         const png = (v) => typeof v === 'string' && v.startsWith('data:image/png;base64,') && v.length >= 200 && v.length <= 200000;
         if (!png(signatureImage)) fail('Your signature did not come through. Adopt it again.');
-        if (mine.some((z) => z.kind === 'initial') && !png(initialsImage)) fail('Your initials did not come through. Adopt them again.');
+        if (mine.some((z) => z.kind === 'initial' && (z.required || (values || {})[z.id])) && !png(initialsImage)) fail('Your initials did not come through. Adopt them again.');
         if (!['typed', 'drawn'].includes(method)) fail('Adopt your signature first.');
         const at = now();
         if (!consentAt(r.dealId, s.profileId)) { const a = agreementOf('e_consent'); arr('agreementAcks').push({ id: nid('ack'), dealId: r.dealId, code: 'e_consent', version: a ? a.version : 1, profileId: s.profileId, roleLabel: s.roleLabel, at }); }
         Object.assign(s, { status: 'signed', signedAt: at, typedName: name, initials: str(initials, 4), method, style: style || null, signatureImage, initialsImage: initialsImage || null,
-          fieldValues: Object.fromEntries(mine.map((z) => [z.id, z.kind === 'date' ? str((values || {})[z.id], 20) : z.kind])), consentAt: consentAt(r.dealId, s.profileId),
+          fieldValues: Object.fromEntries(mine.filter((z) => (values || {})[z.id]).map((z) => [z.id, z.kind === 'date' ? str((values || {})[z.id], 20) : z.kind === 'text' ? str((values || {})[z.id], MAX_TEXT) : z.kind])), consentAt: consentAt(r.dealId, s.profileId),
           signedVia: f.via === 'email' ? 'email link' : 'portal sign-in', signerIp: '', userAgent: str(userAgent, 300), certificate: `CLA-${r.envelopeId}-${nid('c').slice(-8)}` });
         event(r, prof(s.profileId), 'signed', `${nameOf(s.profileId)} (${s.roleLabel}) signed ${mine.length} field(s) by ${method === 'drawn' ? 'drawing' : 'adopting a typed'} signature`, userAgent);
         const t = d0().tasks.find((z) => z.id === s.taskId); if (t) { t.status = 'done'; t.completedAt = at; t.completedBy = s.profileId; }
