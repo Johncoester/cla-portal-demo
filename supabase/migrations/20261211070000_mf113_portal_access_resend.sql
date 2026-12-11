@@ -13,8 +13,9 @@
 --   sender    the portal mailbox testportal@clatitle.com (rule 8) when its Gmail is connected (private.esign_portal_mailbox); otherwise the
 --             file processor's Gmail, and the row says so (sender_fallback_reason), the same as the e-sign emails.
 --   twice     a second press within 60 seconds for the same person and file is refused ("was just sent"), so a double click sends once.
---   TEST      while private.outbox_send_settings.retry_safe_only is on, an address that is not a clatestportal+ test inbox is held
---             (send_blocked), the same rule as the "added to order" email.
+--   TEST      like the e-sign emails and the account invites (both go from testportal@clatitle.com), this invite is NOT held by
+--             private.outbox_send_settings.retry_safe_only. That guard is why Matt's logins never saw the "added to order" email on TEST
+--             (held: "... is not a test inbox"). Recipients are only people on the file with an active portal login.
 --   never     the email has no password, code, document or wire details. Closed and Cancelled files are refused.
 -- Changed: private.outbox_sender_of also honours sender_profile_id for template 'portal_access' (outbox-send's senderIdFor matches,
 -- supabase/functions/_shared/outbox-core.mjs; redeploy outbox-send on TEST after merge).
@@ -50,7 +51,7 @@ revoke all on function private.portal_role_label(text) from public, anon, authen
 create function private.rpc_resend_portal_access(p_deal uuid, p_contact uuid, p_role text default null) returns jsonb
 language plpgsql security definer set search_path = pg_catalog, public, extensions as $fn$
 declare v_uid uuid := private.effective_uid(); c public.contacts; pr public.profiles; d public.deals; r text; boxer uuid; v_to text; v_block text := '';
-        v_id uuid; fno text; prop text; nm text; st record; v_link text;
+        v_id uuid; fno text; prop text; nm text; v_link text;
 begin
   if not private.can_invite_agents() then
     raise exception 'Only CLA staff (Processor, Preprocessor, Sales Person, Sales Team, Admin) can send portal invites.' using errcode = '42501'; end if;
@@ -72,13 +73,6 @@ begin
   if exists (select 1 from public.outbox o where o.template_key = 'portal_access' and o.deal_id = p_deal and o.to_profile_id = pr.id
               and o.created_at > now() - interval '60 seconds') then
     raise exception 'A portal invite was just sent to this person. Wait a minute before sending another.' using errcode = 'P0001'; end if;
-  -- TEST guard (same rule as the "added to order" email)
-  if to_regclass('private.outbox_send_settings') is not null then
-    execute 'select retry_safe_only, test_address_regex from private.outbox_send_settings where id' into st;
-    if st.retry_safe_only is true and not (v_to ~ coalesce(st.test_address_regex, '^$') and v_to ~ '^clatestportal\+[a-z0-9._-]+@gmail\.com$') then
-      v_block := left('Test portal: this portal invite was not sent because ' || v_to || ' is not a test inbox (clatestportal+). On the test portal only test inboxes get these emails.', 400);
-    end if;
-  end if;
   fno := nullif(left(private.esign_mail_text(d.file_number), 60), '');
   prop := nullif(left(private.esign_mail_text(concat_ws(', ', nullif(btrim(d.street), ''), nullif(btrim(d.city), ''), nullif(btrim(concat_ws(' ', nullif(btrim(d.state), ''), nullif(btrim(d.zip), ''))), ''))), 200), '');
   nm := coalesce(nullif(left(private.esign_mail_text(pr.first_name), 60), ''), 'there');

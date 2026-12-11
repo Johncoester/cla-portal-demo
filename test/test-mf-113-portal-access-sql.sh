@@ -100,7 +100,7 @@ ok "$(as 00000000-0000-0000-0000-0000000000a1 "set role anon; select public.rese
 q "update private.outbox_send_settings set retry_safe_only = true" >/dev/null
 q "delete from public.outbox" >/dev/null
 call "$P" "$D" 00000000-0000-0000-0000-0000000000c1 >/dev/null
-ok "$(q "select send_blocked like 'Test portal:%' from public.outbox where to_profile_id = '00000000-0000-0000-0000-0000000000b1'")" t 'Test mode holds a non-test address'
+ok "$(q "select send_blocked from public.outbox where to_profile_id = '00000000-0000-0000-0000-0000000000b1'")" '' 'like e-sign and account invites, the retry-safe guard does not hold a portal invite'
 call "$P" "$D" 00000000-0000-0000-0000-0000000000c6 >/dev/null
 ok "$(q "select send_blocked from public.outbox where to_profile_id = '00000000-0000-0000-0000-0000000000b4'")" '' 'Test mode lets a clatestportal+ inbox through'
 ok "$(q "select count(*) from public.activity where action = 'portal.access_resent'")" 4 'each invite is in the activity log'
