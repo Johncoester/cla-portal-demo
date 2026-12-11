@@ -24,6 +24,35 @@ export const INLINE_IMAGE_MAX_BYTES = 3 * 1024 * 1024;
 // ---------------- merge fields ----------------
 const money = (v) => (v == null || v === '' ? '' : '$' + Number(v).toLocaleString('en-US', { maximumFractionDigits: 2 }));
 const mdy = (v) => { const m = String(v || '').slice(0, 10).split('-'); return m.length === 3 && m[0] ? `${m[1]}/${m[2]}/${m[0]}` : ''; };
+const tidy = (v) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim();
+// One pass over the deal's parties (already loaded with the deal). No extra read per field.
+export function normalizeDealParties(people) {
+  return (Array.isArray(people) ? people : []).filter((p) => p && !p.removed).map((p) => {
+    const c = p.contact || {};
+    const name = tidy(p.name || `${c.firstName || c.first_name || ''} ${c.lastName || c.last_name || ''}`);
+    const email = tidy(p.email != null ? p.email : c.email);
+    const phone = tidy(p.phone != null ? p.phone : c.phone);
+    const lenderRole = c.lenderRole || c.lender_role || p.lenderRole || '';
+    return { role: p.role || '', name, email, phone, lenderRole };
+  });
+}
+const partyAt = (row, role, index, pred) => {
+  const list = (row && row.parties || []).filter((p) => p && p.role === role && (!pred || pred(p)));
+  return list[index] || {};
+};
+const notOfficer = (p) => p.lenderRole !== 'loan_officer';
+const isOfficer = (p) => p.lenderRole === 'loan_officer';
+const partySlots = (prefix, role, count, { plainFirst = false, pred } = {}) => {
+  const out = [];
+  for (let i = 0; i < count; i += 1) {
+    const n = i + 1;
+    const lab = (kind) => (plainFirst && i === 0 ? `${prefix} ${kind}` : plainFirst ? `${prefix} ${n} ${kind}` : `${prefix} ${n} ${kind}`);
+    out.push([lab('Name'), (r) => partyAt(r, role, i, pred).name || '']);
+    out.push([lab('Email'), (r) => partyAt(r, role, i, pred).email || '']);
+    out.push([lab('Phone'), (r) => partyAt(r, role, i, pred).phone || '']);
+  }
+  return out;
+};
 const PERSON = (mod) => [
   ['First Name', (r) => r.firstName], ['Last Name', (r) => r.lastName], [mod === 'lead' ? 'Lead Name' : 'Client Name', (r) => r.name], ['Email', (r) => r.email], ['Phone', (r) => r.phone],
   ['Mobile', (r) => r.mobile, 'mobile'], ['Title', (r) => r.title, 'title'], ['Company', (r) => r.companyName || r.company],
@@ -41,7 +70,18 @@ const BUILTIN = {
   deal: [['Deal Name', (r) => r.name], ['File Number', (r) => r.fileNumber], ['Property Address', (r) => r.propertyAddress || r.name], ['State', (r) => r.state],
     ['Amount', (r) => money(r.amount)], ['Loan Amount', (r) => money(r.loanAmount)], ['Stage', (r) => r.stage], ['Closing Date', (r) => mdy(r.closingDate)], ['Open Date', (r) => mdy(r.openDate)],
     ['Deal Owner', (r) => r.ownerName], ['Sales Reps', (r) => r.salesReps], ['Transaction Type', (r) => r.transactionType], ['Lender', (r) => r.lenderName], ['Loan Officer', (r) => r.loanOfficerName],
-    ['Buyer Agent TC', (r) => r.buyerAgentTcName], ['Listing Agent TC', (r) => r.listingAgentTcName], ['Processor', (r) => r.processorName]] };
+    ['Buyer Agent TC', (r) => r.buyerAgentTcName], ['Listing Agent TC', (r) => r.listingAgentTcName], ['Processor', (r) => r.processorName],
+    ...partySlots('Buyer', 'Client-Buyer', 4),
+    ...partySlots('Seller', 'Client-Seller', 4, { plainFirst: true }),
+    ...partySlots('Buyer Agent', 'Buyer Agent', 2, { plainFirst: true }),
+    ...partySlots('Listing Agent', 'Listing Agent', 2, { plainFirst: true }),
+    ...partySlots('Lender', 'Lender', 2, { plainFirst: true, pred: notOfficer }).map(([label, fn]) => (label === 'Lender Name' ? ['Lender Name', (r) => fn(r) || r.lenderName || ''] : [label, fn])),
+    ['Loan Officer Email', (r) => partyAt(r, 'Lender', 0, isOfficer).email || (r.loanOfficerName ? (r.lenderEmail || '') : '')],
+    ['Loan Officer Phone', (r) => partyAt(r, 'Lender', 0, isOfficer).phone || (r.loanOfficerName ? (r.lenderPhone || '') : '')],
+    ['Buyer Agent TC Email', (r) => partyAt(r, 'Buyer Agent TC', 0).email || ''], ['Buyer Agent TC Phone', (r) => partyAt(r, 'Buyer Agent TC', 0).phone || ''],
+    ['Listing Agent TC Email', (r) => partyAt(r, 'Listing Agent TC', 0).email || ''], ['Listing Agent TC Phone', (r) => partyAt(r, 'Listing Agent TC', 0).phone || ''],
+    ['Processor Email', (r) => partyAt(r, 'Processor', 0).email || ''], ['Processor Phone', (r) => partyAt(r, 'Processor', 0).phone || ''],
+    ...partySlots('Transaction Coordinator', 'Transaction Coordinator', 2, { plainFirst: true })] };
 const USER_FIELDS = [['First Name', (u) => u.firstName], ['Last Name', (u) => u.lastName], ['Full Name', (u) => `${u.firstName || ''} ${u.lastName || ''}`.trim()], ['Email', (u) => u.email], ['Phone', (u) => u.phone], ['Role', (u) => u.role]];
 export const SIGNATURE_TOKEN = '${User Signature}';
 export const token = (group, label) => '${' + group + '.' + label + '}';

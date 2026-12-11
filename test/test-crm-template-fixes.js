@@ -140,6 +140,7 @@ oneRoot.querySelector('[data-save]').click();
 ok(await submitFolder(), 'one click opens the folder window');
 await tick();
 ok(creates === 1 && (await count()) === beforeOne + 1, 'one click creates exactly one template, even if the editor was mounted twice');
+ok(opened.length === 1 && opened[0].startsWith('/crm/templates?saved=') && toastText().includes('Template saved'), 'Save leaves the editor and returns to the template list');
 
 const dblRoot = await draftEditor();
 const beforeDbl = await count();

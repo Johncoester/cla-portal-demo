@@ -8,13 +8,14 @@ import { canUseCrm, crmReadOnly, orderTotals, normTags, crmStageLabel, LINK_KEYS
 import { localDate, runsOrders as runsOrdersCI, MAX_UPLOAD_BYTES, ALLOWED_UPLOAD_EXT } from './constants.js?v=202612080470';
 import { uploadBytes, uploadFileName } from './upload-bytes.js?v=202611141400';
 import { ensureSettings, activeFields, cleanCustomValue, cleanLabel, gatherCustom } from './crm-config.js?v=202612022100';
-import { crmTemplatesSupabase } from './supabase-crm-templates.js?v=202612091240';
+import { crmTemplatesSupabase } from './supabase-crm-templates.js?v=202612110600';
 import { crmCallsSupabase } from './supabase-crm-calls.js?v=202612031300';
 import { withDealName, cleanUiModule, cleanUiPrefs } from './crm-columns.js?v=202612080470';
 import { dealStageOf } from './crm-analytics.js?v=202612022100';
 import { applyOrderFields } from './crm-deal-order-fields.js?v=202612021300';
+import { normalizeDealParties } from './crm-templates.js?v=202612110600';
 import { crmJanineSupabase } from './supabase-crm-janine.js?v=202612080470';
-import { crmSurfaceSupabase } from './supabase-crm-surface.js?v=202612091240';
+import { crmSurfaceSupabase } from './supabase-crm-surface.js?v=202612110600';
 import { contactTypeSaveError } from './contact-insert.js?v=202612080470';
 import { propertyAddressOf } from './nov5-rules.js?v=202612080470';
 
@@ -660,7 +661,8 @@ export function crmSupabase({ sb, ok, camel, me, flags }) {
         if (row.clientName) people.push({ role: 'Client', name: row.clientName, email: '', phone: '', company: '', link: '' });
         if (row.contactName) people.push({ role: 'Agent', name: row.contactName, email: '', phone: '', company: '', link: '' });
       }
-      return withDealName(applyOrderFields({ ...row, stage: dealStageOf(row.stage || row.status), _link: `#/crm/deals/${row.id}`, _portalLink: `#/deals/${row.id}`, people, emails: Array.isArray(emails) ? emails : [], notes: row.notes || '', canEdit: !crmReadOnly(u),
+      const parties = normalizeDealParties(people);
+      return withDealName(applyOrderFields({ ...row, stage: dealStageOf(row.stage || row.status), _link: `#/crm/deals/${row.id}`, _portalLink: `#/deals/${row.id}`, people, parties, lenderEmail: row.lenderEmail || row.lender_email || '', lenderPhone: row.lenderPhone || row.lender_phone || '', emails: Array.isArray(emails) ? emails : [], notes: row.notes || '', canEdit: !crmReadOnly(u),
         activities, invitedMeetings, attachments: packed.attachments, noteFiles: packed.noteFiles, noteFilesReady: packed.noteFilesReady }, extra));
     },
     async listCrmEmails(entity, id) {

@@ -17,9 +17,9 @@ import { crmJaninePart, janineLazyUpgrade } from './mock-part-crm-janine.js?v=20
 import { ensureSettings, findOption, defaultOption, optionsOf, optLabel, activeFields, cleanCustomValue, isBlankValue, builtinRequired, gatherCustom } from './crm-config.js?v=202612022100';
 import { crmSettingsPart } from './mock-part-crm-settings.js?v=202612022100';
 import { fieldCan, COMPUTED_TYPES, FILE_TYPES, IMAGE_EXT, dupKey, autoNumberText, parseFormula, evalFormula, FORMULA_BUILTINS } from './crm-fields.js?v=202611070139';
-import { crmNov3bPart } from './mock-part-crm-nov3b.js?v=202612091240';
+import { crmNov3bPart } from './mock-part-crm-nov3b.js?v=202612110600';
 import { feedbackNov4Part } from './mock-part-feedback-nov4.js?v=202612022100';
-import { crmTemplatesPart } from './mock-part-crm-templates.js?v=202612091240';
+import { crmTemplatesPart } from './mock-part-crm-templates.js?v=202612110600';
 import { crmCallsPart } from './mock-part-crm-calls.js?v=202612022100';
 import { callOpen, callSeconds, durationText, callStatusOf } from './crm-calls.js?v=202611247700';
 
