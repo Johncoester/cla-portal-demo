@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { canSeeGmailStatus, gmailState, gmailCounts } from '../js/data/gmail-status.js?v=202611314630';
 import { render } from '../js/pages/gmail-status.js?v=202611314630';
-import { routeAllowed, SECTIONS } from '../js/data/locked-links.js?v=202612110500';
+import { routeAllowed, SECTIONS } from '../js/data/locked-links.js?v=202612111100';
 import { routeWs } from '../js/workspace.js?v=202612080470';
 import { toText } from '../js/ui.js?v=202611161500';
 

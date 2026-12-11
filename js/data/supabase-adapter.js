@@ -43,6 +43,7 @@ import { gmailSupabase } from './supabase-gmail.js?v=202612032300';
 import { nov5Supabase } from './supabase-nov5.js?v=202612080470';
 import { orderOverviewSupabase, profileReadAllowed } from './supabase-order-overview.js?v=202612080740';
 import { agentInviteSupabase } from './supabase-agent-invite.js?v=202612080620';
+import { activityTimeSupabase } from './activity-time-part.js?v=202612111100';   // MF-135
 import { staffSupabase } from './supabase-staff.js?v=202612080670';
 import { staffFeedbackSupabase } from './supabase-staff-feedback.js?v=202611312900';
 import { subscribeNotificationsChannel } from './notif-live.js?v=202612041430';
@@ -1470,6 +1471,7 @@ export async function createSupabaseAdapter(cfg) {
   { const rms = a.readModuleSettings; if (rms) a.readModuleSettings = function (...args) { a.loadRoleAccess().catch(() => []); return rms.apply(this, args); }; }   // reload speed: role access starts with the early module switches read
   Object.assign(a, taskSwitchesSupabase({ sb, ok, me }));   // John, Nov 4 (migration 49): Task Templates > Task switches (Admin only)
   Object.assign(a, callItemsSupabase({ sb, ok, me }));   // John, Nov 3 call (migration 38): underwriter splits, agent birthdate
+  Object.assign(a, activityTimeSupabase({ sb, ok }));   // MF-135 (Matt, Dec 9 2026): Processor / Preprocessor activity time, Admin report
   Object.assign(a, agentInviteSupabase({ sb, ok, me }));   // John, Nov 4 (migration 41): agent invites (nothing sent), agent profiles, the clients' agent card
   { const { hrSessionExtras, ...hrApi } = hrSupabase({ sb, ok, me }); heldHrExtras = () => hrSessionExtras(); Object.assign(a, hrApi);   // HR workspace, Phase 1 (Nov 4, migration 47): the session carries hrRole / hrEmployeeId / hrHasReports
     const gs = a.getSession; a.getSession = async function () { const u = await gs.call(this); if (!u) return u; return { ...u, ...(await nav.share(authIdOf(u), 'hr-extras', () => hrSessionExtras())) }; };

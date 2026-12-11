@@ -81,6 +81,7 @@ export function routeAllowed(u, route, { locked = false, demo = null } = {}) {
   if (p === 'users' || p === 'teams') return !!u.isAdmin;
   if (p === 'offices') return canManageOffices(u);   // John, Nov 4: Admin > Offices (Admin / Super admin only; others get "Not available")
   if (p === 'admin/email-templates' || p === 'email-templates') return canManageFileTemplates(u);
+  if (p === 'admin/activity') return !!u.isAdmin;   // MF-135 (Matt, Dec 9 2026): Admin > Activity Time (Admin / Super admin)
   if (p === 'admin/gmail') return !!u.isAdmin;   // GMAIL-ONLY-C: Admin > Gmail Status (Admin / Super admin)   // John, Nov 9: Admin > Email Templates
   if (p === 'modules' || p === 'underwriters' || p === 'tax-rates') return canManageModules(u);
   if (p === 'role-access') return canManageRoleAccess(u);   // John, Nov 9: Super admin only
