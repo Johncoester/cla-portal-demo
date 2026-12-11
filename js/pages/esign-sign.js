@@ -6,7 +6,7 @@ import { html, raw, $, $$, toast, fmtDateTime, pill } from '../ui.js?v=202611161
 import { downloadNamed } from '../data/file-open.js?v=202611091030';
 import { agreementOf } from '../data/agreements.js?v=202611314100';
 import { SIGNATURE_FONTS, ADOPT_TEXT, DOC_KINDS, STATUS_LABELS, SIGNER_LABELS, CODE_MINUTES, normName, codeDigits, validImage, typedSignatureImage, signingSteps } from '../data/esign.js?v=202612091200';
-import { certificateModal } from './esign-ui.js?v=202612110400';
+import { certificateModal } from './esign-ui.js?v=202612110500';
 
 const tone = (s) => (s === 'signed' ? 'ok' : s === 'requested' ? 'info' : s === 'declined' ? 'warn' : '');
 

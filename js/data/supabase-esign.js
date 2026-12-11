@@ -28,6 +28,9 @@ export function esignSupabase({ sb, ok }) {
     async finishSigningRoom(token, payload) { return (await room(sb, { action: 'finish', token, payload })).result; },
     async declineSigningRoom(token, reason) { await room(sb, { action: 'decline', token, reason }); return true; },
     async hopSigningRoom(token, requestId) { return (await room(sb, { action: 'hop', token, requestId })).token; },   // ESIGN-LIST
+    // ESIGN-DONE: the Completed email link (#/signed/<token>) and a completed request from a signing link; each gives a 60-second link to the PDF
+    async openCompletedDocument(token) { const r = await room(sb, { action: 'done', token }); return { view: r.view, url: r.url || null }; },
+    async completedSigningPdf(token, requestId = null) { const r = await room(sb, { action: 'donepdf', token, ...(requestId ? { requestId } : {}) }); return { name: r.name, url: r.url }; },
     async signingRoomTokenForTask(taskId) { return ok(await sb.rpc('esign_room_token', { p_task: taskId })); },
     async listSignatureCandidates(docId) { return camel(ok(await sb.rpc('esign_candidates', { p_doc: docId })) || []); },
     async requestSignature(docId, { signerIds, message = '', docSha256 = null, docKind = 'document', altaFingerprint = null, lenderConfirmed = false, fields = null } = {}) {

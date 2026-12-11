@@ -185,6 +185,18 @@ John Coester, test video Dec 10 2026 7:04 PM ET: a side panel on the signing pag
 - **After Finish.** "You're done signing" offers **Sign the next document: <name>** when one is left, then Go to my portal, then the list with this one marked Signed. The already-signed, declined and cancelled screens do the same.
 - Database file `20261211020000_esign_list.sql` (rollback `supabase/rollbacks/20261211020000_esign_list.sql`). The esign-room edge function needs a redeploy (new `hop` action).
 
+## Completed PDF, certificate and emails (ESIGN-DONE, part 3 of 3)
+
+John Coester, Dec 10 2026: "it must work just like DocuSign". When every signer on a request has finished:
+
+- **The completed PDF.** The esign-room edge function draws each signer's signature and initials pictures, the dates and the Text box words into the boxes they filled (page 0 = last page; positions are the same fractions the signing page uses), prints "CLA Title e-sign request ID: <id>" small at the top of every page, and appends a **Certificate of Completion**: the request id, document, file number, property, sender, sent and completed times, the original's SHA-256, and for each signer their name, email, role, sent / first viewed / signed times (Eastern, labelled ET), IP address ("not captured" when there is none), how they opened it (email link or portal sign-in), the name they signed as, their signature picture, and the e-sign consent they accepted (title, version, time), then the consent text. Code: `js/data/esign-done-pdf.js` (pdf-lib 1.17.1 passed in; `supabase/functions/esign-room/esign-done-pdf.js` is an exact copy, checked by a test).
+- **Saved on the order.** Uploaded to `deal-documents/<order>/<new document id>/completed.pdf` (never overwrites), then `service_esign_done_save` (service role only, row lock, once per request) adds the document "<name> - Completed.pdf" with type **Completed** and the original's visibility, and sets `signature_requests.signed_document_id` (the column ESIGN-1's Save signed copy used). Staff Documents lists it with type Completed; the staff Signatures list shows the request as Completed with "Completed copy: <name>". A second finish at the same moment keeps the first copy and removes its own upload. If making it fails, the signature still counts; the next open of a signed link makes it.
+- **The done screen.** The last signer's "You're done signing" shows the completed PDF on the page (every page, fitted to the width) with **Download the completed PDF** (the file is fetched once, so the button keeps working after the 60-second link runs out).
+- **The left list.** A completed request shows **Completed · view**; a click opens the completed PDF (server-checked: the link holder's own signed request on the same order). An already-signed link shows **View the completed document**.
+- **The emails.** Every signer and the staff sender get "Completed: <document> for <file#>" from testportal@clatitle.com through the outbox (template `esign_completed`; `outbox_sender_of` and the outbox-send function honour the portal mailbox like `esign_request`). Each has their own link `https://testportal.clatitle.com/#/signed/<token>` that opens the completed PDF straight away: no sign-in, no code. 30 days. Only the SHA-256 is kept (`private.esign_done_links`). A copy addressed to anyone else (the TC-only rule) gets the portal Documents link instead; the link is removed from the stored copy once sent. The email never carries the document or wire details.
+- **#/signed/<token>** (`js/pages/esign-signed.js`, public route): the edge function action `done` (rate-limited like every action) checks the link and returns a 60-second download link; opening is recorded ("opened the completed document", once per 10 minutes). Action `donepdf` does the same from a signing link for the list and the already-signed screen.
+- Database file `20261211040000_esign_done.sql` (rollback included). Redeploy esign-room (files `index.ts`, `logic.mjs`, `esign-done-pdf.js`) and outbox-send (sender list).
+
 ## Browser
 
 - `js/data/esign.js`: rules and helpers (fingerprint, typed-signature picture, masks).
@@ -195,7 +207,7 @@ John Coester, test video Dec 10 2026 7:04 PM ET: a side panel on the signing pag
 ## Not in this version
 
 - ID check (driver's license + selfie through Stripe Identity, $1.50 each). Needs a Stripe account from John. Planned as ESIGN-3 (ESIGN-2 is the "please sign" email below).
-- Signatures stamped onto the document's own pages. The signed copy is the unchanged PDF plus the certificate PDF.
+- Rotated pages: boxes are drawn on the page as stored (the fake documents are upright).
 - Text-message codes (CLA's RingCentral numbers could send them later).
 - Signing order (one signer after another). Everyone on a request can sign in any order.
 - A styled button in the "please sign" email. The outbox sends plain text; the link is the web address on its own line.

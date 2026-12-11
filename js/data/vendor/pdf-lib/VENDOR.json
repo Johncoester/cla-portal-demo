@@ -1,0 +1,10 @@
+{
+  "name": "pdf-lib",
+  "version": "1.17.1",
+  "license": "MIT",
+  "source": "https://registry.npmjs.org/pdf-lib/-/pdf-lib-1.17.1.tgz",
+  "file": "dist/pdf-lib.esm.min.js",
+  "sha256": "72c052d97b4d5d9fa6cdbdcb7ad709f03d4ddb1122390cb3afeba4d88651d969",
+  "why": "ESIGN-DONE (John, Dec 10 2026): draws the signatures, initials, dates and text into their boxes and adds the Certificate of Completion page, making the completed PDF (like DocuSign). The esign-room edge function uses the same version (npm:pdf-lib@1.17.1); this copy is used by the demo (mock) and the node tests. Loaded only when a request is completed in the demo.",
+  "change": "None. File copied unchanged."
+}

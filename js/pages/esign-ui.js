@@ -35,7 +35,7 @@ export async function requestSignatureModal({ api, doc, kind = 'document', altaF
       // ESIGN-ROOM-2: staff place the fields on the pages (DocuSign's prepare step), then the request goes out with them
       const bytes = await contentBytes(await api.getDocumentContent(doc.id)); const sha = await sha256Hex(bytes);
       const signers = ids.map((id) => { const p = people.find((z) => z.profileId === id) || {}; return { profileId: id, name: p.name || 'Signer', roleLabel: p.roleLabel || '' }; });
-      const { prepareFields } = await import('./esign-prepare.js?v=202612110400');
+      const { prepareFields } = await import('./esign-prepare.js?v=202612110500');
       m.style.display = 'none';
       const fields = await prepareFields({ doc, signers, content: { dataUrl: bytesToDataUrl(bytes) }, initial: placed });
       m.style.display = '';
@@ -47,13 +47,15 @@ export async function requestSignatureModal({ api, doc, kind = 'document', altaF
   });
 }
 
+// ESIGN-DONE: the completed PDF the portal makes when everyone has signed ("<name> - Completed.pdf", with the Certificate of Completion)
+const isCompletedCopy = (r) => !!r.signedDocumentName && / - Completed\.pdf$/i.test(r.signedDocumentName);
 // staff: true for CLA staff (Certificate for every request; Save signed copy and Cancel when manage)
 export function signaturesTable(sigs, { manage = false, staff = false, stale = {} } = {}) {
   if (!sigs.length) return '';
   const rows = sigs.map((r) => html`<tr data-sigreq="${r.id}"><td>${r.docName}${r.docKind && r.docKind !== 'document' ? html`<br><span class="muted small">${DOC_KINDS[r.docKind]}</span>` : ''}
       ${stale[r.id] ? html`<br>${pill('figures changed since it was sent', 'warn')} <span class="muted small" data-sig-stale>Send a new ALTA for signature.</span>` : ''}</td>
     <td>${r.signers.map((s) => html`<div>${s.name} <span class="muted small">(${s.roleLabel})</span> ${pill(SIGNER_LABELS[s.status] || s.status, tone(s.status))}${s.signedAt ? html` <span class="muted small">${fmtDateTime(s.signedAt)}</span>` : ''}${s.declineReason ? html`<br><span class="small" data-sig-declined>"${s.declineReason}"</span>` : ''}</div>`)}</td>
-    <td>${pill(STATUS_LABELS[r.status] || r.status, tone(r.status))}<br><span class="muted small">sent by ${r.requestedByName} ${fmtDateTime(r.requestedAt)}</span>${r.signedDocumentName ? html`<br><span class="small" data-sig-copy>Signed copy: ${r.signedDocumentName}</span>` : ''}</td>
+    <td>${pill(r.status === 'signed' && isCompletedCopy(r) ? 'Completed' : STATUS_LABELS[r.status] || r.status, tone(r.status))}<br><span class="muted small">sent by ${r.requestedByName} ${fmtDateTime(r.requestedAt)}</span>${r.signedDocumentName ? html`<br><span class="small" data-sig-copy>${isCompletedCopy(r) ? 'Completed copy' : 'Signed copy'}: ${r.signedDocumentName}</span>` : ''}</td>
     <td class="nowrap">${staff || r.signers.some((s) => s.isMe) ? html`<button class="ghost" data-sigcert="${r.id}">Certificate</button>` : ''}
       ${manage && r.status === 'signed' && !r.signedDocumentId ? html` <button class="ghost" data-sigsave="${r.id}">Save signed copy</button>` : ''}
       ${manage && (r.status === 'requested' || r.status === 'declined') ? html` <button class="ghost" data-sigcancel="${r.id}">Cancel request</button>` : ''}</td></tr>`);
