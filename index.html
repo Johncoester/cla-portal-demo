@@ -21,7 +21,7 @@
   <link rel="modulepreload" href="js/data/bell-open.js?v=202611162100">
   <link rel="modulepreload" href="js/data/notif-live.js?v=202612041430">
   <link rel="modulepreload" href="js/data/import-retry.js?v=202611242200">
-  <link rel="modulepreload" href="js/pages/deal-tab.js?v=202612110800">
+  <link rel="modulepreload" href="js/pages/deal-tab.js?v=202612110900">
   <link rel="modulepreload" href="js/ui.js?v=202611161500">
   <link rel="modulepreload" href="js/pages/file-dates.js?v=202612080470">
   <link rel="modulepreload" href="js/data/constants.js?v=202612080470">
@@ -184,12 +184,12 @@
   <!-- modulepreload:app:end -->
   <script>/* Speed (Dec 8 2026, round six): Place Order's script files are fetched all at once (not one import level at a time). claPreload(name) is called by app.js when
      Place Order is pointed at or the first page has painted, and here when the address already is Place Order (a reload). Addresses are generated: tools/modulepreload.mjs. */
-    /* modulepreload:routes:begin */ window.CLA_PRELOAD = {"orders/new":["js/pages/ordernew.js?v=202612101830","js/pages/occ-fields.js?v=202612080820","js/pages/person-picker.js?v=202612080820","js/pages/sales-multi.js?v=202612080820","js/data/file-party.js?v=202612080820","js/data/preprocessor-pick.js?v=202612080820","js/data/order-draft.js?v=202612080820","js/pages/county-field.js?v=202612080820","js/pages/parcel-fields.js?v=202612080820","js/data/emd-holder.js?v=202612080820","js/pages/agent-fees-box.js?v=202612080820","js/pages/lender-section.js?v=202612080820","js/data/county-field.js?v=202612080820","js/data/cpl-clauses.js?v=202611120500","js/data/fee-engine.js?v=202611301700","js/data/vendor/cla-calculator/calc-core.js?v=202611290300","js/data/state-counties.js?v=202611290700","js/data/vendor/cla-calculator/fee-snapshot.js?v=202611290200"],"deal/task":["js/pages/dealtaskform.js?v=202612110800","js/data/commission-notes-order.js?v=202612080430","js/data/buyer-ssn.js?v=202611120200","js/pages/spouse.js?v=202612101830","js/pages/dealtasks.js?v=202612110800","js/data/broker-mail-address.js?v=202612080460","js/data/commission-task-edit.js?v=202612101830","js/data/task-party-names.js?v=202611300600","js/pages/agent-fees-box.js?v=202612080820","js/data/wire-fraud-buyer.js?v=202612022300"]}; /* modulepreload:routes:end */
+    /* modulepreload:routes:begin */ window.CLA_PRELOAD = {"orders/new":["js/pages/ordernew.js?v=202612110900","js/pages/occ-fields.js?v=202612080820","js/pages/person-picker.js?v=202612080820","js/pages/sales-multi.js?v=202612080820","js/data/file-party.js?v=202612080820","js/data/preprocessor-pick.js?v=202612080820","js/data/order-draft.js?v=202612080820","js/pages/county-field.js?v=202612080820","js/pages/parcel-fields.js?v=202612080820","js/data/emd-holder.js?v=202612080820","js/pages/agent-fees-box.js?v=202612080820","js/pages/lender-section.js?v=202612080820","js/data/open-invites.js?v=202612110900","js/data/county-field.js?v=202612080820","js/data/cpl-clauses.js?v=202611120500","js/data/invite-send.js?v=202612080470","js/data/fee-engine.js?v=202611301700","js/data/vendor/cla-calculator/calc-core.js?v=202611290300","js/data/state-counties.js?v=202611290700","js/data/vendor/cla-calculator/fee-snapshot.js?v=202611290200"],"deal/task":["js/pages/dealtaskform.js?v=202612110900","js/data/commission-notes-order.js?v=202612080430","js/data/buyer-ssn.js?v=202611120200","js/pages/spouse.js?v=202612101830","js/pages/dealtasks.js?v=202612110900","js/data/broker-mail-address.js?v=202612080460","js/data/commission-task-edit.js?v=202612101830","js/data/task-party-names.js?v=202611300600","js/pages/agent-fees-box.js?v=202612080820","js/data/wire-fraud-buyer.js?v=202612022300"]}; /* modulepreload:routes:end */
     window.claPreload = function (name) { try { var list = (window.CLA_PRELOAD || {})[name]; if (!list || (window.CLA_PRELOADED = window.CLA_PRELOADED || {})[name]) return; window.CLA_PRELOADED[name] = 1;
       list.forEach(function (href) { var l = document.createElement('link'); l.rel = 'modulepreload'; l.href = href; document.head.appendChild(l); }); } catch (e) { /* the page loads its own files */ } };
     if (/^#\/deals\/[^/?]+\/tasks\/[^/?]+/.test(location.hash)) window.claPreload('deal/task');
     if (/^#\/orders\/new(\?|\/|$)/.test(location.hash)) window.claPreload('orders/new');</script>
-  <script type="module" src="js/app.js?v=202612110800"></script>
+  <script type="module" src="js/app.js?v=202612110900"></script>
 </head>
 <body class="theme-cards">
   <div id="app"></div>
