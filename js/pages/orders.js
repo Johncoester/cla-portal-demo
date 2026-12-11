@@ -6,6 +6,7 @@ import { clientHomeFiles, clientHomeCards } from './client-home.js?v=20261208047
 import { filterDeals, sortDeals, DEAL_SORT_DIR } from '../data/task-board.js?v=202612080470';
 import { isUnassigned } from '../data/processor-assign.js?v=202611091600';
 import { orderMailCount } from '../data/file-email-unread.js?v=202611314520';
+import { dealsForActing } from '../data/acting-role.js?v=202612111400';   // MF-114
 
 const TABS = [['Open', 'Open'], ['Closed', 'Closed'], ['On Hold', 'On Hold'], ['Cancelled', 'Cancelled'], ['All', 'All Orders']];
 // what each tab is called in its heading / count / empty message, so switching tabs visibly changes the page even when a tab is empty
@@ -42,7 +43,7 @@ export async function render({ api, user }) {
   // TC-OPENORDERS-1 (John, Nov 21 2026): the hosted order list has no per-person task count, so for the people who see the
   // Your Role column one my_task_list read runs alongside the list (the mock already counts myOpenTasks). A failed read leaves it blank.
   const minePromise = showRole && api.listMyTasks ? api.listMyTasks({ fileStatus: tab }).catch(() => null) : Promise.resolve(null);
-  const deals = await api.listDeals({ status: tab });
+  const deals = dealsForActing(user, await api.listDeals({ status: tab }));   // MF-114: only the files of the chosen user type
   const mailFlags = await mailPromise;
   const myTasks = await minePromise;
   if (myTasks) { const n = new Map(); myTasks.forEach((t) => { const id = t.dealId || (t.deal && t.deal.id); if (id && OPEN_FOR_ME.includes(t.status)) n.set(id, (n.get(id) || 0) + 1); });
