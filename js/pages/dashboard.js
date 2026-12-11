@@ -2,13 +2,14 @@
 // Transaction Coordinator = Dashboard; Buyer/Listing Agent = Transactions; clients = My Closing.
 import { html, toText, fmtDate, fmtDateTime, fmtMoney, pill, raw, $, guard, toast } from '../ui.js?v=202611161500';
 import { runsOrders, STAGES, isProcessor, isClient, isAgent, isOutside, localDate } from '../data/constants.js?v=202612080470';
-import { boardForm, boardResults, mountBoard, BOARD_DEFAULTS } from './taskboard.js?v=202612110500';
+import { boardForm, boardResults, mountBoard, BOARD_DEFAULTS } from './taskboard.js?v=202612111500';
 import { themeOn } from '../theme.js?v=202611070139';
 import { pendingMine } from '../data/task-actions.js?v=202612101830';
 import { unassignedOpen } from '../data/processor-assign.js?v=202611091600';
 import { workQueueFrom, DASHBOARD_PAGE } from '../data/dashboard-load.js?v=202612080470';
 import { adminOverviewFrom } from '../data/admin-overview.js?v=202612080470';
 import { emdHolderDisplay } from '../data/emd-holder.js?v=202612080820';
+import { dealsForActing, tasksForActing } from '../data/acting-role.js?v=202612111400';   // MF-114
 
 const dealLink = (d, tab = '') => html`<a href="#/deals/${d.id}/${tab}">${d.fileNumber}</a>${d.fileTitle ? html` <span class="muted small" data-file-title>${d.fileTitle}</span>` : ''}`;
 // CARD THEME (default look): a tile that repeats one of the four dashboard cards (open orders = "in Pipeline" count, overdue tasks) is not drawn;
@@ -38,6 +39,8 @@ export async function render(ctx) {
     slim && api.readAdminDashboard ? api.readAdminDashboard() : api.loadDashboard({ openOffset: 0, openLimit: DASHBOARD_PAGE, includeTasks: view !== 'admin', includeOther: false, slim }),
     unreadP, adminP,
   ]);
+  if (user.actingAs) { const allRows = (dash.openRows || []).concat(dash.otherRows || []); dash.openRows = dealsForActing(user, dash.openRows || []); dash.otherRows = dealsForActing(user, dash.otherRows || []);
+    if (dash.tasks) dash.tasks = tasksForActing(user, dash.tasks, allRows, dash.openRows.concat(dash.otherRows)); }   // MF-114: only the chosen user type's files and their tasks   // MF-114: only the chosen user type's files
   state.openRows = dash.openRows; state.openTotal = dash.openTotal; state.otherRows = dash.otherRows || []; state.otherTotal = dash.otherTotal; state.closedTotal = dash.closedTotal; state.tasks = dash.tasks || []; state.taskTotal = dash.taskTotal;
   const paint = () => {
     const open = state.openRows; const deals = state.showOther ? open.concat(state.otherRows) : open; const all = state.tasks; const today = localDate();

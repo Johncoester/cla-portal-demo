@@ -15,7 +15,7 @@ import { sourceChoices } from '../data/place-order.js?v=202612080470';
 import { themeOn } from '../theme.js?v=202611070139';
 import { partyDisplayName } from '../data/party-name.js?v=202611102000';
 
-const TABS = { tasks: './dealtasks.js?v=202612110500', inbox: './dealmsgs.js?v=202612080470', documents: './dealdocs.js?v=202612110500', contacts: './dealcontacts.js?v=202612110500', activity: './dealactivity.js?v=202611161500', closing: './dealclosing.js?v=202612080470', agreements: './dealagreements.js?v=202612080740', accounting: './dealaccounting.js?v=202612110500' };   // accounting: behind the `accounting` flag (app.js + the page refuse when off)
+const TABS = { tasks: './dealtasks.js?v=202612111500', inbox: './dealmsgs.js?v=202612080470', documents: './dealdocs.js?v=202612110500', contacts: './dealcontacts.js?v=202612111500', activity: './dealactivity.js?v=202611161500', closing: './dealclosing.js?v=202612080470', agreements: './dealagreements.js?v=202612080740', accounting: './dealaccounting.js?v=202612111500' };   // accounting: behind the `accounting` flag (app.js + the page refuse when off)
 
 export async function render(ctx) {
   const { api, params } = ctx; const tab = params.tab;
@@ -24,7 +24,7 @@ export async function render(ctx) {
   const user = ctx.user.role === 'Outside user' && deal.myRole ? { ...ctx.user, role: deal.myRole, roles: deal.myRoles || [deal.myRole], selfRep: !!deal.selfRep, accountRole: ctx.user.role } : ctx.user; ctx = { ...ctx, user };
   const here = [['Orders', '#/orders'], [deal.fileNumber, `#/deals/${deal.id}`]];
   if (tab === 'accounting' && !(api.features || {}).accounting) throw new Error('That page does not exist.');   // John, Nov 3: the Accounting tab follows the module switch on CLA Portal Live Test.
-  if (tab !== 'overview' && TABS[tab]) { const mod = await importWithRetry(() => import(tab === 'tasks' && params.sub ? './dealtaskform.js?v=202612110500' : TABS[tab])); const v = await mod.render({ ...ctx, deal }); return { ...v, crumbs: [...here, ...(v.crumbs || [])] }; }
+  if (tab !== 'overview' && TABS[tab]) { const mod = await importWithRetry(() => import(tab === 'tasks' && params.sub ? './dealtaskform.js?v=202612111500' : TABS[tab])); const v = await mod.render({ ...ctx, deal }); return { ...v, crumbs: [...here, ...(v.crumbs || [])] }; }
   if (tab !== 'overview') throw new Error('That page does not exist.');
   const ag = await ctx.api.listAgreements(deal.id).catch(() => ({ pending: 0 }));
   const salesStaff = runsOrders(user) ? await ctx.api.listSalesStaff().catch(() => []) : [];   // add-salesperson picker (Processor / Admins)
@@ -61,7 +61,8 @@ function placedPanel(d) {
       <ul class="checklist">
         <li>${who.length ? html`Added ${who.join(', ')}` : 'No people added yet (add them on the Contacts tab)'}${p.tasks ? html`; <strong>${p.tasks}</strong> intake task(s) created for them` : ''}.</li>
         <li>${p.docs ? html`${p.docs} document(s) saved to the Documents tab.` : 'No documents attached yet.'}</li>
-        <li>No emails, texts or portal invites were sent.</li>
+        ${(() => { const iv = p.invites || { sent: [], notSent: [] }; return html`${iv.sent.length ? html`<li data-placed-invites>Portal invite emailed from testportal@clatitle.com to ${iv.sent.join(', ')}.</li>` : html`<li data-placed-invites>No portal invites were sent (nobody with an email in a buyer, seller, agent or agent TC role).</li>`}${iv.notSent.length ? html`<li class="warn-text" data-placed-invites-not>Not invited: ${iv.notSent.join(' | ')}. Use Resend portal invite on the Contacts tab.</li>` : ''}`; })()}
+        <li>No texts were sent.</li>
         ${(p.skipped || []).length ? html`<li class="warn-text">Not added (nobody picked from the list): ${p.skipped.join(', ').toLowerCase()}.</li>` : ''}
         ${(p.problems || []).length ? html`<li class="err-text">Not added: ${p.problems.join(' | ')}</li>` : ''}
       </ul>

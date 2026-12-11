@@ -1282,3 +1282,8 @@ body.theme-cards .nav-fold .nav-label { white-space: normal; overflow: visible; 
 .tc-open-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 12px 0; }
 /* MF-127: a box the person cannot type in looks different from one they can (Commission ($) on the agent's Commission information task for staff and the TC) */
 .fld-readonly input[readonly] { background: #eef0f2; color: #5b6470; cursor: not-allowed; }
+/* MF-114: View as Agent / Buyer or Seller in the user menu (a login that is an agent on some files and a client on others) */
+.user-dd .role-switch { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 12px; }
+.user-dd .role-switch .small { width: 100%; }
+.user-dd .role-switch button { border: 1px solid #1b6ca8; border-radius: 14px; padding: 3px 10px; background: #fff; color: #1b6ca8; text-decoration: none; cursor: pointer; font-size: 14px; }
+.user-dd .role-switch button.active { background: #1b6ca8; color: #fff; }
