@@ -54,6 +54,7 @@ export function esignMock(x) {
       const deal = d.deals.find((z) => z.id === doc.dealId) || {};
       if (kind === 'alta_buyer' && Number(deal.loanAmount || 0) > 0 && !lenderConfirmed) fail('Tick "The lender\'s closing instructions allow the buyer to e-sign the ALTA" first. If they do not, the buyer signs at closing.');
       const ids = Array.isArray(signerIds) ? signerIds : []; if (!ids.length) fail('Pick at least one person to sign.');
+      room.checkFields(fields, ids);
       const who = people(doc.dealId); const open = arr('signatureRequests').filter((r) => r.docId === docId && r.status === 'requested');
       ids.forEach((pid) => { const p = who.get(pid); if (!p) fail('Signers must be buyers, sellers or agents on this file who have a portal login.');
         if (kind === 'alta_buyer' && p.role !== 'Client-Buyer') fail(`Only the buyers sign the buyer's ALTA. ${nameOf(pid)} is not a buyer on this file.`);

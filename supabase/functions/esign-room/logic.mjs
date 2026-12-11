@@ -1,6 +1,7 @@
 // esign-room decision logic (ESIGN-ROOM, John Coester, Dec 10 2026: signing like DocuSign, straight from the email link).
 // No service-role key and no network here: index.ts wires the Supabase service client; node tests call this file directly.
 // The signer has no portal session. The long random token in the link is the credential for one signer and one document.
+// ESIGN-ROOM-2: box values may be up to 100 characters (Text boxes).
 // Actions: open (what the page shows), pdf (a 60-second download link for that one document), finish (sign), decline.
 export const PORTAL_ORIGINS = ['https://testportal.clatitle.com', 'https://johncoester.github.io'];
 export const GENERIC = 'This signing link is not valid. Please call C.L.A. Title & Escrow at a phone number you already know.';
@@ -27,7 +28,7 @@ export function checkBody(body) {
   const out = { action, token };
   if (action === 'finish') {
     const p = body.payload && typeof body.payload === 'object' ? body.payload : {};
-    const values = p.values && typeof p.values === 'object' && !Array.isArray(p.values) ? Object.fromEntries(Object.entries(p.values).slice(0, 80).map(([k, v]) => [String(k).slice(0, 60), String(v).slice(0, 30)])) : {};
+    const values = p.values && typeof p.values === 'object' && !Array.isArray(p.values) ? Object.fromEntries(Object.entries(p.values).slice(0, 80).map(([k, v]) => [String(k).slice(0, 60), String(v).slice(0, 100)])) : {};
     out.payload = { consent: p.consent === true, typedName: String(p.typedName || '').slice(0, 80), initials: String(p.initials || '').slice(0, 4), method: String(p.method || '').slice(0, 10),
       style: p.style == null ? null : String(p.style).slice(0, 20), signatureImage: String(p.signatureImage || '').slice(0, 200001), initialsImage: p.initialsImage ? String(p.initialsImage).slice(0, 200001) : null, values };
   }

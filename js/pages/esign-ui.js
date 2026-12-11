@@ -17,25 +17,33 @@ export async function requestSignatureModal({ api, doc, kind = 'document', altaF
   const why = (p) => (!p.canSee ? ' - cannot see this document' : !p.hasEmail ? ' - no email address, so no signing code can be sent' : '');
   const m = modal('Send for signature', html`<form id="esf" class="form-grid">
     <p class="span2"><strong>${doc.name}</strong>${kind !== 'document' ? html`<br><span class="muted small">${DOC_KINDS[kind]}</span>` : ''}</p>
-    <p class="span2 muted small" data-esign-how>Each signer gets a Sign task and an email in the portal. To sign, they open the document, accept the e-sign consent, type or draw their signature and enter a code emailed to them. Only they can sign; agents cannot sign for their clients.</p>
+    <p class="span2 muted small" data-esign-how>Next you place the Sign here, Initial, Date and Text fields on the pages for each signer. Each signer then gets an email with their own link that opens the document straight to where they sign, and a Sign task in the portal. Only they can sign; agents cannot sign for their clients.</p>
     <fieldset class="span2"><legend>Who should sign?</legend>${people.length ? people.map((p) => html`<label class="check"><input type="checkbox" name="signer" value="${p.profileId}" ${p.canSee && p.hasEmail ? '' : raw('disabled')} ${preset.includes(p.profileId) && p.canSee && p.hasEmail ? raw('checked') : ''}> ${p.name} <span class="muted small">(${p.roleLabel})${why(p)}</span></label>`)
       : html`<p class="muted" data-esign-nobody>${kind === 'alta_buyer' ? 'No buyer on this file has a portal login yet. Invite the buyer first.' : kind === 'alta_seller' ? 'No seller on this file has a portal login yet. Invite the seller first.' : 'No buyers, sellers or agents with a portal login on this file.'}</p>`}</fieldset>
     ${lender ? html`<label class="check span2" data-esign-lender><input type="checkbox" name="lender"> ${LENDER_CHECK}. <span class="muted small">Check the closing instructions first. If they do not allow it, the buyer signs the ALTA at closing.</span></label>` : ''}
     <label class="span2">Message to the signers <span class="muted small">(optional)</span><input name="message" maxlength="500"></label>
     <p class="span2 err-text" data-esign-err role="alert"></p>
-    <div class="span2"><button class="m-btn" type="submit" ${people.length ? '' : raw('disabled')}>Send for signature</button> <button type="button" class="ghost" data-close>Cancel</button></div></form>`);
-  const f = $('#esf', m); const err = $('[data-esign-err]', m);
+    <div class="span2"><button class="m-btn" type="submit" ${people.length ? '' : raw('disabled')}>Next: place fields</button> <button type="button" class="ghost" data-close>Cancel</button></div></form>`);
+  const f = $('#esf', m); const err = $('[data-esign-err]', m); let placed = [];
   f.addEventListener('submit', async (e) => {
     e.preventDefault(); err.textContent = ''; const btn = $('button[type=submit]', f);
     const ids = $$('input[name=signer]:checked', f).map((i) => i.value);
     if (!ids.length) { err.textContent = 'Pick at least one person to sign.'; return; }
     if (lender && !f.elements.lender.checked) { err.textContent = `Tick "${LENDER_CHECK}" first. If the lender does not allow it, the buyer signs at closing.`; return; }
-    btn.disabled = true; btn.textContent = 'Sending...';
+    btn.disabled = true; btn.textContent = 'Opening...';
     try {
-      const sha = await sha256Hex(await contentBytes(await api.getDocumentContent(doc.id)));
-      await api.requestSignature(doc.id, { signerIds: ids, message: f.elements.message.value, docSha256: sha, docKind: kind, altaFingerprint, lenderConfirmed: lender && f.elements.lender.checked });
-      closeModal(); toast('Sent for signature. Each signer has a Sign task.'); onDone();
-    } catch (ex) { err.textContent = ex.message; btn.disabled = false; btn.textContent = 'Send for signature'; }
+      // ESIGN-ROOM-2: staff place the fields on the pages (DocuSign's prepare step), then the request goes out with them
+      const bytes = await contentBytes(await api.getDocumentContent(doc.id)); const sha = await sha256Hex(bytes);
+      const signers = ids.map((id) => { const p = people.find((z) => z.profileId === id) || {}; return { profileId: id, name: p.name || 'Signer', roleLabel: p.roleLabel || '' }; });
+      const { prepareFields } = await import('./esign-prepare.js?v=202612110000');
+      m.style.display = 'none';
+      const fields = await prepareFields({ doc, signers, content: { dataUrl: bytesToDataUrl(bytes) }, initial: placed });
+      m.style.display = '';
+      if (!fields) { btn.disabled = false; btn.textContent = 'Next: place fields'; return; }
+      placed = fields; btn.textContent = 'Sending...';
+      await api.requestSignature(doc.id, { signerIds: ids, message: f.elements.message.value, docSha256: sha, docKind: kind, altaFingerprint, lenderConfirmed: lender && f.elements.lender.checked, fields });
+      closeModal(); toast('Sent for signature. Each signer gets an email with their own signing link.'); onDone();
+    } catch (ex) { m.style.display = ''; err.textContent = ex.message; btn.disabled = false; btn.textContent = 'Next: place fields'; }
   });
 }
 
