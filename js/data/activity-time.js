@@ -6,6 +6,7 @@
 export const ACTIVITY_ROLES = ['Processor', 'Preprocessor'];
 export const ACTIVITY_GAP_MIN = 10;   // over 10 minutes between activities = inactive
 export const ACTIVITY_SEND_MS = 60 * 1000;   // one record per minute at most
+export const ACTIVITY_SEND_DELAY_MS = 1500;   // after the event, so it never competes with the page it opened
 export const ACTIVITY_EVENTS = ['pointerdown', 'keydown', 'hashchange', 'focus'];   // click, typing, navigation, coming back to the tab
 export const tracksActivity = (u) => !!u && ACTIVITY_ROLES.includes(u.role) && (u.status || 'active') === 'active' && !u.isDemo;
 export const canSeeActivityTime = (u) => !!u && !!u.isAdmin;
@@ -39,11 +40,12 @@ let stopFn = null; let trackingId = ''; let last = -Infinity;
 export function startActivityTracker(u, api, { win = typeof window !== 'undefined' ? window : null, now = () => Date.now() } = {}) {
   if (!win || !tracksActivity(u) || !api || !api.recordStaffActivity) { stopActivityTracker(); return () => {}; }
   if (stopFn && trackingId === u.id) return stopFn;   // every page render calls this: the same person keeps one set of listeners
-  stopActivityTracker(); trackingId = u.id; last = -Infinity; let busy = false;
+  stopActivityTracker(); trackingId = u.id; const mine = u.id; last = -Infinity; let busy = false;
   const on = () => { const t = now(); if (busy || t - last < ACTIVITY_SEND_MS) return; last = t; busy = true;
-    Promise.resolve().then(() => api.recordStaffActivity()).catch(() => { /* best effort: a missed minute only shortens the count */ }).finally(() => { busy = false; }); };
+    // sent a moment later, never in the middle of the page change the click started (the page's own reads go first)
+    new Promise((r) => setTimeout(r, ACTIVITY_SEND_DELAY_MS)).then(() => (trackingId === mine ? api.recordStaffActivity() : null)).catch(() => { /* best effort: a missed minute only shortens the count */ }).finally(() => { busy = false; }); };
   ACTIVITY_EVENTS.forEach((e) => win.addEventListener(e, on, { passive: true, capture: true }));
-  on();   // signing in / loading the page is activity
+  // no record on start: the first click, key, page change or focus records (a page load is followed by one anyway)
   stopFn = () => ACTIVITY_EVENTS.forEach((e) => win.removeEventListener(e, on, { capture: true }));
   return stopFn;
 }

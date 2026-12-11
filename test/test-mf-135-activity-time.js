@@ -32,14 +32,18 @@ assert.deepEqual(ACTIVITY_EVENTS, ['pointerdown', 'keydown', 'hashchange', 'focu
 // the browser sends at most once a minute, and one set of listeners per person across page renders
 const handlers = new Map(); const win = { addEventListener: (e, f) => handlers.set(e, f), removeEventListener: (e) => handlers.delete(e) };
 let t = 0; let sent = 0; const api = { recordStaffActivity: async () => { sent++; return true; } };
+const settle = () => new Promise((r) => setTimeout(r, 1600));
 startActivityTracker({ id: 'p', role: 'Processor' }, api, { win, now: () => t });
-await new Promise((r) => setTimeout(r, 5));
-assert.equal(sent, 1, 'page load counts');
-handlers.get('pointerdown')(); handlers.get('keydown')(); await new Promise((r) => setTimeout(r, 5));
+await settle();
+assert.equal(sent, 0, 'starting (a page render) records nothing by itself');
+handlers.get('pointerdown')(); await new Promise((r) => setTimeout(r, 5));
+assert.equal(sent, 0, 'sent a moment after the click, not during the page change');
+await settle(); assert.equal(sent, 1, 'a click records');
+handlers.get('keydown')(); await settle();
 assert.equal(sent, 1, 'not again within the minute');
-startActivityTracker({ id: 'p', role: 'Processor' }, api, { win, now: () => t }); await new Promise((r) => setTimeout(r, 5));
+startActivityTracker({ id: 'p', role: 'Processor' }, api, { win, now: () => t }); handlers.get('focus')(); await settle();
 assert.equal(sent, 1, 'a re-render keeps the same tracker');
-t += 61000; handlers.get('hashchange')(); await new Promise((r) => setTimeout(r, 5));
+t += 61000; handlers.get('hashchange')(); await settle();
 assert.equal(sent, 2, 'next minute records');
 startActivityTracker({ id: 'q', role: 'Sales Person' }, api, { win, now: () => t });
 assert.equal(handlers.size, 0, 'a sales login is not tracked');
