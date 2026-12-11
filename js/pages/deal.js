@@ -22,7 +22,7 @@ import { themeOn } from '../theme.js?v=202611070139';
 import { renderClientOverview, clientSide, isPureClient, clientTabChrome } from './client-overview.js?v=202612080740';
 import { renderTcOverview, tcTabChrome } from './tc-overview.js?v=202612080820';
 import { gatherReads } from '../data/read-batch.js?v=202611111200';
-import { prefetchDealTab, warmDealTabs } from './deal-tab.js?v=202612111300';
+import { prefetchDealTab, warmDealTabs } from './deal-tab.js?v=202612111400';
 import { placeText } from '../data/cla-offices.js?v=202612080470';
 import { CLA_REPRESENTATION, claRepresentationWritesEnabled } from '../data/cla-representation.js?v=202611090950';
 import { lenderRoleLabel } from '../data/lender-file.js?v=202612080470';
@@ -39,6 +39,7 @@ import { countyFieldHtml, mountCountySelect } from './county-field.js?v=20261208
 import { agentFeesPointer } from './agent-fees-box.js?v=202612080820';
 import { tcOnlyMap, tcOnlyPreviewNote, canReadTcOnly } from '../data/tc-only.js?v=202611301500';
 import { parseMilestones, milestonesDoneCount } from '../data/milestones.js?v=202612080470';
+import { applyActing, writeActing, kindOfRole } from '../data/acting-role.js?v=202612111400';
 // The Settlement card (with its agent dropdowns) is drawn only off the staff view, for someone who runs orders.
 export const autoFillToast = (r) => `Fees filled in from CLA rates: ${r.added} added, ${r.updated} updated${r.retired ? `, ${r.retired} retired` : ''}${r.kept ? `, ${r.kept} changed by hand kept` : ''}.`;
 const agentDropdownsShown = (user) => !!user && (!!user.accountRole || user.role === 'Outside user') && runsOrders(user);
@@ -115,6 +116,8 @@ async function renderFile(ctx, after) {
   // per-file roles: on this order an outside user acts as their role HERE (deal.myRole), e.g. Buyer Agent here, Client-Buyer elsewhere.
   // Staff who run orders keep the staff file view. Other staff added as a buyer, seller or agent on this file act in that file role.
   const partyOnFile = (deal.myRoles || []).filter((r) => OUTSIDE_FILE_ROLES.includes(r));
+  // MF-114: opening a file (an invite link included) switches View as to this file's role, so the rest of the portal follows (self-rep files hold both)
+  if (ctx.user.actingAs && deal.myRole && !deal.selfRep && kindOfRole(deal.myRole) !== ctx.user.actingAs && writeActing(ctx.user, kindOfRole(deal.myRole))) Object.assign(ctx.user, applyActing(ctx.user));
   const user = ctx.user.role === 'Outside user' && deal.myRole
     ? { ...ctx.user, role: deal.myRole, roles: deal.myRoles || [deal.myRole], selfRep: !!deal.selfRep, accountRole: ctx.user.role }
     : (partyOnFile.length && !runsOrders(ctx.user)
