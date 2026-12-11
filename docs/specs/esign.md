@@ -158,6 +158,14 @@ John Coester, Dec 10 2026, 4:33–4:54 PM ET: "the signing should act just like 
 - **Boxes.** `signature_fields` holds placed boxes (part 2 adds the drag-and-drop). With none placed, each signer gets a signature box and a date box at the end of the last page.
 - **Not yet (parts 2 and 3).** Staff placing boxes; stamping signatures into the PDF; the certificate page; telling the processor; emailing signers the finished copy. The Finish screen says CLA will send the completed document.
 
+## Go to my portal after signing (ESIGN-BACK)
+
+John Coester, test video Dec 10 2026 7:04 PM ET: after signing, a way back to the portal.
+
+- The "You're done signing" screen (and the already signed, declined, cancelled and expired screens) has a **Go to my portal** button that opens the signer's order, `#/deals/<order id>`. When they came from their Sign task, it goes back there instead.
+- Signed out, the portal shows Sign in and then returns to that order (the saved-link rule from ESIGN-2 follow-up, PR 612).
+- `esign_room_open` (database file `20261211010000_esign_back.sql`) adds `dealId` for any link that belongs to a request. A made-up or broken link gets no order id. The order id opens nothing on its own: the order page needs the signer's own sign-in and the normal file rules. Rollback: `supabase/rollbacks/20261211010000_esign_back.sql`. No edge function change (it passes the answer through).
+
 ## Browser
 
 - `js/data/esign.js`: rules and helpers (fingerprint, typed-signature picture, masks).
