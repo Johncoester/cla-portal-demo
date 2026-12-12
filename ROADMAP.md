@@ -13,6 +13,11 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## After completing a task, the next open task opens (MF-144)
+- **Status:** Built (PR open). Tracker row 630. Matt Landsberg, "Portal Feedback Dec 11" (Gmail 1a2666605af4483d, Dec 11 2026 1:37 PM ET), Agent User item 6; John approved building Dec 12 2026 without a confirm-back.
+- **What's built:** pressing Submit / Complete on a task page (agent tasks such as Confirm client contact information, and intake tasks such as Commission information) now opens that person's next open task on the same file (earliest due date first), with "Task complete. Here is your next task." When nothing is left, it behaves as before (agent tasks show the Task Complete page; intake tasks go to My Tasks).
+- **Missing:** nothing. Save progress is unchanged. Staff editing a task inline on the Tasks list is unchanged. Test: `test/test-mf-144-next-task.js`.
+
 ## Confirm client contact information: Already provided (MF-143)
 - **Status:** Built (PR open). Tracker row 629. Matt Landsberg, "Portal Feedback Dec 11" (Gmail 1a2666605af4483d, Dec 11 2026 1:37 PM ET), Agent User item 5: "At the top of the confirm client contact info. Have a checkbox stating already provided and complete the task." John approved building Dec 12 2026 without a confirm-back.
 - **What's built:** an **Already provided** checkbox at the top of the agent's Confirm Client Contact Information task. Ticking it hides the client questions; Submit completes the task. View Submission shows "Client contact information: Already provided". Modify lets the agent untick it and answer normally.
