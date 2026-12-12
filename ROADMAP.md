@@ -13,6 +13,12 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Commission: "Send to the same recipient as before" (MF-146)
+- **Status:** Built (PR open). Tracker row 632. Matt Landsberg, "Portal Feedback Dec 11" (Gmail 1a2666605af4483d, Dec 11 2026 1:37 PM ET), Agent User item 8; John approved building Dec 12 2026 without a confirm-back.
+- **What's built:** on Commission information, under "How should we send your commission?", a buyer agent or listing agent who finished a Commission information task before sees the checkbox "Send to the same recipient as before" with one line saying what it was (for example "FedEx overnight check to 1 Fake St, Rockville, MD 20850" or "Wire to First Bank, account ending 6789"). Ticking it fills the method and its details; unticking clears them; changing the method or a detail unticks it. Works for FedEx overnight (check), Wire and At settlement. MF-130's saved wire default question is unchanged.
+- **Database:** `supabase/migrations/20261212160000_mf146_same_recipient.sql` adds `public.get_my_last_commission_payout(uuid)` (own completed tasks only, only the 10 payout answers, numbers masked during View as). Rollback drops it.
+- **Missing:** nothing. Tests: `test/test-mf-146-same-recipient.js`, `test/test-mf-146-same-recipient-sql.sh` (scratch Postgres).
+
 ## Read-only CRM access wins over ownership
 
 **How it should work.** A Processor or Preprocessor who can open the CRM can look at records. They cannot edit, save, delete, or complete a record even when they are the owner. A Sales Person can still change a record they own. An Admin and a Super admin can still change any record. Place Order can still add a company that has no owner.

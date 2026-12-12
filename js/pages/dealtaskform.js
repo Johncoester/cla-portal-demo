@@ -4,12 +4,13 @@ import { html, raw, $, $$, toast, fmtDate, fmtDateTime, pill } from '../ui.js?v=
 import { STALE_WIRE_DEFAULT_SENTENCE, fieldActive, fieldsForRole, fieldsForFile, withWireSettlementLine, accountHolderMessage, mortgageSummaryLines, totalCommissionAmount, formatCommissionMoney, moneyAmountOrZero, CITIZENSHIP_OPTS } from '../data/templates.js?v=202612101830';
 import { AGENT_NOTE_LABEL, AGENT_NOTE_STAFF_LABEL, AGENT_NOTE_HINT, AGENT_NOTE_MAX, AGENT_NOTE_FIELD, prepareAgentNote, cleanAgentNote } from '../data/agent-task-note.js?v=202612101830';
 import { WIRE_DEFAULT_QUESTION, WIRE_DEFAULT_YES, WIRE_DEFAULT_NO, WIRE_DEFAULT_FIELDS, wireDefaultSummary, wireDefaultAnswers } from '../data/wire-default.js?v=202612080540';
+import { SAME_RECIPIENT_LABEL, SAME_RECIPIENT_ROLES, PAYOUT_DETAIL_KEYS, ALL_PAYOUT_DETAIL_KEYS, cleanLastPayout, lastPayoutSummary, formMatchesPayout } from '../data/same-recipient.js?v=202612121520';
 import { withCommissionNotesUnderAmounts } from '../data/commission-notes-order.js?v=202612080430';
 import { ssnStaff } from '../data/buyer-ssn.js?v=202611120200';
 import { spouseSectionHtml, spouseSectionHidden, spousePayload, spousePhoneError, loadSpouseRows, applySpouse, bindSsnDash, showSsnMask } from './spouse.js?v=202612101830';
 import { MAX_UPLOAD_BYTES, ALLOWED_UPLOAD_EXT, isRefi } from '../data/constants.js?v=202612080470';
 import { formatUploadMax, assertUploadSize } from '../data/upload-limit.js?v=202611312900';
-import { CLS, LABEL } from './dealtasks.js?v=202612121400';
+import { CLS, LABEL } from './dealtasks.js?v=202612121520';
 import { bindAddressFill } from '../data/address-fill.js?v=202612080470';
 import { brokerMailPrompt, fillMailFromBroker, isFedExOvernightPayout } from '../data/broker-mail-address.js?v=202612080460';
 import { AGENT_ROLE_SIDE } from '../data/agent-fees.js?v=202611246500';
@@ -33,7 +34,22 @@ const agentNoteBlock = (n) => {
 const wireDefaultPrompt = (d) => html`<fieldset class="span2 note-box" data-wire-default-prompt hidden><legend><strong>${WIRE_DEFAULT_QUESTION}</strong></legend>
   <p class="small" data-wire-default-summary>${wireDefaultSummary(d)}</p>
   <label><input type="radio" name="wd_choice" value="yes"> ${WIRE_DEFAULT_YES}</label><br><label><input type="radio" name="wd_choice" value="no"> ${WIRE_DEFAULT_NO}</label></fieldset>`;
-export async function prepareWireDefault({ api, user, t }) {
+// MF-146: "Send to the same recipient as before" (both agents). The checkbox is named wd_same, so it is never saved with the answers.
+const sameRecipientBox = (p) => html`<div class="span2 fld" data-same-recipient><label><input type="checkbox" name="wd_same" data-same-recipient-box> ${SAME_RECIPIENT_LABEL}</label>
+  <p class="small muted" data-same-recipient-summary>${lastPayoutSummary(p)}</p></div>`;
+export async function prepareSameRecipient({ api, user, t }) {
+  try {
+    const outsideAccount = !!user && (user.role === 'Outside user' || user.accountRole === 'Outside user');
+    if (t.templateCode !== 'commissions' || !SAME_RECIPIENT_ROLES.includes(t.assignedRole) || !t.canFill || t.formHidden || !api.getMyLastCommissionPayout || !outsideAccount) return t;
+    if (!(t.fields || []).some((f) => f.k === 'payout_method')) return t;
+    const p = cleanLastPayout(await api.getMyLastCommissionPayout(t.id));
+    if (p) t.lastPayout = p;
+  } catch (e) { /* nothing earlier: the form works as before */ }
+  return t;
+}
+// MF-130 + MF-146 read together (one wait, two independent reads).
+export async function prepareWireDefault(c) { await Promise.all([prepareSavedWire(c), prepareSameRecipient(c)]); return c.t; }
+async function prepareSavedWire({ api, user, t }) {
   try {
     // MF-130 fix 2: on a file, the deal shell rewrites an outside user's role to their role on that file (e.g. 'Buyer Agent') and keeps
     // the account role in user.accountRole. Check the account role, or the task page never asks the database for the saved default.
@@ -108,7 +124,7 @@ export function intakeFormHtml(t, { page = false, state = '', doneReadOnly = fal
   const ssn = askSsn ? buyerSsnHtml(t.ssnShown || '', !!t.ssnStaff) : '';
   // Buyer and seller share this form. Single hides Spouse information for both (MF-098).
   const spouse = askSsn ? spouseSectionHtml(t.spouseRow, !!t.spouseStaff, { hidden: spouseSectionHidden(v.marital_status) }) : '';
-  return html`<form ${page ? raw('id="tform"') : ''} class="form-grid" data-intake-form="${t.id}" novalidate>${!(fields || []).length ? html`<p class="notice warn span2" data-task-no-fields>This task has no form fields yet (template ${tplLabel}). Tell CLA Title — nothing was marked complete.</p>` : ''}${fields.flatMap((f) => (f.k === 'payout_method' && t.wireDefault ? [input(f), wireDefaultPrompt(t.wireDefault)] : [input(f)]))}
+  return html`<form ${page ? raw('id="tform"') : ''} class="form-grid" data-intake-form="${t.id}" novalidate>${!(fields || []).length ? html`<p class="notice warn span2" data-task-no-fields>This task has no form fields yet (template ${tplLabel}). Tell CLA Title — nothing was marked complete.</p>` : ''}${fields.flatMap((f) => (f.k === 'payout_method' ? [input(f), ...(t.lastPayout ? [sameRecipientBox(t.lastPayout)] : []), ...(t.wireDefault ? [wireDefaultPrompt(t.wireDefault)] : [])] : [input(f)]))}
     ${agentNoteBlock(t.agentNote)}${ssn}${spouse}
     <div class="span2"><button class="ghost" type="submit" data-mode="save">Save progress</button> ${completeBtn}</div>
     <p class="muted small span2">Fields marked * are needed to mark the task complete. You can save partial work any time.${askSsn ? ' The Social Security number is saved separately and is not emailed.' : ''}</p></form>`;
@@ -182,6 +198,22 @@ export function mountIntakeForm(root, { api, t, afterSave }) {
     if (payout) payout.addEventListener('change', paintWd);
     $$('input[name="wd_choice"]', wdBox).forEach((r) => r.addEventListener('change', () => { if (r.value === 'yes') fill(true); else if (same()) fill(false); }));
     paintWd();
+  }
+  // MF-146: ticking fills the method and its details from the last completed Commission task; unticking clears what it filled.
+  const srBox = $('[data-same-recipient-box]', form);
+  if (srBox && t.lastPayout) {
+    const lp = t.lastPayout; const payout = form.querySelector('[name="payout_method"]'); const el = (k) => form.querySelector(`[name="${k}"]`);
+    const get = (k) => (el(k) ? el(k).value : '');
+    srBox.checked = formMatchesPayout(get, lp);
+    srBox.addEventListener('change', () => {
+      if (srBox.checked) {
+        ALL_PAYOUT_DETAIL_KEYS.forEach((k) => { if (el(k)) el(k).value = lp[k] || ''; });
+        if (payout) { payout.value = lp.payout_method; payout.dispatchEvent(new Event('change', { bubbles: true })); }
+      } else if (formMatchesPayout(get, lp)) PAYOUT_DETAIL_KEYS[lp.payout_method].forEach((k) => { if (el(k)) el(k).value = ''; });
+      sync();
+    });
+    if (payout) payout.addEventListener('change', () => { if (srBox.checked && payout.value !== lp.payout_method) srBox.checked = false; });
+    form.addEventListener('input', (e) => { if (srBox.checked && e.target && ALL_PAYOUT_DETAIL_KEYS.includes(e.target.name) && !formMatchesPayout(get, lp)) srBox.checked = false; });
   }
   let mode = 'save'; $$('button[data-mode]', form).forEach((b) => b.addEventListener('click', () => { mode = b.dataset.mode; }));
   bindSsnDash(form);   // FF-068 #9: visible SSN with automatic dashes
@@ -349,7 +381,7 @@ export async function render(c0) {
 }
 
 // Francis, Nov 3: agent tasks (kind 'agent') have their own page
-async function ctx0(c, taskP) { const t = await (taskP || c.api.getTask(c.params.sub)).catch(() => null); if (!t || t.kind !== 'agent') return null; const m = await import('./dealagenttask.js?v=202612121400'); return m.render(c); }
+async function ctx0(c, taskP) { const t = await (taskP || c.api.getTask(c.params.sub)).catch(() => null); if (!t || t.kind !== 'agent') return null; const m = await import('./dealagenttask.js?v=202612121520'); return m.render(c); }
 
 /* MF-129: when FedEx overnight is selected, offer the Broker address from the agent profile. */
 async function bindBrokerMailAddress(form, { api } = {}) {

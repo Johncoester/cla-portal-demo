@@ -55,6 +55,8 @@ export function agentInviteSupabase({ sb, ok, me }) {
     // MF-130: saved commission wire instructions. The table has no direct access; these four functions return or change the caller's own row only.
     async getMyWireDefault() { const r = ok(await sb.rpc('get_my_wire_default')); return r ? { bankName: r.bankName, accountName: r.accountName, routing: r.routing, account: r.account, ...(r.masked ? { masked: true } : {}), updatedAt: r.updatedAt } : null; },
     // MF-130 masked read (profile page): last 4 digits only, so the profile never fetches the full numbers (public.get_my_wire_default_masked).
+    // MF-146: own last completed Commission payout (public.get_my_last_commission_payout). Masked during View as; the page then offers nothing.
+    async getMyLastCommissionPayout(excludeId) { return ok(await sb.rpc('get_my_last_commission_payout', { p_exclude: excludeId || null })) || null; },
     async getMyWireDefaultMasked() { const r = ok(await sb.rpc('get_my_wire_default_masked')); return r ? { bankName: r.bankName, accountName: r.accountName, routing: r.routing, account: r.account, masked: true, updatedAt: r.updatedAt } : null; },
     async saveMyWireDefault(v) { const x = cleanWireDefault(v); ok(await sb.rpc('save_my_wire_default', { p: x })); return this.getMyWireDefault(); },
     async clearMyWireDefault() { ok(await sb.rpc('clear_my_wire_default')); },
