@@ -1287,3 +1287,9 @@ body.theme-cards .nav-fold .nav-label { white-space: normal; overflow: visible; 
 .user-dd .role-switch .small { width: 100%; }
 .user-dd .role-switch button { border: 1px solid #1b6ca8; border-radius: 14px; padding: 3px 10px; background: #fff; color: #1b6ca8; text-decoration: none; cursor: pointer; font-size: 14px; }
 .user-dd .role-switch button.active { background: #1b6ca8; color: #fff; }
+
+/* MF-140 (Matt Landsberg, Portal Feedback Dec 11 2026 item 2): the open-tasks notification at the top of the screen is a brighter dark orange.
+   White on #c2410c is 5.2:1 (WCAG AA for normal text), the same on a phone. */
+.notice.warn[data-open-tasks-banner] { background: #c2410c; border-color: #9a3412; color: #fff; font-weight: 600; }
+.notice.warn[data-open-tasks-banner] a, .notice.warn[data-open-tasks-banner] .linkish { color: #fff; text-decoration: underline; font-weight: 700; }
+.notice.warn[data-open-tasks-banner] a:focus-visible, .notice.warn[data-open-tasks-banner] .linkish:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }

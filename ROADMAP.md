@@ -5914,3 +5914,8 @@ Matt Landsberg, Portal Feedback Nov 25 2026. Tracker item MF-068.
 - **Database:** `supabase/migrations/20261211110000_mf138_gmail_subject_routing.sql` adds `public.gmail_svc_subject_routing(p_profile)` and `public.gmail_svc_files_by_number(p_profile, p_numbers)` (service role only). Undo: `supabase/rollbacks/20261211110000_mf138_gmail_subject_routing.sql`. Edge: `supabase/functions/_shared/gmail-handlers.mjs` (redeploy gmail-sync on TEST after merge).
 - **Limits:** at most 150 subject reads per mailbox per check; more than that in 3 minutes are left in Gmail. A message Gmail cannot read at that moment is not retried by subject.
 - **Missing:** nothing. Tests: `test/test-mf-138-subject-routing.js`, `test/test-mf-138-subject-routing-sql.sh`.
+
+## Open-tasks notification is dark orange (MF-140)
+- **Status:** Built (PR open). Tracker row 626. Matt Landsberg, "Portal Feedback Dec 11" (Gmail 1a2666605af4483d, Dec 11 2026 1:37 PM ET), Agent User item 2; John approved building Dec 12 2026 without a confirm-back.
+- **What's built:** the "You have N open tasks" notification at the top of the screen is dark orange (#c2410c) with white bold text and a white underlined Complete link and Dismiss (5.2:1 contrast), on computer and phone. Other warning boxes are unchanged.
+- **Missing:** nothing. Test: `test/test-mf-140-task-banner-color.js`.
