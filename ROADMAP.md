@@ -5922,3 +5922,8 @@ Matt Landsberg, Portal Feedback Nov 25 2026. Tracker item MF-068.
 - **Already staff-only (unchanged):** Source of business on File Overview, Parties, Edit file, Accounting Basic Info and Place Order.
 - **Missing:** the deals row still carries the source value in the database; outside users never see it on a screen. Tests: `test/test-mf-139-hide-source.js`.
 
+
+## Married: spouse Email left, Phone right (MF-142)
+- **Status:** Built (PR open). Tracker row 628. Matt Landsberg, "Portal Feedback Dec 11" (Gmail 1a2666605af4483d, Dec 11 2026 1:37 PM ET), Agent User item 4; John approved building Dec 12 2026 without a confirm-back.
+- **What's built:** on Confirm client contact information (Added client contact 1, 2 ... and the represented clients), choosing Married shows the spouse's Email on the left and Phone on the right, the same order as the client row. On a phone the fields stack Email, then Phone.
+- **Missing:** nothing. Test: `test/test-mf-142-married-email-left.js`.
