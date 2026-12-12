@@ -13,11 +13,21 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
-## Agents no longer get "Confirm Your Transaction Information" (MF-145)
-- **Status:** Built (PR open). Tracker row 631. Matt Landsberg, "Portal Feedback Dec 11" (Gmail 1a2666605af4483d, Dec 11 2026 1:37 PM ET), Agent User item 7; John approved building Dec 12 2026 without a confirm-back.
-- **What's built:** new files no longer create the agent task "Confirm Your Transaction Information" (database list `private.agent_task_defs()` and the demo list). Open copies on existing files are cancelled (7 on TEST); a copy an agent already finished still opens and reads. The task no longer shows in the task on/off switches. Agent home warranty (MF-147) and the buyer/seller home warranty are unchanged.
-- **Database:** `supabase/migrations/20261212150000_mf145_retire_agent_transaction_info.sql` (rollback in `supabase/rollbacks/`, reopens only the 7 TEST ids it cancelled).
-- **Missing:** nothing. Tests: `test/test-mf-145-retire-transaction-info.js`, `test/test-mf-145-retire-transaction-info-sql.sh` (scratch Postgres).
+## After completing a task, the next open task opens (MF-144)
+- **Status:** Built (PR open). Tracker row 630. Matt Landsberg, "Portal Feedback Dec 11" (Gmail 1a2666605af4483d, Dec 11 2026 1:37 PM ET), Agent User item 6; John approved building Dec 12 2026 without a confirm-back.
+- **What's built:** pressing Submit / Complete on a task page (agent tasks such as Confirm client contact information, and intake tasks such as Commission information) now opens that person's next open task on the same file (earliest due date first), with "Task complete. Here is your next task." When nothing is left, it behaves as before (agent tasks show the Task Complete page; intake tasks go to My Tasks).
+- **Missing:** nothing. Save progress is unchanged. Staff editing a task inline on the Tasks list is unchanged. Test: `test/test-mf-144-next-task.js`.
+
+## Confirm client contact information: Already provided (MF-143)
+- **Status:** Built (PR open). Tracker row 629. Matt Landsberg, "Portal Feedback Dec 11" (Gmail 1a2666605af4483d, Dec 11 2026 1:37 PM ET), Agent User item 5: "At the top of the confirm client contact info. Have a checkbox stating already provided and complete the task." John approved building Dec 12 2026 without a confirm-back.
+- **What's built:** an **Already provided** checkbox at the top of the agent's Confirm Client Contact Information task. Ticking it hides the client questions; Submit completes the task. View Submission shows "Client contact information: Already provided". Modify lets the agent untick it and answer normally.
+- **Database:** `supabase/migrations/20261212140000_mf143_agent_contacts_already_provided.sql` (rollback in `supabase/rollbacks/`) adds one early return to `private.agent_validate` for this task only.
+- **Missing:** nothing. Tests: `test/test-mf-143-already-provided.js`, `test/test-mf-143-already-provided-sql.sh`.
+
+## Married: spouse Email left, Phone right (MF-142)
+- **Status:** Built (PR open). Tracker row 628. Matt Landsberg, "Portal Feedback Dec 11" (Gmail 1a2666605af4483d, Dec 11 2026 1:37 PM ET), Agent User item 4; John approved building Dec 12 2026 without a confirm-back.
+- **What's built:** on Confirm client contact information (Added client contact 1, 2 ... and the represented clients), choosing Married shows the spouse's Email on the left and Phone on the right, the same order as the client row. On a phone the fields stack Email, then Phone.
+- **Missing:** nothing. Test: `test/test-mf-142-married-email-left.js`.
 
 ## Read-only CRM access wins over ownership
 
@@ -5932,3 +5942,9 @@ Matt Landsberg, Portal Feedback Nov 25 2026. Tracker item MF-068.
 - **Status:** Built (PR open). Tracker row 626. Matt Landsberg, "Portal Feedback Dec 11" (Gmail 1a2666605af4483d, Dec 11 2026 1:37 PM ET), Agent User item 2; John approved building Dec 12 2026 without a confirm-back.
 - **What's built:** the "You have N open tasks" notification at the top of the screen is dark orange (#c2410c) with white bold text and a white underlined Complete link and Dismiss (5.2:1 contrast), on computer and phone. Other warning boxes are unchanged.
 - **Missing:** nothing. Test: `test/test-mf-140-task-banner-color.js`.
+
+## Agents do not see the buyer / seller phone and email (MF-141)
+- **Status:** Built (PR open). Tracker row 627. Matt Landsberg, "Portal Feedback Dec 11" (Gmail 1a2666605af4483d, Dec 11 2026 1:37 PM ET), Agent User item 3: "for the parties in the Agent user, remove the buyer and seller contact info (both listing and buyer's agent side)." John approved building Dec 12 2026 without a confirm-back.
+- **What's built:** on an agent login (buyer agent, listing agent, or their TC), File Overview > Parties and Contacts show the buyer's and seller's names only, with no phone, email, Call or Email, on both sides of the file. An agent who is also the buyer or seller still sees their own row. CLA staff, buyers and sellers are unchanged. In-portal Message still works where it did.
+- **Decision:** screen only. Agents entered most of this information themselves (Confirm client contact information), so the task forms still show what the agent typed.
+- **Missing:** the overview and contacts reads still return the numbers to an agent's browser; they are not drawn. Test: `test/test-mf-141-agent-client-info.js`.
