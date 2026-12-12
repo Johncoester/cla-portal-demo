@@ -3,7 +3,8 @@
 // "About This Task" sidebar with Send Message (a conversation with the processor tied to this task). Leaving with unsaved edits asks first.
 import { html, raw, toText, $, $$, guard, toast, fmtDate, fmtDateTime, fmtMoney, pill } from '../ui.js?v=202611161500';
 import { MARITAL } from '../data/agent-portal.js?v=202612080470';
-import { CLS, LABEL } from './dealtasks.js?v=202612111500';
+import { CLS, LABEL } from './dealtasks.js?v=202612121420';
+import { nextTaskHref } from '../data/next-task.js?v=202612121420';   // MF-144
 import { SCHEDULE_CODE, SCHEDULE_TIMES, scheduleTimeLabel, defaultSchedule, sideOfRole, askLabel, OTHER_LABEL, RON_LABEL, PLACE_OFFICE, PLACE_OTHER, PLACE_RON, placeSummary } from '../data/scheduling-details.js?v=202612080470';
 
 const yn = (name, val, label) => html`<fieldset class="span2 yn" data-k="${name}"><legend>${label}</legend>${['Yes', 'No'].map((o) => html`<label class="check"><input type="radio" name="${name}" value="${o}" ${val === o ? raw('checked') : ''}> ${o}</label>`)}<span class="ferr"></span></fieldset>`;
@@ -107,7 +108,7 @@ export async function render({ api, deal, params, go }) {
     $$('[data-del-row]', form).forEach((b) => b.addEventListener('click', () => { answers = readForm(form, answers); const [k, i] = b.dataset.delRow.split('.'); answers[k].splice(Number(i), 1); dirty = true; draw(root); }));
     form.addEventListener('submit', async (e) => { e.preventDefault(); $$('.ferr', form).forEach((x) => { x.textContent = ''; }); $$('.has-err', form).forEach((x) => x.classList.remove('has-err'));
       answers = readForm(form, answers);
-      try { t = await api.submitAgentTask(t.id, answers); dirty = false; answers = t.answers; editing = false; toast('Task Complete'); go(`/deals/${deal.id}/tasks/${t.id}?done=1`); }
+      try { t = await api.submitAgentTask(t.id, answers); dirty = false; answers = t.answers; editing = false; const next = await nextTaskHref(api, deal.id, t.id); toast(next ? 'Task complete. Here is your next task.' : 'Task Complete'); go(next || `/deals/${deal.id}/tasks/${t.id}?done=1`); }   // MF-144: straight to the next open task
       catch (err) { (err.fieldErrors || []).forEach((fe) => { const el = form.querySelector(`[data-k="${fe.k}"]`) || form.querySelector(`[data-k="${fe.k.split('.').slice(0, -1).join('.')}"]`); if (el) { el.classList.add('has-err'); const fx = $('.ferr', el); if (fx) fx.textContent = fe.msg; } });
         toast(err.fieldErrors ? `Please fix ${err.fieldErrors.length} field(s).` : err.message, 'err'); } });
   }
