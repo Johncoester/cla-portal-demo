@@ -5915,6 +5915,13 @@ Matt Landsberg, Portal Feedback Nov 25 2026. Tracker item MF-068.
 - **Limits:** at most 150 subject reads per mailbox per check; more than that in 3 minutes are left in Gmail. A message Gmail cannot read at that moment is not retried by subject.
 - **Missing:** nothing. Tests: `test/test-mf-138-subject-routing.js`, `test/test-mf-138-subject-routing-sql.sh`.
 
+## File ribbon: Source shows only to CLA staff (MF-139)
+- **Status:** Built (PR open). Tracker row 625. Matt Landsberg, "Portal Feedback Dec 11" (Gmail 1a2666605af4483d, Dec 11 2026 1:37 PM ET), Agent User item 1. John approved building Dec 12 2026 without a confirm-back ("just fix it Ill talk to him") and overrode one part: keep the Sales Person.
+- **What's built:** the file ribbon at the top of every file tab (Order # / Processor / Sales Person / Source) no longer shows **Source** on agent, buyer or seller logins. CLA staff logins still see it. Sales Person and Processor stay for everyone.
+- **Decision:** John, Dec 12 2026: do not remove the sales rep from what buyers, sellers and agents see.
+- **Already staff-only (unchanged):** Source of business on File Overview, Parties, Edit file, Accounting Basic Info and Place Order.
+- **Missing:** the deals row still carries the source value in the database; outside users never see it on a screen. Tests: `test/test-mf-139-hide-source.js`.
+
 ## Open-tasks notification is dark orange (MF-140)
 - **Status:** Built (PR open). Tracker row 626. Matt Landsberg, "Portal Feedback Dec 11" (Gmail 1a2666605af4483d, Dec 11 2026 1:37 PM ET), Agent User item 2; John approved building Dec 12 2026 without a confirm-back.
 - **What's built:** the "You have N open tasks" notification at the top of the screen is dark orange (#c2410c) with white bold text and a white underlined Complete link and Dismiss (5.2:1 contrast), on computer and phone. Other warning boxes are unchanged.
