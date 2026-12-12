@@ -13,6 +13,11 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Married: spouse Email left, Phone right (MF-142)
+- **Status:** Built (PR open). Tracker row 628. Matt Landsberg, "Portal Feedback Dec 11" (Gmail 1a2666605af4483d, Dec 11 2026 1:37 PM ET), Agent User item 4; John approved building Dec 12 2026 without a confirm-back.
+- **What's built:** on Confirm client contact information (Added client contact 1, 2 ... and the represented clients), choosing Married shows the spouse's Email on the left and Phone on the right, the same order as the client row. On a phone the fields stack Email, then Phone.
+- **Missing:** nothing. Test: `test/test-mf-142-married-email-left.js`.
+
 ## Read-only CRM access wins over ownership
 
 **How it should work.** A Processor or Preprocessor who can open the CRM can look at records. They cannot edit, save, delete, or complete a record even when they are the owner. A Sales Person can still change a record they own. An Admin and a Super admin can still change any record. Place Order can still add a company that has no owner.
