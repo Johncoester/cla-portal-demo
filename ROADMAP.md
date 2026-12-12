@@ -13,6 +13,11 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## After completing a task, the next open task opens (MF-144)
+- **Status:** Built (PR open). Tracker row 630. Matt Landsberg, "Portal Feedback Dec 11" (Gmail 1a2666605af4483d, Dec 11 2026 1:37 PM ET), Agent User item 6; John approved building Dec 12 2026 without a confirm-back.
+- **What's built:** pressing Submit / Complete on a task page (agent tasks such as Confirm client contact information, and intake tasks such as Commission information) now opens that person's next open task on the same file (earliest due date first), with "Task complete. Here is your next task." When nothing is left, it behaves as before (agent tasks show the Task Complete page; intake tasks go to My Tasks).
+- **Missing:** nothing. Save progress is unchanged. Staff editing a task inline on the Tasks list is unchanged. Test: `test/test-mf-144-next-task.js`.
+
 ## Married: spouse Email left, Phone right (MF-142)
 - **Status:** Built (PR open). Tracker row 628. Matt Landsberg, "Portal Feedback Dec 11" (Gmail 1a2666605af4483d, Dec 11 2026 1:37 PM ET), Agent User item 4; John approved building Dec 12 2026 without a confirm-back.
 - **What's built:** on Confirm client contact information (Added client contact 1, 2 ... and the represented clients), choosing Married shows the spouse's Email on the left and Phone on the right, the same order as the client row. On a phone the fields stack Email, then Phone.
