@@ -50,7 +50,7 @@ export async function render(ctx) {
   const first = await paint();
   const bar = () => html`${state.openRows.length < state.openTotal ? html`<p data-dash-more><button type="button" data-show-more-open>Show more open files</button> <span class="muted">${state.openRows.length} of ${state.openTotal} open</span></p>` : ''}${state.otherTotal && !state.showOther ? html`<p data-dash-other><button type="button" data-show-other>Show closed, on hold, and cancelled</button> <span class="muted">${state.otherTotal} file(s)</span></p>` : ''}`;
   const tc = themeOn() && (user.isAdmin || runsOrders(user) || ['Sales Person', 'Sales Team', 'Transaction Coordinator'].includes(user.role));
-  const cards = tc ? (await import('./theme-cards.js?v=202612121430')).dashCards(state.showOther ? state.openRows.concat(state.otherRows) : state.openRows) : '';
+  const cards = tc ? (await import('./theme-cards.js?v=202612080470')).dashCards(state.showOther ? state.openRows.concat(state.otherRows) : state.openRows) : '';
   return { title: first.title, crumbs: [[first.title]], body: html`<div data-dash-root>${cards}${first.body}${bar()}</div>`, mount(root) {
     const wire = (viewMount) => {
       viewMount && viewMount(root);
@@ -67,7 +67,7 @@ export async function render(ctx) {
     const redraw = async () => {
       const again = await paint();
       const box = $('[data-dash-root]', root); if (!box) return;
-      const top = tc ? (await import('./theme-cards.js?v=202612121430')).dashCards(state.showOther ? state.openRows.concat(state.otherRows) : state.openRows) : '';
+      const top = tc ? (await import('./theme-cards.js?v=202612080470')).dashCards(state.showOther ? state.openRows.concat(state.otherRows) : state.openRows) : '';
       box.innerHTML = toText(html`${top}${again.body}${bar()}`);
       wire(again.mount);
     };

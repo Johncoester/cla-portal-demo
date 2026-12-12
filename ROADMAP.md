@@ -13,6 +13,12 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Confirm client contact information: Already provided (MF-143)
+- **Status:** Built (PR open). Tracker row 629. Matt Landsberg, "Portal Feedback Dec 11" (Gmail 1a2666605af4483d, Dec 11 2026 1:37 PM ET), Agent User item 5: "At the top of the confirm client contact info. Have a checkbox stating already provided and complete the task." John approved building Dec 12 2026 without a confirm-back.
+- **What's built:** an **Already provided** checkbox at the top of the agent's Confirm Client Contact Information task. Ticking it hides the client questions; Submit completes the task. View Submission shows "Client contact information: Already provided". Modify lets the agent untick it and answer normally.
+- **Database:** `supabase/migrations/20261212140000_mf143_agent_contacts_already_provided.sql` (rollback in `supabase/rollbacks/`) adds one early return to `private.agent_validate` for this task only.
+- **Missing:** nothing. Tests: `test/test-mf-143-already-provided.js`, `test/test-mf-143-already-provided-sql.sh`.
+
 ## Read-only CRM access wins over ownership
 
 **How it should work.** A Processor or Preprocessor who can open the CRM can look at records. They cannot edit, save, delete, or complete a record even when they are the owner. A Sales Person can still change a record they own. An Admin and a Super admin can still change any record. Place Order can still add a company that has no owner.

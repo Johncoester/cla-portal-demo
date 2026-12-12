@@ -1,6 +1,6 @@
 // app.js : hash router + role-aware layout (topbar, sidebar, welcome title, footer).
 import { openNotification } from './data/bell-open.js?v=202611162100';
-import { getAdapter } from './data/adapter.js?v=202612121430';
+import { getAdapter } from './data/adapter.js?v=202612111500';
 import { createNotificationLive, paintNotificationBadge, bellNum, keepBellCount, keptBellCount } from './data/notif-live.js?v=202612041430';
 import { importWithRetry } from './data/import-retry.js?v=202611242200';
 import { prefetchDealTab } from './pages/deal-tab.js?v=202612121400';
@@ -16,10 +16,10 @@ import { gmailAlertApplies, loadGmailProblem, gmailAlertBanner } from './data/gm
 import { readSavedFileReturn, dismissOpenTasksBanner, shouldLoadOpenTasksBanner, cachedOpenTaskSummary, loadAgentOpenTaskSummary, agentAfterLoginHash, hideBannerOnThisPage, openTasksBannerCopy, clearOpenTasksState } from './data/agent-open-tasks.js?v=202612101700';
 import { acctCanRead } from './data/accounting.js?v=202611247900';
 import { setModuleMap, modOn, modBeta, moduleById, canManageModules, BETA_LABEL } from './data/modules.js?v=202612080470';
-import { phaseOf } from './data/agent-portal.js?v=202612121430';
+import { phaseOf } from './data/agent-portal.js?v=202612080470';
 import { scheduleNavLines } from './data/scheduling-details.js?v=202612080470';
 import { applyTheme, themeOn } from './theme.js?v=202611070139';   // CARD THEME MOCKUP (opt-in, ?theme=cards); off = unchanged
-import { icon } from './pages/theme-cards.js?v=202612121430';
+import { icon } from './pages/theme-cards.js?v=202612080470';
 import { canInviteAgents } from './data/agent-profile.js?v=202612080470';
 import { yourAgentHtml, withContactPhone } from './pages/your-agent.js?v=202612080470';
 import { fwpCanRead } from './data/funding-wire-policy.js?v=202611070139';
@@ -87,8 +87,8 @@ const pages = {
   profile: () => loadRoute(() => import('./pages/profile.js?v=202612080540')),
   'contact-us': () => loadRoute(() => import('./pages/contact.js?v=202611161500')),
   teams: () => loadRoute(() => import('./pages/teams.js?v=202611161500')),
-  templates: () => loadRoute(() => import('./pages/templates.js?v=202612121430')),
-  'admin/templates': () => loadRoute(() => import('./pages/templates.js?v=202612121430')),
+  templates: () => loadRoute(() => import('./pages/templates.js?v=202612101830')),
+  'admin/templates': () => loadRoute(() => import('./pages/templates.js?v=202612101830')),
   library: () => loadRoute(() => import('./pages/library.js?v=202612080470')),
   activity: () => loadRoute(() => import('./pages/activity.js?v=202611161500')),
   outbox: () => loadRoute(() => import('./pages/outbox.js?v=202612080470')),

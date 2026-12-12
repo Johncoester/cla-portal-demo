@@ -2,7 +2,7 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createMockAdapter } from '../js/data/mock-adapter.js?v=202612121430';
+import { createMockAdapter } from '../js/data/mock-adapter.js?v=202612111500';
 import { crmSupabase } from '../js/data/supabase-crm.js?v=202612110600';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -295,7 +295,7 @@ const chain = [
   ['js/pages/crm-home.js', '202612091250'],
   ['js/pages/crm.js', '202612110600'],
   ['js/data/mock-part-crm.js', '202612110600'],
-  ['js/data/mock-adapter.js', '202612121430'],
+  ['js/data/mock-adapter.js', '202612111500'],
   ['js/data/supabase-crm.js', '202612110600'],
   ['js/data/supabase-adapter.js', '202612111500'],
   ['js/data/adapter.js', '202612111500'],

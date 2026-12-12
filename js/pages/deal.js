@@ -18,9 +18,9 @@ import { closerChoices, closerInputValue, resolveCloser } from '../data/closer.j
 import { preprocessorChoices, paintPreprocessorSelect, preprocessorPickLabel, preprocessorPickError, NO_PREPROCESSOR_HINT, NO_PREPROCESSOR_HOWTO } from '../data/preprocessor-pick.js?v=202612080820';
 import { canManageClosingLocations } from '../data/closing-location.js?v=202612080470';
 import { settlementSectionHtml, mountSettlement } from './settlement-section.js?v=202612080470';
-import { sampleFacts, SAMPLE } from './theme-cards.js?v=202612121430';
+import { sampleFacts, SAMPLE } from './theme-cards.js?v=202612080470';
 import { themeOn } from '../theme.js?v=202611070139';
-import { renderClientOverview, clientSide, isPureClient, clientTabChrome } from './client-overview.js?v=202612121430';
+import { renderClientOverview, clientSide, isPureClient, clientTabChrome } from './client-overview.js?v=202612080740';
 import { renderTcOverview, tcTabChrome } from './tc-overview.js?v=202612080820';
 import { gatherReads } from '../data/read-batch.js?v=202611111200';
 import { prefetchDealTab, warmDealTabs } from './deal-tab.js?v=202612121400';
