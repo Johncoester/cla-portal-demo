@@ -5922,9 +5922,13 @@ Matt Landsberg, Portal Feedback Nov 25 2026. Tracker item MF-068.
 - **Already staff-only (unchanged):** Source of business on File Overview, Parties, Edit file, Accounting Basic Info and Place Order.
 - **Missing:** the deals row still carries the source value in the database; outside users never see it on a screen. Tests: `test/test-mf-139-hide-source.js`.
 
+## Open-tasks notification is dark orange (MF-140)
+- **Status:** Built (PR open). Tracker row 626. Matt Landsberg, "Portal Feedback Dec 11" (Gmail 1a2666605af4483d, Dec 11 2026 1:37 PM ET), Agent User item 2; John approved building Dec 12 2026 without a confirm-back.
+- **What's built:** the "You have N open tasks" notification at the top of the screen is dark orange (#c2410c) with white bold text and a white underlined Complete link and Dismiss (5.2:1 contrast), on computer and phone. Other warning boxes are unchanged.
+- **Missing:** nothing. Test: `test/test-mf-140-task-banner-color.js`.
 
-## Confirm client contact information: Already provided (MF-143)
-- **Status:** Built (PR open). Tracker row 629. Matt Landsberg, "Portal Feedback Dec 11" (Gmail 1a2666605af4483d, Dec 11 2026 1:37 PM ET), Agent User item 5: "At the top of the confirm client contact info. Have a checkbox stating already provided and complete the task." John approved building Dec 12 2026 without a confirm-back.
-- **What's built:** an **Already provided** checkbox at the top of the agent's Confirm Client Contact Information task. Ticking it hides the client questions; Submit completes the task. View Submission shows "Client contact information: Already provided". Modify lets the agent untick it and answer normally.
-- **Database:** `supabase/migrations/20261212140000_mf143_agent_contacts_already_provided.sql` (rollback in `supabase/rollbacks/`) adds one early return to `private.agent_validate` for this task only.
-- **Missing:** nothing. Tests: `test/test-mf-143-already-provided.js`, `test/test-mf-143-already-provided-sql.sh`.
+## Agents do not see the buyer / seller phone and email (MF-141)
+- **Status:** Built (PR open). Tracker row 627. Matt Landsberg, "Portal Feedback Dec 11" (Gmail 1a2666605af4483d, Dec 11 2026 1:37 PM ET), Agent User item 3: "for the parties in the Agent user, remove the buyer and seller contact info (both listing and buyer's agent side)." John approved building Dec 12 2026 without a confirm-back.
+- **What's built:** on an agent login (buyer agent, listing agent, or their TC), File Overview > Parties and Contacts show the buyer's and seller's names only, with no phone, email, Call or Email, on both sides of the file. An agent who is also the buyer or seller still sees their own row. CLA staff, buyers and sellers are unchanged. In-portal Message still works where it did.
+- **Decision:** screen only. Agents entered most of this information themselves (Confirm client contact information), so the task forms still show what the agent typed.
+- **Missing:** the overview and contacts reads still return the numbers to an agent's browser; they are not drawn. Test: `test/test-mf-141-agent-client-info.js`.
