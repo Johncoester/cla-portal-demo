@@ -3,7 +3,7 @@
 // "About This Task" sidebar with Send Message (a conversation with the processor tied to this task). Leaving with unsaved edits asks first.
 import { html, raw, toText, $, $$, guard, toast, fmtDate, fmtDateTime, fmtMoney, pill } from '../ui.js?v=202611161500';
 import { MARITAL } from '../data/agent-portal.js?v=202612080470';
-import { CLS, LABEL } from './dealtasks.js?v=202612121400';
+import { CLS, LABEL } from './dealtasks.js?v=202612121510';
 import { SCHEDULE_CODE, SCHEDULE_TIMES, scheduleTimeLabel, defaultSchedule, sideOfRole, askLabel, OTHER_LABEL, RON_LABEL, PLACE_OFFICE, PLACE_OTHER, PLACE_RON, placeSummary } from '../data/scheduling-details.js?v=202612080470';
 
 const yn = (name, val, label) => html`<fieldset class="span2 yn" data-k="${name}"><legend>${label}</legend>${['Yes', 'No'].map((o) => html`<label class="check"><input type="radio" name="${name}" value="${o}" ${val === o ? raw('checked') : ''}> ${o}</label>`)}<span class="ferr"></span></fieldset>`;
@@ -11,7 +11,8 @@ const inp = (name, label, val, type = 'text', extra = '') => html`<label class="
 const sel = (name, label, opts, val) => html`<label class="fld" data-k="${name}">${label}<select name="${name}"><option value="">Choose&hellip;</option>${opts.map((o) => html`<option ${o === val ? raw('selected') : ''}>${o}</option>`)}</select><span class="ferr"></span></label>`;
 const PH = 'inputmode="tel" placeholder="xxx-xxx-xxxx" data-phone';
 const personFields = (k, p = {}, { married = true } = {}) => html`${inp(`${k}.firstName`, 'First Name', p.firstName)}${inp(`${k}.lastName`, 'Last Name', p.lastName)}${inp(`${k}.email`, 'Email', p.email, 'email')}${inp(`${k}.phone`, 'Phone', p.phone, 'tel', PH)}
-  ${married ? html`${sel(`${k}.maritalStatus`, 'Marital Status', MARITAL, p.maritalStatus)}<div class="span2 form-grid" data-spouse="${k}" ${p.maritalStatus === 'Married' ? '' : raw('hidden')}><h4 class="span2">Spouse</h4>${inp(`${k}.spouse.firstName`, 'Spouse First Name', (p.spouse || {}).firstName)}${inp(`${k}.spouse.lastName`, 'Spouse Last Name', (p.spouse || {}).lastName)}${inp(`${k}.spouse.phone`, 'Spouse Phone', (p.spouse || {}).phone, 'tel', PH)}${inp(`${k}.spouse.email`, 'Spouse Email', (p.spouse || {}).email, 'email')}</div>` : ''}`;
+// MF-142 (Matt, Dec 11 2026 item 4): with Married picked, the spouse row is Email on the left and Phone on the right, like the client row above it.
+  ${married ? html`${sel(`${k}.maritalStatus`, 'Marital Status', MARITAL, p.maritalStatus)}<div class="span2 form-grid" data-spouse="${k}" ${p.maritalStatus === 'Married' ? '' : raw('hidden')}><h4 class="span2">Spouse</h4>${inp(`${k}.spouse.firstName`, 'Spouse First Name', (p.spouse || {}).firstName)}${inp(`${k}.spouse.lastName`, 'Spouse Last Name', (p.spouse || {}).lastName)}${inp(`${k}.spouse.email`, 'Spouse Email', (p.spouse || {}).email, 'email')}${inp(`${k}.spouse.phone`, 'Spouse Phone', (p.spouse || {}).phone, 'tel', PH)}</div>` : ''}`;
 
 function editForm(t, a, dealId = '') {
   if (t.code === 'agent_client_contacts') return html`<h3 class="span2">Do you represent the following ${t.assignedRole === 'Listing Agent' ? 'sellers' : 'buyers'}?</h3>
