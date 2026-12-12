@@ -5926,3 +5926,9 @@ Matt Landsberg, Portal Feedback Nov 25 2026. Tracker item MF-068.
 - **Status:** Built (PR open). Tracker row 626. Matt Landsberg, "Portal Feedback Dec 11" (Gmail 1a2666605af4483d, Dec 11 2026 1:37 PM ET), Agent User item 2; John approved building Dec 12 2026 without a confirm-back.
 - **What's built:** the "You have N open tasks" notification at the top of the screen is dark orange (#c2410c) with white bold text and a white underlined Complete link and Dismiss (5.2:1 contrast), on computer and phone. Other warning boxes are unchanged.
 - **Missing:** nothing. Test: `test/test-mf-140-task-banner-color.js`.
+
+## Agents do not see the buyer / seller phone and email (MF-141)
+- **Status:** Built (PR open). Tracker row 627. Matt Landsberg, "Portal Feedback Dec 11" (Gmail 1a2666605af4483d, Dec 11 2026 1:37 PM ET), Agent User item 3: "for the parties in the Agent user, remove the buyer and seller contact info (both listing and buyer's agent side)." John approved building Dec 12 2026 without a confirm-back.
+- **What's built:** on an agent login (buyer agent, listing agent, or their TC), File Overview > Parties and Contacts show the buyer's and seller's names only, with no phone, email, Call or Email, on both sides of the file. An agent who is also the buyer or seller still sees their own row. CLA staff, buyers and sellers are unchanged. In-portal Message still works where it did.
+- **Decision:** screen only. Agents entered most of this information themselves (Confirm client contact information), so the task forms still show what the agent typed.
+- **Missing:** the overview and contacts reads still return the numbers to an agent's browser; they are not drawn. Test: `test/test-mf-141-agent-client-info.js`.
