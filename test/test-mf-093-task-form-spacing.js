@@ -20,7 +20,7 @@ ok(/\.form-grid \{ display: grid; grid-template-columns: 1fr 1fr; gap: var\(--s4
 ok(/form\[data-intake-form\]\.form-grid,\nform\[data-intake-form\] \.form-grid,\nform#atf\.form-grid,\nform#atf \.form-grid,\nform#signf\.form-grid \{ row-gap: var\(--s2\); \}/.test(css), 'task forms use the existing 8px row gap');
 ok(!/form\[data-intake-form\][^{]*\{[^}]*grid-template-columns/.test(css), 'task forms do not change how many columns the fields use');
 ok(/@media \(max-width: 860px\) \{[\s\S]*\.form-grid \{ grid-template-columns: 1fr; \}/.test(css), 'a phone still stacks every form in one column');
-ok(htmlSrc.includes('css/portal.css?v=202612121310') && htmlSrc.includes('js/app.js?v=202612121300'), 'the stylesheet stays at 202611315100 and the shell loads the current page');
+ok(htmlSrc.includes('css/portal.css?v=202612121310') && htmlSrc.includes('js/app.js?v=202612121440'), 'the stylesheet stays at 202611315100 and the shell loads the current page');
 
 const { createMockAdapter } = await import('../js/data/mock-adapter.js');
 const { toText } = await import('../js/ui.js');
@@ -57,12 +57,12 @@ ok(/<form\s+class="form-grid" data-intake-form=/.test(staffExpand) && /Proceeds 
 ok((sellerHtml.match(/name="/g) || []).length > 5, 'the seller form still has its fields');
 
 await api.signInDev('u-lagent');
-const agentListed = (await api.listTasks(deal.id)).find((t) => t.kind === 'agent' && t.templateCode === 'agent_transaction_info');
-ok(!!agentListed, 'the listing agent has a transaction task');
+const agentListed = (await api.listTasks(deal.id)).find((t) => t.kind === 'agent' && t.templateCode === 'agent_client_contacts');
+ok(!!agentListed, 'the listing agent has an agent task');  // MF-145: the transaction info task is retired; any agent task uses the agent page form
 const { render } = await import('../js/pages/dealagenttask.js');
 const agentView = await render({ api, deal, params: { sub: agentListed.id }, go() {} });
 const agentHtml = toText(agentView.body);
-ok(/<form id="atf" class="form-grid"/.test(agentHtml) && /Estimated Closing Date/.test(agentHtml) && /Earnest deposit amount/.test(agentHtml), 'the agent task form is the agent page form');
+ok(/<form id="atf" class="form-grid"/.test(agentHtml), 'the agent task form is the agent page form');
 ok(!agentHtml.includes('data-intake-form'), 'the agent task page is not the intake form');
 
 await api.signInDev('u-seller');

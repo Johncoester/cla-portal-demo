@@ -13,6 +13,12 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Agents no longer get "Confirm Your Transaction Information" (MF-145)
+- **Status:** Built (PR open). Tracker row 631. Matt Landsberg, "Portal Feedback Dec 11" (Gmail 1a2666605af4483d, Dec 11 2026 1:37 PM ET), Agent User item 7; John approved building Dec 12 2026 without a confirm-back.
+- **What's built:** new files no longer create the agent task "Confirm Your Transaction Information" (database list `private.agent_task_defs()` and the demo list). Open copies on existing files are cancelled (7 on TEST); a copy an agent already finished still opens and reads. The task no longer shows in the task on/off switches. Agent home warranty (MF-147) and the buyer/seller home warranty are unchanged.
+- **Database:** `supabase/migrations/20261212150000_mf145_retire_agent_transaction_info.sql` (rollback in `supabase/rollbacks/`, reopens only the 7 TEST ids it cancelled).
+- **Missing:** nothing. Tests: `test/test-mf-145-retire-transaction-info.js`, `test/test-mf-145-retire-transaction-info-sql.sh` (scratch Postgres).
+
 ## Read-only CRM access wins over ownership
 
 **How it should work.** A Processor or Preprocessor who can open the CRM can look at records. They cannot edit, save, delete, or complete a record even when they are the owner. A Sales Person can still change a record they own. An Admin and a Super admin can still change any record. Place Order can still add a company that has no owner.
