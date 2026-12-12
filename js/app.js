@@ -384,21 +384,23 @@ function closingNavMeta(deal, show) {
 }
 // REDESIGN (John, Nov 3): the persistent order header on every tab of a file: Order #, progress badge, address, then type / dates / status.
 // Same data-order-header / data-progress-badge / .order-no hooks as before (the badge text is exactly the phase name).
-function fileCardPeople(deal) {
+function fileCardPeople(deal, user) {
   const d = deal || {};
+  // MF-139 (Matt, Dec 11 2026 item 1; John Dec 12: keep the Sales Person): Source shows only on CLA staff logins, never to agents, buyers or sellers.
+  const showSource = !!user && !user.accountRole && user.role !== 'Outside user';
   const processor = String(d.processorName || '').trim() || (d.processorId ? 'assigned' : 'not set');
   const sales = (d.salesPersonName && String(d.salesPersonName).trim())
     || ((d.salesPeople || []).map((s) => s && s.name).filter(Boolean).join(', '))
     || 'not set';
   const source = String(d.sourceOfBusinessLabel || '').trim() || 'not set';
-  return html`<span data-oh-processor>Processor <strong>${processor}</strong></span><span data-oh-sales>Sales Person <strong>${sales}</strong></span><span data-oh-source>Source <strong>${source}</strong></span>`;
+  return html`<span data-oh-processor>Processor <strong>${processor}</strong></span><span data-oh-sales>Sales Person <strong>${sales}</strong></span>${showSource ? html`<span data-oh-source>Source <strong>${source}</strong></span>` : ''}`;
 }
 function orderHeader(deal, user) {
   const ph = phaseOf(deal).badge;
   const price = deal.transactionType === 'Refinance' || deal.purchasePrice == null || deal.purchasePrice === '' ? '' : fmtMoney(deal.purchasePrice);
   const canEdit = fileDateCanEdit(user, { demoLocked: !!(DEMO_VIEW && DEMO_VIEW.active) });
   return html`<div class="order-header" data-order-header>
-    <div class="oh-top"><span class="order-no" data-op-order-no data-file-order>Order # ${deal.fileNumber}</span><span class="pill ${ph === 'Closed' ? '' : 'ok'}" data-progress-badge>${ph}</span>${deal.status ? html`<span class="pill${deal.status !== 'Open' ? ' warn' : ''}" data-oh-status data-file-status>${deal.status}</span>` : ''}<span class="oh-people" data-oh-people>${fileCardPeople(deal)}</span></div>
+    <div class="oh-top"><span class="order-no" data-op-order-no data-file-order>Order # ${deal.fileNumber}</span><span class="pill ${ph === 'Closed' ? '' : 'ok'}" data-progress-badge>${ph}</span>${deal.status ? html`<span class="pill${deal.status !== 'Open' ? ' warn' : ''}" data-oh-status data-file-status>${deal.status}</span>` : ''}<span class="oh-people" data-oh-people>${fileCardPeople(deal, user)}</span></div>
     <strong class="oh-address" data-op-address data-file-address>${deal.street}, ${deal.city}, ${deal.state} ${deal.zip}</strong>
     <div class="oh-meta"><span>${deal.transactionType || 'Purchase'}${price ? html` &middot; Purchase <strong data-oh-purchase>${price}</strong>` : ''}${deal.fileTitle ? html` &middot; <strong data-oh-parties>${deal.fileTitle}</strong>` : ''}</span>${deal.openDate ? html`<span>Opened <strong>${fmtDate(deal.openDate)}</strong></span>` : ''}${deal.county ? html`<span>${deal.county} County</span>` : ''}</div>
     ${fileDatesHtml(deal, { canEdit })}</div>`;
@@ -776,7 +778,7 @@ export async function render() {
       const jokeId = String(u.authId || u.id); const jokeEmail = String((u.authId ? u.authEmail : u.email) || '').trim().toLowerCase();
       if (jokeId === 'd02722a1-582b-42c0-b3d1-28d25adb758d' || jokeEmail === 'mlandsberg@clatitle.com') {
         let jokeSeen = 'unavailable'; try { jokeSeen = localStorage.getItem('cla-portal:matt-joke-broken-screen:' + jokeId); } catch (e) { /* blocked storage: skip */ }
-        if (!jokeSeen && !mattJokeAsked) { mattJokeAsked = true; import('./matt-joke-screen.js?v=202612111500').then((m) => m.showMattJokeOverlay({ user: u })).catch(() => { /* a joke never breaks the page */ }); }
+        if (!jokeSeen && !mattJokeAsked) { mattJokeAsked = true; import('./matt-joke-screen.js?v=202612121300').then((m) => m.showMattJokeOverlay({ user: u })).catch(() => { /* a joke never breaks the page */ }); }
       }
     }
   };
