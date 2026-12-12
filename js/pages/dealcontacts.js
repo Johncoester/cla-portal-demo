@@ -6,7 +6,7 @@ import { directoryModel, directoryChoice, directoryGroups } from '../data/file-p
 import { canInviteAgents,  canInviteToPortal, inviteKindForRole } from '../data/agent-profile.js?v=202612080470';
 import { canEditAgentProfiles, agentProfileHref, AGENT_FILE_ROLES } from '../data/agent-profile-admin.js?v=202612080470';
 import { autoSendInvite, inviteSendNotice, inviteToast, inviteAfterEmailChange, inviteAfterEmailChangeToast, shouldInviteAfterEmailChange } from '../data/invite-send.js?v=202612080470';
-import { copyPlainText } from './deal.js?v=202612121410';
+import { copyPlainText } from './deal.js?v=202612121400';
 import { staffContactsMissingFromParties } from '../data/overview-contacts.js?v=202611315300';
 import { assertContactSaved, contactWritePatch, sameParty } from '../data/contact-save.js?v=202611101130';
 import { lenderSectionHtml, mountLenderSection } from './lender-section.js?v=202612080820';
@@ -16,6 +16,7 @@ import { existingContactByEmail, reuseContactMessage } from '../data/contact-reu
 import { TC_ONLY_LABEL, canReadTcOnly, canSetTcOnly, isTcOnlyRole, tcOnlyBox, tcOnlyMap } from '../data/tc-only.js?v=202611301500';
 import { agentTcChoiceLabel, agentTcLabel, coordinatorContactType, fileAgents, isAgentTcPick, isAgentTcRole, linkedAgentIdsFor, rolesForNewContact, selfTcOnOrderProblem, sideAgentName, tcRolesFromLinks } from '../data/agent-tc.js?v=202612080470';
 import { assignedPartyRole } from '../data/party-role.js?v=202612080470';
+import { clientInfoHidden } from '../data/agent-client-info.js?v=202612121400';
 import { CLIENT_ROLES, personalInfoTaskFor, answerDetails, spouseDetails, contactProposal, proposalPatch } from '../data/personal-info-contact.js?v=202611311300';
 import { ASSIGNED_TO_LABEL, TC_ASSIGN_CHOICES, agentRoleForAssignedTc, knownTcAssignedRole, moveAssignedTcOnFile, replaceOwnAgentWithTc, rowsReplacedByTcEdit, selfTcReplacingOwnRow, tcAssignedProblem, tcAssignedRole } from '../data/tc-assigned.js?v=202612080470';
 
@@ -97,7 +98,9 @@ export async function render({ api, user, deal, refresh }) {
   };
     const phoneBtn = p.contact.phone ? contactCopyButton('phone', fmtPhone(p.contact.phone), who) : '';
     const emailBtn = p.contact.email ? contactCopyButton('email', p.contact.email, who) : '';
-    const contactCells = p.contact.contactHidden
+    const contactCells = clientInfoHidden({ role: p.role, profileId: p.contact.profileId || '' }, user, staffView)
+      ? html`<td colspan="2" data-client-info-hidden></td>`   // MF-141: agents do not see the buyer / seller phone and email
+      : p.contact.contactHidden
       ? html`<td colspan="2" class="muted contact-hidden">Contact through CLA Title</td>`
       : html`<td>${fmtPhone(p.contact.phone)} ${phoneBtn}</td><td>${p.contact.email} ${emailBtn}</td>`;
     const dup = separate(p) ? html` <span class="pill warn" data-duplicate-party title="Another ${p.role} row has the same name. Edit saves only this contact.">Separate contact</span>` : '';
