@@ -59,7 +59,9 @@ export function validateAgentAnswers(code, input = {}, { clients = [], side = ''
   const marital = (p, k, o) => { o.maritalStatus = s(p.maritalStatus, 20); if (!MARITAL.includes(o.maritalStatus)) e(`${k}.maritalStatus`, 'Choose a marital status.');
     if (o.maritalStatus === 'Married') o.spouse = person(p.spouse || {}, `${k}.spouse`, { needEmail: false, needPhone: false }); return o; };
   let out;
-  if (code === 'agent_client_contacts') {
+  if (code === 'agent_client_contacts' && (input.alreadyProvided === true || input.alreadyProvided === 'true')) {
+    out = { alreadyProvided: true, clients: clients.map((c) => ({ participantId: c.participantId })), added: [] };   // MF-143: same as private.agent_validate (the rows stay so Modify can untick it)
+  } else if (code === 'agent_client_contacts') {
     const given = rows(input.clients); const byId = new Map(given.map((c) => [c.participantId, c]));
     out = { clients: clients.map((c, i) => { const g = byId.get(c.participantId) || {}; const represent = s(g.represent, 3); const k = `clients.${i}`;
       if (!YES_NO.includes(represent)) e(`${k}.represent`, `Do you represent ${c.name}? Choose Yes or No.`);
