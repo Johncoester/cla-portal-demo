@@ -179,6 +179,13 @@ export function agentInvitePart(x) {
     // MF-130: the agent's saved commission wire instructions (mirrors public.get_my_wire_default / save_my_wire_default / clear_my_wire_default, migration 20261208050000).
     // Agents only, and only their own. Kept apart from d.agentProfiles so no profile read can carry bank details.
     async getMyWireDefault() { const u = needUser(); if (!wireAgent(u)) return null; const x = (db().agentWireDefaults || {})[u.id]; return x ? { ...x } : null; },
+    // MF-146: the agent's own most recent completed Commission information payout (mirrors public.get_my_last_commission_payout, migration 20261212160000).
+    async getMyLastCommissionPayout(excludeId) { const u = needUser(); if (!wireAgent(u)) return null;
+      const c = contactOf(u.id); const d0 = db(); const ownedBy = (x) => !!c && (d0.participants || []).some((p) => p.id === x.participantId && p.contactId === c.id);
+      const keys = ['payout_method', 'mail_street', 'mail_unit', 'mail_city', 'mail_state', 'mail_zip', 'bank_name', 'account_name', 'routing', 'account'];
+      const t = (db().tasks || []).filter((x) => (x.ownerId === u.id || ownedBy(x)) && x.templateCode === 'commissions' && x.status === 'done' && (x.assignedRole === 'Buyer Agent' || x.assignedRole === 'Listing Agent') && x.id !== excludeId
+        && ['At settlement', 'FedEx overnight', 'Wire'].includes((x.formData || {}).payout_method)).sort((a, b) => String(b.completedAt || '').localeCompare(String(a.completedAt || '')))[0];
+      if (!t) return null; const out = {}; keys.forEach((k) => { const v = t.formData[k]; if (v != null && String(v) !== '') out[k] = String(v); }); return out; },
     // MF-130 masked read (profile page): last 4 digits only (mirrors public.get_my_wire_default_masked).
     async getMyWireDefaultMasked() { const d = await this.getMyWireDefault(); const m = (v) => (v ? '\u2022\u2022\u2022\u2022' + String(v).slice(-4) : v); return d ? { ...d, routing: m(d.routing), account: m(d.account), masked: true } : null; },
     async saveMyWireDefault(v) { const u = needUser(); if (!wireAgent(u)) fail('Not available'); const d = db(); const x = cleanWireDefault(v);
