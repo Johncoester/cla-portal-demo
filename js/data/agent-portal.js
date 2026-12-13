@@ -31,14 +31,17 @@ export const YES_NO = ['Yes', 'No'];
 export const AGENT_TASKS = [
   { code: 'agent_client_contacts', title: 'Confirm Client Contact Information', dueDays: 3,
     about: 'Tell us which of the clients on this order you represent and confirm how to reach them (and their spouse, if married). Add anyone we are missing.' },
-  { code: 'agent_transaction_info', title: 'Confirm Your Transaction Information', dueDays: 3,
-    about: 'Check the closing date and price we have, the earnest money, and the people on your team. Your commission and fees are confirmed in the Agent fees box under your agent task section on Tasks.' },
   { code: 'agent_home_warranty', title: 'Confirm Home Warranty Information', dueDays: 5,
     about: 'Let us know whether you or someone else will be purchasing a home warranty for this property.' },
   { code: SCHEDULE_CODE, title: 'Schedule the Settlement for [property address]', dueDays: 3,
     about: 'Choose the settlement date, a CLA office or another location, and a time between 9:00 AM and 6:00 PM. You can ask the buyer or the seller to schedule instead. The seller can ask for remote online notarization. A link is queued in the outbox. Nothing is emailed from this build.' },
 ];
-export const agentTaskDef = (code) => AGENT_TASKS.find((t) => t.code === code);
+// MF-145 (Matt, Dec 11 2026 item 7): retired agent tasks are no longer created; open copies are cancelled; a done copy still reads.
+export const RETIRED_AGENT_TASKS = [
+  { code: 'agent_transaction_info', title: 'Confirm Your Transaction Information', dueDays: 3,
+    about: 'Check the closing date and price we have, the earnest money, and the people on your team. Your commission and fees are confirmed in the Agent fees box under your agent task section on Tasks.' },
+];
+export const agentTaskDef = (code) => AGENT_TASKS.find((t) => t.code === code) || RETIRED_AGENT_TASKS.find((t) => t.code === code);
 export const CLIENT_ROLE_OF = { 'Buyer Agent': 'Client-Buyer', 'Listing Agent': 'Client-Seller' };
 export const COMMISSION_LABEL = { 'Buyer Agent': 'Selling commission', 'Listing Agent': 'Listing commission' };
 
@@ -124,6 +127,8 @@ export function ensureAgentPortal(d) {
   ['updateRequests', 'accessInvites', 'agentTaskRevisions'].forEach((k) => { if (!Array.isArray(d[k])) d[k] = []; });
   const at = '2026-11-02T14:00:00Z'; const addDays = (n) => new Date(Date.parse(at) + n * 864e5).toISOString().slice(0, 10);
   const contactOf = (cid) => d.contacts.find((c) => c.id === cid);
+  const retired = RETIRED_AGENT_TASKS.map((r) => r.code);   // MF-145: same as the database (open copies cancelled)
+  d.tasks.forEach((t) => { if (retired.includes(t.templateCode) && ['todo', 'in_progress', 'blocked'].includes(t.status)) t.status = 'cancelled'; });
   d.deals.filter((q) => q.status === 'Open').forEach((q) => d.participants.filter((p) => p.dealId === q.id && (p.role === 'Buyer Agent' || p.role === 'Listing Agent')).forEach((p) => {
     const c = contactOf(p.contactId); if (!c || !c.profileId) return;
     AGENT_TASKS.forEach((def) => { if (d.tasks.some((t) => t.participantId === p.id && t.templateCode === def.code && t.status !== 'cancelled')) return;

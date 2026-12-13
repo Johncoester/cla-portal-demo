@@ -13,6 +13,12 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Agents no longer get "Confirm Your Transaction Information" (MF-145)
+- **Status:** Built (PR open). Tracker row 631. Matt Landsberg, "Portal Feedback Dec 11" (Gmail 1a2666605af4483d, Dec 11 2026 1:37 PM ET), Agent User item 7; John approved building Dec 12 2026 without a confirm-back.
+- **What's built:** new files no longer create the agent task "Confirm Your Transaction Information" (database list `private.agent_task_defs()` and the demo list). Open copies on existing files are cancelled (7 on TEST); a copy an agent already finished still opens and reads. The task no longer shows in the task on/off switches. Agent home warranty (MF-147) and the buyer/seller home warranty are unchanged.
+- **Database:** `supabase/migrations/20261212150000_mf145_retire_agent_transaction_info.sql` (rollback in `supabase/rollbacks/`, reopens only the 7 TEST ids it cancelled).
+- **Missing:** nothing. Tests: `test/test-mf-145-retire-transaction-info.js`, `test/test-mf-145-retire-transaction-info-sql.sh` (scratch Postgres).
+
 ## After completing a task, the next open task opens (MF-144)
 - **Status:** Built (PR open). Tracker row 630. Matt Landsberg, "Portal Feedback Dec 11" (Gmail 1a2666605af4483d, Dec 11 2026 1:37 PM ET), Agent User item 6; John approved building Dec 12 2026 without a confirm-back.
 - **What's built:** pressing Submit / Complete on a task page (agent tasks such as Confirm client contact information, and intake tasks such as Commission information) now opens that person's next open task on the same file (earliest due date first), with "Task complete. Here is your next task." When nothing is left, it behaves as before (agent tasks show the Task Complete page; intake tasks go to My Tasks).
