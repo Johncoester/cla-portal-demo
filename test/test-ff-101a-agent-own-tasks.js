@@ -61,10 +61,10 @@ await api.signInDev(login.id);
 const asAgent = await api.getDeal('deal-1');
 ok(asAgent.myRole === 'Buyer Agent', 'the coordinator acts as the buyer\'s agent');
 const tcTasks = await api.listTasks('deal-1');
-const warranty = tcTasks.find((t) => t.templateCode === 'agent_home_warranty' && t.ownerId === 'u-bagent');
-ok(!!warranty, 'the coordinator still sees the agent\'s home warranty task');
+const warranty = tcTasks.find((t) => t.templateCode === 'agent_schedule_settlement' && t.ownerId === 'u-bagent');  // MF-147: the agent home warranty task is retired; use another agent task
+ok(!!warranty, 'the coordinator still sees the agent\'s own task');
 ok(!tcTasks.some((t) => t.assignedRole === 'Client-Buyer'), 'the coordinator does not see buyer client tasks');
-const done = await api.submitAgentTask(warranty.id, { willPurchase: 'No' });
+const done = await api.submitAgentTask(warranty.id, { askParty: 'no', date: '2026-12-16', time: '10:00', placeKind: 'other', street: '1 Fake Settlement Lane', city: 'Rockville', state: 'MD', zip: '20850', notes: '' });
 ok(done.completedBy === login.id && /on behalf of/i.test(done.completedByLabel || ''), 'the coordinator still completes the agent\'s task on their behalf');
 
 const mig = readFileSync(new URL('../supabase/migrations/20261125280000_agent_own_tasks.sql', import.meta.url), 'utf8');
