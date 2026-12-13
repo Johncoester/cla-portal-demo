@@ -26,14 +26,11 @@ ok(asBuyer.myRole === 'Buyer Agent' && (asBuyer.myRoles || []).includes('Buyer A
 const asListing = await api.getDeal('deal-5');
 ok(asListing.myRole === 'Listing Agent', 'on the other file the same coordinator acts as the listing agent');
 const tasks = await api.listTasks('deal-1');
-const warranty = tasks.find((t) => t.templateCode === 'agent_home_warranty' && t.ownerId === 'u-bagent');
+ok(!tasks.some((t) => t.templateCode === 'agent_home_warranty' && t.status !== 'cancelled'), 'the agent home warranty task is retired (MF-147); on-behalf is checked on Schedule the Settlement below');
 const schedule = tasks.find((t) => t.templateCode === 'agent_schedule_settlement' && t.ownerId === 'u-bagent');
-ok(!!warranty, 'the coordinator can see the agent\'s home warranty task');
-const done = await api.submitAgentTask(warranty.id, { willPurchase: 'No' });
-ok(done.completedBy === login.id && /Riley Coordinator/.test(done.completedByLabel) && /on behalf of Bianca Buyer-Agent/.test(done.completedByLabel) && /transaction coordinator/i.test(done.completedByLabel), 'the home warranty task records the coordinator on behalf of the agent [' + (done.completedByLabel || '') + ']');
 ok(!!schedule, 'the coordinator can see Schedule the Settlement');
 const booked = await api.submitAgentTask(schedule.id, { askParty: 'no', date: '2026-12-16', time: '10:00', placeKind: 'other', street: '1 Fake Settlement Lane', city: 'Rockville', state: 'MD', zip: '20850', notes: '' });
-ok(booked.status === 'done' && booked.completedBy === login.id && /on behalf of Bianca Buyer-Agent/.test(booked.completedByLabel || ''), 'scheduling records the coordinator on behalf of the agent [' + (booked.completedByLabel || '') + ']');
+ok(booked.status === 'done' && booked.completedBy === login.id && /Riley Coordinator/.test(booked.completedByLabel || '') && /on behalf of Bianca Buyer-Agent/.test(booked.completedByLabel || '') && /transaction coordinator/i.test(booked.completedByLabel || ''), 'scheduling records the coordinator on behalf of the agent [' + (booked.completedByLabel || '') + ']');
 const uploaded = await api.addDocument('deal-1', { name: 'coordinator-note.pdf', size: 20, mimeType: 'application/pdf', dataUrl: 'data:application/pdf;base64,RkFLRQ==', visibility: 'buyer', docType: 'Other' });
 ok(uploaded && uploaded.uploadedBy === login.id && (await api.listDocuments('deal-1')).some((d) => d.id === uploaded.id), 'the coordinator can upload on the agent\'s side and see that file');
 
