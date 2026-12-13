@@ -31,13 +31,13 @@ export const YES_NO = ['Yes', 'No'];
 export const AGENT_TASKS = [
   { code: 'agent_client_contacts', title: 'Confirm Client Contact Information', dueDays: 3,
     about: 'Tell us which of the clients on this order you represent and confirm how to reach them (and their spouse, if married). Add anyone we are missing.' },
+  { code: 'agent_home_warranty', title: 'Confirm Home Warranty Information', dueDays: 5,
+    about: 'Let us know whether you or someone else will be purchasing a home warranty for this property.' },
   { code: SCHEDULE_CODE, title: 'Schedule the Settlement for [property address]', dueDays: 3,
     about: 'Choose the settlement date, a CLA office or another location, and a time between 9:00 AM and 6:00 PM. You can ask the buyer or the seller to schedule instead. The seller can ask for remote online notarization. A link is queued in the outbox. Nothing is emailed from this build.' },
 ];
-// MF-145 / MF-147 (Matt, Dec 11 2026 items 7 and 9): retired agent tasks are no longer created; open copies are cancelled; a done copy still reads.
+// MF-145 (Matt, Dec 11 2026 item 7): retired agent tasks are no longer created; open copies are cancelled; a done copy still reads.
 export const RETIRED_AGENT_TASKS = [
-  { code: 'agent_home_warranty', title: 'Confirm Home Warranty Information', dueDays: 5,
-    about: 'Let us know whether you or someone else will be purchasing a home warranty for this property.' },
   { code: 'agent_transaction_info', title: 'Confirm Your Transaction Information', dueDays: 3,
     about: 'Check the closing date and price we have, the earnest money, and the people on your team. Your commission and fees are confirmed in the Agent fees box under your agent task section on Tasks.' },
 ];
@@ -62,7 +62,9 @@ export function validateAgentAnswers(code, input = {}, { clients = [], side = ''
   const marital = (p, k, o) => { o.maritalStatus = s(p.maritalStatus, 20); if (!MARITAL.includes(o.maritalStatus)) e(`${k}.maritalStatus`, 'Choose a marital status.');
     if (o.maritalStatus === 'Married') o.spouse = person(p.spouse || {}, `${k}.spouse`, { needEmail: false, needPhone: false }); return o; };
   let out;
-  if (code === 'agent_client_contacts') {
+  if (code === 'agent_client_contacts' && (input.alreadyProvided === true || input.alreadyProvided === 'true')) {
+    out = { alreadyProvided: true, clients: clients.map((c) => ({ participantId: c.participantId })), added: [] };   // MF-143: same as private.agent_validate (the rows stay so Modify can untick it)
+  } else if (code === 'agent_client_contacts') {
     const given = rows(input.clients); const byId = new Map(given.map((c) => [c.participantId, c]));
     out = { clients: clients.map((c, i) => { const g = byId.get(c.participantId) || {}; const represent = s(g.represent, 3); const k = `clients.${i}`;
       if (!YES_NO.includes(represent)) e(`${k}.represent`, `Do you represent ${c.name}? Choose Yes or No.`);

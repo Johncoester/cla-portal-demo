@@ -5,9 +5,9 @@ import { readFileSync } from 'node:fs';
 import { AGENT_TASKS, RETIRED_AGENT_TASKS, agentTaskDef } from '../js/data/agent-portal.js';
 
 assert.ok(!AGENT_TASKS.some((t) => t.code === 'agent_transaction_info'), 'new files must not get the transaction info task');
-// MF-147 later retired agent_home_warranty too (test/test-mf-147-retire-agent-home-warranty.js).
+assert.ok(AGENT_TASKS.some((t) => t.code === 'agent_home_warranty'), 'agent home warranty stays (MF-147 is separate)');
 assert.ok(AGENT_TASKS.some((t) => t.code === 'agent_client_contacts'), 'client contacts stays');
-assert.ok(RETIRED_AGENT_TASKS.some((t) => t.code === 'agent_transaction_info'));
+assert.deepEqual(RETIRED_AGENT_TASKS.map((t) => t.code), ['agent_transaction_info']);
 assert.equal(agentTaskDef('agent_transaction_info').title, 'Confirm Your Transaction Information', 'a done copy still has its title');
 
 const src = readFileSync(new URL('../js/data/agent-portal.js', import.meta.url), 'utf8');

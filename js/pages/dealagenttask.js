@@ -2,8 +2,9 @@
 // Edit -> Submit -> "Task Complete". A completed task opens as View Submission (read-only) with Modify, which turns the button into Submit Revision.
 // "About This Task" sidebar with Send Message (a conversation with the processor tied to this task). Leaving with unsaved edits asks first.
 import { html, raw, toText, $, $$, guard, toast, fmtDate, fmtDateTime, fmtMoney, pill } from '../ui.js?v=202611161500';
-import { MARITAL } from '../data/agent-portal.js?v=202612121450';
-import { CLS, LABEL } from './dealtasks.js?v=202612121450';
+import { MARITAL } from '../data/agent-portal.js?v=202612121550';
+import { CLS, LABEL } from './dealtasks.js?v=202612121550';
+import { nextTaskHref } from '../data/next-task.js?v=202612121540';   // MF-144
 import { SCHEDULE_CODE, SCHEDULE_TIMES, scheduleTimeLabel, defaultSchedule, sideOfRole, askLabel, OTHER_LABEL, RON_LABEL, PLACE_OFFICE, PLACE_OTHER, PLACE_RON, placeSummary } from '../data/scheduling-details.js?v=202612080470';
 
 const yn = (name, val, label) => html`<fieldset class="span2 yn" data-k="${name}"><legend>${label}</legend>${['Yes', 'No'].map((o) => html`<label class="check"><input type="radio" name="${name}" value="${o}" ${val === o ? raw('checked') : ''}> ${o}</label>`)}<span class="ferr"></span></fieldset>`;
@@ -11,14 +12,16 @@ const inp = (name, label, val, type = 'text', extra = '') => html`<label class="
 const sel = (name, label, opts, val) => html`<label class="fld" data-k="${name}">${label}<select name="${name}"><option value="">Choose&hellip;</option>${opts.map((o) => html`<option ${o === val ? raw('selected') : ''}>${o}</option>`)}</select><span class="ferr"></span></label>`;
 const PH = 'inputmode="tel" placeholder="xxx-xxx-xxxx" data-phone';
 const personFields = (k, p = {}, { married = true } = {}) => html`${inp(`${k}.firstName`, 'First Name', p.firstName)}${inp(`${k}.lastName`, 'Last Name', p.lastName)}${inp(`${k}.email`, 'Email', p.email, 'email')}${inp(`${k}.phone`, 'Phone', p.phone, 'tel', PH)}
-  ${married ? html`${sel(`${k}.maritalStatus`, 'Marital Status', MARITAL, p.maritalStatus)}<div class="span2 form-grid" data-spouse="${k}" ${p.maritalStatus === 'Married' ? '' : raw('hidden')}><h4 class="span2">Spouse</h4>${inp(`${k}.spouse.firstName`, 'Spouse First Name', (p.spouse || {}).firstName)}${inp(`${k}.spouse.lastName`, 'Spouse Last Name', (p.spouse || {}).lastName)}${inp(`${k}.spouse.phone`, 'Spouse Phone', (p.spouse || {}).phone, 'tel', PH)}${inp(`${k}.spouse.email`, 'Spouse Email', (p.spouse || {}).email, 'email')}</div>` : ''}`;
+// MF-142 (Matt, Dec 11 2026 item 4): with Married picked, the spouse row is Email on the left and Phone on the right, like the client row above it.
+  ${married ? html`${sel(`${k}.maritalStatus`, 'Marital Status', MARITAL, p.maritalStatus)}<div class="span2 form-grid" data-spouse="${k}" ${p.maritalStatus === 'Married' ? '' : raw('hidden')}><h4 class="span2">Spouse</h4>${inp(`${k}.spouse.firstName`, 'Spouse First Name', (p.spouse || {}).firstName)}${inp(`${k}.spouse.lastName`, 'Spouse Last Name', (p.spouse || {}).lastName)}${inp(`${k}.spouse.email`, 'Spouse Email', (p.spouse || {}).email, 'email')}${inp(`${k}.spouse.phone`, 'Spouse Phone', (p.spouse || {}).phone, 'tel', PH)}</div>` : ''}`;
 
 function editForm(t, a, dealId = '') {
-  if (t.code === 'agent_client_contacts') return html`<h3 class="span2">Do you represent the following ${t.assignedRole === 'Listing Agent' ? 'sellers' : 'buyers'}?</h3>
+  if (t.code === 'agent_client_contacts' && isProvided(a)) return html`<dl class="answers" data-view-already-provided>${row('Client contact information', 'Already provided')}</dl>`;   // MF-143
+  if (t.code === 'agent_client_contacts') return html`<label class="span2 check" data-k="alreadyProvided" data-already-provided><input type="checkbox" name="alreadyProvided" value="true" ${isProvided(a) ? raw('checked') : ''}> <strong>Already provided</strong> <span class="muted small">(CLA Title already has my clients' contact information; complete this task)</span><span class="ferr"></span></label><div class="span2 form-grid" data-ap-rest ${isProvided(a) ? raw('hidden') : ''}><h3 class="span2">Do you represent the following ${t.assignedRole === 'Listing Agent' ? 'sellers' : 'buyers'}?</h3>
     ${(a.clients || []).map((c, i) => { const cl = t.clients.find((z) => z.participantId === c.participantId) || {}; return html`<div class="span2 form-grid card" data-client="${i}"><input type="hidden" name="clients.${i}.participantId" value="${c.participantId}">
       ${yn(`clients.${i}.represent`, c.represent, `Do you represent ${cl.name}?`)}<div class="span2 form-grid" data-represent="${i}" ${c.represent === 'Yes' ? '' : raw('hidden')}>${personFields(`clients.${i}`, c)}</div></div>`; })}
     ${(a.added || []).map((c, i) => html`<div class="span2 form-grid card" data-added="${i}"><h4 class="span2">Added client contact ${i + 1} <button type="button" class="ghost" data-del-row="added.${i}">Remove</button></h4>${personFields(`added.${i}`, c)}</div>`)}
-    <div class="span2"><button type="button" class="ghost" data-add-row="added">+ Add Client Contact</button></div>`;
+    <div class="span2"><button type="button" class="ghost" data-add-row="added">+ Add Client Contact</button></div></div>`;
   if (t.code === 'agent_transaction_info') return html`${inp('closingDate', 'Estimated Closing Date', a.closingDate, 'date')}${inp('purchasePrice', 'Purchase Price ($)', a.purchasePrice, 'text', 'inputmode="decimal"')}
     <p class="span2 notice info" data-agent-task-fees>Your commission and fees are not on this task. Check and confirm them in the <a href="#/deals/${dealId}/tasks" data-agent-fees-link>Agent fees</a> under your agent task section on Tasks; that is the one place CLA Title keeps them.</p>
     ${inp('emdAmount', 'Earnest deposit amount ($)', a.emdAmount, 'text', 'inputmode="decimal"')}${inp('licenseId', 'Your Agency License ID', a.licenseId)}
@@ -44,6 +47,8 @@ function editForm(t, a, dealId = '') {
 }
 const row = (k, v) => html`<dt>${k}</dt><dd>${v == null || v === '' ? html`<span class="muted">\u2014</span>` : v}</dd>`;
 const pv = (p) => html`${row('Name', `${p.firstName} ${p.lastName}`)}${row('Email', p.email)}${row('Phone', p.phone)}${p.maritalStatus ? row('Marital Status', p.maritalStatus) : ''}${p.spouse ? row('Spouse', `${p.spouse.firstName} ${p.spouse.lastName} ${p.spouse.phone || ''} ${p.spouse.email || ''}`.trim()) : ''}`;
+// MF-143 (Matt, Dec 11 2026): 'Already provided' completes Confirm Client Contact Information.
+const isProvided = (a) => !!a && (a.alreadyProvided === true || a.alreadyProvided === 'true');
 function viewSubmission(t, a) {
   if (t.code === 'agent_client_contacts') return html`${(a.clients || []).map((c) => { const cl = t.clients.find((z) => z.participantId === c.participantId) || {}; return html`<dl class="answers" data-view-client>${row(`Do you represent ${cl.name}?`, c.represent)}${c.represent === 'Yes' ? pv(c) : ''}</dl>`; })}
     ${(a.added || []).map((c) => html`<dl class="answers" data-view-added><dt>Added client contact</dt><dd></dd>${pv(c)}</dl>`)}`;
@@ -57,7 +62,7 @@ function viewSubmission(t, a) {
 }
 // read the form back into the answers shape (paths like clients.0.spouse.email)
 function readForm(form, base) {
-  const out = JSON.parse(JSON.stringify(base)); ['added', 'team'].forEach((k) => { if (Array.isArray(out[k])) out[k] = out[k].map(() => ({})); });
+  const out = JSON.parse(JSON.stringify(base)); delete out.alreadyProvided;   // MF-143: an unticked box is not in the form ['added', 'team'].forEach((k) => { if (Array.isArray(out[k])) out[k] = out[k].map(() => ({})); });
   if (Array.isArray(out.clients)) out.clients = out.clients.map((c) => ({ participantId: c.participantId }));
   new FormData(form).forEach((v, k) => { const p = k.split('.'); let o = out; p.slice(0, -1).forEach((s, i) => { const nx = /^\d+$/.test(p[i + 1]) ? [] : {}; if (o[s] == null) o[s] = nx; o = o[s]; }); o[p[p.length - 1]] = v; });
   return out;
@@ -95,7 +100,7 @@ export async function render({ api, deal, params, go }) {
     const md = $('[data-modify]', root); if (md) md.addEventListener('click', () => { editing = true; draw(root); });
     const cm = $('[data-cancel-modify]', root); if (cm) cm.addEventListener('click', () => { editing = false; dirty = false; answers = t.answers; draw(root); });
     if (!form) return;
-    const sync = () => { $$('[data-represent]', form).forEach((el) => { const r = form.querySelector(`[name="clients.${el.dataset.represent}.represent"]:checked`); el.hidden = !(r && r.value === 'Yes'); });
+    const sync = () => { const ap = form.elements.alreadyProvided; const rest = $('[data-ap-rest]', form); if (ap && rest) rest.hidden = ap.checked; $$('[data-represent]', form).forEach((el) => { const r = form.querySelector(`[name="clients.${el.dataset.represent}.represent"]:checked`); el.hidden = !(r && r.value === 'Yes'); });
       $$('[data-spouse]', form).forEach((el) => { const s = form.elements[`${el.dataset.spouse}.maritalStatus`]; el.hidden = !(s && s.value === 'Married'); });
       const hw = $('[data-hw-yes]', form); if (hw) { const r = form.querySelector('[name=willPurchase]:checked'); hw.hidden = !(r && r.value === 'Yes'); }
       const place = form.elements.placeKind; const office = $('[data-sched-office]', form); const other = $('[data-sched-other]', form); const note = $('[data-ask-note]', form);
@@ -107,7 +112,7 @@ export async function render({ api, deal, params, go }) {
     $$('[data-del-row]', form).forEach((b) => b.addEventListener('click', () => { answers = readForm(form, answers); const [k, i] = b.dataset.delRow.split('.'); answers[k].splice(Number(i), 1); dirty = true; draw(root); }));
     form.addEventListener('submit', async (e) => { e.preventDefault(); $$('.ferr', form).forEach((x) => { x.textContent = ''; }); $$('.has-err', form).forEach((x) => x.classList.remove('has-err'));
       answers = readForm(form, answers);
-      try { t = await api.submitAgentTask(t.id, answers); dirty = false; answers = t.answers; editing = false; toast('Task Complete'); go(`/deals/${deal.id}/tasks/${t.id}?done=1`); }
+      try { t = await api.submitAgentTask(t.id, answers); dirty = false; answers = t.answers; editing = false; const next = await nextTaskHref(api, deal.id, t.id); toast(next ? 'Task complete. Here is your next task.' : 'Task Complete'); go(next || `/deals/${deal.id}/tasks/${t.id}?done=1`); }   // MF-144: straight to the next open task
       catch (err) { (err.fieldErrors || []).forEach((fe) => { const el = form.querySelector(`[data-k="${fe.k}"]`) || form.querySelector(`[data-k="${fe.k.split('.').slice(0, -1).join('.')}"]`); if (el) { el.classList.add('has-err'); const fx = $('.ferr', el); if (fx) fx.textContent = fe.msg; } });
         toast(err.fieldErrors ? `Please fix ${err.fieldErrors.length} field(s).` : err.message, 'err'); } });
   }
