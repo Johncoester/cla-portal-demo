@@ -13,6 +13,12 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Agents no longer get "Confirm Home Warranty Information" (MF-147)
+- **Status:** Built (PR open). Tracker row 633. Matt Landsberg, "Portal Feedback Dec 11" (Gmail 1a2666605af4483d, Dec 11 2026 1:37 PM ET), Agent User item 9; John approved building Dec 12 2026 without a confirm-back.
+- **What's built:** new files no longer create the agent task "Confirm Home Warranty Information" (database list `private.agent_task_defs()` and the demo list). Open copies on existing files are cancelled (7 on TEST); a copy an agent already finished still opens and reads. The buyer/seller home warranty task is unchanged.
+- **Database:** `supabase/migrations/20261212151000_mf147_retire_agent_home_warranty.sql` (rollback in `supabase/rollbacks/`, reopens only the TEST ids it cancelled). Applies after MF-145's file.
+- **Missing:** nothing. Test: `test/test-mf-147-retire-agent-home-warranty.js`.
+
 ## Agents no longer get "Confirm Your Transaction Information" (MF-145)
 - **Status:** Built (PR open). Tracker row 631. Matt Landsberg, "Portal Feedback Dec 11" (Gmail 1a2666605af4483d, Dec 11 2026 1:37 PM ET), Agent User item 7; John approved building Dec 12 2026 without a confirm-back.
 - **What's built:** new files no longer create the agent task "Confirm Your Transaction Information" (database list `private.agent_task_defs()` and the demo list). Open copies on existing files are cancelled (7 on TEST); a copy an agent already finished still opens and reads. The task no longer shows in the task on/off switches. Agent home warranty (MF-147) and the buyer/seller home warranty are unchanged.
