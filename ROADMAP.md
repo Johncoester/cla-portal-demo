@@ -18,6 +18,7 @@ This file lists the portal's major features: how each one should work, how far a
 - **What's built:** the file sidebar's CLA tools section no longer lists Prorations. Processors, Preprocessors and admins still open Taxes & Prorations under General. The Prorations page itself (`?v=prorations`) and all proration calculation and data are unchanged.
 - **Note:** Sales Person, Sales Team and Transaction Coordinator cannot open Taxes & Prorations, so for them the CLA tools link was the sidebar path to the read-only Prorations page. They can still reach that page from the note at the bottom of Charges > K/M and L/N Debits/Credits, from the ledger's fee form link, and by its address.
 - **Database:** none.
+- **Follow-up FF-122b:** Francis retested Dec 14 2026 4:17 PM ET (Gmail 1a2766b2fc4653ef): "Please keep read-only access to Prorations under CLA Tools for the Sales Person role only." CLA tools > Prorations is back for the Sales Person role only (without Admin access). The page stays read-only for them: they are not Accounting editors, so the add form and Edit / Retire buttons are not shown, and the database refuses their writes. Sales Team, Transaction Coordinator, processors and admins do not see the link. No proration logic or data change.
 - **Missing:** Francis retests on TEST.
 
 ## Commission: "Send to the same recipient as before" (MF-146)
