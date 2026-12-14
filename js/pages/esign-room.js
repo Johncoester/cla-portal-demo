@@ -10,7 +10,7 @@ import { FIELD_KINDS, MAX_TEXT, ROOM_CONSENT_TEXT, ROOM_ADOPT_TEXT, progress, pa
 
 const PDFJS = '../data/vendor/pdfjs/pdf.min.mjs?v=202612102300';
 const PDFJS_WORKER = '../data/vendor/pdfjs/pdf.worker.min.mjs?v=202612102300';
-const CSS = 'css/esign-room.css?v=202612110500';
+const CSS = 'css/esign-room.css?v=202612141800';
 // handwriting styles; the fonts ship with the portal (assets/fonts/signature, SIL Open Font License) so a signature looks the same on every device
 export const ROOM_FONTS = [
   { key: 'script', label: 'Script', css: '"CLA Sign Dancing", "Segoe Script", cursive' },
@@ -96,7 +96,8 @@ const portalBtn = (v, portalBack = '') => { const href = portalHref(v, portalBac
 // ESIGN-LIST (John, test video Dec 10 2026 7:04 PM ET): this signer's own signature requests on the same order, with status, and a click
 // that opens the next one (the server checks it is theirs, on this order and still open, then hands back a link for it)
 // ESIGN-DONE: Completed once everyone has signed and the completed PDF is saved; a click opens the completed PDF
-const LIST_STATUS = { signed: 'Signed', completed: 'Completed', needs: 'Needs signing', declined: 'Declined', cancelled: 'Cancelled' };
+// FF-123: Waiting = a signing order where someone before this signer has not signed yet
+const LIST_STATUS = { signed: 'Signed', completed: 'Completed', needs: 'Needs signing', waiting: 'Waiting for others', declined: 'Declined', cancelled: 'Cancelled' };
 export const myList = (v) => (v && Array.isArray(v.myRequests) ? v.myRequests.filter((z) => z && z.requestId && LIST_STATUS[z.status]) : []);
 export const nextToSign = (v) => myList(v).find((z) => z.status === 'needs' && !z.current) || null;
 export function listPanel(v) {
@@ -118,6 +119,8 @@ export function roomMessage(v, { portalBack = '' } = {}) {
     : html`<p class="muted small">When everyone has signed, we email you a link to the completed document.</p>`}${nextBtn(v)}${portalBtn(v, portalBack)}${listPanel(v)}`);
   if (s === 'declined') return card(html`<h2 data-esr-state="declined">You declined to sign</h2><p>CLA Title was told and will contact you. If this was a mistake, call C.L.A. Title &amp; Escrow.</p>${nextBtn(v)}${portalBtn(v, portalBack)}${listPanel(v)}`);
   if (s === 'cancelled') return card(html`<h2 data-esr-state="cancelled">This signing request was cancelled</h2><p>C.L.A. Title &amp; Escrow cancelled it. If they still need your signature, they will send you a new email.</p>${nextBtn(v)}${portalBtn(v, portalBack)}${listPanel(v)}`);
+  // FF-123: signing order: the signers before this one have not finished yet
+  if (s === 'waiting') return card(html`<h2 data-esr-state="waiting">It is not your turn to sign yet</h2><p>${v.docName ? html`<strong>${v.docName}</strong> is signed in order.` : 'This document is signed in order.'} ${Array.isArray(v.waitingFor) && v.waitingFor.length ? html`Waiting for: <span data-esr-waiting-for>${v.waitingFor.join(', ')}</span>.` : ''}</p><p>We will email you when it is your turn. You can close this page.</p>${nextBtn(v)}${portalBtn(v, portalBack)}${listPanel(v)}`);
   if (s === 'expired') return card(html`<h2 data-esr-state="expired">This signing link has expired</h2><p>Please call C.L.A. Title &amp; Escrow at a phone number you already know and ask them to send it again.</p>${portalBtn(v, portalBack)}`);
   return card(html`<h2 data-esr-state="invalid">This signing link is not valid</h2><p>Check that you opened the whole link from your email. If it still does not open, call C.L.A. Title &amp; Escrow at a phone number you already know.</p>`);
 }

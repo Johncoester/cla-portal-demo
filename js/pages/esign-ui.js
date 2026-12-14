@@ -1,48 +1,57 @@
 // ESIGN-1 (John Coester, Dec 9 2026): the staff side of CLA's own e-signing, shared by Documents and the Accounting ALTA tab.
-//   requestSignatureModal  pick who signs a PDF (fingerprinted here, checked again by the database)
+//   requestSignatureModal  send a PDF for signature: fields placed per recipient (FF-123), fingerprinted here, checked again by the database
 //   signaturesTable        the requests on a file, with Certificate, Save signed copy and Cancel
 //   certificateModal       the signing record of one request, on screen
 //   saveSignedCopy         builds the signature certificate PDF and saves it to Documents next to the signed document
 import { html, raw, $, $$, guard, modal, closeModal, fmtDateTime, pill, toast } from '../ui.js?v=202611161500';
 import { sha256Hex, contentBytes, bytesToDataUrl, isPdf, DOC_KINDS, STATUS_LABELS, SIGNER_LABELS, LENDER_CHECK } from '../data/esign.js?v=202612091200';
+import { cannotPick, fromContact, splitName, sendRecipients } from '../data/esign-recipients.js?v=202612141900';
 
 const tone = (s) => (s === 'signed' ? 'ok' : s === 'requested' ? 'info' : s === 'declined' ? 'warn' : '');
 const baseName = (n) => String(n || 'document').replace(/\.pdf$/i, '');
 
-// doc: { id, name, mimeType }; kind: 'document' | 'alta_buyer' | 'alta_seller'
+// doc: { id, name, mimeType, dealId }; kind: 'document' | 'alta_buyer' | 'alta_seller'
+// FF-123 (Francis Santos, emails Dec 14 2026 3:08 PM and 3:42 PM ET): who signs is picked per field on the next screen, from the Order
+// Contacts (with or without a portal login, spouses, lenders) or typed in. preset: profile ids already picked (the ALTA tab's buyers or sellers).
 export async function requestSignatureModal({ api, doc, kind = 'document', altaFingerprint = null, financed = false, preset = [], onDone = () => {} }) {
   if (!isPdf(doc)) { toast('Only a PDF can be sent for signature. Save the document as a PDF and upload it first.', 'err'); return; }
-  const people = (await api.listSignatureCandidates(doc.id)).filter((p) => (kind === 'alta_buyer' ? p.fileRole === 'Client-Buyer' : kind === 'alta_seller' ? p.fileRole === 'Client-Seller' : true));
+  const alta = kind === 'alta_buyer' ? 'Client-Buyer' : kind === 'alta_seller' ? 'Client-Seller' : '';
+  // an ALTA is signed only by that side's buyers or sellers (not spouses or typed-in people); the database checks it again
+  const contacts = (await api.listSignatureRecipients(doc.id)).filter((c) => !alta || (c.fileRole === alta && !String(c.key).startsWith('s:')));
   const lender = kind === 'alta_buyer' && financed;
-  const why = (p) => (!p.canSee ? ' - cannot see this document' : !p.hasEmail ? ' - no email address, so no signing code can be sent' : '');
+  const dealId = doc.dealId || null;
+  let recips = contacts.filter((c) => String(c.key).startsWith('p:') && preset.includes(String(c.key).slice(2)) && !cannotPick(c)).map(fromContact);
   const m = modal('Send for signature', html`<form id="esf" class="form-grid">
     <p class="span2"><strong>${doc.name}</strong>${kind !== 'document' ? html`<br><span class="muted small">${DOC_KINDS[kind]}</span>` : ''}</p>
-    <p class="span2 muted small" data-esign-how>Next you place the Sign here, Initial, Date and Text fields on the pages for each signer. Each signer then gets an email with their own link that opens the document straight to where they sign, and a Sign task in the portal. Only they can sign; agents cannot sign for their clients.</p>
-    <fieldset class="span2"><legend>Who should sign?</legend>${people.length ? people.map((p) => html`<label class="check"><input type="checkbox" name="signer" value="${p.profileId}" ${p.canSee && p.hasEmail ? '' : raw('disabled')} ${preset.includes(p.profileId) && p.canSee && p.hasEmail ? raw('checked') : ''}> ${p.name} <span class="muted small">(${p.roleLabel})${why(p)}</span></label>`)
-      : html`<p class="muted" data-esign-nobody>${kind === 'alta_buyer' ? 'No buyer on this file has a portal login yet. Invite the buyer first.' : kind === 'alta_seller' ? 'No seller on this file has a portal login yet. Invite the seller first.' : 'No buyers, sellers or agents with a portal login on this file.'}</p>`}</fieldset>
+    <p class="span2 muted small" data-esign-how>Next you place the Sign here, Initials, Date and Text fields on the pages. Each time you place one, pick who it is for from the Order Contacts (buyers, sellers, spouses, agents, lenders) or add a recipient by name and email. Each signer gets an email with their own secure link that opens the document straight to where they sign; nobody needs a portal account to sign. Signers with a portal login also get a Sign task. Only they can sign; agents cannot sign for their clients.</p>
+    ${alta && !contacts.length ? html`<p class="span2 muted" data-esign-nobody>${alta === 'Client-Buyer' ? 'No buyer is on this file yet. Add the buyer to the Order Contacts first.' : 'No seller is on this file yet. Add the seller to the Order Contacts first.'}</p>` : ''}
     ${lender ? html`<label class="check span2" data-esign-lender><input type="checkbox" name="lender"> ${LENDER_CHECK}. <span class="muted small">Check the closing instructions first. If they do not allow it, the buyer signs the ALTA at closing.</span></label>` : ''}
     <label class="span2">Message to the signers <span class="muted small">(optional)</span><input name="message" maxlength="500"></label>
     <p class="span2 err-text" data-esign-err role="alert"></p>
-    <div class="span2"><button class="m-btn" type="submit" ${people.length ? '' : raw('disabled')}>Next: place fields</button> <button type="button" class="ghost" data-close>Cancel</button></div></form>`);
-  const f = $('#esf', m); const err = $('[data-esign-err]', m); let placed = [];
+    <div class="span2"><button class="m-btn" type="submit" ${alta && !contacts.length ? raw('disabled') : ''}>Next: place fields</button> <button type="button" class="ghost" data-close>Cancel</button></div></form>`);
+  const f = $('#esf', m); const err = $('[data-esign-err]', m); let placed = []; let ordered = false;
+  // "Save to Order Contacts" ticked: the person is added with the existing Add contact path (role Other), then signs as that contact
+  const saveContact = kind === 'document' && dealId ? async ({ name, email }) => {
+    const c = await api.createContact({ ...splitName(name), email });
+    try { await api.addParticipant(dealId, c.id, 'Other'); } catch (ex) { if (!/already/i.test(ex.message || '')) throw ex; }
+    return { key: `c:${c.id}`, name, roleLabel: 'Other', fileRole: 'Other', login: false, email, hasEmail: true, canSee: true };
+  } : null;
   f.addEventListener('submit', async (e) => {
     e.preventDefault(); err.textContent = ''; const btn = $('button[type=submit]', f);
-    const ids = $$('input[name=signer]:checked', f).map((i) => i.value);
-    if (!ids.length) { err.textContent = 'Pick at least one person to sign.'; return; }
     if (lender && !f.elements.lender.checked) { err.textContent = `Tick "${LENDER_CHECK}" first. If the lender does not allow it, the buyer signs at closing.`; return; }
     btn.disabled = true; btn.textContent = 'Opening...';
     try {
       // ESIGN-ROOM-2: staff place the fields on the pages (DocuSign's prepare step), then the request goes out with them
       const bytes = await contentBytes(await api.getDocumentContent(doc.id)); const sha = await sha256Hex(bytes);
-      const signers = ids.map((id) => { const p = people.find((z) => z.profileId === id) || {}; return { profileId: id, name: p.name || 'Signer', roleLabel: p.roleLabel || '' }; });
-      const { prepareFields } = await import('./esign-prepare.js?v=202612110500');
+      const { prepareFields } = await import('./esign-prepare.js?v=202612141900');
       m.style.display = 'none';
-      const fields = await prepareFields({ doc, signers, content: { dataUrl: bytesToDataUrl(bytes) }, initial: placed });
+      const done = await prepareFields({ doc, signers: recips, contacts, allowManual: kind === 'document', saveContact, content: { dataUrl: bytesToDataUrl(bytes) }, initial: placed, signingOrder: ordered });
       m.style.display = '';
-      if (!fields) { btn.disabled = false; btn.textContent = 'Next: place fields'; return; }
-      placed = fields; btn.textContent = 'Sending...';
-      await api.requestSignature(doc.id, { signerIds: ids, message: f.elements.message.value, docSha256: sha, docKind: kind, altaFingerprint, lenderConfirmed: lender && f.elements.lender.checked, fields });
-      closeModal(); toast('Sent for signature. Each signer gets an email with their own signing link.'); onDone();
+      if (!done) { btn.disabled = false; btn.textContent = 'Next: place fields'; return; }
+      placed = done.fields; recips = done.recipients; ordered = done.signingOrder; btn.textContent = 'Sending...';
+      const fields = done.fields;
+      await api.requestSignature(doc.id, { recipients: sendRecipients(done.recipients, fields, done.signingOrder), signingOrder: done.signingOrder, message: f.elements.message.value, docSha256: sha, docKind: kind, altaFingerprint, lenderConfirmed: lender && f.elements.lender.checked, fields });
+      closeModal(); toast(done.signingOrder ? 'Sent for signature. The first signer gets their email now; each next signer when the one before finishes.' : 'Sent for signature. Each signer gets an email with their own signing link.'); onDone();
     } catch (ex) { m.style.display = ''; err.textContent = ex.message; btn.disabled = false; btn.textContent = 'Next: place fields'; }
   });
 }
@@ -54,7 +63,7 @@ export function signaturesTable(sigs, { manage = false, staff = false, stale = {
   if (!sigs.length) return '';
   const rows = sigs.map((r) => html`<tr data-sigreq="${r.id}"><td>${r.docName}${r.docKind && r.docKind !== 'document' ? html`<br><span class="muted small">${DOC_KINDS[r.docKind]}</span>` : ''}
       ${stale[r.id] ? html`<br>${pill('figures changed since it was sent', 'warn')} <span class="muted small" data-sig-stale>Send a new ALTA for signature.</span>` : ''}</td>
-    <td>${r.signers.map((s) => html`<div>${s.name} <span class="muted small">(${s.roleLabel})</span> ${pill(SIGNER_LABELS[s.status] || s.status, tone(s.status))}${s.signedAt ? html` <span class="muted small">${fmtDateTime(s.signedAt)}</span>` : ''}${s.declineReason ? html`<br><span class="small" data-sig-declined>"${s.declineReason}"</span>` : ''}</div>`)}</td>
+    <td>${r.signingOrder ? html`<span class="muted small" data-sig-ordered>Signing order: one after another</span>` : ''}${r.signers.map((s) => html`<div>${r.signingOrder && s.signOrder ? html`<span data-sig-order>${s.signOrder}.</span> ` : ''}${s.name} <span class="muted small">(${s.roleLabel})</span>${s.guest ? html` <span class="muted small" data-sig-guest>email link, no portal account</span>` : ''} ${pill(SIGNER_LABELS[s.status] || s.status, tone(s.status))}${s.signedAt ? html` <span class="muted small">${fmtDateTime(s.signedAt)}</span>` : ''}${s.declineReason ? html`<br><span class="small" data-sig-declined>"${s.declineReason}"</span>` : ''}</div>`)}</td>
     <td>${pill(r.status === 'signed' && isCompletedCopy(r) ? 'Completed' : STATUS_LABELS[r.status] || r.status, tone(r.status))}<br><span class="muted small">sent by ${r.requestedByName} ${fmtDateTime(r.requestedAt)}</span>${r.signedDocumentName ? html`<br><span class="small" data-sig-copy>${isCompletedCopy(r) ? 'Completed copy' : 'Signed copy'}: ${r.signedDocumentName}</span>` : ''}</td>
     <td class="nowrap">${staff || r.signers.some((s) => s.isMe) ? html`<button class="ghost" data-sigcert="${r.id}">Certificate</button>` : ''}
       ${manage && r.status === 'signed' && !r.signedDocumentId ? html` <button class="ghost" data-sigsave="${r.id}">Save signed copy</button>` : ''}
