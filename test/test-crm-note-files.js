@@ -295,11 +295,11 @@ const chain = [
   ['js/pages/crm-home.js', '202612091250'],
   ['js/pages/crm.js', '202612110600'],
   ['js/data/mock-part-crm.js', '202612110600'],
-  ['js/data/mock-adapter.js', '202612121630'],
+  ['js/data/mock-adapter.js', '202612141900'],
   ['js/data/supabase-crm.js', '202612110600'],
-  ['js/data/supabase-adapter.js', '202612121630'],
-  ['js/data/adapter.js', '202612121630'],
-  ['js/app.js', '202612141700'],
+  ['js/data/supabase-adapter.js', '202612141900'],
+  ['js/data/adapter.js', '202612141900'],
+  ['js/app.js', '202612141900'],
 ];
 const issues = [];
 for (const [target, stamp] of chain) {
