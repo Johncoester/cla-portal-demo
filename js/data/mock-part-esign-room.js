@@ -17,6 +17,8 @@ export function esignRoomMock(x, h) {
   const { arr, reqOr404, event, docOf, docName, propertyOf, consentAt } = h;
   const d0 = () => load();
   const base = () => (globalThis.location ? `${location.origin}${location.pathname}` : 'https://testportal.clatitle.com/');
+  // FF-123: with a signing order, a signer's turn comes when everyone before them has signed
+  const turnOk = (r, s) => !r.signingOrder || (s.signOrder || 0) <= Math.min(...r.signers.filter((z) => z.status === 'requested').map((z) => z.signOrder || 0), Infinity);
   const issue = async (s) => { const token = newRoomToken(); s.accessHash = await sha256Hex(token); s.accessExpiresAt = new Date(Date.now() + ROOM_TOKEN_DAYS * 86400000).toISOString(); return token; };
   // token -> { r, s } or a status the page can explain (never says which part was wrong)
   const find = async (token) => {
@@ -31,6 +33,7 @@ export function esignRoomMock(x, h) {
       if (s.status === 'signed') return { bad: 'signed', r, s, live }; if (s.status === 'declined') return { bad: 'declined', r, s, live };
       if (r.status !== 'requested') return { bad: r.status === 'declined' ? 'cancelled' : 'invalid' };
       if (!exp || Date.parse(exp) < Date.now()) return { bad: 'expired', r };
+      if (!turnOk(r, s)) return { bad: 'waiting', r, s, live };
       return { r, s, via, live }; } }
     // a used link (signed, declined, cancelled) has its hash cleared; remember the last state for a friendly message
     return { bad: 'invalid' };
@@ -41,10 +44,10 @@ export function esignRoomMock(x, h) {
     .map((r) => ({ r, z: (r.signers || []).find((q) => q.profileId === pid) })).filter(({ r, z }) => z && (['signed', 'declined'].includes(z.status) || r.status === 'requested' || r.id === cur.id))
     .sort((a, b) => String(a.r.requestedAt || '').localeCompare(String(b.r.requestedAt || '')) || String(a.r.id).localeCompare(String(b.r.id))).slice(0, 50)
     .map(({ r, z }) => ({ requestId: r.id, docName: docName(r.docId), requestedAt: r.requestedAt || null, current: r.id === cur.id,
-      status: z.status === 'signed' && r.status === 'signed' && r.signedDocumentId ? 'completed' : z.status === 'signed' ? 'signed' : z.status === 'declined' ? 'declined' : r.status !== 'requested' ? 'cancelled' : 'needs' }));
+      status: z.status === 'signed' && r.status === 'signed' && r.signedDocumentId ? 'completed' : z.status === 'signed' ? 'signed' : z.status === 'declined' ? 'declined' : r.status !== 'requested' ? 'cancelled' : !turnOk(r, z) ? 'waiting' : 'needs' }));
   const view = (r, s, access) => { const deal = d0().deals.find((z) => z.id === r.dealId) || {}; const name = nameOf(s.profileId);
     return { status: 'ready', access, dealId: r.dealId, requestId: r.id, docName: docName(r.docId), docKind: r.docKind || 'document', fileNumber: deal.fileNumber || '', property: propertyOf(deal),
-      requestedByName: nameOf(r.requestedBy), message: r.message || '', signer: { name, initials: initialsOf(name), roleLabel: s.roleLabel, maskedEmail: maskEmail(s.signerEmail), consentAt: consentAt(r.dealId, s.profileId) },
+      requestedByName: nameOf(r.requestedBy), message: r.message || '', guest: !!s.guest, signer: { name, initials: initialsOf(name), roleLabel: s.roleLabel, maskedEmail: maskEmail(s.signerEmail), consentAt: s.guest ? (s.consentAt || null) : consentAt(r.dealId, s.profileId) },
       fields: fieldsFor(r, s), myRequests: mine(r, s.profileId), others: r.signers.filter((z) => z !== s).map((z) => ({ name: nameOf(z.profileId), status: z.status })) }; };
   const hit = (token) => { const k = arr('signatureRoomHits'); const t = Date.now(); const recent = k.filter((z) => t - z.at < 60000); recent.push({ at: t }); d0().signatureRoomHits = recent.slice(-200);
     if (recent.length > 30) fail('Too many tries. Wait a minute and open the link from your email again.'); return token; };
@@ -93,6 +96,27 @@ export function esignRoomMock(x, h) {
     save(); return { name: doc.name, dataUrl };
   };
 
+  // the "please sign" email with this signer's own link (FF-123: a guest is told no portal account is needed)
+  const mail = async (u, r, s, deal, doc) => {
+    const d = d0(); if (!d.outbox) d.outbox = [];
+    const token = await issue(s); const first = String(nameOf(s.profileId)).split(' ')[0];
+    d.outbox.push({ id: nid('ob'), channel: 'email', kind: 'esign_request', templateKey: 'esign_request', status: 'queued', sentAt: null, toEmail: s.signerEmail, toName: nameOf(s.profileId), toProfileId: s.guest ? null : s.profileId,
+      taskId: s.taskId || null, fromEmail: 'testportal@clatitle.com', fromName: 'CLA Title Portal',
+      subject: `You have a document to sign for ${deal.fileNumber || deal.street || 'your order'}`,
+      body: `Hello ${first},\n\n${nameOf(u.id)} at C.L.A. Title & Escrow has asked you to sign a document for this order:\n\nFile number: ${deal.fileNumber || ''}\nProperty: ${propertyOf(deal)}\nDocument: ${doc.name}\n\nReview and sign here:\n${roomLink(base(), token)}\n\nThe link opens the document with yellow Sign here tags.${s.guest ? ' You do not need a portal account.' : ''} It is just for you: please do not forward this email. For your security this email does not include the document or any wire details. If you were not expecting it, do not open the link: call C.L.A. Title & Escrow at a phone number you already know.\n\nC.L.A. Title & Escrow\n\nTEST PORTAL: demo data, never sent.`,
+      dealId: r.dealId, createdBy: u.id, createdAt: now(), senderType: 'other' });
+  };
+  // FF-123: the signer before finished: email whoever's turn it is now (and tell a signer with a login in the portal)
+  const next = async (r) => {
+    if (!r.signingOrder || r.status !== 'requested') return;
+    const deal = d0().deals.find((z) => z.id === r.dealId) || {}; const doc = docOf(r.docId) || { name: docName(r.docId) }; const u = prof(r.requestedBy) || { id: r.requestedBy };
+    for (const s of r.signers) if (s.status === 'requested' && !s.accessHash && turnOk(r, s)) {
+      await mail(u, r, s, deal, doc);
+      event(r, null, 'turn', `${nameOf(s.profileId)} (${s.roleLabel}) was emailed the signing link: it is their turn to sign`);
+      if (!s.guest && s.taskId) notify([s.profileId], { kind: 'task', dealId: r.dealId, title: `Please sign: ${doc.name}`, link: `#/deals/${r.dealId}/tasks/${s.taskId}` }, r.requestedBy);
+    }
+  };
+
   return {
     // called by requestSignature: keep the placed fields (or the default boxes) and give every signer their own email link
     // ESIGN-ROOM-2: placed boxes are checked before the request is made (same rules as esign_request_fields)
@@ -107,14 +131,9 @@ export function esignRoomMock(x, h) {
       let list = Array.isArray(fields) && fields.length ? fields.slice(0, MAX_FIELDS).map((f) => cleanField(f, 0)).filter((f) => f && ids.includes(f.signerId)) : [];
       const missing = ids.filter((id) => !list.some((f) => f.signerId === id && f.kind === 'signature')); list = list.concat(defaultFields(missing, 0));   // nobody is left without a Sign here
       r.fields = list.map((f) => ({ ...f, id: nid('fld') }));
-      const d = d0(); if (!d.outbox) d.outbox = [];
-      for (const s of r.signers) { const token = await issue(s); const first = String(nameOf(s.profileId)).split(' ')[0];
-        d.outbox.push({ id: nid('ob'), channel: 'email', kind: 'esign_request', templateKey: 'esign_request', status: 'queued', sentAt: null, toEmail: s.signerEmail, toName: nameOf(s.profileId), toProfileId: s.profileId,
-          taskId: s.taskId, fromEmail: 'testportal@clatitle.com', fromName: 'CLA Title Portal',
-          subject: `You have a document to sign for ${deal.fileNumber || deal.street || 'your order'}`,
-          body: `Hello ${first},\n\n${nameOf(u.id)} at C.L.A. Title & Escrow has asked you to sign a document for this order:\n\nFile number: ${deal.fileNumber || ''}\nProperty: ${propertyOf(deal)}\nDocument: ${doc.name}\n\nReview and sign here:\n${roomLink(base(), token)}\n\nThe link opens the document with yellow Sign here tags. It is just for you: please do not forward this email. For your security this email does not include the document or any wire details. If you were not expecting it, do not open the link: call C.L.A. Title & Escrow at a phone number you already know.\n\nC.L.A. Title & Escrow\n\nTEST PORTAL: demo data, never sent.`,
-          dealId: r.dealId, createdBy: u.id, createdAt: now(), senderType: 'other' }); }
+      for (const s of r.signers) if (turnOk(r, s)) await mail(u, r, s, deal, doc);   // FF-123: with a signing order, only the first signer now
     },
+    turnOk,
     api: {
       async openSigningRoom(token) {
         hit(token); const f = await find(token);
@@ -122,9 +141,10 @@ export function esignRoomMock(x, h) {
           // ESIGN-DONE: everyone signed but the completed copy is not made yet: make it now
           if (f.bad === 'signed' && f.r.status === 'signed' && !f.r.signedDocumentId) { try { await complete(f.r); } catch (e) { /* tried again next time */ } }
           const doneDoc = f.bad === 'signed' && f.r.status === 'signed' && f.r.signedDocumentId && f.live ? docOf(f.r.signedDocumentId) : null;
-          return { status: f.bad, requestId: f.bad === 'signed' ? f.r.id : null, docName: f.r && ['signed', 'declined'].includes(f.bad) ? docName(f.r.docId) : '', signedAt: f.s ? f.s.signedAt : null, dealId: f.r ? f.r.dealId : null,   // ESIGN-BACK: Go to my portal
+          return { status: f.bad, requestId: f.bad === 'signed' ? f.r.id : null, docName: f.r && ['signed', 'declined', 'waiting'].includes(f.bad) ? docName(f.r.docId) : '',
+            waitingFor: f.bad === 'waiting' ? f.r.signers.filter((z) => z.status === 'requested' && (z.signOrder || 0) < (f.s.signOrder || 0)).sort((a, b) => a.signOrder - b.signOrder).map((z) => nameOf(z.profileId)) : null, signedAt: f.s ? f.s.signedAt : null, dealId: f.r ? f.r.dealId : null,   // ESIGN-BACK: Go to my portal
             completed: doneDoc ? { name: doneDoc.name } : null, completePending: f.bad === 'signed' && f.r.status === 'signed' && !f.r.signedDocumentId,
-            myRequests: f.r && f.s && f.live && ['signed', 'declined', 'cancelled'].includes(f.bad) ? mine(f.r, f.s.profileId) : [] };   // ESIGN-LIST
+            myRequests: f.r && f.s && f.live && ['signed', 'declined', 'cancelled', 'waiting'].includes(f.bad) ? mine(f.r, f.s.profileId) : [] };   // ESIGN-LIST
         }
         event(f.r, prof(f.s.profileId), 'link_opened', `${nameOf(f.s.profileId)} opened the signing page (${f.via === 'email' ? 'email link' : 'portal sign-in'})`); save();
         return clone(view(f.r, f.s, f.via));
@@ -175,7 +195,7 @@ export function esignRoomMock(x, h) {
         const token = newRoomToken(); s.portalHash = await sha256Hex(token); s.portalExpiresAt = new Date(Date.now() + 2 * 3600000).toISOString(); save(); return { token, status: 'ready' };
       },
       async finishSigningRoom(token, { consent, typedName, initials, method, style, signatureImage, initialsImage, values, userAgent = '' } = {}) {
-        hit(token); const f = await find(token); if (f.bad) fail(f.bad === 'signed' ? 'You already signed this document.' : 'This signing link no longer works. Call C.L.A. Title & Escrow.');
+        hit(token); const f = await find(token); if (f.bad) fail(f.bad === 'signed' ? 'You already signed this document.' : f.bad === 'waiting' ? 'It is not your turn to sign yet. You will get an email when the signers before you have finished.' : 'This signing link no longer works. Call C.L.A. Title & Escrow.');
         const { r, s } = f; if (!consent) fail('Tick "I agree to use electronic records and signatures" first.');
         const name = str(typedName, 80).trim(); if (name.length < 2) fail('Adopt your signature first.');
         const mine = (r.fields || []).filter((z) => z.signerId === s.profileId); const p = progress(mine, values || {}); if (!p.complete) fail(`${p.left} required fields are still empty.`);
@@ -184,14 +204,16 @@ export function esignRoomMock(x, h) {
         if (mine.some((z) => z.kind === 'initial' && (z.required || (values || {})[z.id])) && !png(initialsImage)) fail('Your initials did not come through. Adopt them again.');
         if (!['typed', 'drawn'].includes(method)) fail('Adopt your signature first.');
         const at = now();
-        if (!consentAt(r.dealId, s.profileId)) { const a = agreementOf('e_consent'); arr('agreementAcks').push({ id: nid('ack'), dealId: r.dealId, code: 'e_consent', version: a ? a.version : 1, profileId: s.profileId, roleLabel: s.roleLabel, at }); }
+        if (s.guest) { if (!s.consentAt) { s.consentAt = at; event(r, null, 'consent', 'Agreed to use electronic records and signatures on the signing page (no portal account)'); } }   // FF-123: no portal agreement for a guest
+        else if (!consentAt(r.dealId, s.profileId)) { const a = agreementOf('e_consent'); arr('agreementAcks').push({ id: nid('ack'), dealId: r.dealId, code: 'e_consent', version: a ? a.version : 1, profileId: s.profileId, roleLabel: s.roleLabel, at }); }
         Object.assign(s, { status: 'signed', signedAt: at, typedName: name, initials: str(initials, 4), method, style: style || null, signatureImage, initialsImage: initialsImage || null,
-          fieldValues: Object.fromEntries(mine.filter((z) => (values || {})[z.id]).map((z) => [z.id, z.kind === 'date' ? str((values || {})[z.id], 20) : z.kind === 'text' ? str((values || {})[z.id], MAX_TEXT) : z.kind])), consentAt: consentAt(r.dealId, s.profileId),
+          fieldValues: Object.fromEntries(mine.filter((z) => (values || {})[z.id]).map((z) => [z.id, z.kind === 'date' ? str((values || {})[z.id], 20) : z.kind === 'text' ? str((values || {})[z.id], MAX_TEXT) : z.kind])), consentAt: s.guest ? s.consentAt : consentAt(r.dealId, s.profileId),
           signedVia: f.via === 'email' ? 'email link' : 'portal sign-in', signerIp: '', userAgent: str(userAgent, 300), certificate: `CLA-${r.envelopeId}-${nid('c').slice(-8)}` });
         event(r, prof(s.profileId), 'signed', `${nameOf(s.profileId)} (${s.roleLabel}) signed ${mine.length} field(s) by ${method === 'drawn' ? 'drawing' : 'adopting a typed'} signature`, userAgent);
         const t = d0().tasks.find((z) => z.id === s.taskId); if (t) { t.status = 'done'; t.completedAt = at; t.completedBy = s.profileId; }
         const all = r.signers.every((z) => z.status === 'signed');
         if (all) { r.status = 'signed'; r.completedAt = at; event(r, null, 'completed', 'Every signer has signed'); }
+        else await next(r);   // FF-123: signing order: the next signer's email
         log(r.dealId, s.profileId, 'signature.signed', 'document', r.docId, `${nameOf(s.profileId)} (${s.roleLabel}) signed ${docName(r.docId)}`);
         notify([r.requestedBy], { kind: 'task', dealId: r.dealId, title: `${nameOf(s.profileId)} signed ${docName(r.docId)}${all ? ' - all signatures in' : ''}`, link: `#/deals/${r.dealId}/documents` }, s.profileId);
         save();

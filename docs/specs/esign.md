@@ -197,6 +197,19 @@ John Coester, Dec 10 2026: "it must work just like DocuSign". When every signer 
 - **#/signed/<token>** (`js/pages/esign-signed.js`, public route): the edge function action `done` (rate-limited like every action) checks the link and returns a 60-second download link; opening is recorded ("opened the completed document", once per 10 minutes). Action `donepdf` does the same from a signing link for the list and the already-signed screen.
 - Database file `20261211040000_esign_done.sql` (rollback included). Redeploy esign-room (files `index.ts`, `logic.mjs`, `esign-done-pdf.js`) and outbox-send (sender list).
 
+## Order Contacts, outside recipients and signing order (FF-123)
+
+Asked by Francis Santos (emails Dec 14 2026, 3:08 PM ET; confirmed 3:42 PM ET; tracker row 637).
+
+- Placing a Signature, Initials, Date or Text box opens the picker: four tabs (switching changes the box type), "Add Signature Line for", "On this document" (people already picked), "Order Contacts" with a role tag on each name, "Search contacts..." (name or role), "+ Add Recipient", Add and Cancel (Cancel removes the box just placed).
+- The Order Contacts come from `esign_recipients(document)` (processors only): the order's logins (Buyer / Seller, Borrower on a refinance, Buyer Agent, Listing Agent, Lender), the order's contacts with their participant role, and each contact's spouse (from spouse details, tag "<role> Spouse"). People with no email, and logins who cannot see the document, are shown greyed with the reason. For an ALTA only that side's people are offered and no typed-in recipients.
+- "+ Add Recipient": name (at least 2 letters) and email. "Save to Order Contacts" creates the contact and adds it to the order as Other; otherwise the person is kept only on this request (table `signature_guests`, readable only by the database functions).
+- Up to 20 recipients; the same email twice is refused; once boxes are placed every recipient needs a Sign here box (with no boxes, each gets the default Sign here and Date boxes as before).
+- Every recipient gets an emailed link (`#/sign/<token>`). Logins also get their Sign task; outside people get no task and their email says no portal account is needed. An outside person's link opens only their own request and boxes; their consent and evidence are recorded the same way and they appear on the certificate.
+- Signing order: off by default (everyone emailed at once). With "Set signing order" each signer has a number; only number 1 is emailed, the next is emailed when the one before signs. Someone opening early sees "It is not your turn to sign yet" with who they are waiting for, and the database refuses to sign out of turn.
+- Kept: send is processor (manager) only, View as cannot send, wire instructions are never sent, document visibility for logins, links stripped from outbox copies, and the completed copy with certificate saved to Documents.
+- Database: `supabase/migrations/20261214180000_ff123_esign_recipients.sql`; rollback restores the earlier functions (the guest table and new columns stay, unused).
+
 ## Browser
 
 - `js/data/esign.js`: rules and helpers (fingerprint, typed-signature picture, masks).
@@ -209,7 +222,6 @@ John Coester, Dec 10 2026: "it must work just like DocuSign". When every signer 
 - ID check (driver's license + selfie through Stripe Identity, $1.50 each). Needs a Stripe account from John. Planned as ESIGN-3 (ESIGN-2 is the "please sign" email below).
 - Rotated pages: boxes are drawn on the page as stored (the fake documents are upright).
 - Text-message codes (CLA's RingCentral numbers could send them later).
-- Signing order (one signer after another). Everyone on a request can sign in any order.
 - A styled button in the "please sign" email. The outbox sends plain text; the link is the web address on its own line.
 - The code still sits in the sent email itself (in the processor's Gmail Sent folder and the file's email log). It expires after 15 minutes
   and only the signer's own login can use it.

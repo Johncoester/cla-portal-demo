@@ -33,7 +33,16 @@ export function esignSupabase({ sb, ok }) {
     async completedSigningPdf(token, requestId = null) { const r = await room(sb, { action: 'donepdf', token, ...(requestId ? { requestId } : {}) }); return { name: r.name, url: r.url }; },
     async signingRoomTokenForTask(taskId) { return ok(await sb.rpc('esign_room_token', { p_task: taskId })); },
     async listSignatureCandidates(docId) { return camel(ok(await sb.rpc('esign_candidates', { p_doc: docId })) || []); },
-    async requestSignature(docId, { signerIds, message = '', docSha256 = null, docKind = 'document', altaFingerprint = null, lenderConfirmed = false, fields = null } = {}) {
+    // FF-123: everyone on the order who can be asked to sign (logins or not, spouses, lenders), with role tags
+    async listSignatureRecipients(docId) { return camel(ok(await sb.rpc('esign_recipients', { p_doc: docId })) || []); },
+    async requestSignature(docId, { signerIds, recipients = null, signingOrder = false, message = '', docSha256 = null, docKind = 'document', altaFingerprint = null, lenderConfirmed = false, fields = null } = {}) {
+      // FF-123: recipients picked per field (Order Contacts, typed in) and the optional signing order: one call makes the request, signers and boxes
+      if (Array.isArray(recipients)) {
+        const boxes = Array.isArray(fields) ? fields.map((f) => ({ signer: f.signerId, kind: f.kind, page: f.page, x: f.x, y: f.y, w: f.w, h: f.h, required: f.required !== false, label: f.label || '' })) : [];
+        const id = ok(await sb.rpc('esign_send', { p_doc: docId, p_recipients: recipients, p_message: message || '', p_doc_sha256: docSha256, p_doc_kind: docKind || 'document',
+          p_alta_fingerprint: altaFingerprint || null, p_lender_confirmed: !!lenderConfirmed, p_fields: boxes, p_signing_order: !!signingOrder }));
+        return { id };
+      }
       const args = { p_doc: docId, p_signers: Array.isArray(signerIds) ? signerIds : [], p_message: message || '', p_doc_sha256: docSha256,
         p_doc_kind: docKind || 'document', p_alta_fingerprint: altaFingerprint || null, p_lender_confirmed: !!lenderConfirmed };
       // ESIGN-ROOM-2: placed boxes go in the same call, so the request and its boxes are saved together

@@ -3,7 +3,7 @@
 // and that one completed document; the page opens the completed PDF straight away (signatures in their boxes, Certificate of Completion at
 // the end) with a Download button. A bad or expired link says so in plain words.
 import { html, toText, fmtDateTime } from '../ui.js?v=202611161500';
-import { ensureCss, viewPdf } from './esign-room.js?v=202612110500';
+import { ensureCss, viewPdf } from './esign-room.js?v=202612141800';
 
 const card = (inner) => html`<div class="login-page esr-msg-page esr-signed-page"><div class="login-card"><img src="assets/img/login-logo-new.png" alt="C.L.A. Title &amp; Escrow" class="sched-logo">${inner}</div></div>`;
 export function signedBody(v) {
