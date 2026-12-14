@@ -1796,7 +1796,7 @@ export async function createSupabaseAdapter(cfg) {
   };
   // CARRY: every method that is not a read is treated as a write. It drops the carried order reads before it runs and again when it
   // settles, so the refresh after a save reads fresh. A read named like a write only costs a re-read; never the other way round.
-  const READ_ONLY = /^(list|get|read|preview|search|find)[A-Z]|^(demoViewStatus|notificationCount|unreadCount|authGeneration|beginNavigation|sessionUser|crmMe|crmMergeFields|crmRelatedEmails|crmReport|hrMe|closingLocationFlags|closingLocationPrompt|writeSerial|watchIdentity|loadRoleAccess|fileEmailUnreadCount|orderMailUnread|filePortalUnread|emailReadCursor|emailReadIds|tcOnlyStatus|tcOnlyLoginEmails|gmailSendProblem|subscribeNotifications|requestVoicePass)$/;
+  const READ_ONLY = /^(list|get|read|preview|search|find)[A-Z]|^(twoStepGate|twoStepStatus|demoViewStatus|notificationCount|unreadCount|authGeneration|beginNavigation|sessionUser|crmMe|crmMergeFields|crmRelatedEmails|crmReport|hrMe|closingLocationFlags|closingLocationPrompt|writeSerial|watchIdentity|loadRoleAccess|fileEmailUnreadCount|orderMailUnread|filePortalUnread|emailReadCursor|emailReadIds|tcOnlyStatus|tcOnlyLoginEmails|gmailSendProblem|subscribeNotifications|requestVoicePass)$/;
   const wrote = () => { writes += 1; carry.clear(); dropEmailListFlight(); dropWarm(); dropContactTypes(); };
   // Tab speed (Dec 3 2026): a check that usually changes nothing counts as a write only when it did change something (or failed).
   // autoFillFees runs on every file tab; before this, each run dropped the carried file reads and the sidebar file list, so every tab switch read them all again.
@@ -1805,7 +1805,7 @@ export async function createSupabaseAdapter(cfg) {
   const PRESENCE_WRITE = new Set(['hrSessionHeartbeat']);
   const SOFT_WRITE = { autoFillFees: (r, err) => (err ? !ACCOUNTING_REFUSED.has(err && err.message) : !(r && r.applied === false)) };
   // These change who is signed in, their profile, demo view, role or module switches: the next navigation does the full check.
-  const IDENTITY_WRITE = /^(signIn|signInDev|signOut|updatePassword|provisionPortalUser|updateMyProfile|updateMyAgentProfile|saveMyWireDefault|clearMyWireDefault|startDemoView|stopDemoView|resetDemoData|admin(Create|Update|Delete)User|setModuleLive|setRoleAccess|accept\w*Invite|(create|update|archive)HrEmployee|setHrManager)$/;
+  const IDENTITY_WRITE = /^(twoStepVerify|twoStepTurnOff|resetTwoStep|setStaffTwoStepRequired|signIn|signInDev|signOut|updatePassword|provisionPortalUser|updateMyProfile|updateMyAgentProfile|saveMyWireDefault|clearMyWireDefault|startDemoView|stopDemoView|resetDemoData|admin(Create|Update|Delete)User|setModuleLive|setRoleAccess|accept\w*Invite|(create|update|archive)HrEmployee|setHrManager)$/;
   a.watchIdentity = (fn) => { if (typeof fn !== 'function') return () => {}; identityWatchers.add(fn); return () => identityWatchers.delete(fn); };
   Object.keys(a).forEach((name) => {
     const fn = a[name]; if (typeof fn !== 'function' || READ_ONLY.test(name)) return;
