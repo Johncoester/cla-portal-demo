@@ -2,9 +2,9 @@
  * (public.esign_* functions). Replaces the Oct 31 demo e-sign. Demo data only: the signing code is also returned as demoCode so the page can
  * show it (nothing is emailed from the demo). See esign.js for what makes a signature count. */
 import { ESIGN_PROVIDER, ESIGN_LABEL, CODE_MINUTES, CODE_TRIES, CODE_RESEND_SECONDS, CODE_MAX_SENDS, normName, maskEmail, validImage, codeDigits, sha256Hex } from './esign.js?v=202612091200';
-import { esignRoomMock } from './mock-part-esign-room.js?v=202612141800';
+import { esignRoomMock } from './mock-part-esign-room.js?v=202612141900';
 import { cleanField, checkPlacement, MAX_FIELDS } from './esign-room.js?v=202612110400';
-import { MAX_RECIPIENTS, EMAIL_RE, normEmail, cleanName } from './esign-recipients.js?v=202612141800';
+import { MAX_RECIPIENTS, EMAIL_RE, normEmail, cleanName } from './esign-recipients.js?v=202612141900';
 
 export function esignMock(x) {
   // FF-123: a signer with no portal login is a "guest" of one request (name, email, role); their id is never a profile

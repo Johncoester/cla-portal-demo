@@ -5,7 +5,7 @@
 //   saveSignedCopy         builds the signature certificate PDF and saves it to Documents next to the signed document
 import { html, raw, $, $$, guard, modal, closeModal, fmtDateTime, pill, toast } from '../ui.js?v=202611161500';
 import { sha256Hex, contentBytes, bytesToDataUrl, isPdf, DOC_KINDS, STATUS_LABELS, SIGNER_LABELS, LENDER_CHECK } from '../data/esign.js?v=202612091200';
-import { cannotPick, fromContact, splitName, sendRecipients } from '../data/esign-recipients.js?v=202612141800';
+import { cannotPick, fromContact, splitName, sendRecipients } from '../data/esign-recipients.js?v=202612141900';
 
 const tone = (s) => (s === 'signed' ? 'ok' : s === 'requested' ? 'info' : s === 'declined' ? 'warn' : '');
 const baseName = (n) => String(n || 'document').replace(/\.pdf$/i, '');
@@ -43,7 +43,7 @@ export async function requestSignatureModal({ api, doc, kind = 'document', altaF
     try {
       // ESIGN-ROOM-2: staff place the fields on the pages (DocuSign's prepare step), then the request goes out with them
       const bytes = await contentBytes(await api.getDocumentContent(doc.id)); const sha = await sha256Hex(bytes);
-      const { prepareFields } = await import('./esign-prepare.js?v=202612141800');
+      const { prepareFields } = await import('./esign-prepare.js?v=202612141900');
       m.style.display = 'none';
       const done = await prepareFields({ doc, signers: recips, contacts, allowManual: kind === 'document', saveContact, content: { dataUrl: bytesToDataUrl(bytes) }, initial: placed, signingOrder: ordered });
       m.style.display = '';

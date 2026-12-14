@@ -7,8 +7,8 @@
 // Add / Cancel). The sidebar lists the recipients, with "Set signing order" and up / down. Then it resolves with { fields, recipients, signingOrder }.
 import { html, raw, $, $$, toText } from '../ui.js?v=202611161500';
 import { FIELD_KINDS, FIELD_SIZES, MAX_FIELDS, MAX_LABEL, signerColor, cleanField, checkPlacement } from '../data/esign-room.js?v=202612110400';
-import { pdfFrom, ensureCss } from './esign-room.js?v=202612141800';
-import { PICK_TABS, MAX_RECIPIENTS, pickTitle, filterRecipients, cannotPick, fromContact, checkManual, manualRecipient, moveRecipient, usedRecipients, checkRecipients, normEmail, cleanName } from '../data/esign-recipients.js?v=202612141800';
+import { pdfFrom, ensureCss } from './esign-room.js?v=202612141900';
+import { PICK_TABS, MAX_RECIPIENTS, pickTitle, filterRecipients, cannotPick, fromContact, checkManual, manualRecipient, moveRecipient, usedRecipients, checkRecipients, normEmail, cleanName } from '../data/esign-recipients.js?v=202612141900';
 
 const KIND_ORDER = ['signature', 'initial', 'date', 'text'];
 const r4 = (n) => Math.round(n * 10000) / 10000;
