@@ -17,7 +17,7 @@ This file lists the portal's major features: how each one should work, how far a
 
 **How it should work.** After their password, CLA staff enter a 6-digit code from Google Authenticator on their phone, so a stolen password alone cannot get into the portal. Anyone sets it up under Profile Setting. Admin > Two-Step Login shows who has set it up, resets a lost phone, and has the switch "Require two-step login for all CLA staff". Once it is on, staff who have not set it up must do so at their next sign-in, and the database refuses them until they enter the code. Buyers, sellers and agents are never made to use it.
 
-**Status: In progress.** Asked by John Coester, Dec 14 2026 (worried about hacking; "Let's use Google"). Built by Claude. Pull request: PR_LINK. Not Live until `supabase/migrations/20261214170000_staff_two_step_login.sql` is applied on TEST and someone signs in with a code there.
+**Status: In progress.** Asked by John Coester, Dec 14 2026 (worried about hacking; "Let's use Google"). Built by Claude. Pull request: [PR 636](https://github.com/Johncoester/cla-portal-demo/pull/636). Not Live until `supabase/migrations/20261214170000_staff_two_step_login.sql` is applied on TEST and someone signs in with a code there.
 
 **What's built**
 
