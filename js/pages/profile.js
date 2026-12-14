@@ -1,6 +1,7 @@
 // Profile Setting: edit my own name and phone. (Role and email are changed by a processor / by the auth provider.)
 import { outsideTypeLabel } from '../data/constants.js?v=202612080470';
 import { html, $, guard, formData, toast } from '../ui.js?v=202611161500';
+import { cardHtml as twoStepCard, mountCard as mountTwoStepCard } from './two-step.js?v=202612141700';
 import { cleanBirthdate, BIRTHDATE_NOTE } from '../data/agent-info.js?v=202612080470';
 import { agentFormHtml, mountAgentForm } from './agent-profile-form.js?v=202612080470';
 import { AGENT_ONBOARD_KEY, consumeAgentOnboard, photoFileChosen, photoFileAllowed, PHOTO_TYPE_MSG } from '../data/agent-profile.js?v=202612080470';
@@ -111,13 +112,15 @@ export async function render({ api, refresh, go }) {
   const gmail = !agent && api.getGmailStatus ? await api.getGmailStatus().catch(() => null) : null;
   const gmailNote = gmail ? new URLSearchParams((typeof location !== 'undefined' ? location.hash : '').split('?')[1] || '').get('gmail') || '' : '';
   const e2eGmail = p.isAdmin && api.e2eGmailStatus ? await api.e2eGmailStatus().catch(() => null) : null;
+  const twoStep = api.twoStepStatus ? await api.twoStepStatus().catch(() => null) : null;   // MFA-1 (John, Dec 14 2026): two-step login with Google Authenticator
   const body = html`<div class="box-title"><h2><span class="h-ico"></span>Profile Setting</h2></div>
     <form id="pf" class="card form-grid"><label>First name<input name="firstName" required value="${p.firstName}"></label><label>Last name<input name="lastName" value="${p.lastName}"></label>
       <label>Email<input value="${p.email}" disabled></label><label>Phone<input name="phone" type="tel" inputmode="tel" placeholder="xxx-xxx-xxxx" data-phone value="${p.phone}"></label><label class="span2">${p.role === 'Outside user' ? 'Account type / roles on your files' : 'Role'}<input value="${p.role === 'Outside user' ? `${outsideTypeLabel(p)}: ${(p.fileLabels || p.fileRoles || []).join(' + ') || 'not on any file yet'} (set per order)` : p.role}" disabled></label>
       ${agent ? html`<label data-birthdate-field>Birthdate (optional)<input type="date" name="birthdate" value="${bday || ''}" max="${new Date().toISOString().slice(0, 10)}" data-birthdate><span class="field-hint">${BIRTHDATE_NOTE}</span></label>` : ''}
-      <div class="span2"><button class="m-btn" type="submit">Save</button></div></form>${tcBlock}${gmail ? gmailCardHtml(gmail, gmailNote) : ''}${e2eGmailSetupHtml(e2eGmail)}`;
+      <div class="span2"><button class="m-btn" type="submit">Save</button></div></form>${tcBlock}${twoStep ? twoStepCard(twoStep) : ''}${gmail ? gmailCardHtml(gmail, gmailNote) : ''}${e2eGmailSetupHtml(e2eGmail)}`;
   return { title: 'Profile', crumbs: [['Profile Setting']], body, mount(root) {
     if (showTcs) mountAgentTcSection(root, { api, agentContactId: mine.id, canEdit: true });
+    if (twoStep) mountTwoStepCard(root, api, refresh);
     if (gmail) mountGmailCard(root, api, gmail, refresh);
     if (e2eGmail) mountE2eGmailSetup(root, api, refresh);
     $('#pf', root).addEventListener('submit', guard(async (e) => { e.preventDefault(); const pic = e.target.querySelector('input[type="file"]'); const picked = pic && pic.files && pic.files[0];

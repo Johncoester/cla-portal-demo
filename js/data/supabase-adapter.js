@@ -17,6 +17,7 @@ import { ACCOUNTING_OFF, ACCOUNTING_STAFF_ONLY, ACCOUNTING_READ_ONLY } from './a
 import { taxRatesSupabase } from './supabase-tax-rates.js?v=202612080470';
 import { payoffsSupabase } from './supabase-payoffs.js?v=202611247900';
 import { esignSupabase } from './supabase-esign.js?v=202612110500';
+import { twoStepSupabase } from './supabase-two-step.js?v=202612141700';
 import { agentFeesSupabase } from './supabase-agent-fees.js?v=202611247900';
 import { titleSupabase } from './supabase-title.js?v=202612080470';
 import { tcOnlySupabase } from './supabase-tc-only.js?v=202611300545';
@@ -1452,6 +1453,8 @@ export async function createSupabaseAdapter(cfg) {
   Object.assign(a, payoffsSupabase({ sb, ok, flags: a.features, api: a }));
   // E-SIGN (ESIGN-1, John Dec 9 2026): CLA's own signing. The public.esign_* functions decide who may send, see and sign.
   Object.assign(a, esignSupabase({ sb, ok }));
+  // TWO-STEP LOGIN (MFA-1, John Dec 14 2026): Google Authenticator codes; the database refuses staff without the code once an admin requires it.
+  Object.assign(a, twoStepSupabase({ sb, ok }));
   // AGENT FEES (AF-2, John Nov 12): per side commission / admin fee / other fees; the database functions decide who sees and changes what
   Object.assign(a, agentFeesSupabase({ sb }));
   // TITLE: existing title tables. Staff RLS. Nothing is sent and no SSN is stored.
