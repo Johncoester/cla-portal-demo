@@ -49,6 +49,8 @@ const limited = text(staffDealNav({
   acctBeta: false, titleBeta: false, payoffsBeta: false, fundingBeta: false, wiresBeta: false, policyBeta: false,
 }));
 ok(!limited.includes('Payoffs') && !limited.includes('Taxes &amp; Prorations') && !limited.includes('Other Contacts') && !limited.includes('Final Policy') && !limited.includes('Loan Funding'), 'a role that cannot open Payoffs, Final Policy or Loan Funding does not see those links');
+// FF-122 (Francis, Dec 14 2026): Prorations leaves CLA tools. Processors and admins keep General > Taxes & Prorations.
+ok(!menu.includes('data-nav-prorations') && menu.includes('data-nav-taxes') && menu.includes('CD details &amp; escrow'), 'FF-122: a processor sees Taxes & Prorations under General and no Prorations link under CLA tools');
 ok(limited.includes('Basic Info') && limited.includes('CPL') && limited.includes('A Origination Charges'), 'that role still sees the pages it could already open');
 
 const buyer = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');

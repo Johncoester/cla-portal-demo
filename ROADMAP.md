@@ -13,6 +13,13 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Remove the duplicate Prorations link from CLA tools (FF-122)
+- **Status:** Built (PR open). Francis Santos, "CLA tools- Remove Duplicate" (Gmail 1a275e59604a1712, Dec 14 2026 1:51 PM ET).
+- **What's built:** the file sidebar's CLA tools section no longer lists Prorations. Processors, Preprocessors and admins still open Taxes & Prorations under General. The Prorations page itself (`?v=prorations`) and all proration calculation and data are unchanged.
+- **Note:** Sales Person, Sales Team and Transaction Coordinator cannot open Taxes & Prorations, so for them the CLA tools link was the sidebar path to the read-only Prorations page. They can still reach that page from the note at the bottom of Charges > K/M and L/N Debits/Credits, from the ledger's fee form link, and by its address.
+- **Database:** none.
+- **Missing:** Francis retests on TEST.
+
 ## Commission: "Send to the same recipient as before" (MF-146)
 - **Status:** Built (PR open). Tracker row 632. Matt Landsberg, "Portal Feedback Dec 11" (Gmail 1a2666605af4483d, Dec 11 2026 1:37 PM ET), Agent User item 8; John approved building Dec 12 2026 without a confirm-back.
 - **What's built:** on Commission information, under "How should we send your commission?", a buyer agent or listing agent who finished a Commission information task before sees the checkbox "Send to the same recipient as before" with one line saying what it was (for example "FedEx overnight check to 1 Fake St, Rockville, MD 20850" or "Wire to First Bank, account ending 6789"). Ticking it fills the method and its details; unticking clears them; changing the method or a detail unticks it. Works for FedEx overnight (check), Wire and At settlement. MF-130's saved wire default question is unchanged.

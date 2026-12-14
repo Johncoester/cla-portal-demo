@@ -68,7 +68,7 @@ export function staffDealNav(o) {
 
   const cd = go(`${acct}?v=cd`, 'Closing Disclosure', onView('cd'), ' data-nav-cd data-acct-tab="cd"', 'documents');
   const alta = go(`${acct}?v=alta`, 'Settlement Statement', onView('alta'), ' data-nav-alta data-acct-tab="alta"', 'documents');
-  const tools = html`${go(`${acct}?v=prorations`, 'Prorations', onView('prorations'), ' data-nav-prorations data-acct-tab="prorations"', 'documents')}${go(`${acct}?v=cddetails`, 'CD details & escrow', onView('cddetails'), ' data-nav-cddetails data-acct-tab="cddetails"', 'documents')}${go(`${acct}?v=payments`, 'Payment summary', onView('payments'), ' data-nav-payments data-acct-tab="payments"', 'documents')}${go(`${acct}?v=history`, 'Edit history', onView('history'), ' data-nav-history data-acct-tab="history"', 'documents')}`;
+  const tools = html`${go(`${acct}?v=cddetails`, 'CD details & escrow', onView('cddetails'), ' data-nav-cddetails data-acct-tab="cddetails"', 'documents')}${go(`${acct}?v=payments`, 'Payment summary', onView('payments'), ' data-nav-payments data-acct-tab="payments"', 'documents')}${go(`${acct}?v=history`, 'Edit history', onView('history'), ' data-nav-history data-acct-tab="history"', 'documents')}`;
 
   const funding = o.fundingOn ? go(`${base}/funding`, 'Loan Funding', tab === 'funding', ' data-nav-acct="funding"', 'documents', o.fundingBeta ? 'funding' : '') : '';
   const post = o.postClosingOn ? go(`${acct}?v=postclosing`, 'Post-Closing', onView('postclosing'), ' data-nav-postclosing', 'documents') : '';
