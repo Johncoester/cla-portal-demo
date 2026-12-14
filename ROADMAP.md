@@ -13,6 +13,40 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Two-step login with Google Authenticator (MFA-1)
+
+**How it should work.** After their password, CLA staff enter a 6-digit code from Google Authenticator on their phone, so a stolen password alone cannot get into the portal. Anyone sets it up under Profile Setting. Admin > Two-Step Login shows who has set it up, resets a lost phone, and has the switch "Require two-step login for all CLA staff". Once it is on, staff who have not set it up must do so at their next sign-in, and the database refuses them until they enter the code. Buyers, sellers and agents are never made to use it.
+
+**Status: In progress.** Asked by John Coester, Dec 14 2026 (worried about hacking; "Let's use Google"). Built by Claude. Pull request: PR_LINK. Not Live until `supabase/migrations/20261214170000_staff_two_step_login.sql` is applied on TEST and someone signs in with a code there.
+
+**What's built**
+
+- Profile Setting > Two-step login: turn on (QR code or typed key, then the first code) and turn off (only while not required).
+- Every sign-in of someone who set it up asks for the code first. Staff who must set it up see only the set-up screen.
+- Admin > Two-Step Login: staff list with set-up status and last reset, Reset (lost phone) with a reason, and the switch. The switch starts off, and only an admin who signed in with a code can turn it on.
+- The database treats a staff sign-in without the code as signed out once the switch is on (`private.effective_uid()`).
+- A permanent record of every switch change and reset.
+
+**What's still missing**
+
+- Apply the database file on TEST (rule 4). Until then the Profile card and the admin page do not appear on the live site.
+- Backup codes, text or email codes, and "remember this computer". A lost phone goes through an admin reset.
+- The agent profile page has no two-step option yet.
+- Turn on the requirement only after every staff member has set it up (the admin page counts who hasn't).
+
+**Links**
+
+- Spec: [docs/specs/two-step-login.md](docs/specs/two-step-login.md)
+- Database file: `supabase/migrations/20261214170000_staff_two_step_login.sql`; rollback: `supabase/rollbacks/20261214170000_staff_two_step_login.sql`
+- Tests: `test/test-two-step.js`, `test/test-two-step-sql.sh`
+
+**Decisions**
+
+- John, Dec 14 2026: use Google Authenticator. Any authenticator app works, because it is the standard 6-digit code.
+- Required for CLA staff, optional for buyers, sellers and agents. The switch starts off, so nobody is locked out when it goes live.
+
+---
+
 ## Commission: "Send to the same recipient as before" (MF-146)
 - **Status:** Built (PR open). Tracker row 632. Matt Landsberg, "Portal Feedback Dec 11" (Gmail 1a2666605af4483d, Dec 11 2026 1:37 PM ET), Agent User item 8; John approved building Dec 12 2026 without a confirm-back.
 - **What's built:** on Commission information, under "How should we send your commission?", a buyer agent or listing agent who finished a Commission information task before sees the checkbox "Send to the same recipient as before" with one line saying what it was (for example "FedEx overnight check to 1 Fake St, Rockville, MD 20850" or "Wire to First Bank, account ending 6789"). Ticking it fills the method and its details; unticking clears them; changing the method or a detail unticks it. Works for FedEx overnight (check), Wire and At settlement. MF-130's saved wire default question is unchanged.
