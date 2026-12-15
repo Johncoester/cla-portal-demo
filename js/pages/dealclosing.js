@@ -1,7 +1,7 @@
 // Closing Date tab: the processor sends time options; each side answers through its own link; the processor confirms; a request can be reopened.
 // Links are shown here to copy. Nothing is emailed from this build.
 import { html, raw, $, $$, guard, formData, modal, closeModal, toast, fmtDate, fmtDateTime, pill } from '../ui.js?v=202611161500';
-import { schedulingPanelHtml, wireSchedulingPanel } from './scheduling-panel.js?v=202612151550';
+import { schedulingPanelHtml, wireSchedulingPanel } from './scheduling-panel.js?v=202612151640';
 import { settlementAgentChoices } from '../data/scheduling-details.js?v=202612080470';
 import { timeLabel } from '../data/own-side-only.js?v=202612151530';
 import { runsOrders, viewOnly, isProcessor, isClient, sideOf, isViewOnly, CLOSING_LOCATIONS } from '../data/constants.js?v=202612080470';
