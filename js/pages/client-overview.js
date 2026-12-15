@@ -11,7 +11,7 @@ import { partyDisplayName } from '../data/party-name.js?v=202611102000';
 import { shownAsOwnAgent, shownAsSideCoordinator } from '../data/party-role.js?v=202612080470';
 import { UPDATE_TOPICS } from '../data/agent-portal.js?v=202612121610';
 import { agreementsForViewer } from '../data/wire-fraud-buyer.js?v=202612022300';
-import { claTeamParties } from '../data/cla-team.js?v=202612150900';
+import { claTeamParties } from '../data/cla-team.js?v=202612151020';
 
 // The signed-in buyer or seller is not part of their own closing team. Match the
 // portal login when the contact row has it, and the email when that login id was not loaded.

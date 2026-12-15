@@ -9,6 +9,12 @@ const ORDER = ['processor', 'preprocessor', 'tc', 'sales'];
 const clean = (rows) => (Array.isArray(rows) ? rows : []).filter((r) => r && r.profileId && Object.prototype.hasOwnProperty.call(TEAM_LABEL, r.teamRole));
 
 // MF-153: the profiles nameDocSenders needs, for an outside viewer who cannot read staff profiles
+// MF-153: the ids of the listed documents uploaded by the given people (one call per Documents page, at most 200 ids)
+export function docIdsFor(docs, uploaderIds) {
+  const want = new Set(uploaderIds || []);
+  return (docs || []).filter((d) => d && d.id && want.has(d.uploadedBy)).map((d) => d.id).slice(0, 200);
+}
+
 export function claTeamProfiles(rows) {
   return clean(rows).map((r) => ({ id: r.profileId, firstName: r.firstName || '', lastName: r.lastName || '', role: TEAM_LABEL[r.teamRole] }));
 }

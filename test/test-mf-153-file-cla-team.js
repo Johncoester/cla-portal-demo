@@ -3,7 +3,7 @@
 // the file's processor and pre-processor with work email and phone. One database read: public.file_cla_team (SQL test: test-mf-153-file-cla-team-sql.sh).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { claTeamProfiles, claTeamMembers, claTeamParties, TEAM_LABEL } from '../js/data/cla-team.js';
+import { claTeamProfiles, claTeamMembers, claTeamParties, docIdsFor, TEAM_LABEL } from '../js/data/cla-team.js';
 import { nameDocSenders, sendersToLookUp, CLA_SENDER } from '../js/data/doc-senders.js';
 const src = (f) => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 let n = 0; const t = (name, fn) => { fn(); n++; };
@@ -11,7 +11,7 @@ let n = 0; const t = (name, fn) => { fn(); n++; };
 const team = [
   { profileId: 'p-proc', firstName: 'Paula', lastName: 'Processor', teamRole: 'processor', workEmail: 'paula@clatitle.test', workPhone: '3015550101' },
   { profileId: 'p-pre', firstName: 'Pete', lastName: 'Preproc', teamRole: 'preprocessor', workEmail: 'pete@clatitle.test', workPhone: null },
-  { profileId: 'p-ada', firstName: 'Ada', lastName: 'Admin', teamRole: 'sender', workEmail: 'ada@clatitle.test', workPhone: null },
+  { profileId: 'p-ada', firstName: 'Ada', lastName: 'Admin', teamRole: 'sender' },
   { profileId: 'p-sam', firstName: 'Sam', lastName: 'Sales', teamRole: 'sales', workEmail: 'sam@clatitle.test', workPhone: '1' },
   { profileId: 'p-bad', firstName: 'X', lastName: 'Y', teamRole: 'owner' },
   null,
@@ -64,16 +64,31 @@ t('Overview parties: added only when Contacts does not already list them', () =>
   assert.deepEqual(claTeamParties(team, listed).map((p) => p.role), ['Preprocessor']);
 });
 
+t('docIdsFor: only the listed documents of the asked uploaders, at most 200', () => {
+  const docs = [{ id: 'd1', uploadedBy: 'p-ada' }, { id: 'd2', uploadedBy: 'u-lagent' }, { id: 'd3', uploadedBy: 'p-proc' }, { id: null, uploadedBy: 'p-ada' }];
+  assert.deepEqual(docIdsFor(docs, ['p-ada', 'p-proc']), ['d1', 'd3']);
+  assert.equal(docIdsFor(Array.from({ length: 300 }, (_, i) => ({ id: 'x' + i, uploadedBy: 'p-ada' })), ['p-ada']).length, 200);
+  assert.deepEqual(docIdsFor(docs, []), []);
+});
+
 t('wiring: hosted adapter, mock parity, Overview and agent box', () => {
   const ad = src('js/data/supabase-adapter.js');
   assert.match(ad, /sb\.rpc\('file_cla_team', \{ p_deal: dealId \}\)/);
-  assert.match(ad, /if \(ids\.length && !staff && user\) \{ const want = new Set\(ids\); profiles = claTeamProfiles\(await a\.listFileClaTeam\(dealId\)\)/);
-  assert.match(src('js/data/mock-part-docs.js'), /async listFileClaTeam\(dealId\)/);
+  // rule 27 review: the Documents page asks file_doc_senders for the documents it shows; it no longer reads the team list for names
+  assert.match(ad, /if \(ids\.length && !staff && user\) \{ profiles = claTeamProfiles\(await a\.listFileDocSenders\(dealId, docIdsFor\(withEmail, ids\)\)\); \}/);
+  assert.match(ad, /sb\.rpc\('file_doc_senders', \{ p_deal: dealId, p_documents: ids \}\)/);
+  const mk = src('js/data/mock-part-docs.js');
+  assert.match(mk, /async listFileClaTeam\(dealId\)/); assert.match(mk, /async listFileDocSenders\(dealId, docIds\)/);
+  assert.doesNotMatch(mk.slice(mk.indexOf('async listFileClaTeam'), mk.indexOf('async listFileDocSenders')), /'sender'/, 'the team list has no sender rows');
   assert.match(src('js/pages/client-overview.js'), /listed\.push\(\.\.\.claTeamParties\(claTeam, listed\)\)/);
   const dj = src('js/pages/deal.js');
   assert.match(dj, /export function agentClaTeamHtml\(rows\)/); assert.match(dj, /\$\{agentTeam\}/);
   const mig = src('supabase/migrations/20261215080000_mf153_file_cla_team.sql');
-  assert.match(mig, /private\.can_access_deal\(p_deal\)/); assert.match(mig, /revoke all on function public\.file_cla_team\(uuid\) from public, anon;/);
+  assert.match(mig, /private\.can_access_deal\(p_deal\)/);
+  assert.equal((mig.match(/x\.is_demo is not distinct from private\.viewer_is_demo\(\)/g) || []).length, 2, 'both functions stay in the viewer demo scope');
+  assert.match(mig, /returns table \(profile_id uuid, first_name text, last_name text, team_role text\)\nlanguage sql/, 'file_doc_senders: names only');
+  assert.match(mig, /revoke all on function public\.file_doc_senders\(uuid, uuid\[\]\) from public, anon;/);
+  assert.doesNotMatch(mig, /readable_document_ids\(\)\s*\)/, 'no unscoped document walk'); assert.match(mig, /revoke all on function public\.file_cla_team\(uuid\) from public, anon;/);
   assert.match(mig, /returns table \(profile_id uuid, first_name text, last_name text, team_role text, work_email text, work_phone text\)/);
 });
 console.log('mf-153 file cla team: ' + n + ' checks passed');
