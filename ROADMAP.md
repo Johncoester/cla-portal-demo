@@ -33,6 +33,7 @@ This file lists the portal's major features: how each one should work, how far a
 **Links**
 
 - Spec: [docs/specs/jn-crm-templates-2.md](docs/specs/jn-crm-templates-2.md)
+- Pull request: [PR 661](https://github.com/Johncoester/cla-portal-demo/pull/661)
 
 **Decisions**
 
