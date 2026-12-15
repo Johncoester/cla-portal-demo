@@ -8,7 +8,7 @@ import { leaveOneOpenTask, restoreOneOpenTask } from '../helpers/seller-agreemen
  * when a buyer or seller completes their LAST task, the portal says "All your tasks are completed" and opens the Overview, which shows the same notice.
  * New coverage (PR 646 shipped the feature with unit tests only).
  *
- * TEST: runs on the suite's own fake file (E2E-INBOX-FILE, MD-26-99011). leaveOneOpenTask() marks the person's other tasks done and acknowledges the
+ * TEST: runs on the suite's own fake file (E2E-INBOX-FILE, MD-26-99011). leaveOneOpenTask() sets the person's other open tasks to cancelled and acknowledges the
  * agreements, leaving one short task open (seller: Forwarding address; buyer: Home warranty); afterAll puts everything back, pass or fail. */
 const ALL_DONE = /All your tasks are completed/;
 const LAST = { seller: 'forwarding_address', buyer: 'home_warranty' };
@@ -22,8 +22,21 @@ test.afterAll(async () => { for (const st of states) await restoreOneOpenTask(st
 
 async function fillAndComplete(page) {
   await page.locator('#tform').waitFor();
-  const text = page.locator('#tform textarea:visible, #tform input[type="text"]:visible').first();
-  if (await text.count()) await text.fill('E2E MF-152');
+  // fill every visible answer box so a form with required answers (Home warranty: company, price, who pays) can be completed
+  const boxes = page.locator('#tform input:visible:not([type="hidden"]):not([type="file"]):not([type="checkbox"]):not([type="radio"]), #tform textarea:visible');
+  for (let i = 0; i < await boxes.count(); i++) {
+    const box = boxes.nth(i);
+    if ((await box.inputValue()) !== '') continue;
+    const type = (await box.getAttribute('type')) || 'text';
+    await box.fill(type === 'number' ? '100' : type === 'email' ? 'e2e-mf152@example.test' : type === 'date' ? '2027-03-01' : type === 'tel' ? '3015550100' : 'E2E MF-152');
+  }
+  const selects = page.locator('#tform select:visible');
+  for (let i = 0; i < await selects.count(); i++) {
+    const sel = selects.nth(i);
+    if ((await sel.inputValue()) !== '') continue;
+    const value = await sel.locator('option:not([value=""])').first().getAttribute('value');
+    if (value) await sel.selectOption(value);
+  }
   const file = page.locator('#tform input[type="file"]');
   if (await file.count()) await file.first().setInputFiles(tinyPdf('e2e-mf152.pdf'));
   await page.locator('#tform button[data-mode="complete"]').click();

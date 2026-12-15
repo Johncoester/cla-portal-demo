@@ -137,7 +137,7 @@ export async function cleanSellerAgreements(dealId, templateCodes = ['forwarding
 }
 
 /* MF-152 (Matt, Dec 14 2026): leave exactly ONE open task for an E2E buyer or seller on the fake file, so completing it is their last task.
- * Every other open task of that person is marked done (signed in as the E2E Processor, as above), and every agreement is acknowledged.
+ * Every other open task of that person is set to cancelled (the database refuses 'done' on an incomplete form) (signed in as the E2E Processor, as above), and every agreement is acknowledged.
  * Returns what to put back. Only that person's own rows on the fake file are touched. */
 export async function leaveOneOpenTask(dealId, key, templateCode) {
   await assertFakeFile(dealId);
@@ -151,7 +151,7 @@ export async function leaveOneOpenTask(dealId, key, templateCode) {
   if (target.status !== 'todo') await patchStatusAsProcessor(target.id, 'todo');
   for (const r of rows) {
     if (r.id === target.id || ['done', 'cancelled'].includes(r.status)) continue;
-    await patchStatusAsProcessor(r.id, 'done');
+    await patchStatusAsProcessor(r.id, 'cancelled');   // not 'done': the database refuses done on a form with required answers missing; cancelled tasks are not counted as to do
   }
   await clearAcks(dealId, [key]);
   await setAcks(dealId, key, (await agreementList()).map((a) => a.code));
