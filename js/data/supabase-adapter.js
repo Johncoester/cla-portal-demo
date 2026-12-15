@@ -18,6 +18,7 @@ import { ACCOUNTING_OFF, ACCOUNTING_STAFF_ONLY, ACCOUNTING_READ_ONLY } from './a
 import { taxRatesSupabase } from './supabase-tax-rates.js?v=202612080470';
 import { payoffsSupabase } from './supabase-payoffs.js?v=202611247900';
 import { esignSupabase } from './supabase-esign.js?v=202612141900';
+import { twoStepSupabase } from './supabase-two-step.js?v=202612151830';
 import { agentFeesSupabase } from './supabase-agent-fees.js?v=202611247900';
 import { titleSupabase } from './supabase-title.js?v=202612080470';
 import { tcOnlySupabase } from './supabase-tc-only.js?v=202611300545';
@@ -700,7 +701,7 @@ export async function createSupabaseAdapter(cfg) {
     async signIn(email, password) { ok(await sb.auth.signInWithPassword({ email, password })); return me(); },
     // FF-073b (Janine, Nov 12): the reset link opens the portal the person is using (testportal.clatitle.com on TEST), not the old GitHub address.
     async requestPasswordReset(email) { const { error } = await sb.auth.resetPasswordForEmail(String(email || '').trim(), { redirectTo: resetRedirect() }); if (error) throw new Error(error.message); return { ok: true }; },
-    async updatePassword(password) { const { data, error } = await sb.auth.updateUser({ password: String(password || '') }); if (error) throw new Error(error.message); return data; },
+    async updatePassword(password) { const { data, error } = await sb.auth.updateUser({ password: String(password || '') }); if (error) throw new Error(/insufficient_aal|AAL2/i.test(`${error.code || ''} ${error.message || ''}`) ? 'Enter your Google Authenticator code first, then choose a new password. Reload this page to see the code screen.' : error.message); return data; },
     async provisionPortalUser(input) { return ok(await sb.rpc('provision_portal_user', { p_user: input.userId, p_role: input.role, p_first: input.firstName, p_last: input.lastName || '' })); },
     async submitPortalFeedback(body, page) { return ok(await sb.rpc('submit_portal_feedback', { p_body: body, p_page: page || '' })); },
     async listPortalFeedback() { return ok(await sb.rpc('list_portal_feedback')) || []; },
@@ -1494,6 +1495,8 @@ export async function createSupabaseAdapter(cfg) {
   Object.assign(a, payoffsSupabase({ sb, ok, flags: a.features, api: a }));
   // E-SIGN (ESIGN-1, John Dec 9 2026): CLA's own signing. The public.esign_* functions decide who may send, see and sign.
   Object.assign(a, esignSupabase({ sb, ok }));
+  // TWO-STEP LOGIN (MFA-1, John Dec 14 2026): Google Authenticator codes; the database refuses staff without the code once an admin requires it.
+  Object.assign(a, twoStepSupabase({ sb, ok }));
   // AGENT FEES (AF-2, John Nov 12): per side commission / admin fee / other fees; the database functions decide who sees and changes what
   Object.assign(a, agentFeesSupabase({ sb }));
   // TITLE: existing title tables. Staff RLS. Nothing is sent and no SSN is stored.
@@ -1835,7 +1838,7 @@ export async function createSupabaseAdapter(cfg) {
   };
   // CARRY: every method that is not a read is treated as a write. It drops the carried order reads before it runs and again when it
   // settles, so the refresh after a save reads fresh. A read named like a write only costs a re-read; never the other way round.
-  const READ_ONLY = /^(list|get|read|preview|search|find)[A-Z]|^(demoViewStatus|notificationCount|unreadCount|authGeneration|beginNavigation|sessionUser|crmMe|crmMergeFields|crmRelatedEmails|crmReport|hrMe|closingLocationFlags|closingLocationPrompt|writeSerial|watchIdentity|loadRoleAccess|fileEmailUnreadCount|orderMailUnread|filePortalUnread|emailReadCursor|emailReadIds|tcOnlyStatus|tcOnlyLoginEmails|gmailSendProblem|subscribeNotifications|requestVoicePass)$/;
+  const READ_ONLY = /^(list|get|read|preview|search|find)[A-Z]|^(twoStepGate|twoStepStatus|demoViewStatus|notificationCount|unreadCount|authGeneration|beginNavigation|sessionUser|crmMe|crmMergeFields|crmRelatedEmails|crmReport|hrMe|closingLocationFlags|closingLocationPrompt|writeSerial|watchIdentity|loadRoleAccess|fileEmailUnreadCount|orderMailUnread|filePortalUnread|emailReadCursor|emailReadIds|tcOnlyStatus|tcOnlyLoginEmails|gmailSendProblem|subscribeNotifications|requestVoicePass)$/;
   // MF-150 (Matt, Dec 14 2026, seller on a phone): a save also drops the reads shared inside the current navigation (nav.drop). The task page's tab
   // badges read the task list before the save; the next-task check after the save was handed that old list, and it was carried to the task list page,
   // so a just-completed task still showed as due or overdue until the task was opened again.
@@ -1847,7 +1850,7 @@ export async function createSupabaseAdapter(cfg) {
   const PRESENCE_WRITE = new Set(['hrSessionHeartbeat']);
   const SOFT_WRITE = { autoFillFees: (r, err) => (err ? !ACCOUNTING_REFUSED.has(err && err.message) : !(r && r.applied === false)) };
   // These change who is signed in, their profile, demo view, role or module switches: the next navigation does the full check.
-  const IDENTITY_WRITE = /^(signIn|signInDev|signOut|updatePassword|provisionPortalUser|updateMyProfile|updateMyAgentProfile|saveMyWireDefault|clearMyWireDefault|startDemoView|stopDemoView|resetDemoData|admin(Create|Update|Delete)User|setModuleLive|setRoleAccess|accept\w*Invite|(create|update|archive)HrEmployee|setHrManager)$/;
+  const IDENTITY_WRITE = /^(twoStepVerify|twoStepTurnOff|resetTwoStep|setStaffTwoStepRequired|signIn|signInDev|signOut|updatePassword|provisionPortalUser|updateMyProfile|updateMyAgentProfile|saveMyWireDefault|clearMyWireDefault|startDemoView|stopDemoView|resetDemoData|admin(Create|Update|Delete)User|setModuleLive|setRoleAccess|accept\w*Invite|(create|update|archive)HrEmployee|setHrManager)$/;
   a.watchIdentity = (fn) => { if (typeof fn !== 'function') return () => {}; identityWatchers.add(fn); return () => identityWatchers.delete(fn); };
   Object.keys(a).forEach((name) => {
     const fn = a[name]; if (typeof fn !== 'function' || READ_ONLY.test(name)) return;

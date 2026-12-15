@@ -40,6 +40,41 @@ This file lists the portal's major features: how each one should work, how far a
 - Delete is permanent. It is not Retire. The stored file stays, so a copy that shares that file is not broken. A drafted email stays, and it no longer points at the deleted template.
 - The delete rule is the same check the template update rule already uses (`crm_email_templates_update`): a CRM editor who made the template, or an admin, and only a shared folder or their own folder. No new helper function.
 
+---
+
+## Two-step login with Google Authenticator (MFA-1)
+
+**How it should work.** After their password, CLA staff enter a 6-digit code from Google Authenticator on their phone, so a stolen password alone cannot get into the portal. Anyone sets it up under Profile Setting. Admin > Two-Step Login shows who has set it up, resets a lost phone, and has the switch "Require two-step login for all CLA staff". Once it is on, staff who have not set it up must do so at their next sign-in, and the database refuses them until they enter the code. Buyers, sellers and agents are never made to use it.
+
+**Status: In progress.** Asked by John Coester, Dec 14 2026 (worried about hacking; "Let's use Google"). Built by Claude. Pull request: [PR 636](https://github.com/Johncoester/cla-portal-demo/pull/636). Not Live until `supabase/migrations/20261214170000_staff_two_step_login.sql` is applied on TEST and someone signs in with a code there.
+
+**What's built**
+
+- Profile Setting > Two-step login: turn on (QR code or typed key, then the first code) and turn off (only while not required).
+- Every sign-in of someone who set it up asks for the code first. Staff who must set it up see only the set-up screen.
+- Admin > Two-Step Login: staff list with set-up status and last reset, Reset (lost phone) with a reason, and the switch. The switch starts off, and only an admin who signed in with a code can turn it on.
+- The database treats a staff sign-in without the code as signed out once the switch is on (`private.effective_uid()`).
+- A permanent record of every switch change and reset.
+
+**What's still missing**
+
+- Apply the database file on TEST (rule 4). Until then the Profile card and the admin page do not appear on the live site.
+- Backup codes, text or email codes, and "remember this computer". A lost phone goes through an admin reset.
+- The agent profile page has no two-step option yet.
+- Turn on the requirement only after every staff member has set it up (the admin page counts who hasn't).
+
+**Links**
+
+- Spec: [docs/specs/two-step-login.md](docs/specs/two-step-login.md)
+- Database file: `supabase/migrations/20261214170000_staff_two_step_login.sql`; rollback: `supabase/rollbacks/20261214170000_staff_two_step_login.sql`
+- Tests: `test/test-two-step.js`, `test/test-two-step-sql.sh`
+
+**Decisions**
+
+- John, Dec 14 2026: use Google Authenticator. Any authenticator app works, because it is the standard 6-digit code.
+- Required for CLA staff, optional for buyers, sellers and agents. The switch starts off, so nobody is locked out when it goes live.
+
+---
 ## Scheduling Details box shows only the buyer's or seller's own side (MF-156d)
 - **Status:** Built (PR open). Tracker row MF-156d. Follow-up to MF-156 (PR 653, merged). Matt Landsberg, email Dec 14 2026 3:58 PM ET (Gmail 1a27659a51e4f60c), confirmed Dec 14 5:10 PM ET (Gmail 1a2769b722dc05be); found in John's browser check Dec 15 2026.
 - **What's built:** the Scheduling details box on a buyer's or seller's file showed an empty "Seller side" (or "Buyer side") heading with "Not scheduled yet" for the other side. A buyer or seller now gets only their own side's section. Agents, CLA staff and a person on both sides still see both sides. Display only, no database file.

@@ -22,6 +22,7 @@ import { libraryFolders } from './mock-part-library.js?v=202611070139';
 import { closingSchedule } from './mock-part-schedule.js?v=202612080470';
 import { notificationsPart } from './mock-part-notify.js?v=202611070139';
 import { mattP2 } from './mock-part-matt.js?v=202612141900';
+import { twoStepMock } from './mock-part-two-step.js?v=202612151830';
 import { mattNov2 } from './mock-part-nov2.js?v=202612151400';
 import { crmPart } from './mock-part-crm.js?v=202612152330';
 import { featureFlags } from './features.js?v=202611070139';
@@ -521,6 +522,7 @@ export function createMockAdapter({ storage, sessionStorage, fileStore, features
   Object.assign(api, accountingPart(ctx, flags));
   Object.assign(api, taxRatesPart(ctx));
   Object.assign(api, gmailMock());   // Gmail phase 1 runs on CLA Portal Live Test only
+  Object.assign(api, twoStepMock(ctx));   // MFA-1 (John, Dec 14 2026): two-step login with Google Authenticator
   Object.assign(api, payoffsPart(ctx, flags, api));   // John, Nov 4: Qualia payoffs / HOA / FFB / ground rent (same `accounting` flag; staff only)   // John, Nov 3: the Accounting tab (behind the `accounting` flag; off = every method refuses)
   Object.assign(api, mattNov3b(ctx));   // Matt, Nov 3 (b): source-of-business options for Place Order
   Object.assign(api, taskSwitchesPart(ctx));   // John, Nov 4: Task Templates > Task switches (Admin only; off = not created on new files, existing kept)
