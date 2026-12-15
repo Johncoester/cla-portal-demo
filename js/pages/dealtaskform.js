@@ -10,7 +10,7 @@ import { ssnStaff } from '../data/buyer-ssn.js?v=202611120200';
 import { spouseSectionHtml, spouseSectionHidden, spousePayload, spousePhoneError, loadSpouseRows, applySpouse, bindSsnDash, showSsnMask } from './spouse.js?v=202612101830';
 import { MAX_UPLOAD_BYTES, ALLOWED_UPLOAD_EXT, isRefi } from '../data/constants.js?v=202612080470';
 import { formatUploadMax, assertUploadSize } from '../data/upload-limit.js?v=202611312900';
-import { CLS, LABEL } from './dealtasks.js?v=202612151120';
+import { CLS, LABEL } from './dealtasks.js?v=202612151140';
 import { bindAddressFill } from '../data/address-fill.js?v=202612080470';
 import { brokerMailPrompt, fillMailFromBroker, isFedExOvernightPayout } from '../data/broker-mail-address.js?v=202612080460';
 import { AGENT_ROLE_SIDE } from '../data/agent-fees.js?v=202611246500';
@@ -65,6 +65,20 @@ async function prepareSavedWire({ api, user, t }) {
   } catch (e) { /* no saved default: the form works as before */ }
   return t;
 }
+/* MF-151 (Matt Landsberg, Dec 14 2026: "Remove the email field in Personal Information for buyers and sellers, as their email is how
+ * they access the portal." Confirm-back answer Dec 14 5:10 PM ET: "keep the spouses email, as it may be needed.").
+ * A buyer or seller filling their own Personal information no longer sees their Email question. Every published version still lists
+ * Email as required and the database checks it, so the form carries their sign-in email (or the email already saved on this copy)
+ * in a hidden field. Spouse email (the spouse section), POA agent email and entity representative email stay. CLA staff are unchanged. */
+export function hideOwnEmail(t, user) {
+  if (!t || t.templateCode !== 'personal_info' || !['Client-Buyer', 'Client-Seller'].includes(t.assignedRole) || !user) return t;
+  const outside = user.role === 'Outside user' || user.accountRole === 'Outside user';
+  const agent = (user.roles || [user.role]).some((r) => /Agent/.test(String(r || '')));
+  if (!outside || agent) return t;
+  const email = String(((t.formData || {}).email) || user.email || '').trim();
+  if (email) t.ownEmailHidden = email;   // no email known: the question stays, so the form can still be completed
+  return t;
+}
 export function intakeFormHtml(t, { page = false, state = '', doneReadOnly = false, backHref = '' } = {}) {
   const fields = withCommissionNotesUnderAmounts(withWireSettlementLine(fieldsForFile(fieldsForRole(t.fields || [], t.assignedRole), { state }), t.templateCode));   // Matt, Nov 3: role-only fields (settlement type = sellers only); Maryland questions use the file state already on the page
   // MF-130 fix 2: the hosted commissions v3 template still carries the old sentence 'that profile default is not built yet'. The saved
@@ -75,6 +89,7 @@ export function intakeFormHtml(t, { page = false, state = '', doneReadOnly = fal
   const docName = (id) => ((t.documents || []).find((z) => z.id === id) || {}).name || '';
   const input = (f) => {
     const val = v[f.k] == null ? '' : v[f.k]; const req = f.req ? html`<span class="req">*</span>` : '';
+    if (f.k === 'email' && t.ownEmailHidden) return html`<input type="hidden" name="email" value="${t.ownEmailHidden}" data-own-email>`;   // MF-151
     if (f.type === 'info') return html`<div class="span2 fld note-box" data-k="${f.k}">${f.label ? html`<strong>${f.label}</strong><br>` : ''}${f.text || ''}</div>`;
     // Matt, Nov 3: "+ Add entity" = a checkbox shown as a + button (the box stays in the form so save / validation are unchanged)
     if (f.type === 'checkbox' && f.plus) return html`<div class="span2 fld" data-k="${f.k}"><input type="checkbox" name="${f.k}" hidden ${val ? html`checked` : ''}>
@@ -366,6 +381,7 @@ export async function render(c0) {
     agentCommissionWords(t, c0.user);   // MF-131: agents have no Agent fees box
   };
   await Promise.all([feesSteps(), prepareAgentNote({ api, user: c0.user, t }) /* MF-122 */, prepareWireDefault({ api, user: c0.user, t }) /* MF-130 */]);
+  hideOwnEmail(t, c0.user);   // MF-151
   const tplLabel = t.template ? html`${t.template.code} v${t.template.version}` : (t.templateCode ? html`${t.templateCode} v${t.templateVersion}` : 'n/a');
   const outside = !!(c0.user && (c0.user.accountRole || c0.user.role === 'Outside user'));   // buyers, sellers and agents (staff unchanged)
   const doneReadOnly = outside && t.status === 'done';
@@ -383,7 +399,7 @@ export async function render(c0) {
 }
 
 // Francis, Nov 3: agent tasks (kind 'agent') have their own page
-async function ctx0(c, taskP) { const t = await (taskP || c.api.getTask(c.params.sub)).catch(() => null); if (!t || t.kind !== 'agent') return null; const m = await import('./dealagenttask.js?v=202612151120'); return m.render(c); }
+async function ctx0(c, taskP) { const t = await (taskP || c.api.getTask(c.params.sub)).catch(() => null); if (!t || t.kind !== 'agent') return null; const m = await import('./dealagenttask.js?v=202612151140'); return m.render(c); }
 
 /* MF-129: when FedEx overnight is selected, offer the Broker address from the agent profile. */
 async function bindBrokerMailAddress(form, { api } = {}) {

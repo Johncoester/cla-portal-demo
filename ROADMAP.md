@@ -13,6 +13,13 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Buyers and sellers no longer see their own Email on Personal information (MF-151)
+- **Status:** Built (PR open). Tracker row 640. Matt Landsberg, email Dec 14 2026 3:58 PM ET (Gmail 1a27659a51e4f60c): "Remove the email field in Personal Information for buyers and sellers, as their email is how they access the portal." Confirm-back answer Dec 14 5:10 PM ET (Gmail 1a2769b722dc05be): "keep the spouses email, as it may be needed."
+- **What's built:** a buyer or seller filling their own Personal information has no Email question. The form sends their sign-in email (or the email already saved on that copy) in a hidden field, because every published version of the task still requires Email and the database checks it.
+- **Unchanged:** the spouse email in the spouse section, the POA agent email and the entity representative email. CLA staff opening a buyer's or seller's Personal information still see Email.
+- **Database:** none.
+- **Missing:** the template itself still lists Email; a later template version could drop it. Test: `test/test-mf-151-no-own-email-personal-info.js`.
+
 ## Mac screenshots (.png) upload for every role (MF-149)
 - **Status:** Built (PR open). Tracker row 638. Matt Landsberg, email Dec 14 2026 3:58 PM ET (Gmail 1a27659a51e4f60c): "allow for .png files to be uploaded to documents"; confirm-back answer Dec 14 5:10 PM ET (Gmail 1a2769b722dc05be): "all parties".
 - **Cause:** .png was already allowed. A Mac screenshot is named "Screenshot 2026-12-14 at 2.15.18 PM.png" with a special narrow space before PM. Hosted storage refuses a file key with that character, so the upload failed (TEST log Dec 14 2:16 PM ET: four refused tries on that name).
