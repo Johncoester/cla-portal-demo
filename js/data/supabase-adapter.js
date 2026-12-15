@@ -3,7 +3,7 @@
  * Everything else throws "not implemented yet" and is the next piece of work (see docs/PLAN.md). Method names match mock-adapter.js. */
 import { buildTaskGrid, groupOfRole, GRID_ROLES } from './task-board.js?v=202612080470';
 import { localDate, fileRoleLabel, moneyAmount, viewOnly } from './constants.js?v=202612080470';
-import { maskOtherSide } from './own-side-only.js?v=202612151500';
+import { maskOtherSide } from './own-side-only.js?v=202612151530';
 import { textToHtml } from './gmail-email.js?v=202611191000';
 import { agentTcAlreadyMessage, isAgentTcRole, selfTcOnOrderProblem } from './agent-tc.js?v=202612080470';
 import { cleanFileNumber, FILE_NUMBER_TAKEN } from './file-number.js?v=202611222500';
@@ -38,7 +38,7 @@ import { feedbackNov4Supabase } from './supabase-feedback-nov4.js?v=202612080770
 import { officesSupabase } from './supabase-offices.js?v=202612080470';
 import { taskBuilderSupabase } from './supabase-task-builder.js?v=202611310000';   // John, Nov 13: Admin > Task Builder (TB-1)
 import { closingLocationSupabase } from './supabase-closing-location.js?v=202612080470';
-import { tcSupabase } from './supabase-tc.js?v=202612151130';
+import { tcSupabase } from './supabase-tc.js?v=202612151530';
 import { emailSendersSupabase } from './supabase-email-senders.js?v=202612080470';
 import { gmailSupabase } from './supabase-gmail.js?v=202612032300';
 import { nov5Supabase } from './supabase-nov5.js?v=202612151120';
@@ -75,7 +75,7 @@ import { ensureShareInvite, waitingParticipant } from './share-invite.js?v=20261
 import { activityFilters, actorList, applyActivityFilters, hasActivityFilter, matchesActivity, withActors } from './activity-filter.js?v=202611162000';
 import { resetRedirect } from './reset-redirect.js?v=202611161900';
 import { authEventAction, carriedReads, gatherReads, identitySlot, mapLimit, navigationReads, profileFlight, speculativeReads } from './read-batch.js?v=202612150810';
-import { DEAL_READ_COLS, withScheduleFields } from './deal-columns.js?v=202612151130';
+import { DEAL_READ_COLS, withScheduleFields } from './deal-columns.js?v=202612151530';
 const NOTIFICATION_COUNT_CAP = 100;   // the bell count reads at most this many unread rows; 100 shows as "99+"
 const SB = 'https://esm.sh/@supabase/supabase-js@2.45.4';   // pinned. Used only after John confirms the login switch on CLA Portal Live Test.
 const todo = (n) => async () => { throw new Error('Supabase adapter: ' + n + ' is not implemented yet.'); };
