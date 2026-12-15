@@ -7,21 +7,22 @@ import { ROLES, STAGES, DEAL_STATUSES, TASK_STATUSES, TX_TYPES, DOC_VISIBILITY, 
   isProcessor, isStaff, isClient, isAgent, sideOf, OUTSIDE, OUTSIDE_FILE_ROLES, STAFF_ACCOUNT_ROLES, isOutside, pairAllowed, fileRoleLabel, visibilityChoices,
   phoneOk, fmtPhone, PHONE_MSG, COUNTY_MAX, DOC_TYPES, docTypeChoices, CLOSING_LOCATIONS, US_STATES, CONTACT_TYPE_CODES, CONTACT_TYPE_ERROR, contactTypeLabel, isWireDocName, looksLikeWireDetails, WIRE_BUYER_ONLY } from './constants.js?v=202612080470';
 import { fileTitleOf, partyDisplayName } from './party-name.js?v=202611102000';
+import { maskOtherSide } from './own-side-only.js?v=202612151530';
 import { staffTaskCounts } from './party-task-completion.js?v=202611314500';
 import { buildSeed, DEAL_FOLDERS, ORDER_DEFAULT_FOLDERS } from './seed.js?v=202612110600';
 import { indexedDbFileStore } from './file-store.js?v=202611070139';
 import { delegationLocked, applyNov3Templates, applyNov3bTemplates, applyBuyerPersonal, applySellerTasks, applyProceedsMove, applyPersonalV8, applyPersonalV9, applyIdUploadV3, applyCommissionTaskV2, applyCommissionTaskV3, applyCommissionOptionalBrokerageLicense, applyCitizenshipFreeText, applyConnect5Questions, applyCitizenshipDropdown, applySellerProceedsV4, applyHoaInfoV3, applyForwardingNotes, applySellerProceedsBankAddress, applyPersonalNoForwarding, applyPersonalNoLeavingTown, applyMortgageInfoV3, applyMortgageInfoV4 } from './templates.js?v=202612101830';
-import { dealsAndAuth } from './mock-part-deals.js?v=202612101830';
+import { dealsAndAuth } from './mock-part-deals.js?v=202612151300';
 import { devAuth } from './mock-part-auth.js?v=202611110800';
-import { contactsTasksDocs } from './mock-part-docs.js?v=202612101830';
-import { tasksAndForms } from './mock-part-tasks.js?v=202612150710';
-import { messagesActivity } from './mock-part-msgs.js?v=202612151000';
+import { contactsTasksDocs } from './mock-part-docs.js?v=202612151430';
+import { tasksAndForms } from './mock-part-tasks.js?v=202612151120';
+import { messagesActivity } from './mock-part-msgs.js?v=202612022000';
 import { adminUsersTeams } from './mock-part-admin.js?v=202611245800';
 import { libraryFolders } from './mock-part-library.js?v=202611070139';
 import { closingSchedule } from './mock-part-schedule.js?v=202612080470';
 import { notificationsPart } from './mock-part-notify.js?v=202611070139';
 import { mattP2 } from './mock-part-matt.js?v=202612141900';
-import { mattNov2 } from './mock-part-nov2.js?v=202612080470';
+import { mattNov2 } from './mock-part-nov2.js?v=202612151400';
 import { crmPart } from './mock-part-crm.js?v=202612110600';
 import { featureFlags } from './features.js?v=202611070139';
 import { crmZohoUpgrade } from './crm.js?v=202612022100';
@@ -472,7 +473,9 @@ export function createMockAdapter({ storage, sessionStorage, fileStore, features
   const dealProfileIds = (dealId) => { const d = load(); const deal = d.deals.find((z) => z.id === dealId);
     const ids = d.participants.filter((p) => p.dealId === dealId).map((p) => (d.contacts.find((c) => c.id === p.contactId) || {}).profileId).filter(Boolean);
     return [...new Set([...ids, deal && deal.processorId, deal && deal.preprocessorUserId].filter(Boolean))]; };
-  function dealView(u, x) {
+  // MF-156: a buyer or seller gets only their own side's scheduling (same as the hosted adapter)
+  function dealView(u, x) { return maskOtherSide(dealView0(u, x)); }
+  function dealView0(u, x) {
     u = scopeTo(u, x.id); const d = load(); const tasks = d.tasks.filter((t) => t.dealId === x.id && taskVisible(u, t)); const mine = d.threads.filter((t) => t.dealId === x.id && threadVisible(u, t));
     // staff see 'Agent is a party' (licensee disclosure) when someone on the order is both a client and their side's agent
     const parties = d.participants.filter((p) => p.dealId === x.id && isClient(p.role) && d.participants.some((q) => q.dealId === x.id && q.contactId === p.contactId && isAgent(q.role) && pairAllowed(p.role, q.role)))

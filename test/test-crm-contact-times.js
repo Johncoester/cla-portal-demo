@@ -72,7 +72,7 @@ for (const file of files) {
     hits.get(target).push({ from: rel, stamp: m[3] });
   }
 }
-const want = new Map([['js/pages/crm.js', '202612110600'], ['js/app.js', '202612151000']]);
+const want = new Map([['js/pages/crm.js', '202612110600'], ['js/app.js', '202612151640']]);
 const issues = [];
 const dual = [];
 const missing = [];
@@ -89,7 +89,7 @@ ok(dual.length === 0, 'dual-stamp scan ' + dual.length + (dual.length ? ': ' + d
 ok(missing.length === 0, 'recursive import check missing ' + missing.length + (missing.length ? ': ' + missing.join('; ') : ''));
 ok(at1800.length === 0, 'the previous crm.js stamp 202611121800 is unused' + (at1800.length ? ': ' + at1800.join(',') : ''));
 const appImporters = (hits.get('js/app.js') || []).map((h) => h.from + '@' + h.stamp);
-ok(appImporters.length === 1 && appImporters[0] === 'index.html@202612151000', 'index.html loads app.js at 202612072400');
+ok(appImporters.length === 1 && appImporters[0] === 'index.html@202612151640', 'index.html loads app.js at 202612072400');
 const crmImporters = (hits.get('js/pages/crm.js') || []).map((h) => h.from + '@' + h.stamp);
 ok(crmImporters.length === 1 && crmImporters[0] === 'js/app.js@202612110600', 'app.js loads the CRM page at 202612072300');
 console.log('cache-stamp issues', issues.length);
@@ -138,9 +138,14 @@ const jnCrmMassOwner = new Set(['js/data/crm-bulk.js', 'js/pages/crm-bulk.js']);
 const mf146 = new Set(['js/data/mock-part-agent-invite.js']);   // MF-146: demo copy of get_my_last_commission_payout
 const mf150 = new Set(['js/data/read-batch.js']);   // MF-150: navigationReads gets drop(), so a save also drops the reads shared inside one navigation. Content change, not stamp-only.
 const ff122 = new Set(['js/file-sidebar.js']);
+const mf153 = new Set(['js/data/cla-team.js']);   // MF-153 (rule 27 rework): docIdsFor added for the Documents names read. Content change, not stamp-only.
 const mf164 = new Set(['js/data/upload-bytes.js']);   // MF-164: a portal message attachment stores the picked file, not the plain object; an empty file is refused. Content change, not stamp-only.
+const mf158 = new Set(['js/data/mock-part-nov2.js', 'js/pages/taskgrid.js']);   // MF-158: demo copy of getTaskGridSearch, and the Task grid search box. Content change, not stamp-only.
 const speed0820 = new Set(['js/data/emd-holder.js', 'js/pages/lender-section.js', 'js/pages/parcel-fields.js']);
-const unstamped = servedDirty.filter((f) => f.endsWith('.js') && !mf146.has(f) && !mf150.has(f) && !ff122.has(f) && !mf164.has(f) && f !== 'js/pages/crm.js' && f !== 'js/app.js' && !anyrole.has(f) && !tc4.has(f) && !ff113.has(f) && !e2eGreen1.has(f) && !connect6.has(f) && !connect7.has(f) && !connect8.has(f) && !ff117.has(f) && !ff118.has(f) && !mf099.has(f) && !mf098.has(f) && !jnCrmFields.has(f) && !mf112.has(f) && !mf111.has(f) && !jnDealShortcuts.has(f) && !ff037.has(f) && !jnCrmMassOwner.has(f) && !speed0820.has(f) && !stampOnly(f));
+const mf131 = new Set(['js/data/commission-task-edit.js']);   // MF-131: agents have no Agent fees box, so the commission task hints and notes are reworded for them. Content change, not stamp-only.
+const mf149 = new Set(['js/data/upload-bytes.js']);   // MF-149: new storageKeyName() so a Mac screenshot name is a valid storage key. Content change, not stamp-only.
+const mf156b = new Set(['js/data/supabase-tc.js']);   // MF-156b: the TC deal read lists the readable deals columns instead of select('*')
+const unstamped = servedDirty.filter((f) => f.endsWith('.js') && !mf156b.has(f) && !mf149.has(f) && !mf131.has(f) && !mf146.has(f) && !mf150.has(f) && !ff122.has(f) && !mf164.has(f) && !mf158.has(f) && f !== 'js/pages/crm.js' && f !== 'js/app.js' && !anyrole.has(f) && !tc4.has(f) && !ff113.has(f) && !e2eGreen1.has(f) && !connect6.has(f) && !connect7.has(f) && !connect8.has(f) && !ff117.has(f) && !ff118.has(f) && !mf099.has(f) && !mf098.has(f) && !jnCrmFields.has(f) && !mf112.has(f) && !mf111.has(f) && !jnDealShortcuts.has(f) && !ff037.has(f) && !jnCrmMassOwner.has(f) && !speed0820.has(f) && !stampOnly(f));
 ok(unstamped.length === 0, 'no other served module changed except a cache stamp' + (unstamped.length ? ': ' + unstamped.join(', ') : ''));
 
 console.log(fail ? fail + ' failed' : 'crm contact times passed');

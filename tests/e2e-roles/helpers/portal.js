@@ -311,3 +311,46 @@ export async function advance(page, step) {
     }),
   ]);
 }
+
+// MF-149 (Matt Landsberg, Dec 14 2026; Gmail 1a27659a51e4f60c): a Mac screenshot named "Screenshot ... 2.16.00<U+202F>PM.png" must upload.
+// Uploads one .png (name with the narrow no-break space Mac puts before PM) with the form's default audience and document type Other.
+// Fails if the upload shows an error, the name does not appear in the list, or storage answers 400.
+export function macScreenshotPng(run) {
+  // 1x1 transparent PNG
+  const buffer = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
+  return { name: `e2e-${run}-Screenshot 2026-12-14 at 2.16.00\u202fPM.png`, mimeType: 'image/png', buffer };   // name starts e2e-<run>- so the suite's cleanup removes it
+}
+
+export async function uploadMacScreenshotPng(page, run) {
+  await page.getByRole('heading', { name: 'Documents & Files' }).waitFor();
+  const openBtn = page.getByRole('button', { name: 'Upload here' });
+  if (await openBtn.count() === 0) return { offered: false };
+  const bad = [];
+  const onResponse = (res) => { if (res.request().method() === 'POST' && /\/storage\//.test(res.url()) && res.status() >= 400) bad.push(res.status()); };
+  page.on('response', onResponse);
+  try {
+    await openBtn.click();
+    const form = page.locator('#uf');
+    await expect(form.locator('legend', { hasText: 'Who can see it' })).toBeVisible();
+    const file = macScreenshotPng(run);
+    await form.locator('[data-upload-files]').setInputFiles(file);
+    const typeSel = form.locator('[data-doc-type]');
+    if (await typeSel.count() && !(await typeSel.inputValue())) await typeSel.selectOption('Other');
+    await form.locator('[data-upload-submit]').click();
+    const err = form.locator('[data-upload-err]');
+    const body = page.locator('#view, .co-cb').first();
+    const token = `e2e-${run}-Screenshot`;
+    await Promise.race([
+      body.getByText(token).first().waitFor({ timeout: 20000 }),
+      err.filter({ hasText: /\S/ }).waitFor({ timeout: 20000 }),
+    ]);
+    const errText = await err.innerText({ timeout: 1000 }).catch(() => '');
+    expect(errText.trim(), 'the .png upload showed an error').toBe('');
+    await expect(body).toContainText(token);
+    expect(bad, 'storage refused the .png key').toEqual([]);
+    await page.locator('#modal').waitFor({ state: 'detached' }).catch(() => {});
+    return { offered: true, name: file.name };
+  } finally {
+    page.off('response', onResponse);
+  }
+}
