@@ -29,6 +29,17 @@ export function mattNov2(x) {
     // FILE-FIRST combined list (Nov 4): the caller's own tasks on every file they are on (default: open files), sorted by due date then file number.
     async listMyTasks({ fileStatus = 'Open' } = {}) { const u = needUser();
       return allTasks(u, { fileStatus }).rows.filter((t) => t.mine).sort((p, q) => (p.dueDate || '9999').localeCompare(q.dueDate || '9999') || p.deal.fileNumber.localeCompare(q.deal.fileNumber) || p.title.localeCompare(q.title)); },
+    // MF-158: same shape as the hosted getTaskGridSearch: { [dealId]: [{ role, name }] }
+    async getTaskGridSearch(dealIds = []) {
+      const u = needUser(); if (!u.isAdmin) fail('Only an Admin or Super admin can open the task grid.');
+      const d = load(); const want = new Set(dealIds || []); const out = {}; const add = (id, role, name) => { const n = String(name || '').trim(); if (n) (out[id] ||= []).push({ role, name: n }); };
+      for (const q of dealsFor(u).filter((z) => want.has(z.id))) {
+        if (q.processorId) add(q.id, 'Processor', nameOf(q.processorId)); if (q.preprocessorUserId) add(q.id, 'Preprocessor', nameOf(q.preprocessorUserId)); if (q.tcUserId) add(q.id, 'Transaction coordinator', nameOf(q.tcUserId));
+        (d.dealSalesPeople || []).filter((s) => s.dealId === q.id).forEach((s) => add(q.id, 'Salesperson', nameOf(s.salesId)));
+        d.participants.filter((p) => p.dealId === q.id && !p.removed).forEach((p) => { const c = d.contacts.find((z) => z.id === p.contactId) || {}; add(q.id, p.role, `${c.firstName || ''} ${c.lastName || ''}`); if (c.company) add(q.id, p.role, c.company); });
+      }
+      return out;
+    },
     // Admin and Super admin only (John, Nov 6). fileStatus 'Open' (default) or 'All' / a deal status.
     async getTaskGrid({ fileStatus = 'Open' } = {}) {
       const u = needUser(); if (!u.isAdmin) fail('Only an Admin or Super admin can open the task grid.');

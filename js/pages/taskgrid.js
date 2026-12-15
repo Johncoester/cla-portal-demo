@@ -11,6 +11,7 @@ import { html, fmtDate, raw, $, $$ } from '../ui.js?v=202611161500';
 import { sortGridFiles } from '../data/task-grid-sort.js?v=202611314500';
 import { PARTY_COLUMNS, partyStatusForFile } from '../data/task-grid-parties.js?v=202611314500';
 import { isRefi } from '../data/constants.js?v=202612080470';
+import { gridSearchIndex, gridMatch } from '../data/task-grid-search.js?v=202612151400';
 
 const FILES = [['Open', 'Open files'], ['On Hold', 'On-hold files'], ['Closed', 'Closed files'], ['All', 'All files']];
 const partyProgress = (p) => (p && (p.label || p.remainingLabel))
@@ -43,6 +44,7 @@ export async function render({ api }) {
       <div><a class="ghost" href="#/tasks">Task list</a></div></div>
     <ul class="nav-tabs">${FILES.map(([k, label]) => html`<li><a class="${k === fs ? 'active' : ''}" href="#/task-grid?s=${encodeURIComponent(k)}" ${k === fs ? raw('aria-current="page"') : ''}>${label}</a></li>`)}</ul>
     <p class="muted small" data-legend>A green check means every task for that party is done. A red X means a task is still open and settlement is 7 days away or less. An orange X means a task is 7 or more days past its due date. An open task that is neither shows nothing. If that party is not on the file, the cell is left blank. A buyer or seller task with two or more people stays open until each of them finishes. <span class="ok-text">&#10004;</span> done &nbsp; <span class="bad-text">&#10008;</span> due soon &nbsp; <span class="warn-text">&#10008;</span> past due. Sorting a party column puts due soon first, then past due, then not yet due, then completed. A blank cell stays last.</p>
+    ${g.columns.length ? html`<div class="filter-bar grid-search" data-grid-search-bar><label>Find a file <input type="search" data-grid-search placeholder="File number, address, processor, salesperson, client..." autocomplete="off" aria-describedby="grid-search-count"></label> <span class="muted small" id="grid-search-count" data-grid-search-count aria-live="polite"></span></div>` : ''}
     ${g.columns.length ? html`<div class="grid-scroll"><table class="tbl" data-taskgrid data-orientation="files-down" data-party-columns="${PARTY_COLUMNS.length}"><thead>${head}</thead><tbody>${sortGridFiles(g.columns, g.rows, 'fileNumber', 'asc').map(fileRow)}</tbody></table></div>` : html`<p class="muted" data-grid-empty>No files.</p>`}`,
   mount(root) {
     const tb = $('[data-taskgrid] tbody', root); if (!tb) return; let sort = 'fileNumber'; let dir = 'asc';
@@ -51,5 +53,20 @@ export async function render({ api }) {
     const apply = () => { sortGridFiles(g.columns, g.rows, sort, dir).forEach((f) => { const tr = $(`tr[data-file="${f.id}"]`, tb); if (tr) tb.appendChild(tr); }); marks(); };
     $$('th[data-sort] button', root).forEach((b) => b.addEventListener('click', () => { const k = b.closest('th').dataset.sort; dir = k === sort ? (dir === 'asc' ? 'desc' : 'asc') : 'asc'; sort = k; apply(); }));
     marks();
+    // MF-158: the search box. Names are read once, on the first letter typed, for the files on screen; then every key filters the rows.
+    const box = $('[data-grid-search]', root); const count = $('[data-grid-search-count]', root);
+    if (box) {
+      let index = gridSearchIndex(g.columns, {}); let names = 'idle';
+      const run = () => { const qv = box.value; let shown = 0;
+        g.columns.forEach((f) => { const tr = $(`tr[data-file="${f.id}"]`, tb); if (!tr) return; const m = gridMatch(index.get(f.id), qv); tr.hidden = !m.ok; if (m.ok) shown += 1;
+          let hint = $('[data-grid-hit]', tr); if (m.hits.length) { if (!hint) { hint = document.createElement('span'); hint.className = 'muted small grid-hit'; hint.setAttribute('data-grid-hit', ''); tr.querySelector('th').append(document.createElement('br'), hint); } hint.textContent = m.hits.join(' · '); } else if (hint) { hint.previousSibling && hint.previousSibling.remove(); hint.remove(); } });
+        count.textContent = qv.trim() ? `${shown} of ${g.columns.length} file(s)${names === 'loading' ? ' (loading names...)' : ''}` : ''; };
+      box.addEventListener('input', () => {
+        if (names === 'idle' && typeof api.getTaskGridSearch === 'function') {
+          names = 'loading';
+          Promise.resolve(api.getTaskGridSearch(g.columns.map((f) => f.id))).catch(() => ({})).then((people) => { index = gridSearchIndex(g.columns, people); names = 'done'; run(); });
+        }
+        run(); });
+    }
   } };
 }

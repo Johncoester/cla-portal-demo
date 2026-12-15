@@ -10,11 +10,11 @@ import { ssnStaff } from '../data/buyer-ssn.js?v=202611120200';
 import { spouseSectionHtml, spouseSectionHidden, spousePayload, spousePhoneError, loadSpouseRows, applySpouse, bindSsnDash, showSsnMask } from './spouse.js?v=202612101830';
 import { MAX_UPLOAD_BYTES, ALLOWED_UPLOAD_EXT, isRefi } from '../data/constants.js?v=202612080470';
 import { formatUploadMax, assertUploadSize } from '../data/upload-limit.js?v=202611312900';
-import { CLS, LABEL } from './dealtasks.js?v=202612151100';
+import { CLS, LABEL } from './dealtasks.js?v=202612151430';
 import { bindAddressFill } from '../data/address-fill.js?v=202612080470';
 import { brokerMailPrompt, fillMailFromBroker, isFedExOvernightPayout } from '../data/broker-mail-address.js?v=202612080460';
 import { AGENT_ROLE_SIDE } from '../data/agent-fees.js?v=202611246500';
-import { prepareCommissionEdit, saveCommissionFromTask, parseCommissionTyped, parseBrokerFeeTyped, COMMISSION_EDIT_HINT, COMMISSION_READONLY_HINT } from '../data/commission-task-edit.js?v=202612101830';
+import { prepareCommissionEdit, saveCommissionFromTask, parseCommissionTyped, parseBrokerFeeTyped, COMMISSION_EDIT_HINT, COMMISSION_READONLY_HINT, AGENT_COMMISSION_READONLY_HINT, agentCommissionWords } from '../data/commission-task-edit.js?v=202612151040';
 import { nameTasks, taskRoleLabel } from '../data/task-party-names.js?v=202611300600';
 import { nextTaskHref } from '../data/next-task.js?v=202612121540';   // MF-144
 const readFile = (f) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(new Error('Could not read the file.')); r.readAsDataURL(f); });
@@ -65,6 +65,20 @@ async function prepareSavedWire({ api, user, t }) {
   } catch (e) { /* no saved default: the form works as before */ }
   return t;
 }
+/* MF-151 (Matt Landsberg, Dec 14 2026: "Remove the email field in Personal Information for buyers and sellers, as their email is how
+ * they access the portal." Confirm-back answer Dec 14 5:10 PM ET: "keep the spouses email, as it may be needed.").
+ * A buyer or seller filling their own Personal information no longer sees their Email question. Every published version still lists
+ * Email as required and the database checks it, so the form carries their sign-in email (or the email already saved on this copy)
+ * in a hidden field. Spouse email (the spouse section), POA agent email and entity representative email stay. CLA staff are unchanged. */
+export function hideOwnEmail(t, user) {
+  if (!t || t.templateCode !== 'personal_info' || !['Client-Buyer', 'Client-Seller'].includes(t.assignedRole) || !user) return t;
+  const outside = user.role === 'Outside user' || user.accountRole === 'Outside user';
+  const agent = (user.roles || [user.role]).some((r) => /Agent/.test(String(r || '')));
+  if (!outside || agent) return t;
+  const email = String(((t.formData || {}).email) || user.email || '').trim();
+  if (email) t.ownEmailHidden = email;   // no email known: the question stays, so the form can still be completed
+  return t;
+}
 export function intakeFormHtml(t, { page = false, state = '', doneReadOnly = false, backHref = '' } = {}) {
   const fields = withCommissionNotesUnderAmounts(withWireSettlementLine(fieldsForFile(fieldsForRole(t.fields || [], t.assignedRole), { state }), t.templateCode));   // Matt, Nov 3: role-only fields (settlement type = sellers only); Maryland questions use the file state already on the page
   // MF-130 fix 2: the hosted commissions v3 template still carries the old sentence 'that profile default is not built yet'. The saved
@@ -75,6 +89,7 @@ export function intakeFormHtml(t, { page = false, state = '', doneReadOnly = fal
   const docName = (id) => ((t.documents || []).find((z) => z.id === id) || {}).name || '';
   const input = (f) => {
     const val = v[f.k] == null ? '' : v[f.k]; const req = f.req ? html`<span class="req">*</span>` : '';
+    if (f.k === 'email' && t.ownEmailHidden) return html`<input type="hidden" name="email" value="${t.ownEmailHidden}" data-own-email>`;   // MF-151
     if (f.type === 'info') return html`<div class="span2 fld note-box" data-k="${f.k}">${f.label ? html`<strong>${f.label}</strong><br>` : ''}${f.text || ''}</div>`;
     // Matt, Nov 3: "+ Add entity" = a checkbox shown as a + button (the box stays in the form so save / validation are unchanged)
     if (f.type === 'checkbox' && f.plus) return html`<div class="span2 fld" data-k="${f.k}"><input type="checkbox" name="${f.k}" hidden ${val ? html`checked` : ''}>
@@ -111,7 +126,7 @@ export function intakeFormHtml(t, { page = false, state = '', doneReadOnly = fal
     const typeHere = f.k === 'commission_shown' && !!t.commissionEdit;
     const ro = f.readonly && !typeHere ? raw('readonly aria-readonly="true"') : '';
     const hint = f.k === 'commission_shown' ? (typeHere ? html`<span class="muted small" data-commission-hint="edit">${COMMISSION_EDIT_HINT}</span>`
-      : html`<span class="muted small" data-commission-hint="readonly">${t.commissionFromFees == null ? 'Not entered in Agent fees yet. ' : ''}${COMMISSION_READONLY_HINT}</span>`) : '';
+      : html`<span class="muted small" data-commission-hint="readonly">${t.agentNoFeesBox ? html`${t.commissionFromFees == null ? 'Not entered yet. ' : ''}${AGENT_COMMISSION_READONLY_HINT}` : html`${t.commissionFromFees == null ? 'Not entered in Agent fees yet. ' : ''}${COMMISSION_READONLY_HINT}`}</span>`) : '';
     return html`<label class="fld${ro ? ' fld-readonly' : ''}" data-k="${f.k}">${f.label} ${req}<input type="${type}" name="${f.k}" value="${val}" ${extra ? raw(extra) : ''} ${ro}>${hint}<span class="ferr"></span></label>`;
   };
   const tplLabel = t.template ? html`${t.template.code} v${t.template.version}` : (t.templateCode ? html`${t.templateCode} v${t.templateVersion}` : 'n/a');
@@ -363,8 +378,10 @@ export async function render(c0) {
       } catch (e) { t.commissionFromFees = null; }
     }
     await prepareCommissionEdit({ api: feesApi, deal, user: c0.user, t });   // MF-127
+    agentCommissionWords(t, c0.user);   // MF-131: agents have no Agent fees box
   };
   await Promise.all([feesSteps(), prepareAgentNote({ api, user: c0.user, t }) /* MF-122 */, prepareWireDefault({ api, user: c0.user, t }) /* MF-130 */]);
+  hideOwnEmail(t, c0.user);   // MF-151
   const tplLabel = t.template ? html`${t.template.code} v${t.template.version}` : (t.templateCode ? html`${t.templateCode} v${t.templateVersion}` : 'n/a');
   const outside = !!(c0.user && (c0.user.accountRole || c0.user.role === 'Outside user'));   // buyers, sellers and agents (staff unchanged)
   const doneReadOnly = outside && t.status === 'done';
@@ -377,12 +394,22 @@ export async function render(c0) {
     ${agentFilledNote(t, c0.user && c0.user.id) ? html`<p class="note-box">Your agent filled this in for you. Please check the answers and correct anything that is wrong.</p>` : ''}
     ${inner}</div>`;
   return { title: t.title, crumbs: [['All Tasks', `#/deals/${deal.id}/tasks`], [t.title]], body, mount(root) {
-    mountIntakeForm(root, { api, t, async afterSave(mode) { if (mode !== 'complete') { toast('Progress saved'); refresh(); return; } const next = await nextTaskHref(api, deal.id, t.id); toast(next ? 'Task complete. Here is your next task.' : 'Task complete. Thank you!'); go(next || `/deals/${deal.id}/tasks`); } });
+    mountIntakeForm(root, { api, t, async afterSave(mode) { if (mode !== 'complete') { toast('Progress saved'); refresh(); return; } const next = await nextTaskHref(api, deal.id, t.id); const allDone = next ? '' : await allClientTasksDone(api, deal, c0.user); if (allDone) { toast(allDone); go(`/deals/${deal.id}?alldone=1`); return; } toast(next ? 'Task complete. Here is your next task.' : 'Task complete. Thank you!'); go(next || `/deals/${deal.id}/tasks`); } });
   } };
 }
 
+/* MF-152: a buyer or seller who just completed their last task (no open tasks, no agreements left) is told so and goes to the Overview.
+ * Returns the message, or '' (anyone else, something still to do, or a failed read: the old behaviour). Two reads, only after a Complete. */
+async function allClientTasksDone(api, deal, user) {
+  try {
+    const co = await import('./client-overview.js?v=202612151430');
+    if (!(user && user.accountRole && co.isPureClient(user))) return '';
+    return (await co.clientTodoLeft(api, deal, user)) === 0 ? co.ALL_TASKS_DONE : '';
+  } catch (e) { return ''; }
+}
+
 // Francis, Nov 3: agent tasks (kind 'agent') have their own page
-async function ctx0(c, taskP) { const t = await (taskP || c.api.getTask(c.params.sub)).catch(() => null); if (!t || t.kind !== 'agent') return null; const m = await import('./dealagenttask.js?v=202612151100'); return m.render(c); }
+async function ctx0(c, taskP) { const t = await (taskP || c.api.getTask(c.params.sub)).catch(() => null); if (!t || t.kind !== 'agent') return null; const m = await import('./dealagenttask.js?v=202612151430'); return m.render(c); }
 
 /* MF-129: when FedEx overnight is selected, offer the Broker address from the agent profile. */
 async function bindBrokerMailAddress(form, { api } = {}) {

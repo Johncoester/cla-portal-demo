@@ -135,3 +135,42 @@ export async function cleanSellerAgreements(dealId, templateCodes = ['forwarding
   if (problems.length) console.error(`Seller agreement cleanup left something behind:\n  ${problems.join('\n  ')}`);
   return problems;
 }
+
+/* MF-152 (Matt, Dec 14 2026): leave exactly ONE open task for an E2E buyer or seller on the fake file, so completing it is their last task.
+ * Every other open task of that person is marked done (signed in as the E2E Processor, as above), and every agreement is acknowledged.
+ * Returns what to put back. Only that person's own rows on the fake file are touched. */
+export async function leaveOneOpenTask(dealId, key, templateCode) {
+  await assertFakeFile(dealId);
+  const profile = await profileIdOf(key);
+  const role = PEOPLE[key].label;
+  const rows = await rest('GET', `tasks?select=id,status,template_code&deal_id=eq.${eq(dealId)}&assigned_role=eq.${eq(role)}&owner_profile_id=eq.${eq(profile)}`);
+  const target = rows.find((r) => r.template_code === templateCode);
+  if (!target) throw new Error(`The E2E ${key} has no ${templateCode} task on the fake file.`);
+  const before = rows.map((r) => ({ id: r.id, status: r.status, template_code: r.template_code }));
+  await rest('PATCH', `tasks?id=eq.${eq(target.id)}&select=id`, { form_data: {}, saved_at: null, saved_by: null, completed_at: null, completed_by: null });
+  if (target.status !== 'todo') await patchStatusAsProcessor(target.id, 'todo');
+  for (const r of rows) {
+    if (r.id === target.id || ['done', 'cancelled'].includes(r.status)) continue;
+    await patchStatusAsProcessor(r.id, 'done');
+  }
+  await clearAcks(dealId, [key]);
+  await setAcks(dealId, key, (await agreementList()).map((a) => a.code));
+  return { dealId, key, before, targetId: target.id };
+}
+
+// Puts that person's tasks and acknowledgements back the way leaveOneOpenTask found them. Returns the problems it could not fix (never throws).
+export async function restoreOneOpenTask(state) {
+  const problems = [];
+  if (!state) return problems;
+  const step = async (label, fn) => { try { await fn(); } catch (e) { problems.push(`${label}: ${e.message}`); } };
+  await step('acknowledgements', () => clearAcks(state.dealId, [state.key]));
+  for (const r of state.before) {
+    await step(`task ${r.template_code}`, async () => {
+      const now = (await rest('GET', `tasks?select=id,status&id=eq.${eq(r.id)}`))[0];
+      if (r.id === state.targetId) await rest('PATCH', `tasks?id=eq.${eq(r.id)}&select=id`, { form_data: {}, saved_at: null, saved_by: null, completed_at: null, completed_by: null });
+      if (now && now.status !== r.status) await patchStatusAsProcessor(r.id, r.status);
+    });
+  }
+  if (problems.length) console.error(`MF-152 cleanup left something behind:\n  ${problems.join('\n  ')}`);
+  return problems;
+}
