@@ -13,6 +13,13 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Mac screenshots (.png) upload for every role (MF-149)
+- **Status:** Built (PR open). Tracker row 638. Matt Landsberg, email Dec 14 2026 3:58 PM ET (Gmail 1a27659a51e4f60c): "allow for .png files to be uploaded to documents"; confirm-back answer Dec 14 5:10 PM ET (Gmail 1a2769b722dc05be): "all parties".
+- **Cause:** .png was already allowed. A Mac screenshot is named "Screenshot 2026-12-14 at 2.15.18 PM.png" with a special narrow space before PM. Hosted storage refuses a file key with that character, so the upload failed (TEST log Dec 14 2:16 PM ET: four refused tries on that name).
+- **What's built:** the stored file key is a safe copy of the name (special spaces become normal spaces, other unusual characters become _). The name people see is unchanged. Covers Documents uploads, message and email attachments, task uploads, the document library and CRM note files, for every role.
+- **Database:** none. Old files keep their keys.
+- **Missing:** nothing known. Test: `test/test-mf-149-png-upload-storage-key.js`.
+
 ## Agents no longer see the Agent fees box; they use the Commission information task (MF-131)
 - **Status:** Built (PR open). Tracker row 593. Matt Landsberg, email Dec 6 2026 11:27 AM ET (Gmail 1a24c2ea923a7ccb), answered in his email of Dec 14 3:58 PM ET (Gmail 1a27659a51e4f60c) and confirm-back reply Dec 14 5:10 PM ET (Gmail 1a2769b722dc05be): "remove agent fees box."
 - **What's built:** Buyer's agents, listing agents and an agent's TC no longer get the Agent fees box under their task section on Tasks. They type their commission on the Commission information task (MF-127), which still saves it as that side's Agent fee. The task text an agent reads no longer points to the box. A commission CLA Title entered with a split, base or additional amount shows read-only to the agent with "Entered by CLA Title. To change it, message your processor."
