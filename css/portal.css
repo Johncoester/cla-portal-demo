@@ -709,6 +709,8 @@ tr.bad-row td { background: var(--warn-bg); } .invite-body { white-space: pre-wr
   .ws-dd, .bots-dd { width: min(280px, calc(100vw - 16px)); min-width: 0; }
   .bots-dd { left: auto; right: 0; }
 }
+/* MF-158: Task grid search box and the "who matched" hint under the file number */
+.grid-search { margin: var(--s2) 0; } .grid-search input[type=search] { min-width: min(420px, 80vw); } [data-taskgrid] .grid-hit { text-transform: none; font-weight: 400; letter-spacing: 0; }
 /* MF-165 (Matt, Dec 14 2026; confirmed "file overview screen"): one tap back to the file Overview for agents, and a shorter phone header */
 .file-home-btn { display: inline-flex; align-items: center; gap: 4px; margin: 0 0 var(--s2); padding: 8px 14px; min-height: 40px; border: 1px solid var(--line, #d0d5dd); border-radius: 8px; background: #fff; color: var(--navy-800, #1d3557); font-weight: 600; text-decoration: none; }
 .file-home-btn:hover, .file-home-btn:focus { background: #f2f6fb; }

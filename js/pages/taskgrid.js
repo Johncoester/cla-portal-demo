@@ -11,7 +11,7 @@ import { html, fmtDate, raw, $, $$ } from '../ui.js?v=202611161500';
 import { sortGridFiles } from '../data/task-grid-sort.js?v=202611314500';
 import { PARTY_COLUMNS, partyStatusForFile } from '../data/task-grid-parties.js?v=202611314500';
 import { isRefi } from '../data/constants.js?v=202612080470';
-import { gridSearchIndex, gridMatch } from '../data/task-grid-search.js?v=202612150940';
+import { gridSearchIndex, gridMatch } from '../data/task-grid-search.js?v=202612151400';
 
 const FILES = [['Open', 'Open files'], ['On Hold', 'On-hold files'], ['Closed', 'Closed files'], ['All', 'All files']];
 const partyProgress = (p) => (p && (p.label || p.remainingLabel))
