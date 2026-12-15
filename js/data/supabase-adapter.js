@@ -3,6 +3,7 @@
  * Everything else throws "not implemented yet" and is the next piece of work (see docs/PLAN.md). Method names match mock-adapter.js. */
 import { buildTaskGrid, groupOfRole, GRID_ROLES } from './task-board.js?v=202612080470';
 import { localDate, fileRoleLabel, moneyAmount, viewOnly } from './constants.js?v=202612080470';
+import { maskOtherSide } from './own-side-only.js?v=202612151100';
 import { textToHtml } from './gmail-email.js?v=202611191000';
 import { agentTcAlreadyMessage, isAgentTcRole, selfTcOnOrderProblem } from './agent-tc.js?v=202612080470';
 import { cleanFileNumber, FILE_NUMBER_TAKEN } from './file-number.js?v=202611222500';
@@ -623,7 +624,7 @@ export async function createSupabaseAdapter(cfg) {
     attachScheduled(d);
     // Who CLA represents (deals.cla_representation, migration 20261109150000): shown to CLA staff only; null = not recorded
     if (ident.current() && ident.current().role === 'Outside user') { d.claRepresentation = null; d.claRepresentationLabel = ''; d.closerName = ''; d.closerProfileId = null; } else { d.claRepresentation = d.claRepresentation || null; d.claRepresentationLabel = claRepresentationLabel(d.claRepresentation); d.closerName = d.closerName || ''; d.closerProfileId = d.closerProfileId || null; }
-    return withRole(d, got.roles.get(d.id), got.parties);
+    return maskOtherSide(withRole(d, got.roles.get(d.id), got.parties));   // MF-156: a buyer or seller gets only their own side's scheduling
   }
   async function fetchFileShell(id) {
     // Nov 11 (e2e-roles): the pinned staff file header shows the buyer / seller title. The shell used to leave it blank, so the
@@ -645,7 +646,7 @@ export async function createSupabaseAdapter(cfg) {
     if (ident.current() && ident.current().role === 'Outside user') {
       row.closerName = ''; row.closerProfileId = null;
       const roles = await fileRoles();
-      return withRole(row, roles.get(row.id), new Map());
+      return maskOtherSide(withRole(row, roles.get(row.id), new Map()));   // MF-156
     }
     row.closerName = row.closerName || ''; row.closerProfileId = row.closerProfileId || null;
     return withRole(row, null, new Map());
@@ -748,7 +749,7 @@ export async function createSupabaseAdapter(cfg) {
       });
       const ex = new Map(got.extras.map((r) => [r.deal_id, r]));
       const pn = await withProcessorNames(got.rows, new Map(got.procs));
-      return got.rows.map((d) => ({ ...withRole(d, got.roles.get(d.id), got.parties),
+      return got.rows.map((d) => maskOtherSide({ ...withRole(d, got.roles.get(d.id), got.parties),
         address: `${d.street}, ${d.city}, ${d.state} ${d.zip}`, displayName: propertyAddressOf(d), county: d.county || '', fileTitle: got.titles.get(d.id) || '', partyNames: (ex.get(d.id) || {}).party_names || [], overdueTasks: (ex.get(d.id) || {}).overdue_tasks || 0, ...salesFields(got.sales.get(d.id)), ...processorFields(d, pn) }));
     },
     async loadDashboard(opts = {}) {
