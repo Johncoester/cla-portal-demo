@@ -13,12 +13,33 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
-## Mac screenshots (.png) upload for every role (MF-149)
-- **Status:** Built (PR open). Tracker row 638. Matt Landsberg, email Dec 14 2026 3:58 PM ET (Gmail 1a27659a51e4f60c): "allow for .png files to be uploaded to documents"; confirm-back answer Dec 14 5:10 PM ET (Gmail 1a2769b722dc05be): "all parties".
-- **Cause:** .png was already allowed. A Mac screenshot is named "Screenshot 2026-12-14 at 2.15.18 PM.png" with a special narrow space before PM. Hosted storage refuses a file key with that character, so the upload failed (TEST log Dec 14 2:16 PM ET: four refused tries on that name).
-- **What's built:** the stored file key is a safe copy of the name (special spaces become normal spaces, other unusual characters become _). The name people see is unchanged. Covers Documents uploads, message and email attachments, task uploads, the document library and CRM note files, for every role.
-- **Database:** none. Old files keep their keys.
-- **Missing:** nothing known. Test: `test/test-mf-149-png-upload-storage-key.js`.
+## Agents no longer see the Agent fees box; they use the Commission information task (MF-131)
+- **Status:** Built (PR open). Tracker row 593. Matt Landsberg, email Dec 6 2026 11:27 AM ET (Gmail 1a24c2ea923a7ccb), answered in his email of Dec 14 3:58 PM ET (Gmail 1a27659a51e4f60c) and confirm-back reply Dec 14 5:10 PM ET (Gmail 1a2769b722dc05be): "remove agent fees box."
+- **What's built:** Buyer's agents, listing agents and an agent's TC no longer get the Agent fees box under their task section on Tasks. They type their commission on the Commission information task (MF-127), which still saves it as that side's Agent fee. The task text an agent reads no longer points to the box. A commission CLA Title entered with a split, base or additional amount shows read-only to the agent with "Entered by CLA Title. To change it, message your processor."
+- **Unchanged:** CLA staff (Processor, Sales Processor, Sales Person, Sales Team, admins) and the CLA Transaction Coordinator keep the Agent fees box, including admin and other fees. Buyers and sellers never saw it.
+- **Database:** none. The hosted task template text is reworded on screen for agents only.
+- **Missing:** an agent can no longer see or confirm the admin fee or other fees CLA Title entered (they were only in the box). Test: `test/test-mf-131-agent-fees-box-staff-only.js`.
+
+## Reply to a processor email for buyers, sellers and agents (MF-154)
+- **Status:** Built (PR open). Tracker row 643. Matt Landsberg, email of Dec 14 2026 3:58 PM ET (Gmail 1a27659a51e4f60c), confirm-back 1a2766fc5d520705, confirmed Dec 14 5:10 PM ET (Gmail 1a2769b722dc05be).
+- **What's built:** on an email from the processor in Messages, a buyer, seller or agent now has a Reply button (on each email and under the thread), on a phone and a computer. Reply opens a short form addressed to the person who wrote (or the file's Processor, or the CLA Title file inbox when no Processor is assigned), with "Re: <subject>". Send starts a portal conversation; nothing is emailed. They can still answer from their own email as before.
+- **Unchanged:** CLA staff with connected Gmail keep the Gmail Reply; staff without Gmail see the same note as before.
+- **Database:** none.
+- **Missing:** the portal reply is its own conversation in Messages; it is not added to the Gmail thread. Test: `test/test-mf-154-email-reply-for-parties.js`.
+
+## Task list shows a just-completed task as done right away (MF-150)
+- **Status:** Built (PR open). Tracker row 639. Matt Landsberg, email of Dec 14 2026 3:58 PM ET (Gmail 1a27659a51e4f60c), confirm-back 1a2766fc5d520705, Matt confirmed Dec 14 5:10 PM ET (Gmail 1a2769b722dc05be).
+- **What's built:** after a buyer, seller or agent completes a task, the next task or the task list now shows it as done straight away. Before, on a hosted login, the list could keep showing it as due or overdue for up to 30 seconds (until the task was opened again), because the list read for the task page's tab badges was handed on after the save.
+- **How:** any save now drops the reads shared inside the current page visit (`navigationReads().drop()` in `js/data/read-batch.js`, called from the adapter's write wrapper). Reads with no save in between are still shared, so no extra page calls.
+- **Database:** none.
+- **Missing:** nothing. Test: `test/test-mf-150-task-list-after-complete.js`.
+
+## Files attached to a portal message open again (MF-164)
+- **Status:** Built (PR open). Tracker row 653. Matt Landsberg, email of Dec 14 2026 3:58 PM ET (Gmail 1a27659a51e4f60c), confirm-back 1a2766fc5d520705, confirmed Dec 14 5:10 PM ET (Gmail 1a2769b722dc05be). Related MF-067 (emailed documents, still on hold).
+- **What's built:** a file attached to a portal message (new message or reply, any role) is stored as the real file, so it opens from Documents for staff and everyone it is shared with. An empty file (0 bytes, for example a phone photo still in iCloud) is refused with a plain message instead of being saved.
+- **Cause:** the message sender handed each attachment over twice (as a data URL and as `file:` holding the same plain object); the uploader used the plain object, so storage kept the 15 characters "[object Object]". The listing agent's photo on MD-26-97677 (Dec 14) and four earlier TEST files since Nov 9 have that 15-byte body. Their bytes are lost; they have to be attached again.
+- **Database:** none.
+- **Missing:** a file attached in a message is listed in Documents and named in the message text ("Files on this order: …"), but the message itself still has no clickable attachment. Test: `test/test-mf-164-message-attachment-bytes.js`.
 
 ## Remove the duplicate Prorations link from CLA tools (FF-122)
 - **Status:** Built (PR open). Francis Santos, "CLA tools- Remove Duplicate" (Gmail 1a275e59604a1712, Dec 14 2026 1:51 PM ET).

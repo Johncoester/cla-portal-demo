@@ -10,11 +10,11 @@ import { ssnStaff } from '../data/buyer-ssn.js?v=202611120200';
 import { spouseSectionHtml, spouseSectionHidden, spousePayload, spousePhoneError, loadSpouseRows, applySpouse, bindSsnDash, showSsnMask } from './spouse.js?v=202612101830';
 import { MAX_UPLOAD_BYTES, ALLOWED_UPLOAD_EXT, isRefi } from '../data/constants.js?v=202612080470';
 import { formatUploadMax, assertUploadSize } from '../data/upload-limit.js?v=202611312900';
-import { CLS, LABEL } from './dealtasks.js?v=202612150740';
+import { CLS, LABEL } from './dealtasks.js?v=202612151040';
 import { bindAddressFill } from '../data/address-fill.js?v=202612080470';
 import { brokerMailPrompt, fillMailFromBroker, isFedExOvernightPayout } from '../data/broker-mail-address.js?v=202612080460';
 import { AGENT_ROLE_SIDE } from '../data/agent-fees.js?v=202611246500';
-import { prepareCommissionEdit, saveCommissionFromTask, parseCommissionTyped, parseBrokerFeeTyped, COMMISSION_EDIT_HINT, COMMISSION_READONLY_HINT } from '../data/commission-task-edit.js?v=202612101830';
+import { prepareCommissionEdit, saveCommissionFromTask, parseCommissionTyped, parseBrokerFeeTyped, COMMISSION_EDIT_HINT, COMMISSION_READONLY_HINT, AGENT_COMMISSION_READONLY_HINT, agentCommissionWords } from '../data/commission-task-edit.js?v=202612151040';
 import { nameTasks, taskRoleLabel } from '../data/task-party-names.js?v=202611300600';
 import { nextTaskHref } from '../data/next-task.js?v=202612121540';   // MF-144
 const readFile = (f) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(new Error('Could not read the file.')); r.readAsDataURL(f); });
@@ -111,7 +111,7 @@ export function intakeFormHtml(t, { page = false, state = '', doneReadOnly = fal
     const typeHere = f.k === 'commission_shown' && !!t.commissionEdit;
     const ro = f.readonly && !typeHere ? raw('readonly aria-readonly="true"') : '';
     const hint = f.k === 'commission_shown' ? (typeHere ? html`<span class="muted small" data-commission-hint="edit">${COMMISSION_EDIT_HINT}</span>`
-      : html`<span class="muted small" data-commission-hint="readonly">${t.commissionFromFees == null ? 'Not entered in Agent fees yet. ' : ''}${COMMISSION_READONLY_HINT}</span>`) : '';
+      : html`<span class="muted small" data-commission-hint="readonly">${t.agentNoFeesBox ? html`${t.commissionFromFees == null ? 'Not entered yet. ' : ''}${AGENT_COMMISSION_READONLY_HINT}` : html`${t.commissionFromFees == null ? 'Not entered in Agent fees yet. ' : ''}${COMMISSION_READONLY_HINT}`}</span>`) : '';
     return html`<label class="fld${ro ? ' fld-readonly' : ''}" data-k="${f.k}">${f.label} ${req}<input type="${type}" name="${f.k}" value="${val}" ${extra ? raw(extra) : ''} ${ro}>${hint}<span class="ferr"></span></label>`;
   };
   const tplLabel = t.template ? html`${t.template.code} v${t.template.version}` : (t.templateCode ? html`${t.templateCode} v${t.templateVersion}` : 'n/a');
@@ -363,6 +363,7 @@ export async function render(c0) {
       } catch (e) { t.commissionFromFees = null; }
     }
     await prepareCommissionEdit({ api: feesApi, deal, user: c0.user, t });   // MF-127
+    agentCommissionWords(t, c0.user);   // MF-131: agents have no Agent fees box
   };
   await Promise.all([feesSteps(), prepareAgentNote({ api, user: c0.user, t }) /* MF-122 */, prepareWireDefault({ api, user: c0.user, t }) /* MF-130 */]);
   const tplLabel = t.template ? html`${t.template.code} v${t.template.version}` : (t.templateCode ? html`${t.templateCode} v${t.templateVersion}` : 'n/a');
@@ -382,7 +383,7 @@ export async function render(c0) {
 }
 
 // Francis, Nov 3: agent tasks (kind 'agent') have their own page
-async function ctx0(c, taskP) { const t = await (taskP || c.api.getTask(c.params.sub)).catch(() => null); if (!t || t.kind !== 'agent') return null; const m = await import('./dealagenttask.js?v=202612150740'); return m.render(c); }
+async function ctx0(c, taskP) { const t = await (taskP || c.api.getTask(c.params.sub)).catch(() => null); if (!t || t.kind !== 'agent') return null; const m = await import('./dealagenttask.js?v=202612151040'); return m.render(c); }
 
 /* MF-129: when FedEx overnight is selected, offer the Broker address from the agent profile. */
 async function bindBrokerMailAddress(form, { api } = {}) {

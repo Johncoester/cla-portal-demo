@@ -5,7 +5,7 @@ import { ordinaryCoverageDoc } from './nov5-rules.js?v=202612080470';
 import { assertUploadSize, mapUploadError } from './upload-limit.js?v=202611312900';
 import { MAX_UPLOAD_BYTES } from './constants.js?v=202612080470';
 import { cleanDueRule } from './due-date.js?v=202611110300';
-import { uploadBytes, storageKeyName } from './upload-bytes.js?v=202612150740';
+import { uploadBytes } from './upload-bytes.js?v=202612150710';
 import { readThreadPeople, shapePortalThreads, withThreadPeople } from './portal-threads.js?v=202612022000';
 
 export const SAVED_UNCONFIRMED = 'This file was saved but the list could not be refreshed. It is already stored, so sending it again will not add a second copy.';
