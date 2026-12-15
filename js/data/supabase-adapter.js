@@ -3,7 +3,7 @@
  * Everything else throws "not implemented yet" and is the next piece of work (see docs/PLAN.md). Method names match mock-adapter.js. */
 import { buildTaskGrid, groupOfRole, GRID_ROLES } from './task-board.js?v=202612080470';
 import { localDate, fileRoleLabel, moneyAmount, viewOnly } from './constants.js?v=202612080470';
-import { maskOtherSide } from './own-side-only.js?v=202612151500';
+import { maskOtherSide } from './own-side-only.js?v=202612151530';
 import { textToHtml } from './gmail-email.js?v=202611191000';
 import { agentTcAlreadyMessage, isAgentTcRole, selfTcOnOrderProblem } from './agent-tc.js?v=202612080470';
 import { cleanFileNumber, FILE_NUMBER_TAKEN } from './file-number.js?v=202611222500';
@@ -38,7 +38,7 @@ import { feedbackNov4Supabase } from './supabase-feedback-nov4.js?v=202612080770
 import { officesSupabase } from './supabase-offices.js?v=202612080470';
 import { taskBuilderSupabase } from './supabase-task-builder.js?v=202611310000';   // John, Nov 13: Admin > Task Builder (TB-1)
 import { closingLocationSupabase } from './supabase-closing-location.js?v=202612080470';
-import { tcSupabase } from './supabase-tc.js?v=202612080470';
+import { tcSupabase } from './supabase-tc.js?v=202612151530';
 import { emailSendersSupabase } from './supabase-email-senders.js?v=202612080470';
 import { gmailSupabase } from './supabase-gmail.js?v=202612032300';
 import { nov5Supabase } from './supabase-nov5.js?v=202612151120';
@@ -75,6 +75,7 @@ import { ensureShareInvite, waitingParticipant } from './share-invite.js?v=20261
 import { activityFilters, actorList, applyActivityFilters, hasActivityFilter, matchesActivity, withActors } from './activity-filter.js?v=202611162000';
 import { resetRedirect } from './reset-redirect.js?v=202611161900';
 import { authEventAction, carriedReads, gatherReads, identitySlot, mapLimit, navigationReads, profileFlight, speculativeReads } from './read-batch.js?v=202612150810';
+import { DEAL_READ_COLS, withScheduleFields } from './deal-columns.js?v=202612151530';
 const NOTIFICATION_COUNT_CAP = 100;   // the bell count reads at most this many unread rows; 100 shows as "99+"
 const SB = 'https://esm.sh/@supabase/supabase-js@2.45.4';   // pinned. Used only after John confirms the login switch on CLA Portal Live Test.
 const todo = (n) => async () => { throw new Error('Supabase adapter: ' + n + ' is not implemented yet.'); };
@@ -601,7 +602,8 @@ export async function createSupabaseAdapter(cfg) {
     const got = await gatherReads({
       roles: fileRoles,
       parties: parties,
-      row: async () => camel(ok(await sb.from('deals').select('*').eq('id', id).single())),
+      // MF-156b: the scheduling columns come from deal_schedule_fields (own side only for a buyer or seller), read alongside the row
+      row: async () => { const box = { id }; const [r] = await Promise.all([sb.from('deals').select(DEAL_READ_COLS).eq('id', id).single(), withScheduleFields(sb, camel, box)]); const { id: _sid, ...sched } = box; return { ...camel(ok(r)), ...sched }; },
       contacts: async () => ok(await sb.rpc('deal_contacts', { p_deal: id })) || [],
       sales: () => salesMap(id),
       titles: () => titles(id),
@@ -630,8 +632,9 @@ export async function createSupabaseAdapter(cfg) {
   async function fetchFileShell(id) {
     // Nov 11 (e2e-roles): the pinned staff file header shows the buyer / seller title. The shell used to leave it blank, so the
     // header lost the names on every tab but Overview and Contacts. One deal_file_titles read runs alongside; a failed read leaves it blank.
-    const [raw, names, tt] = await Promise.all([sb.from('deals').select('*').eq('id', id).single(), processorNames(), titles(id).catch(() => new Map())]);
-    const row = camel(ok(raw));
+    const box = { id };   // MF-156b: scheduling columns via deal_schedule_fields, read alongside
+    const [raw, names, tt] = await Promise.all([sb.from('deals').select(DEAL_READ_COLS).eq('id', id).single(), processorNames(), titles(id).catch(() => new Map()), withScheduleFields(sb, camel, box)]);
+    const { id: _sid, ...sched } = box; const row = { ...camel(ok(raw)), ...sched };
     const nm = await withProcessorNames([row, { processorId: row.tcUserId || null }, { processorId: row.preprocessorUserId || null }], new Map(names));
     Object.assign(row, processorFields(row, nm)); row.tcUserId = row.tcUserId || null; row.tcName = row.tcUserId ? (nm.get(row.tcUserId) || '') : '';
     row.preprocessorUserId = row.preprocessorUserId || null; row.preprocessorName = row.preprocessorUserId ? (nm.get(row.preprocessorUserId) || '') : '';
@@ -738,7 +741,7 @@ export async function createSupabaseAdapter(cfg) {
     // status tabs (Open / Closed / On Hold / Cancelled / All): filter server-side, same contract as the mock (status missing or 'All' = every order)
     // Matt, Nov 2: + partyNames (search by name) and overdueTasks (filter) from deal_list_extras() (migration 16; RLS-scoped like the rest)
     async listDeals({ status } = {}) {
-      let q = sb.from('deals').select('*'); if (status && status !== 'All') q = q.eq('status', status);
+      let q = sb.from('deals').select(DEAL_READ_COLS); if (status && status !== 'All') q = q.eq('status', status);
       const got = await gatherReads({
         roles: fileRoles,
         parties: parties,
@@ -746,7 +749,8 @@ export async function createSupabaseAdapter(cfg) {
         sales: () => salesMap(),
         titles: () => titles(),
         procs: () => processorNames(),
-        rows: async () => camel(ok(await q.order('open_date', { ascending: false }).order('file_number', { ascending: false }))) || [],
+        // MF-156b: then the scheduling columns for those files from deal_schedule_fields (chunks of 1000)
+        rows: async () => withScheduleFields(sb, camel, camel(ok(await q.order('open_date', { ascending: false }).order('file_number', { ascending: false }))) || []),
       });
       const ex = new Map(got.extras.map((r) => [r.deal_id, r]));
       const pn = await withProcessorNames(got.rows, new Map(got.procs));
@@ -851,7 +855,8 @@ export async function createSupabaseAdapter(cfg) {
       }
       if (input.parcelId !== undefined || input.parcelIds !== undefined) { const parcels = parcelInput(input); row.parcel_id = parcels.parcelId || ''; row.parcel_ids = parcels.parcelIds; }
       const earnest = earnestDealPatch(input, { refinance: refi }); if (Object.keys(earnest.financial).length) row.financial = earnest.financial;
-      let d; try { d = camel(ok(await sb.from('deals').insert(row).select().single())); } catch (e) { throw brokerageColumnMiss(e); }
+      let d; try { d = camel(ok(await sb.from('deals').insert(row).select(DEAL_READ_COLS).single())); } catch (e) { throw brokerageColumnMiss(e); }
+      await withScheduleFields(sb, camel, d);   // MF-156b
       if (String(input.sourceOfBusiness || '').trim()) ok(await sb.rpc('set_deal_source', { p_deal: d.id, p_source: input.sourceOfBusiness }));   // migration 31 (staff-only table)
       const ids = [].concat(input.salesIds || []).filter(Boolean); if (ids.length) ok(await sb.rpc('set_deal_sales_people', { p_deal: d.id, p_sales: ids }));
       return { ...d, address: `${d.street}, ${d.city}, ${d.state} ${d.zip}` }; },
