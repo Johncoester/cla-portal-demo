@@ -13,6 +13,12 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Reading a message clears its bell notification (MF-155)
+- **Status:** Built (PR open). Tracker row 644. Matt Landsberg, email of Dec 14 2026 3:58 PM ET (Gmail 1a27659a51e4f60c), confirm-back 1a2766fc5d520705, Matt confirmed Dec 14 5:10 PM ET (Gmail 1a2769b722dc05be): "both" (the bell and the number on the Messages tab).
+- **What's built:** when anyone opens a conversation, that person's unread "New message" bell notifications for it are marked read and the bell number updates at once. The Messages tab number already dropped when a conversation was read (FF-070); it still does.
+- **How:** `markThreadRead` also updates `notifications` (own rows only, kind message, link ending in the conversation id); `app.js` recounts the bell on the existing `cla:thread-read` event. No database change: the existing notifications update rule already limits it to the person's own rows.
+- **Missing:** nothing. Test: `test/test-mf-155-read-clears-bell.js`.
+
 ## Scheduling Details box shows only the buyer's or seller's own side (MF-156d)
 - **Status:** Built (PR open). Tracker row MF-156d. Follow-up to MF-156 (PR 653, merged). Matt Landsberg, email Dec 14 2026 3:58 PM ET (Gmail 1a27659a51e4f60c), confirmed Dec 14 5:10 PM ET (Gmail 1a2769b722dc05be); found in John's browser check Dec 15 2026.
 - **What's built:** the Scheduling details box on a buyer's or seller's file showed an empty "Seller side" (or "Buyer side") heading with "Not scheduled yet" for the other side. A buyer or seller now gets only their own side's section. Agents, CLA staff and a person on both sides still see both sides. Display only, no database file.
