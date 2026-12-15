@@ -7,7 +7,7 @@ import { runsOrders, STAGES, DEAL_STATUSES, isProcessor, fmtPhone, localDate, US
 import { clientInfoHidden } from '../data/agent-client-info.js?v=202612121400';
 import { officeDate } from '../data/office-date.js?v=202611102100';
 import { modOn } from '../data/modules.js?v=202612080470';
-import { slotText } from './dealclosing.js?v=202612151100';
+import { slotText } from './dealclosing.js?v=202612151500';
 import { pickerHtml, mountPicker } from './person-picker.js?v=202612080820';
 import { buyerSellerEntry, manualPartyEntry, directoryModel, directoryChoice, directoryGroups } from '../data/file-party.js?v=202612080820';
 import { cleanFileNumber } from '../data/file-number.js?v=202611222500';
@@ -20,10 +20,10 @@ import { canManageClosingLocations } from '../data/closing-location.js?v=2026120
 import { settlementSectionHtml, mountSettlement } from './settlement-section.js?v=202612080470';
 import { sampleFacts, SAMPLE } from './theme-cards.js?v=202612121610';
 import { themeOn } from '../theme.js?v=202611070139';
-import { renderClientOverview, clientSide, isPureClient, clientTabChrome } from './client-overview.js?v=202612151100';
-import { renderTcOverview, tcTabChrome } from './tc-overview.js?v=202612150710';
+import { renderClientOverview, clientSide, isPureClient, clientTabChrome } from './client-overview.js?v=202612151500';
+import { renderTcOverview, tcTabChrome } from './tc-overview.js?v=202612151120';
 import { gatherReads } from '../data/read-batch.js?v=202612150810';
-import { prefetchDealTab, warmDealTabs } from './deal-tab.js?v=202612151100';
+import { prefetchDealTab, warmDealTabs } from './deal-tab.js?v=202612151500';
 import { placeText } from '../data/cla-offices.js?v=202612080470';
 import { CLA_REPRESENTATION, claRepresentationWritesEnabled } from '../data/cla-representation.js?v=202611090950';
 import { lenderRoleLabel } from '../data/lender-file.js?v=202612080470';
@@ -37,10 +37,11 @@ import { assignedPartyRole, retargetOverviewParty, staffCoordinatorTitle } from 
 import { parcelFieldsHtml, mountParcelFields, parcelsFromForm } from './parcel-fields.js?v=202612080820';
 import { bindAddressFill } from '../data/address-fill.js?v=202612080470';
 import { countyFieldHtml, mountCountySelect } from './county-field.js?v=202612080820';
-import { agentFeesPointer } from './agent-fees-box.js?v=202612080820';
+import { agentFeesPointer } from './agent-fees-box.js?v=202612151040';
 import { tcOnlyMap, tcOnlyPreviewNote, canReadTcOnly } from '../data/tc-only.js?v=202611301500';
 import { parseMilestones, milestonesDoneCount } from '../data/milestones.js?v=202612080470';
 import { applyActing, writeActing, kindOfRole } from '../data/acting-role.js?v=202612111400';
+import { claTeamMembers } from '../data/cla-team.js?v=202612151430';
 // The Settlement card (with its agent dropdowns) is drawn only off the staff view, for someone who runs orders.
 export const autoFillToast = (r) => `Fees filled in from CLA rates: ${r.added} added, ${r.updated} updated${r.retired ? `, ${r.retired} retired` : ''}${r.kept ? `, ${r.kept} changed by hand kept` : ''}.`;
 const agentDropdownsShown = (user) => !!user && (!!user.accountRole || user.role === 'Outside user') && runsOrders(user);
@@ -165,6 +166,7 @@ async function renderFile(ctx, after) {
   }
   // The sections need the file id, not the party rows. They run with the file read, and the page still waits for every section.
   // FF-101c: Agent fees moved off File Overview onto the buyer/listing agent task sections (Tasks tab).
+  const claTeamP = (user.role === 'Outside user' || user.accountRole === 'Outside user') && ctx.api.listFileClaTeam ? ctx.api.listFileClaTeam(deal.id).catch(() => []) : null;   // MF-160: agents' CLA contacts, read with the sections
   const pack = await (earlySections || staffSections(ctx, deal.id));
   const { ag, salesStaff, ov, ur, inv, splits, demoLocked } = pack;
   deal.staffOrderNotes = pack.notes;   // John, Nov 4: staff-only order notes (Title module sticky notes; never clients / agents)
@@ -176,7 +178,8 @@ async function renderFile(ctx, after) {
   const settlement = { staffView, canEdit, canEditSigning: staffView && canManageClosingLocations(user) && !demoLocked, closerStaff, contactChoices, locations };
   const v = overview({ ...ctx, demoLocked, settlement }, deal, here, ag, salesStaff, ov, splits); const extra = agentPanels(ctx, deal, ov, ur, inv); const done = placedPanel(deal);
   const staffLayout = staffView ? html`${staffSummaryHtml(deal)}${closingTeamHtml(deal)}` : '';
-  return { ...v, deal, body: html`${done.html}${v.head}${extra.top}${staffLayout}${v.body}${extra.bottom}`, mount(root) { done.mount(root); v.mount(root); extra.mount(root); } };
+  const agentTeam = claTeamP ? agentClaTeamHtml(await claTeamP) : '';
+  return { ...v, deal, body: html`${done.html}${v.head}${extra.top}${agentTeam}${staffLayout}${v.body}${extra.bottom}`, mount(root) { done.mount(root); v.mount(root); extra.mount(root); } };
 }
 
 // REDESIGN (John, Nov 3): the confirmation after Place Order. ordernew.js leaves a note in sessionStorage (key below) and opens the new order; the
@@ -618,6 +621,14 @@ export function closingTeamCards(d) {
     { role: 'Licensed Settlement Agent', name: lsa.name, id: lsa.id },
     ...salesCards,
   ];
+}
+/* MF-160 (Matt, Dec 14 2026; confirmed "buyer/seller/agent. They need to know how to contact their CLA contact."): an agent's Overview lists
+ * the file's CLA contacts (processor and pre-processor first) with work email and phone, from file_cla_team. Nothing shows when the read is empty. */
+export function agentClaTeamHtml(rows) {
+  const team = claTeamMembers(rows);
+  if (!team.length) return '';
+  return html`<div class="box-title"><h2><span class="h-ico"></span>Your closing team at CLA</h2></div>
+    <div class="op-team" data-agent-cla-team>${team.map((m) => html`<div class="op-team-card" data-cla-team-card="${m.teamRole}" data-team-id="${m.profileId}"><span class="op-team-av" aria-hidden="true">${nameInitials(m.name)}</span><strong data-team-name>${m.name}</strong><span class="op-box-label">${m.chip}</span>${m.email ? html`<a class="small" href="mailto:${m.email}" data-team-email>${m.email}</a>` : ''}${m.phone ? html`<a class="small" href="tel:${m.phone.replace(/[^0-9+]/g, '')}" data-team-phone>${fmtPhone(m.phone)}</a>` : ''}</div>`)}</div>`;
 }
 export function closingTeamHtml(d) {
   return html`<div class="box-title"><h2><span class="h-ico"></span>Closing Team</h2></div>
