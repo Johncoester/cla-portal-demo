@@ -31,7 +31,7 @@ import { countyFieldHtml, mountCountySelect, paintCountyOptions } from './county
 import { parcelFieldsHtml, mountParcelFields, parcelsFromForm } from './parcel-fields.js?v=202612080820';
 import { readEarnest } from '../data/earnest-commission.js?v=202611246500';
 import { emdHolderSelect, wireEmdHolderFields, applyNoEmdToForm, isNoEmd, emdDueDisplay } from '../data/emd-holder.js?v=202612080820';
-import { placeOrderFeesHtml, mountPlaceOrderFees, readPlaceOrderFees } from './agent-fees-box.js?v=202612150730';
+import { placeOrderFeesHtml, mountPlaceOrderFees, readPlaceOrderFees } from './agent-fees-box.js?v=202612151040';
 import { SIDE_LABEL as AF_SIDE_LABEL, PAYER_LABEL } from '../data/agent-fees.js?v=202611246500';
 import { partyDisplayName } from '../data/party-name.js?v=202611102000';
 import { BUYER_AGENT_TC, LISTING_AGENT_TC, agentTcLabel, coordinatorContactType, isAgentTcPick, isAgentTcRole, isAlreadyTcMessage, partyProblemLine, roleForPartyField, selfTcOnOrderProblem, uniqueProblems } from '../data/agent-tc.js?v=202612080470';

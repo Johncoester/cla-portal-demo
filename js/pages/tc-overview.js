@@ -8,7 +8,7 @@ import { composeModal } from './compose.js?v=202612080470';
 import { sameUploadId } from '../data/supabase-nov5.js?v=202612150710';
 import { partyDisplayName } from '../data/party-name.js?v=202611102000';
 import { assignedPartyRole, staffCoordinatorTitle } from '../data/party-role.js?v=202612080470';
-import { agentFeesPointer } from './agent-fees-box.js?v=202612150730';
+import { agentFeesPointer } from './agent-fees-box.js?v=202612151040';
 import { emdHolderSelect, wireEmdHolderFields, applyNoEmdToForm, emdHolderDisplay } from '../data/emd-holder.js?v=202612080820';
 const OPEN = ['todo', 'in_progress', 'blocked'];
 const long = (d) => { if (!d) return '—'; const [y, m, dd] = String(d).slice(0, 10).split('-').map(Number); return new Date(y, m - 1, dd).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }); };
