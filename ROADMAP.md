@@ -13,6 +13,13 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Reply to a processor email for buyers, sellers and agents (MF-154)
+- **Status:** Built (PR open). Tracker row 643. Matt Landsberg, email of Dec 14 2026 3:58 PM ET (Gmail 1a27659a51e4f60c), confirm-back 1a2766fc5d520705, confirmed Dec 14 5:10 PM ET (Gmail 1a2769b722dc05be).
+- **What's built:** on an email from the processor in Messages, a buyer, seller or agent now has a Reply button (on each email and under the thread), on a phone and a computer. Reply opens a short form addressed to the person who wrote (or the file's Processor, or the CLA Title file inbox when no Processor is assigned), with "Re: <subject>". Send starts a portal conversation; nothing is emailed. They can still answer from their own email as before.
+- **Unchanged:** CLA staff with connected Gmail keep the Gmail Reply; staff without Gmail see the same note as before.
+- **Database:** none.
+- **Missing:** the portal reply is its own conversation in Messages; it is not added to the Gmail thread. Test: `test/test-mf-154-email-reply-for-parties.js`.
+
 ## Remove the duplicate Prorations link from CLA tools (FF-122)
 - **Status:** Built (PR open). Francis Santos, "CLA tools- Remove Duplicate" (Gmail 1a275e59604a1712, Dec 14 2026 1:51 PM ET).
 - **What's built:** the file sidebar's CLA tools section no longer lists Prorations. Processors, Preprocessors and admins still open Taxes & Prorations under General. The Prorations page itself (`?v=prorations`) and all proration calculation and data are unchanged.
