@@ -619,14 +619,17 @@ export async function render() {
   }
   // TWO-STEP LOGIN (MFA-1, John Dec 14 2026): a sign-in that owes its Google Authenticator code (or must set it up, once an admin requires it
   // for staff) sees only this screen. The database refuses the same people anyway; this screen is how they get through.
-  if (api.twoStepGate && !PUBLIC.has(route.page)) {
+  // Password reset (Grok's rule 27 review, Dec 15): the reset link lands on the public login page, but someone with two-step login on
+  // must enter the code first. Supabase refuses a new password until the sign-in is at the code level (aal2).
+  const resetting = api.mode === 'supabase' && (() => { try { return sessionStorage.getItem('cla-portal-recovery') === '1'; } catch (e) { return false; } })();
+  if (api.twoStepGate && (!PUBLIC.has(route.page) || (resetting && route.page === 'login'))) {
     let gate = null; try { gate = await api.twoStepGate(); } catch (e) { gate = null; }
     if (my !== rendering) return;
     if (gate) {
       const tsp = await import('./pages/two-step.js?v=202612141700'); if (my !== rendering) return;
       syncFeedback(null); stopVoiceNow(); stopNotificationLive();
       root.innerHTML = toText(tsp.gateHtml(gate));
-      tsp.mountGate(root, api, gate, { done: () => { location.reload(); }, signOut: async () => { await api.signOut(); location.hash = '#/login'; location.reload(); } });
+      tsp.mountGate(root, api, gate, { done: () => { location.reload(); }, signOut: async () => { try { sessionStorage.removeItem('cla-portal-recovery'); } catch (e) { /* ignore */ } await api.signOut(); location.hash = '#/login'; location.reload(); } });
       return;
     }
   }

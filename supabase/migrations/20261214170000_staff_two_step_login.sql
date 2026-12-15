@@ -48,10 +48,13 @@ create or replace function private.jwt_aal() returns text language sql stable se
 -- true when the switch is on, this person is CLA staff, and this sign-in has not passed the code check
 create or replace function private.mfa_blocked(p_uid uuid) returns boolean
 language sql stable security definer set search_path to pg_catalog, public as $fn$
+  -- Blocked when the sign-in has not entered its code (aal1) AND either: the person turned two-step login on themselves
+  -- (a verified factor; anyone, clients included, switch on or off), or the admin switch requires it of every CLA staff member.
   select p_uid is not null
-     and coalesce((select staff_required from private.mfa_policy where id), false)
      and private.jwt_aal() is distinct from 'aal2'
-     and exists (select 1 from public.profiles p where p.id = p_uid and p.role is distinct from 'Outside user') $fn$;
+     and (exists (select 1 from auth.mfa_factors f where f.user_id = p_uid and f.status = 'verified')
+          or (coalesce((select staff_required from private.mfa_policy where id), false)
+              and exists (select 1 from public.profiles p where p.id = p_uid and p.role is distinct from 'Outside user'))) $fn$;
 
 -- Same as 20261111170000_board_owner_names.sql, plus: a staff sign-in that still owes its two-step code is nobody to the database.
 -- The answer is cached for the transaction as before (a sign-in's level cannot change inside one request).

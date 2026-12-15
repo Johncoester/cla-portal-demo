@@ -28,6 +28,8 @@ chose Google Authenticator ("Let's use Google").
 - A list of every active staff member: whether they have set it up, since when, and their last reset.
 - **Reset (lost phone)** asks for a reason and removes that person's authenticator.
 - **Require two-step login for all CLA staff** starts off.
+- Whatever the switch says, anyone who turned two-step login on for themselves (staff or client) is refused by the database until they enter the code. A stolen password alone reads nothing.
+- Password reset: someone with two-step on who opens the reset email link enters their code first, then chooses the new password (Supabase refuses a new password before the code).
   - It can only be turned on from a sign-in that passed the code check, so an admin cannot lock themselves out.
   - The page shows how many staff still need to set it up.
 - Every switch change and every reset is kept in a record that cannot be changed or deleted (`private.mfa_audit`).

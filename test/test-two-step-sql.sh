@@ -66,9 +66,18 @@ J=00000000-0000-0000-0000-0000000000a1; P=00000000-0000-0000-0000-0000000000a2; 
 
 ok "$(q "select staff_required from private.mfa_policy")" "f" "the switch starts off, so nobody is locked out"
 ok "$(as "$T" aal1 "select count(*) from public.deals")" "1" "switch off: staff without two-step still work"
+ok "$(as "$P" aal1 "select count(*) from public.deals")" "0" "switch off: someone who turned two-step on sees nothing with only a password"
+ok "$(as "$P" aal1 "select count(*) from public.profiles where id = '$P'")" "1" "they can still read their own profile (to reach the code screen)"
+ok "$(as "$P" aal2 "select count(*) from public.deals")" "1" "switch off: after the code they work as normal"
+q "insert into auth.mfa_factors (user_id, friendly_name) values ('$S', 'Google Authenticator'), ('$T', 'unfinished')" >/dev/null
+q "update auth.mfa_factors set status = 'unverified' where friendly_name = 'unfinished'" >/dev/null
+ok "$(as "$S" aal1 "select count(*) from public.deals")" "0" "a client who turned two-step on is protected too"
+ok "$(as "$S" aal2 "select count(*) from public.deals")" "1" "the client works after the code"
+ok "$(as "$T" aal1 "select count(*) from public.deals")" "1" "an unfinished set-up does not lock anyone out"
+q "delete from auth.mfa_factors where user_id in ('$S', '$T')" >/dev/null
 ok "$(as "$P" aal1 "select (public.mfa_status() ->> 'staff') || '/' || (public.mfa_status() ->> 'required') || '/' || (public.mfa_status() ->> 'enrolled')")" "true/false/true" "the status answers: staff, not required yet, set up"
 r=$(as "$P" aal2 "select public.mfa_set_staff_required(true)"); case "$r" in ERR:*Only\ Admins*) echo "ok a processor cannot turn the switch on";; *) echo "FAIL processor turned it on: $r"; fails=$((fails + 1));; esac
-r=$(as "$J" aal1 "select public.mfa_set_staff_required(true)"); case "$r" in ERR:*lock\ yourself\ out*) echo "ok an admin who has not entered a code cannot turn it on";; *) echo "FAIL admin at aal1 turned it on: $r"; fails=$((fails + 1));; esac
+r=$(as "$J" aal1 "select public.mfa_set_staff_required(true)"); case "$r" in ERR:*Only\ Admins*|ERR:*lock\ yourself\ out*) echo "ok an admin who has not entered a code cannot turn it on";; *) echo "FAIL admin at aal1 turned it on: $r"; fails=$((fails + 1));; esac
 ok "$(as "$J" aal2 "select public.mfa_set_staff_required(true)")" "t" "an admin signed in with the code turns it on"
 ok "$(q "select action || ': ' || detail from private.mfa_audit order by at desc limit 1")" "required_on: 1 staff had not set it up yet" "the change is recorded with how many staff still need it"
 

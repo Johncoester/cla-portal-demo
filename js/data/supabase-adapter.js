@@ -696,7 +696,7 @@ export async function createSupabaseAdapter(cfg) {
     async signIn(email, password) { ok(await sb.auth.signInWithPassword({ email, password })); return me(); },
     // FF-073b (Janine, Nov 12): the reset link opens the portal the person is using (testportal.clatitle.com on TEST), not the old GitHub address.
     async requestPasswordReset(email) { const { error } = await sb.auth.resetPasswordForEmail(String(email || '').trim(), { redirectTo: resetRedirect() }); if (error) throw new Error(error.message); return { ok: true }; },
-    async updatePassword(password) { const { data, error } = await sb.auth.updateUser({ password: String(password || '') }); if (error) throw new Error(error.message); return data; },
+    async updatePassword(password) { const { data, error } = await sb.auth.updateUser({ password: String(password || '') }); if (error) throw new Error(/insufficient_aal|AAL2/i.test(`${error.code || ''} ${error.message || ''}`) ? 'Enter your Google Authenticator code first, then choose a new password. Reload this page to see the code screen.' : error.message); return data; },
     async provisionPortalUser(input) { return ok(await sb.rpc('provision_portal_user', { p_user: input.userId, p_role: input.role, p_first: input.firstName, p_last: input.lastName || '' })); },
     async submitPortalFeedback(body, page) { return ok(await sb.rpc('submit_portal_feedback', { p_body: body, p_page: page || '' })); },
     async listPortalFeedback() { return ok(await sb.rpc('list_portal_feedback')) || []; },

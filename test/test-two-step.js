@@ -77,5 +77,28 @@ ok(/if private\.mfa_blocked\(auth\.uid\(\)\) then/.test(sql) && sql.includes("p.
 const app = readFileSync('js/app.js', 'utf8');
 ok(app.includes('api.twoStepGate()') && app.indexOf('api.twoStepGate()') < app.indexOf('LOCKED LOGIN LINK'), 'every page checks the gate before anything else is drawn');
 
+// Password reset with two-step on (Grok's rule 27 review, Dec 15): the code screen comes before the new-password screen.
+{
+  const { twoStepSupabase } = await import('../js/data/supabase-two-step.js');
+  const store = {}; globalThis.sessionStorage = globalThis.sessionStorage || { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } };
+  const user = { id: 'u1', factors: [{ id: 'f1', status: 'verified', factor_type: 'totp' }] };
+  let level = 'aal1';
+  const sb = { auth: { getSession: async () => ({ data: { session: { user } } }), mfa: {
+    getAuthenticatorAssuranceLevel: async () => ({ data: { currentLevel: level, nextLevel: 'aal2' }, error: null }),
+    challengeAndVerify: async ({ code }) => { if (code !== '123456') return { error: { message: 'Invalid TOTP code entered' } }; level = 'aal2'; return { data: {}, error: null }; },
+    listFactors: async () => ({ data: { all: user.factors, totp: user.factors }, error: null }) } },
+    rpc: async () => ({ data: { staff: true, required: false, enrolled: true }, error: null }) };
+  const ts = twoStepSupabase({ sb, ok: (r) => { if (r.error) throw new Error(r.error.message); return r.data; } });
+  const g = await ts.twoStepGate();
+  ok(g && g.step === 'code' && g.factorId === 'f1', 'a reset-link sign-in with two-step on is asked for the code first');
+  await ts.twoStepVerify(g.factorId, '123 456');
+  ok((await ts.twoStepGate()) === null, 'after the code the gate lets them through to choose a new password');
+  const resetAt = app.indexOf("const resetting = api.mode === 'supabase'");
+  ok(resetAt > 0 && resetAt < app.indexOf('api.twoStepGate()') && /resetting && route\.page === 'login'/.test(app), 'the gate also runs on the login page during a password reset');
+  ok(app.indexOf('api.twoStepGate()') < app.indexOf("if (recovery && route.page !== 'login')"), 'the code screen comes before the reset screen');
+  const adapter = readFileSync('js/data/supabase-adapter.js', 'utf8');
+  ok(/insufficient_aal\|AAL2/.test(adapter) && adapter.includes('Enter your Google Authenticator code first'), 'a refused new password is explained in plain words');
+}
+
 console.log(fail ? fail + ' failed' : 'two-step passed');
 if (fail) process.exit(1);
