@@ -73,7 +73,7 @@ import { readThreadPeople, roleText, withThreadPeople, withFileInbox } from './p
 import { ensureShareInvite, waitingParticipant } from './share-invite.js?v=202611249900';
 import { activityFilters, actorList, applyActivityFilters, hasActivityFilter, matchesActivity, withActors } from './activity-filter.js?v=202611162000';
 import { resetRedirect } from './reset-redirect.js?v=202611161900';
-import { authEventAction, carriedReads, gatherReads, identitySlot, mapLimit, navigationReads, profileFlight, speculativeReads } from './read-batch.js?v=202611111200';
+import { authEventAction, carriedReads, gatherReads, identitySlot, mapLimit, navigationReads, profileFlight, speculativeReads } from './read-batch.js?v=202612150810';
 const NOTIFICATION_COUNT_CAP = 100;   // the bell count reads at most this many unread rows; 100 shows as "99+"
 const SB = 'https://esm.sh/@supabase/supabase-js@2.45.4';   // pinned. Used only after John confirms the login switch on CLA Portal Live Test.
 const todo = (n) => async () => { throw new Error('Supabase adapter: ' + n + ' is not implemented yet.'); };
@@ -1804,7 +1804,10 @@ export async function createSupabaseAdapter(cfg) {
   // CARRY: every method that is not a read is treated as a write. It drops the carried order reads before it runs and again when it
   // settles, so the refresh after a save reads fresh. A read named like a write only costs a re-read; never the other way round.
   const READ_ONLY = /^(list|get|read|preview|search|find)[A-Z]|^(demoViewStatus|notificationCount|unreadCount|authGeneration|beginNavigation|sessionUser|crmMe|crmMergeFields|crmRelatedEmails|crmReport|hrMe|closingLocationFlags|closingLocationPrompt|writeSerial|watchIdentity|loadRoleAccess|fileEmailUnreadCount|orderMailUnread|filePortalUnread|emailReadCursor|emailReadIds|tcOnlyStatus|tcOnlyLoginEmails|gmailSendProblem|subscribeNotifications|requestVoicePass)$/;
-  const wrote = () => { writes += 1; carry.clear(); dropEmailListFlight(); dropWarm(); dropContactTypes(); };
+  // MF-150 (Matt, Dec 14 2026, seller on a phone): a save also drops the reads shared inside the current navigation (nav.drop). The task page's tab
+  // badges read the task list before the save; the next-task check after the save was handed that old list, and it was carried to the task list page,
+  // so a just-completed task still showed as due or overdue until the task was opened again.
+  const wrote = () => { writes += 1; carry.clear(); dropEmailListFlight(); nav.drop(); dropWarm(); dropContactTypes(); };
   // Tab speed (Dec 3 2026): a check that usually changes nothing counts as a write only when it did change something (or failed).
   // autoFillFees runs on every file tab; before this, each run dropped the carried file reads and the sidebar file list, so every tab switch read them all again.
   // A refusal from the accounting access check (off, staff only, read-only) also changed nothing: it comes before any fee is written.

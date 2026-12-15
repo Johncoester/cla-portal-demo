@@ -13,13 +13,12 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
-## Buyers, sellers and agents see their CLA team: names on documents and contacts on the Overview (MF-153 + MF-160)
-- **Status:** Built (PR open, waits for the Leader's rule 27 review; database file not applied). Tracker rows 642 (MF-153) and 649 (MF-160). Matt Landsberg, email of Dec 14 2026 3:58 PM ET (Gmail 1a27659a51e4f60c), confirm-back 1a2766fc5d520705, Matt confirmed Dec 14 5:10 PM ET (Gmail 1a2769b722dc05be): MF-153 "documents, I believe"; MF-160 "buyer/seller/agent. They need to know how to contact their CLA contact."
-- **What's built:** on Documents, a buyer, seller or agent sees the name of the CLA staff member who shared a document (for example the processor) instead of "CLA Title & Escrow". The buyer and seller Overview "Your closing team" lists the file's assigned processor and pre-processor (and the CLA transaction coordinator and sales rep) with work email and phone, even when they were not added as contacts. Agents get a "Your closing team at CLA" box on their Overview with the same people.
-- **How:** one new read, `public.file_cla_team(deal)`: only for someone who can already open the file (`private.can_access_deal`); returns profile id, first and last name, team role, work email and work phone, nothing else. CLA staff behind a document are only returned for documents the person can already read (`private.readable_document_ids`). Outside users are never returned. Contact details are blank for an inactive or removed login.
-- **Unchanged:** a buyer or seller still sees "CLA Title & Escrow" for a document another party (for example the other side's agent) uploaded and CLA shared with them. Staff screens are unchanged.
-- **Database:** `supabase/migrations/20261215080000_mf153_file_cla_team.sql` (new function and grants only; no table, policy or data change). Rollback: `supabase/rollbacks/20261215080000_mf153_file_cla_team.sql`. Until it is applied the pages show what they show today.
-- **Missing:** apply on TEST after review. Tests: `test/test-mf-153-file-cla-team.js`, `test/test-mf-153-file-cla-team-sql.sh`.
+## Task list shows a just-completed task as done right away (MF-150)
+- **Status:** Built (PR open). Tracker row 639. Matt Landsberg, email of Dec 14 2026 3:58 PM ET (Gmail 1a27659a51e4f60c), confirm-back 1a2766fc5d520705, Matt confirmed Dec 14 5:10 PM ET (Gmail 1a2769b722dc05be).
+- **What's built:** after a buyer, seller or agent completes a task, the next task or the task list now shows it as done straight away. Before, on a hosted login, the list could keep showing it as due or overdue for up to 30 seconds (until the task was opened again), because the list read for the task page's tab badges was handed on after the save.
+- **How:** any save now drops the reads shared inside the current page visit (`navigationReads().drop()` in `js/data/read-batch.js`, called from the adapter's write wrapper). Reads with no save in between are still shared, so no extra page calls.
+- **Database:** none.
+- **Missing:** nothing. Test: `test/test-mf-150-task-list-after-complete.js`.
 
 ## Files attached to a portal message open again (MF-164)
 - **Status:** Built (PR open). Tracker row 653. Matt Landsberg, email of Dec 14 2026 3:58 PM ET (Gmail 1a27659a51e4f60c), confirm-back 1a2766fc5d520705, confirmed Dec 14 5:10 PM ET (Gmail 1a2769b722dc05be). Related MF-067 (emailed documents, still on hold).
