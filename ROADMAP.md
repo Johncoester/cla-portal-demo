@@ -13,6 +13,13 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Ask before opening a second file at the same address (MF-161)
+- **Status:** Built (PR open). Tracker row 650. Matt Landsberg, email of Dec 14 2026 3:58 PM ET (Gmail 1a27659a51e4f60c), confirm-back 1a2766fc5d520705, Matt confirmed Dec 14 5:10 PM ET (Gmail 1a2769b722dc05be): "yes" (the warning shows the existing file numbers).
+- **What's built:** when Place order (or Save as draft, which also opens a file) is pressed and a file already exists at that address (open, on hold or closed; cancelled files are not counted), a box says "A file with this address already exists", lists the file numbers (each opens in a new tab) and asks "Open a new file at this address anyway?". Cancel keeps the order form as it was; "Yes, open a new file" places it. A new address places with no question.
+- **How:** reuses the existing address check from the Review step (`findDuplicateOrders`, same match rules); `sameAddressConfirm` in `js/data/order-duplicates.js` builds the message.
+- **Database:** none.
+- **Missing:** nothing. Test: `test/test-mf-161-same-address-confirm.js`.
+
 ## Task list shows a just-completed task as done right away (MF-150)
 - **Status:** Built (PR open). Tracker row 639. Matt Landsberg, email of Dec 14 2026 3:58 PM ET (Gmail 1a27659a51e4f60c), confirm-back 1a2766fc5d520705, Matt confirmed Dec 14 5:10 PM ET (Gmail 1a2769b722dc05be).
 - **What's built:** after a buyer, seller or agent completes a task, the next task or the task list now shows it as done straight away. Before, on a hosted login, the list could keep showing it as due or overdue for up to 30 seconds (until the task was opened again), because the list read for the task page's tab badges was handed on after the save.
