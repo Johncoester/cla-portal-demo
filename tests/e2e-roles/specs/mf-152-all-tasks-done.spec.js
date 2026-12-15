@@ -28,6 +28,10 @@ async function fillAndComplete(page) {
     const box = boxes.nth(i);
     if ((await box.inputValue()) !== '') continue;
     const type = (await box.getAttribute('type')) || 'text';
+    const name = `${(await box.getAttribute('name')) || ''} ${(await box.getAttribute('id')) || ''}`.toLowerCase();
+    // state must be a 2-letter code and ZIP five digits (the form checks them)
+    if (/state/.test(name)) { await box.fill('MD'); continue; }
+    if (/zip/.test(name)) { await box.fill('21401'); continue; }
     await box.fill(type === 'number' ? '100' : type === 'email' ? 'e2e-mf152@example.test' : type === 'date' ? '2027-03-01' : type === 'tel' ? '3015550100' : 'E2E MF-152');
   }
   const selects = page.locator('#tform select:visible');
