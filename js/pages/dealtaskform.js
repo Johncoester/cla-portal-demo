@@ -10,7 +10,7 @@ import { ssnStaff } from '../data/buyer-ssn.js?v=202611120200';
 import { spouseSectionHtml, spouseSectionHidden, spousePayload, spousePhoneError, loadSpouseRows, applySpouse, bindSsnDash, showSsnMask } from './spouse.js?v=202612101830';
 import { MAX_UPLOAD_BYTES, ALLOWED_UPLOAD_EXT, isRefi } from '../data/constants.js?v=202612080470';
 import { formatUploadMax, assertUploadSize } from '../data/upload-limit.js?v=202611312900';
-import { CLS, LABEL } from './dealtasks.js?v=202612141900';
+import { CLS, LABEL } from './dealtasks.js?v=202612150800';
 import { bindAddressFill } from '../data/address-fill.js?v=202612080470';
 import { brokerMailPrompt, fillMailFromBroker, isFedExOvernightPayout } from '../data/broker-mail-address.js?v=202612080460';
 import { AGENT_ROLE_SIDE } from '../data/agent-fees.js?v=202611246500';
@@ -377,12 +377,22 @@ export async function render(c0) {
     ${agentFilledNote(t, c0.user && c0.user.id) ? html`<p class="note-box">Your agent filled this in for you. Please check the answers and correct anything that is wrong.</p>` : ''}
     ${inner}</div>`;
   return { title: t.title, crumbs: [['All Tasks', `#/deals/${deal.id}/tasks`], [t.title]], body, mount(root) {
-    mountIntakeForm(root, { api, t, async afterSave(mode) { if (mode !== 'complete') { toast('Progress saved'); refresh(); return; } const next = await nextTaskHref(api, deal.id, t.id); toast(next ? 'Task complete. Here is your next task.' : 'Task complete. Thank you!'); go(next || `/deals/${deal.id}/tasks`); } });
+    mountIntakeForm(root, { api, t, async afterSave(mode) { if (mode !== 'complete') { toast('Progress saved'); refresh(); return; } const next = await nextTaskHref(api, deal.id, t.id); const allDone = next ? '' : await allClientTasksDone(api, deal, c0.user); if (allDone) { toast(allDone); go(`/deals/${deal.id}?alldone=1`); return; } toast(next ? 'Task complete. Here is your next task.' : 'Task complete. Thank you!'); go(next || `/deals/${deal.id}/tasks`); } });
   } };
 }
 
+/* MF-152: a buyer or seller who just completed their last task (no open tasks, no agreements left) is told so and goes to the Overview.
+ * Returns the message, or '' (anyone else, something still to do, or a failed read: the old behaviour). Two reads, only after a Complete. */
+async function allClientTasksDone(api, deal, user) {
+  try {
+    const co = await import('./client-overview.js?v=202612150800');
+    if (!(user && user.accountRole && co.isPureClient(user))) return '';
+    return (await co.clientTodoLeft(api, deal, user)) === 0 ? co.ALL_TASKS_DONE : '';
+  } catch (e) { return ''; }
+}
+
 // Francis, Nov 3: agent tasks (kind 'agent') have their own page
-async function ctx0(c, taskP) { const t = await (taskP || c.api.getTask(c.params.sub)).catch(() => null); if (!t || t.kind !== 'agent') return null; const m = await import('./dealagenttask.js?v=202612141900'); return m.render(c); }
+async function ctx0(c, taskP) { const t = await (taskP || c.api.getTask(c.params.sub)).catch(() => null); if (!t || t.kind !== 'agent') return null; const m = await import('./dealagenttask.js?v=202612150800'); return m.render(c); }
 
 /* MF-129: when FedEx overnight is selected, offer the Broker address from the agent profile. */
 async function bindBrokerMailAddress(form, { api } = {}) {

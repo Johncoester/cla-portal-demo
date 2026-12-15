@@ -13,6 +13,13 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Buyers and sellers: "All your tasks are completed" and back to the Overview (MF-152)
+- **Status:** Built (PR open). Tracker row 641. Matt Landsberg, email Dec 14 2026 3:58 PM ET (Gmail 1a27659a51e4f60c): "When all tasks are completed, show that all tasks are completed and take the user back to the Overview Screen"; confirm-back answer Dec 14 5:10 PM ET (Gmail 1a2769b722dc05be): "buyers and sellers".
+- **What's built:** when a buyer or seller completes a task (or acknowledges an agreement) and nothing is left for them, they see "All your tasks are completed. Thank you! We will let you know if anything else is needed." and land on their Overview, which shows the same message at the top. If something is left, it works as before (next task opens, MF-144).
+- **Unchanged:** agents and CLA staff.
+- **Database:** none.
+- **Missing:** nothing known. Test: `test/test-mf-152-all-tasks-done-overview.js`.
+
 ## Remove the duplicate Prorations link from CLA tools (FF-122)
 - **Status:** Built (PR open). Francis Santos, "CLA tools- Remove Duplicate" (Gmail 1a275e59604a1712, Dec 14 2026 1:51 PM ET).
 - **What's built:** the file sidebar's CLA tools section no longer lists Prorations. Processors, Preprocessors and admins still open Taxes & Prorations under General. The Prorations page itself (`?v=prorations`) and all proration calculation and data are unchanged.
