@@ -32,14 +32,14 @@ async function fillAndComplete(page) {
     // state must be a 2-letter code and ZIP five digits (the form checks them)
     if (/state/.test(name)) { await box.fill('MD'); continue; }
     if (/zip/.test(name)) { await box.fill('21401'); continue; }
+    if (/price|amount|fee|cost/.test(name)) { await box.fill('100'); continue; }
     await box.fill(type === 'number' ? '100' : type === 'email' ? 'e2e-mf152@example.test' : type === 'date' ? '2027-03-01' : type === 'tel' ? '3015550100' : 'E2E MF-152');
   }
   const selects = page.locator('#tform select:visible');
   for (let i = 0; i < await selects.count(); i++) {
     const sel = selects.nth(i);
     if ((await sel.inputValue()) !== '') continue;
-    const value = await sel.locator('option:not([value=""])').first().getAttribute('value');
-    if (value) await sel.selectOption(value);
+    await sel.selectOption({ index: 1 });   // the first real choice (index 0 is "Choose...")
   }
   const file = page.locator('#tform input[type="file"]');
   if (await file.count()) await file.first().setInputFiles(tinyPdf('e2e-mf152.pdf'));

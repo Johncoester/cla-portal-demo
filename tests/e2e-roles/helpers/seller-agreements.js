@@ -167,8 +167,9 @@ export async function restoreOneOpenTask(state) {
   for (const r of state.before) {
     await step(`task ${r.template_code}`, async () => {
       const now = (await rest('GET', `tasks?select=id,status&id=eq.${eq(r.id)}`))[0];
-      if (r.id === state.targetId) await rest('PATCH', `tasks?id=eq.${eq(r.id)}&select=id`, { form_data: {}, saved_at: null, saved_by: null, completed_at: null, completed_by: null });
+      // status first (signed in as the Processor): the database refuses a service-role change of completed_at on a client's task
       if (now && now.status !== r.status) await patchStatusAsProcessor(r.id, r.status);
+      if (r.id === state.targetId) await rest('PATCH', `tasks?id=eq.${eq(r.id)}&select=id`, { form_data: {}, saved_at: null, saved_by: null });
     });
   }
   if (problems.length) console.error(`MF-152 cleanup left something behind:\n  ${problems.join('\n  ')}`);
