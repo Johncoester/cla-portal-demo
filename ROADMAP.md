@@ -13,6 +13,12 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Agents: one tap back to the file Overview, shorter phone header (MF-165)
+- **Status:** Built (PR open). Tracker row 654. Matt Landsberg, email of Dec 14 2026 3:58 PM ET (Gmail 1a27659a51e4f60c), confirm-back 1a2766fc5d520705, Matt confirmed Dec 14 5:10 PM ET (Gmail 1a2769b722dc05be): "file overview screen".
+- **What's built:** on every file page except the Overview, an agent (any outside user on the standard layout) sees a "‹ File overview" button at the top that opens the file's Overview. On a phone (700px wide or less) the agent's header is shorter: a 60px top bar with a smaller logo, no "Welcome ... to CLA Portal Live Test" line, no breadcrumb (the button replaces it), and no property search box on file pages (Switch order and Open Orders stay). About 130px more of the page shows on an iPhone 13. Buyers and sellers (client layout) and staff are unchanged.
+- **Database:** none.
+- **Missing:** nothing. Test: `test/test-mf-165-agent-file-home.js`.
+
 ## Ask before opening a second file at the same address (MF-161)
 - **Status:** Built (PR open). Tracker row 650. Matt Landsberg, email of Dec 14 2026 3:58 PM ET (Gmail 1a27659a51e4f60c), confirm-back 1a2766fc5d520705, Matt confirmed Dec 14 5:10 PM ET (Gmail 1a2769b722dc05be): "yes" (the warning shows the existing file numbers).
 - **What's built:** when Place order (or Save as draft, which also opens a file) is pressed and a file already exists at that address (open, on hold or closed; cancelled files are not counted), a box says "A file with this address already exists", lists the file numbers (each opens in a new tab) and asks "Open a new file at this address anyway?". Cancel keeps the order form as it was; "Yes, open a new file" places it. A new address places with no question.
