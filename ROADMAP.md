@@ -40,6 +40,7 @@ This file lists the portal's major features: how each one should work, how far a
 - **What's built:** the stored file key is a safe copy of the name (special spaces become normal spaces, other unusual characters become _). The name people see is unchanged. Covers Documents uploads, message and email attachments, task uploads, the document library and CRM note files, for every role.
 - **Database:** none. Old files keep their keys.
 - **Missing:** nothing known. Test: `test/test-mf-149-png-upload-storage-key.js`.
+- **e2e-roles-test:** `tests/e2e-roles/specs/mf-149-png-upload.spec.js` uploads a Mac-named .png as seller, buyer and listing agent with the real role logins on TEST (added Dec 15 2026; test-only, no existing test changed).
 
 ## Agents no longer see the Agent fees box; they use the Commission information task (MF-131)
 - **Status:** Built (PR open). Tracker row 593. Matt Landsberg, email Dec 6 2026 11:27 AM ET (Gmail 1a24c2ea923a7ccb), answered in his email of Dec 14 3:58 PM ET (Gmail 1a27659a51e4f60c) and confirm-back reply Dec 14 5:10 PM ET (Gmail 1a2769b722dc05be): "remove agent fees box."
