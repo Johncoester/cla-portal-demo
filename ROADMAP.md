@@ -22,7 +22,7 @@ This file lists the portal's major features: how each one should work, how far a
 
 Full spec: [docs/specs/esign-site.md](docs/specs/esign-site.md).
 
-**Status: In progress.** Asked by John Coester, Dec 15 2026 (chat with Claude). Built by Claude. Pull request: PR_LINK.
+**Status: In progress.** Asked by John Coester, Dec 15 2026 (chat with Claude). Built by Claude. Pull request: [PR 662](https://github.com/Johncoester/cla-portal-demo/pull/662).
 
 **What's built**
 
