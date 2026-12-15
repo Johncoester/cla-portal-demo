@@ -316,6 +316,7 @@ async function layout(u, view, route, ws = 'everything', prep = {}) {
     <div class="left-bar">${deal ? orderPin() : sideSearchOn ? mainPin() : ''}<div class="logo">${sidebarHead}</div>${fileNav ? html`<button type="button" class="ghost file-nav-toggle" data-file-nav-toggle aria-expanded="false" aria-controls="global-nav">Show portal menu</button>` : ''}<div class="main-nav"><ul class="nav nav-pills"${fileNav ? raw(' data-order-only-nav') : ''}>${fileNav ? html`<li class="nav-global-wrap" id="global-nav" data-global-nav hidden><ul class="nav nav-pills">${core}${contact}</ul></li>${thisFileNav}` : sideSearchOn && !isStaff(u.role) ? moreWrap(u, html`${core}${contact}`) : html`${core}${contact}`}</ul></div>${fileNav ? html`<div class="this-file-backdrop" data-this-file-backdrop hidden></div>` : ''}</div>
     <div class="right-bar">
       <h1 class="welcome-title" data-site-name="CLA Portal Live Test">Welcome ${u.firstName} ${u.lastName} to CLA Portal Live Test</h1>
+      ${deal && isOutside(u.role) && route.page === 'deal' && (route.params.tab || 'overview') !== 'overview' ? html`<a class="file-home-btn" data-file-home href="#/deals/${deal.id}">&lsaquo; File overview</a>` : ''}
       ${view.crumbs ? html`<ol class="breadcrumb"><li><a href="#${homeFor(u)}"><img src="assets/img/bread-home.png" alt="">Home</a></li>${view.crumbs.map(([label, href], i) => html`<li class="${i === view.crumbs.length - 1 ? 'active' : ''}">${href ? html`<a href="${href}">${label}</a>` : label}</li>`)}</ol>` : ''}
       ${demoBanner()}${gmailAlertBanner(gmailProblem, route)}${openTasksBanner(openTasksSummary, route, deal, u)}
       ${deal && !view.noOrderHeader ? orderHeader(deal, u) : ''}${sideSearchOn && route.page === 'dashboard' ? homeSearch() : ''}
@@ -759,6 +760,7 @@ export async function render() {
     else if (!failed && samePerson && gridReady) root.setAttribute('data-content-ready', 'task-grid');
     else if (!failed && samePerson && drew && (tab === 'tasks' || tab === 'documents')) root.setAttribute('data-content-ready', tab);
     if (u && u.id) root.setAttribute('data-route-user', u.id); else root.removeAttribute('data-route-user');
+    root.classList.toggle('outside-compact', !!(u && isOutside(u.role)));   // MF-165: agents (and other outside users) get the shorter phone header
     if (u && route.page === 'deal') {
       root.setAttribute('data-route-deal', route.params.id);
       // Round four: on one task page the file-wide tab counts (overview: tasks, documents, threads, emails, the full file) wait until the task form
@@ -779,7 +781,7 @@ export async function render() {
       const jokeId = String(u.authId || u.id); const jokeEmail = String((u.authId ? u.authEmail : u.email) || '').trim().toLowerCase();
       if (jokeId === 'd02722a1-582b-42c0-b3d1-28d25adb758d' || jokeEmail === 'mlandsberg@clatitle.com') {
         let jokeSeen = 'unavailable'; try { jokeSeen = localStorage.getItem('cla-portal:matt-joke-broken-screen:' + jokeId); } catch (e) { /* blocked storage: skip */ }
-        if (!jokeSeen && !mattJokeAsked) { mattJokeAsked = true; import('./matt-joke-screen.js?v=202612151300').then((m) => m.showMattJokeOverlay({ user: u })).catch(() => { /* a joke never breaks the page */ }); }
+        if (!jokeSeen && !mattJokeAsked) { mattJokeAsked = true; import('./matt-joke-screen.js?v=202612151330').then((m) => m.showMattJokeOverlay({ user: u })).catch(() => { /* a joke never breaks the page */ }); }
       }
     }
   };
