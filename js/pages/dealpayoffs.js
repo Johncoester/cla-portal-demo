@@ -7,6 +7,7 @@ import * as PO from '../data/payoffs.js?v=202611070139';
 import { MORTGAGE_CODE, sellerMortgages, payoffRows, freePositions, payoffInputFor } from '../data/seller-payoffs.js?v=202612022600';
 import { QUALIA_TABS, PRORATION_CYCLES, computeProration } from '../data/prorations.js?v=202611070139';
 import { defaultProrationDraft, prorationBasis } from '../data/prorate-defaults.js?v=202611223100';
+import * as IMP from '../data/payoff-commitment-import.js?v=202612151700';   // FF-127: Import From Commitment fills Recording Info
 const opt = (v, l, sel) => html`<option value="${v}" ${String(v) === String(sel ?? '') ? raw('selected') : ''}>${l}</option>`;
 const money = (n) => (n == null || n === '' ? '' : PO.usd(n));   // Qualia shows $301,485.00 in the inputs
 const usd = PO.usd;
@@ -112,7 +113,8 @@ function payoffForm(p, L, pos, P, can) {
       ${fld('LOAN #', inp('loanNumber', v.loanNumber, `maxlength="40" ${dis}`))}${fld('MORTGAGOR SSN', html`<input class="qc-input" disabled placeholder="Never stored in the test portal" data-po-ssn>`)}
       ${fld('CURRENT LIEN HOLDER', inp('lienHolder', v.lienHolder, `maxlength="120" ${dis}`))}${fld('CURRENT TRUSTEE', inp('trustee', v.trustee, `maxlength="120" ${dis}`))}
       ${fld('IS THIS A MORTGAGE, LOAN, OR DEED OF TRUST?', html`<select class="qc-input" name="isMortgage" ${raw(dis)}>${opt('', '—', v.isMortgage == null ? '' : v.isMortgage ? 'yes' : 'no')}${opt('yes', 'Yes', v.isMortgage == null ? '' : v.isMortgage ? 'yes' : 'no')}${opt('no', 'No', v.isMortgage == null ? '' : v.isMortgage ? 'yes' : 'no')}</select>`, 'wide')}</div></div>
-    <details class="qc-card po-card" data-po-recording ${Object.keys(v.recording || {}).length ? raw('open') : ''}><summary><h4 class="po-inline-h">Recording Info</h4> <button type="button" class="ghost small" disabled title="Qualia imports these from the title commitment. Not in the test portal.">Import From Commitment</button></summary><div class="qc-pf-grid">
+    <details class="qc-card po-card" data-po-recording ${Object.keys(v.recording || {}).length ? raw('open') : ''}><summary><h4 class="po-inline-h">Recording Info</h4> ${can ? html`<button type="button" class="ghost small" data-po-import title="Fills the empty Recording Info boxes from the Deed of Trust on the title commitment. Nothing is saved until you press Save payoff.">Import From Commitment</button>` : ''}</summary>
+      ${can ? html`<div class="po-import" data-po-import-box style="margin: 8px 0;"><p class="small muted" data-po-import-msg role="status" aria-live="polite" hidden></p><select class="qc-input" style="max-width: 100%;" data-po-import-pick aria-label="Which Deed of Trust to import" hidden></select></div>` : ''}<div class="qc-pf-grid">
       ${PO.RECORDING_FIELDS.map(([k, l]) => fld(l, k === 'dotDate' || k === 'dateRecorded' ? html`<input class="qc-input" type="date" name="rec_${k}" value="${(v.recording || {})[k] || ''}" ${raw(dis)}>` : inp('rec_' + k, k === 'originalAmount' ? money((v.recording || {})[k]) : (v.recording || {})[k], `maxlength="60" ${dis}`)))}</div></details>
     <div class="qc-card po-card" data-po-lines><div class="qc-card-head"><h4>Line Items</h4>${can ? html`<div class="qc-card-btns"><button type="button" class="ghost small qc-sq" data-po-item-minus title="Remove the last empty line item" aria-label="Remove a line item">&ndash;</button><button type="button" class="ghost small qc-sq" data-po-item-plus title="Add a line item" aria-label="Add a line item">+</button></div>` : ''}</div>
       <div class="po-lines-grid"><div class="po-lines-col">${PO.PAYOFF_LINES.map(line)}
@@ -190,6 +192,24 @@ function mountPayoffs(root, api, deal, P, cur, lender, pos, base, refresh, user 
       $('[data-po-calc-text]', f).textContent = c.perDiem != null ? `Per diem ${usd(c.perDiem, 5)}${c.days ? ` × ${c.days} day${c.days === 1 ? '' : 's'} = ${usd(c.calcAdditional)}` : ''}` : 'Per diem is precalculated from ' + PO.PER_DIEM_FROM.join(', ') + '.'; if (c.from && !fr.value) $('[data-po-calc-text]', f).textContent += ` FROM defaults to the interest date ${PO.mdy(c.from)}.`; };
     $$('input,select', f).forEach((i) => i.addEventListener('input', recalc));
     $$('[data-po-mode-btn]', f).forEach((b) => b.addEventListener('click', () => { $$('[data-po-mode-btn]', f).forEach((x) => x.classList.toggle('on', x === b)); $('[data-po-mode-label]', f).textContent = b.dataset.poModeBtn; recalc(); }));
+    // FF-127: Import From Commitment. Reads the Deed of Trust requirements only now (the click), never on page load. Fills blank Recording Info boxes only; the user presses Save payoff.
+    const impBtn = $('[data-po-import]', f);
+    if (impBtn) { const det = $('[data-po-recording]', f); const msg = $('[data-po-import-msg]', f); const pick = $('[data-po-import-pick]', f);
+      const say = (txt) => { msg.textContent = txt; msg.hidden = !txt; };
+      const box = (k) => f.elements['rec_' + k];
+      const current = () => Object.fromEntries(IMP.DOT_TO_RECORDING.map(([, k]) => [k, box(k) ? box(k).value : '']));
+      const fillFrom = (c) => { const cur = current(); const fill = IMP.recordingFill(c.dot, cur);
+        for (const [k, v] of Object.entries(fill)) { const el = box(k); if (!el) continue; el.value = k === 'originalAmount' ? money(v) : v; el.dispatchEvent(new Event('input', { bubbles: true })); }
+        pick.hidden = true; say(IMP.fillMessage(Object.keys(fill).length, IMP.skippedCount(c.dot, cur), c.label)); };
+      let choices = [];
+      pick.addEventListener('change', () => { const c = choices.find((x) => String(x.id) === pick.value); if (c) fillFrom(c); });
+      const run = guard(async () => { impBtn.disabled = true; det.open = true; pick.hidden = true; say('Looking at the title commitment...');
+        try { choices = IMP.dotChoices(await api.listDotRequirements(deal.id)); } catch (x) { say(''); throw x; } finally { impBtn.disabled = false; }
+        if (!choices.length) return say(IMP.NO_DOT_MESSAGE);
+        if (choices.length === 1) return fillFrom(choices[0]);
+        pick.innerHTML = toText(html`<option value="">Choose the Deed of Trust to import...</option>${choices.map((c) => html`<option value="${c.id}">${c.label}</option>`)}`);
+        pick.hidden = false; say('This commitment lists ' + choices.length + ' Deeds of Trust. Pick the one for this payoff.'); });
+      impBtn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); run(); }); }
     $$('[data-po-dpy-btn]', f).forEach((b) => b.addEventListener('click', () => { $$('[data-po-dpy-btn]', f).forEach((x) => x.classList.toggle('on', x === b)); recalc(); }));
     $$('[data-po-clear]', f).forEach((b) => b.addEventListener('click', () => { f.elements[b.dataset.poClear].value = ''; b.remove(); recalc(); }));
     const ip = $('[data-po-item-plus]', f); if (ip) ip.addEventListener('click', () => { const box = $('[data-po-items]', f); const n = $$('[data-po-item]', box).length; if (n >= PO.MAX_ITEMS) return toast(`At most ${PO.MAX_ITEMS} line items.`, 'err');

@@ -13,6 +13,12 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Payoffs: Import From Commitment fills Recording Info (FF-127)
+- **Status:** Built (PR open, no database change). Francis, email Dec 15 2026 3:02 PM ET (Gmail 1a27b4c94f1deed0); confirmed Dec 15 3:59 PM ET (Gmail 1a27b80ab8c2ed9a): with several Deeds of Trust, show a dropdown of original mortgagee and amount, then fill Recording Info from the one picked.
+- **What's built:** the greyed-out Import From Commitment button on Payoffs > Recording Info now works for Processor, Preprocessor, Admin and Super admin. On click it reads the file's Deed of Trust requirements (Title, Schedule B-I): none gives a plain message, one fills straight away, several show a dropdown ("original mortgagee — $amount") and fill when one is picked. It fills only blank boxes (original mortgagee, trustee, amount, DOT date, date recorded, instrument #, book, page), never overwrites a typed value, leaves Cert of Title # and Doc # alone, and the user presses Save payoff. Nothing is read when the page opens.
+- **Missing:** the payoff is not linked back to the requirement (title_item_id); satisfied or waived Deeds of Trust are listed too; Francis has not answered the Cert of Title # / Doc # question.
+- Test: `test/test-ff-127-import-from-commitment.js`. Spec: [docs/specs/ff-127-import-from-commitment.md](docs/specs/ff-127-import-from-commitment.md)
+
 ## Buyers and sellers see only their own side's scheduling details (MF-156)
 - **Status:** Built (PR open). Tracker row 645. Matt Landsberg, email Dec 14 2026 3:58 PM ET (Gmail 1a27659a51e4f60c), confirm-back 1a2766fc5d520705, Matt confirmed Dec 14 5:10 PM ET (Gmail 1a2769b722dc05be): 'I think Scheduling Details. Final agreed closing date/time should NOT show on both sides. Each side only sees their own details.'
 - **What's built:** a buyer (Client-Buyer) or seller (Client-Seller) gets only their own side's scheduling and signing details: the Scheduling Details button lists only their side, the Overview shows 'Your settlement' with their own date and time, and the Closing page's Scheduled closing card becomes 'Your settlement'. The file's agreed closing (date, time, place) and the other side's settlement agent / notary no longer reach their screens. The closing date shown to them is their own side's date when set, otherwise the order's settlement date.
