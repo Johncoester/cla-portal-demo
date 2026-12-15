@@ -7,6 +7,7 @@ import { ROLES, STAGES, DEAL_STATUSES, TASK_STATUSES, TX_TYPES, DOC_VISIBILITY, 
   isProcessor, isStaff, isClient, isAgent, sideOf, OUTSIDE, OUTSIDE_FILE_ROLES, STAFF_ACCOUNT_ROLES, isOutside, pairAllowed, fileRoleLabel, visibilityChoices,
   phoneOk, fmtPhone, PHONE_MSG, COUNTY_MAX, DOC_TYPES, docTypeChoices, CLOSING_LOCATIONS, US_STATES, CONTACT_TYPE_CODES, CONTACT_TYPE_ERROR, contactTypeLabel, isWireDocName, looksLikeWireDetails, WIRE_BUYER_ONLY } from './constants.js?v=202612080470';
 import { fileTitleOf, partyDisplayName } from './party-name.js?v=202611102000';
+import { maskOtherSide } from './own-side-only.js?v=202612151500';
 import { staffTaskCounts } from './party-task-completion.js?v=202611314500';
 import { buildSeed, DEAL_FOLDERS, ORDER_DEFAULT_FOLDERS } from './seed.js?v=202612110600';
 import { indexedDbFileStore } from './file-store.js?v=202611070139';
@@ -472,7 +473,9 @@ export function createMockAdapter({ storage, sessionStorage, fileStore, features
   const dealProfileIds = (dealId) => { const d = load(); const deal = d.deals.find((z) => z.id === dealId);
     const ids = d.participants.filter((p) => p.dealId === dealId).map((p) => (d.contacts.find((c) => c.id === p.contactId) || {}).profileId).filter(Boolean);
     return [...new Set([...ids, deal && deal.processorId, deal && deal.preprocessorUserId].filter(Boolean))]; };
-  function dealView(u, x) {
+  // MF-156: a buyer or seller gets only their own side's scheduling (same as the hosted adapter)
+  function dealView(u, x) { return maskOtherSide(dealView0(u, x)); }
+  function dealView0(u, x) {
     u = scopeTo(u, x.id); const d = load(); const tasks = d.tasks.filter((t) => t.dealId === x.id && taskVisible(u, t)); const mine = d.threads.filter((t) => t.dealId === x.id && threadVisible(u, t));
     // staff see 'Agent is a party' (licensee disclosure) when someone on the order is both a client and their side's agent
     const parties = d.participants.filter((p) => p.dealId === x.id && isClient(p.role) && d.participants.some((q) => q.dealId === x.id && q.contactId === p.contactId && isAgent(q.role) && pairAllowed(p.role, q.role)))
