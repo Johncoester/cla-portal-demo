@@ -13,6 +13,13 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Task list shows a just-completed task as done right away (MF-150)
+- **Status:** Built (PR open). Tracker row 639. Matt Landsberg, email of Dec 14 2026 3:58 PM ET (Gmail 1a27659a51e4f60c), confirm-back 1a2766fc5d520705, Matt confirmed Dec 14 5:10 PM ET (Gmail 1a2769b722dc05be).
+- **What's built:** after a buyer, seller or agent completes a task, the next task or the task list now shows it as done straight away. Before, on a hosted login, the list could keep showing it as due or overdue for up to 30 seconds (until the task was opened again), because the list read for the task page's tab badges was handed on after the save.
+- **How:** any save now drops the reads shared inside the current page visit (`navigationReads().drop()` in `js/data/read-batch.js`, called from the adapter's write wrapper). Reads with no save in between are still shared, so no extra page calls.
+- **Database:** none.
+- **Missing:** nothing. Test: `test/test-mf-150-task-list-after-complete.js`.
+
 ## Files attached to a portal message open again (MF-164)
 - **Status:** Built (PR open). Tracker row 653. Matt Landsberg, email of Dec 14 2026 3:58 PM ET (Gmail 1a27659a51e4f60c), confirm-back 1a2766fc5d520705, confirmed Dec 14 5:10 PM ET (Gmail 1a2769b722dc05be). Related MF-067 (emailed documents, still on hold).
 - **What's built:** a file attached to a portal message (new message or reply, any role) is stored as the real file, so it opens from Documents for staff and everyone it is shared with. An empty file (0 bytes, for example a phone photo still in iCloud) is refused with a plain message instead of being saved.
