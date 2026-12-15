@@ -72,7 +72,7 @@ for (const file of files) {
     hits.get(target).push({ from: rel, stamp: m[3] });
   }
 }
-const want = new Map([['js/pages/crm.js', '202612110600'], ['js/app.js', '202612141900']]);
+const want = new Map([['js/pages/crm.js', '202612110600'], ['js/app.js', '202612150740']]);
 const issues = [];
 const dual = [];
 const missing = [];
@@ -89,7 +89,7 @@ ok(dual.length === 0, 'dual-stamp scan ' + dual.length + (dual.length ? ': ' + d
 ok(missing.length === 0, 'recursive import check missing ' + missing.length + (missing.length ? ': ' + missing.join('; ') : ''));
 ok(at1800.length === 0, 'the previous crm.js stamp 202611121800 is unused' + (at1800.length ? ': ' + at1800.join(',') : ''));
 const appImporters = (hits.get('js/app.js') || []).map((h) => h.from + '@' + h.stamp);
-ok(appImporters.length === 1 && appImporters[0] === 'index.html@202612141900', 'index.html loads app.js at 202612072400');
+ok(appImporters.length === 1 && appImporters[0] === 'index.html@202612150740', 'index.html loads app.js at 202612072400');
 const crmImporters = (hits.get('js/pages/crm.js') || []).map((h) => h.from + '@' + h.stamp);
 ok(crmImporters.length === 1 && crmImporters[0] === 'js/app.js@202612110600', 'app.js loads the CRM page at 202612072300');
 console.log('cache-stamp issues', issues.length);
@@ -136,9 +136,10 @@ const ff037 = new Set(['js/data/wire-fraud-buyer.js', 'js/pages/dealagreements.j
 const jnCrmMassOwner = new Set(['js/data/crm-bulk.js', 'js/pages/crm-bulk.js']);
 // Speed round ten (0820): the Place Order helper files get an explicit compile hint as their first line. Content changes, not stamp-only.
 const mf146 = new Set(['js/data/mock-part-agent-invite.js']);   // MF-146: demo copy of get_my_last_commission_payout
+const mf149 = new Set(['js/data/upload-bytes.js']);   // MF-149: new storageKeyName() so a Mac screenshot name is a valid storage key. Content change, not stamp-only.
 const ff122 = new Set(['js/file-sidebar.js']);   // FF-122: the Prorations link is removed from CLA tools in the file sidebar. Content change, not stamp-only.
 const speed0820 = new Set(['js/data/emd-holder.js', 'js/pages/lender-section.js', 'js/pages/parcel-fields.js']);
-const unstamped = servedDirty.filter((f) => f.endsWith('.js') && !mf146.has(f) && !ff122.has(f) && f !== 'js/pages/crm.js' && f !== 'js/app.js' && !anyrole.has(f) && !tc4.has(f) && !ff113.has(f) && !e2eGreen1.has(f) && !connect6.has(f) && !connect7.has(f) && !connect8.has(f) && !ff117.has(f) && !ff118.has(f) && !mf099.has(f) && !mf098.has(f) && !jnCrmFields.has(f) && !mf112.has(f) && !mf111.has(f) && !jnDealShortcuts.has(f) && !ff037.has(f) && !jnCrmMassOwner.has(f) && !speed0820.has(f) && !stampOnly(f));
+const unstamped = servedDirty.filter((f) => f.endsWith('.js') && !mf146.has(f) && !mf149.has(f) && !ff122.has(f) && f !== 'js/pages/crm.js' && f !== 'js/app.js' && !anyrole.has(f) && !tc4.has(f) && !ff113.has(f) && !e2eGreen1.has(f) && !connect6.has(f) && !connect7.has(f) && !connect8.has(f) && !ff117.has(f) && !ff118.has(f) && !mf099.has(f) && !mf098.has(f) && !jnCrmFields.has(f) && !mf112.has(f) && !mf111.has(f) && !jnDealShortcuts.has(f) && !ff037.has(f) && !jnCrmMassOwner.has(f) && !speed0820.has(f) && !stampOnly(f));
 ok(unstamped.length === 0, 'no other served module changed except a cache stamp' + (unstamped.length ? ': ' + unstamped.join(', ') : ''));
 
 console.log(fail ? fail + ' failed' : 'crm contact times passed');
