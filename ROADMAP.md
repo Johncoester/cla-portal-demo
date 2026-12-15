@@ -13,6 +13,13 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Reply to a processor email for buyers, sellers and agents (MF-154)
+- **Status:** Built (PR open). Tracker row 643. Matt Landsberg, email of Dec 14 2026 3:58 PM ET (Gmail 1a27659a51e4f60c), confirm-back 1a2766fc5d520705, confirmed Dec 14 5:10 PM ET (Gmail 1a2769b722dc05be).
+- **What's built:** on an email from the processor in Messages, a buyer, seller or agent now has a Reply button (on each email and under the thread), on a phone and a computer. Reply opens a short form addressed to the person who wrote (or the file's Processor, or the CLA Title file inbox when no Processor is assigned), with "Re: <subject>". Send starts a portal conversation; nothing is emailed. They can still answer from their own email as before.
+- **Unchanged:** CLA staff with connected Gmail keep the Gmail Reply; staff without Gmail see the same note as before.
+- **Database:** none.
+- **Missing:** the portal reply is its own conversation in Messages; it is not added to the Gmail thread. Test: `test/test-mf-154-email-reply-for-parties.js`.
+
 ## Task list shows a just-completed task as done right away (MF-150)
 - **Status:** Built (PR open). Tracker row 639. Matt Landsberg, email of Dec 14 2026 3:58 PM ET (Gmail 1a27659a51e4f60c), confirm-back 1a2766fc5d520705, Matt confirmed Dec 14 5:10 PM ET (Gmail 1a2769b722dc05be).
 - **What's built:** after a buyer, seller or agent completes a task, the next task or the task list now shows it as done straight away. Before, on a hosted login, the list could keep showing it as due or overdue for up to 30 seconds (until the task was opened again), because the list read for the task page's tab badges was handed on after the save.
