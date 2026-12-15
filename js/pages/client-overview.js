@@ -5,7 +5,7 @@
 import { html, raw, $, $$, guard, formData, modal, closeModal, options, fmtMoney, pill, toast } from '../ui.js?v=202611161500';
 import { STAGES, fmtPhone, isRefi } from '../data/constants.js?v=202612080470';
 import { composeModal } from './compose.js?v=202612080470';
-import { slotText } from './dealclosing.js?v=202612151500';
+import { slotText } from './dealclosing.js?v=202612151550';
 import { timeLabel } from '../data/own-side-only.js?v=202612151500';
 import { yourAgentHtml, withContactPhone } from './your-agent.js?v=202612080470';
 import { partyDisplayName } from '../data/party-name.js?v=202611102000';
