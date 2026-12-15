@@ -49,6 +49,9 @@ export function navigationReads() {
       box = new Map();
     },
     clear() { this.begin(''); },
+    // MF-150 (Matt, Dec 14 2026): a save drops the reads shared inside this navigation, but keeps who it is for. Before, a task page read the
+    // task list for its tab badges, the seller completed the task, and the page that opened next was handed that list from before the save.
+    drop() { generation += 1; box = new Map(); },
     userId() { return owner; },
     share(id, key, fn) {
       if (!id || id !== owner) return Promise.resolve().then(fn);

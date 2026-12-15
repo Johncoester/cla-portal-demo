@@ -6,7 +6,7 @@ import { CRM_OFF } from './features.js?v=202611070139';
 import { assertUploadSize, mapUploadError } from './upload-limit.js?v=202611312900';
 import { canUseCrm, crmReadOnly, orderTotals, normTags, crmStageLabel, LINK_KEYS, taskOpen, meetingOpen, localStamp, entityLabel, TASK_CLOSED, companyKey } from './crm.js?v=202612022100';
 import { localDate, runsOrders as runsOrdersCI, MAX_UPLOAD_BYTES, ALLOWED_UPLOAD_EXT } from './constants.js?v=202612080470';
-import { uploadBytes, uploadFileName } from './upload-bytes.js?v=202611141400';
+import { uploadBytes, uploadFileName, storageKeyName } from './upload-bytes.js?v=202612151120';
 import { ensureSettings, activeFields, cleanCustomValue, cleanLabel, gatherCustom } from './crm-config.js?v=202612022100';
 import { crmTemplatesSupabase } from './supabase-crm-templates.js?v=202612110600';
 import { crmCallsSupabase } from './supabase-crm-calls.js?v=202612031300';
@@ -534,7 +534,7 @@ export function crmSupabase({ sb, ok, camel, me, flags }) {
       const id = (globalThis.crypto && crypto.randomUUID) ? crypto.randomUUID() : ''; if (!id) throw new Error('This browser cannot attach a file. Try another browser.');
       if (!sb.storage || typeof sb.storage.from !== 'function') throw new Error(NOTE_FILE_OFF);
       let blob; try { blob = await uploadBytes(file); } catch (e) { throw new Error(e && e.message ? e.message : 'The selected file could not be read. Choose it again.'); }
-      const path = `notes/${note.entity}/${note.entity_id}/${note.id}/${id}/${name}`;
+      const path = `notes/${note.entity}/${note.entity_id}/${note.id}/${id}/${storageKeyName(name)}`;   // MF-149: safe storage key
       const up = await sb.storage.from('crm').upload(path, blob, { contentType: file.mimeType || 'application/octet-stream', upsert: false });
       if (up && up.error) { const msg = String(up.error.message || ''); if (/bucket not found|schema cache|note_id/i.test(msg)) throw new Error(NOTE_FILE_OFF); throw new Error(mapUploadError(up.error, MAX_UPLOAD_BYTES)); }
       const row = { id, entity: note.entity, entity_id: note.entity_id, note_id: note.id, name, mime_type: file.mimeType || 'application/octet-stream', size, storage_path: path, uploaded_by: u.id };
