@@ -13,6 +13,13 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## The database stops sending the other side's scheduling to buyers and sellers (MF-156b)
+- **Status:** Built (PR open, SQL; for John's rule 27 review, not merged, not applied). Follow-up to MF-156 (tracker row 645), asked by John Dec 15 2026 9:08 AM ET; source Matt Landsberg's email Dec 14 2026 3:58 PM ET (Gmail 1a27659a51e4f60c), confirmed Gmail 1a2769b722dc05be.
+- **What's built:** signed-in users can no longer select the 69 scheduling columns of public.deals directly (column grants). They come from `public.deal_schedule_fields(deal ids)`: a Client-Buyer gets only the buyer columns, a Client-Seller only the seller columns, and neither gets the file's agreed closing (scheduled_*, closing_time, closing manual address) or the other side's settlement agent. Agents, an agent who is also a client, and staff get every column, as before.
+- **Client:** deal reads list the readable columns (`js/data/deal-columns.js`) and merge the function's answer; before the database file is applied the function is missing and the columns are read from deals as today.
+- **Unchanged:** deals.closing_date stays readable to everyone on the file; the 'Closing confirmed' bell and the joint closing-date request (questions for Matt).
+- **Database:** `supabase/migrations/20261215100000_mf156b_deal_schedule_columns.sql` (rollback in supabase/rollbacks). A new deals column must be granted to authenticated and added to DEAL_READ_COLS. Tests: `test/test-mf-156b-schedule-columns-sql.sh`, `test/test-mf-156b-schedule-columns.js`.
+
 ## Buyers and sellers see only their own side's scheduling details (MF-156)
 - **Status:** Built (PR open). Tracker row 645. Matt Landsberg, email Dec 14 2026 3:58 PM ET (Gmail 1a27659a51e4f60c), confirm-back 1a2766fc5d520705, Matt confirmed Dec 14 5:10 PM ET (Gmail 1a2769b722dc05be): 'I think Scheduling Details. Final agreed closing date/time should NOT show on both sides. Each side only sees their own details.'
 - **What's built:** a buyer (Client-Buyer) or seller (Client-Seller) gets only their own side's scheduling and signing details: the Scheduling Details button lists only their side, the Overview shows 'Your settlement' with their own date and time, and the Closing page's Scheduled closing card becomes 'Your settlement'. The file's agreed closing (date, time, place) and the other side's settlement agent / notary no longer reach their screens. The closing date shown to them is their own side's date when set, otherwise the order's settlement date.

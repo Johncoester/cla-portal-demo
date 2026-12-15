@@ -72,7 +72,7 @@ for (const file of files) {
     hits.get(target).push({ from: rel, stamp: m[3] });
   }
 }
-const want = new Map([['js/pages/crm.js', '202612110600'], ['js/app.js', '202612151100']]);
+const want = new Map([['js/pages/crm.js', '202612110600'], ['js/app.js', '202612151130']]);
 const issues = [];
 const dual = [];
 const missing = [];
@@ -89,7 +89,7 @@ ok(dual.length === 0, 'dual-stamp scan ' + dual.length + (dual.length ? ': ' + d
 ok(missing.length === 0, 'recursive import check missing ' + missing.length + (missing.length ? ': ' + missing.join('; ') : ''));
 ok(at1800.length === 0, 'the previous crm.js stamp 202611121800 is unused' + (at1800.length ? ': ' + at1800.join(',') : ''));
 const appImporters = (hits.get('js/app.js') || []).map((h) => h.from + '@' + h.stamp);
-ok(appImporters.length === 1 && appImporters[0] === 'index.html@202612151100', 'index.html loads app.js at 202612072400');
+ok(appImporters.length === 1 && appImporters[0] === 'index.html@202612151130', 'index.html loads app.js at 202612072400');
 const crmImporters = (hits.get('js/pages/crm.js') || []).map((h) => h.from + '@' + h.stamp);
 ok(crmImporters.length === 1 && crmImporters[0] === 'js/app.js@202612110600', 'app.js loads the CRM page at 202612072300');
 console.log('cache-stamp issues', issues.length);
@@ -140,7 +140,8 @@ const mf150 = new Set(['js/data/read-batch.js']);   // MF-150: navigationReads g
 const ff122 = new Set(['js/file-sidebar.js']);
 const mf164 = new Set(['js/data/upload-bytes.js']);   // MF-164: a portal message attachment stores the picked file, not the plain object; an empty file is refused. Content change, not stamp-only.
 const speed0820 = new Set(['js/data/emd-holder.js', 'js/pages/lender-section.js', 'js/pages/parcel-fields.js']);
-const unstamped = servedDirty.filter((f) => f.endsWith('.js') && !mf146.has(f) && !mf150.has(f) && !ff122.has(f) && !mf164.has(f) && f !== 'js/pages/crm.js' && f !== 'js/app.js' && !anyrole.has(f) && !tc4.has(f) && !ff113.has(f) && !e2eGreen1.has(f) && !connect6.has(f) && !connect7.has(f) && !connect8.has(f) && !ff117.has(f) && !ff118.has(f) && !mf099.has(f) && !mf098.has(f) && !jnCrmFields.has(f) && !mf112.has(f) && !mf111.has(f) && !jnDealShortcuts.has(f) && !ff037.has(f) && !jnCrmMassOwner.has(f) && !speed0820.has(f) && !stampOnly(f));
+const mf156b = new Set(['js/data/supabase-tc.js']);   // MF-156b: the TC deal read lists the readable deals columns instead of select('*')
+const unstamped = servedDirty.filter((f) => f.endsWith('.js') && !mf146.has(f) && !mf150.has(f) && !ff122.has(f) && !mf164.has(f) && f !== 'js/pages/crm.js' && f !== 'js/app.js' && !anyrole.has(f) && !tc4.has(f) && !ff113.has(f) && !e2eGreen1.has(f) && !connect6.has(f) && !connect7.has(f) && !connect8.has(f) && !ff117.has(f) && !ff118.has(f) && !mf099.has(f) && !mf098.has(f) && !jnCrmFields.has(f) && !mf112.has(f) && !mf111.has(f) && !jnDealShortcuts.has(f) && !ff037.has(f) && !jnCrmMassOwner.has(f) && !speed0820.has(f) && !mf156b.has(f) && !stampOnly(f));
 ok(unstamped.length === 0, 'no other served module changed except a cache stamp' + (unstamped.length ? ': ' + unstamped.join(', ') : ''));
 
 console.log(fail ? fail + ' failed' : 'crm contact times passed');
