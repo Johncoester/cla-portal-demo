@@ -147,8 +147,8 @@ export async function leaveOneOpenTask(dealId, key, templateCode) {
   const target = rows.find((r) => r.template_code === templateCode);
   if (!target) throw new Error(`The E2E ${key} has no ${templateCode} task on the fake file.`);
   const before = rows.map((r) => ({ id: r.id, status: r.status, template_code: r.template_code }));
-  await rest('PATCH', `tasks?id=eq.${eq(target.id)}&select=id`, { form_data: {}, saved_at: null, saved_by: null, completed_at: null, completed_by: null });
-  if (target.status !== 'todo') await patchStatusAsProcessor(target.id, 'todo');
+  if (target.status !== 'todo') await patchStatusAsProcessor(target.id, 'todo');   // status first: a service-role change of completed_at on a client's task is refused
+  await rest('PATCH', `tasks?id=eq.${eq(target.id)}&select=id`, { form_data: {}, saved_at: null, saved_by: null });
   for (const r of rows) {
     if (r.id === target.id || ['done', 'cancelled'].includes(r.status)) continue;
     await patchStatusAsProcessor(r.id, 'cancelled');   // not 'done': the database refuses done on a form with required answers missing; cancelled tasks are not counted as to do
