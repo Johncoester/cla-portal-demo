@@ -50,6 +50,20 @@ const buyer = { id: 'p-buyer', firstName: 'Bea', lastName: 'Buyer', role: 'Outsi
 const c = nameDocSenders(docs, { user: buyer, participants: parts, profiles: [] });
 ok(by(c, 'd3').uploadedByName === 'Bea Buyer' && by(c, 'd3').uploadedByRole === 'Buyer', 'a buyer sees their own uploads under their name');
 ok(by(c, 'd2').uploadedByName === CLA_SENDER && by(c, 'd2').uploadedByRole === CLA_SHARED && by(c, 'd4').uploadedByName === CLA_SENDER, 'a buyer is not shown which other party uploaded a document CLA shared with them');
+// MF-153b: the processor is a file party; a buyer or seller still sees the processor's name (only agents and the other client are masked)
+const partsStaff = [...parts, { role: 'Processor', contact: { profileId: 'p-proc', firstName: 'Pat', lastName: 'Demo' } }, { role: 'Sales Person', contact: { profileId: 'p-sales', firstName: 'Sue', lastName: 'Sales' } },
+  { role: 'Client-Seller', contact: { profileId: 'p-seller', firstName: 'Sal', lastName: 'Seller' } }];
+const seller = { id: 'p-seller', firstName: 'Sal', lastName: 'Seller', role: 'Outside user' };
+const staffDocs = [{ id: 's1', uploadedBy: 'p-proc' }, { id: 's2', uploadedBy: 'p-sales' }, { id: 's3', uploadedBy: 'p-agent' }, { id: 's4', uploadedBy: 'p-buyer' }];
+for (const [who, label] of [[buyer, 'buyer'], [seller, 'seller']]) {
+  const r = nameDocSenders(staffDocs, { user: who, participants: partsStaff, profiles: [] });
+  ok(by(r, 's1').uploadedByName === 'Pat Demo' && by(r, 's1').uploadedByRole === 'Processor', 'a ' + label + ' sees the processor by name and role on a document the processor shared');
+  ok(by(r, 's2').uploadedByName === 'Sue Sales' && by(r, 's2').uploadedByRole === 'Sales Person', 'a ' + label + ' sees a CLA sales person by name');
+  ok(by(r, 's3').uploadedByName === CLA_SENDER && by(r, 's3').uploadedByRole === CLA_SHARED, 'a ' + label + ' still does not see which agent uploaded a document CLA shared (unchanged)');
+}
+ok(by(nameDocSenders(staffDocs, { user: buyer, participants: partsStaff, profiles: [] }), 's4').uploadedByName === 'Bea Buyer', 'a buyer still sees their own upload');
+ok(by(nameDocSenders(staffDocs, { user: seller, participants: partsStaff, profiles: [] }), 's4').uploadedByName === CLA_SENDER, 'a seller still does not see the buyer-side client by name (unchanged)');
+ok(sendersToLookUp(staffDocs, { user: buyer, participants: partsStaff }).length === 0, 'file parties, staff included, need no profile lookup');
 ok(nameDocSenders(null).length === 0 && nameDocSenders([{ id: 'x', uploadedBy: 'p' }])[0].uploadedByName === CLA_SENDER, 'missing inputs do not throw');
 
 // search and sort (Documents search box and the From header) now work on the sender
