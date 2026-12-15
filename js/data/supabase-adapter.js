@@ -1395,6 +1395,25 @@ export async function createSupabaseAdapter(cfg) {
         grid.columns.forEach((c) => { c.partyRoles = roles.get(c.id) || []; });
         return grid;
       }); },
+    // MF-158: names for the Task grid search box (processor, pre-processor, TC, salespeople, buyers, sellers, agents, lender), read once
+    // when someone first types in the box, for the files on screen. Admin and Super admin only, like the grid. Same tables and RLS as the file pages.
+    async getTaskGridSearch(dealIds = []) {
+      const u = await me(); if (!u || !u.isAdmin) throw new Error('Only an Admin or Super admin can open the task grid.');
+      const ids = [...new Set((dealIds || []).filter((id) => DOC_UUID.test(String(id || ''))))].slice(0, 1000); if (!ids.length) return {};
+      const soft = (p) => Promise.resolve(p).then((r) => (r && !r.error && Array.isArray(r.data) ? r.data : []), () => []);
+      const [deals, sales, parts] = await Promise.all([
+        soft(sb.from('deals').select('id, processor_id, preprocessor_user_id, tc_user_id').in('id', ids)),
+        soft(sb.from('deal_sales_people').select('deal_id, sales_id').in('deal_id', ids)),
+        soft(sb.from('deal_participants').select('deal_id, role, contact:contacts(first_name, last_name, company)').in('deal_id', ids))]);
+      const pids = [...new Set([...deals.flatMap((d) => [d.processor_id, d.preprocessor_user_id, d.tc_user_id]), ...sales.map((s) => s.sales_id)].filter(Boolean))];
+      const profs = pids.length ? await soft(sb.from('profiles').select('id, first_name, last_name').in('id', pids)) : [];
+      const nm = new Map(profs.map((p) => [p.id, `${p.first_name || ''} ${p.last_name || ''}`.trim()]));
+      const out = {}; const add = (id, role, name) => { const n = String(name || '').trim(); if (!n) return; (out[id] ||= []).push({ role, name: n }); };
+      for (const d of deals) { add(d.id, 'Processor', nm.get(d.processor_id)); add(d.id, 'Preprocessor', nm.get(d.preprocessor_user_id)); add(d.id, 'Transaction coordinator', nm.get(d.tc_user_id)); }
+      for (const s of sales) add(s.deal_id, 'Salesperson', nm.get(s.sales_id));
+      for (const p of parts) { const c = p.contact || {}; add(p.deal_id, p.role, `${c.first_name || ''} ${c.last_name || ''}`); if (c.company) add(p.deal_id, p.role, c.company); }
+      return out;
+    },
     // NOTE: there is intentionally no deleteDocument anywhere.
     // ---- Matt, Oct 31, priority 2 (migration 14) ----
     async listAgreements(dealId) {

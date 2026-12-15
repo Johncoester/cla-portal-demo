@@ -13,6 +13,13 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Task grid: one search box to find a file (MF-158)
+- **Status:** Built (PR open). Tracker row 647. Matt Landsberg, email of Dec 14 2026 3:58 PM ET (Gmail 1a27659a51e4f60c), confirm-back 1a2766fc5d520705, Matt confirmed Dec 14 5:10 PM ET (Gmail 1a2769b722dc05be): "one search box assuming the search is flexible enough when you type in "caroline" it knows that is a processor."
+- **What's built:** a "Find a file" box above the Task grid. Typing filters the rows to files whose file number, address, processor, pre-processor, transaction coordinator, salesperson, buyer, seller, agent (name or company) or lender matches every word typed, and shows who matched under the file number (for example "Processor: Caroline …"). A count says "3 of 40 file(s)". It works with the Open / On-hold / Closed / All tabs.
+- **How:** the names are read once, on the first letter typed, for the files on screen (`getTaskGridSearch`: deals, deal_sales_people, deal_participants with contacts, profiles; Admin and Super admin only, like the grid). Opening the grid makes no new reads. Matching is in `js/data/task-grid-search.js`.
+- **Database:** none.
+- **Missing:** nothing. Test: `test/test-mf-158-task-grid-search.js`.
+
 ## Task list shows a just-completed task as done right away (MF-150)
 - **Status:** Built (PR open). Tracker row 639. Matt Landsberg, email of Dec 14 2026 3:58 PM ET (Gmail 1a27659a51e4f60c), confirm-back 1a2766fc5d520705, Matt confirmed Dec 14 5:10 PM ET (Gmail 1a2769b722dc05be).
 - **What's built:** after a buyer, seller or agent completes a task, the next task or the task list now shows it as done straight away. Before, on a hosted login, the list could keep showing it as due or overdue for up to 30 seconds (until the task was opened again), because the list read for the task page's tab badges was handed on after the save.

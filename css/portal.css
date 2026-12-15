@@ -709,6 +709,8 @@ tr.bad-row td { background: var(--warn-bg); } .invite-body { white-space: pre-wr
   .ws-dd, .bots-dd { width: min(280px, calc(100vw - 16px)); min-width: 0; }
   .bots-dd { left: auto; right: 0; }
 }
+/* MF-158: Task grid search box and the "who matched" hint under the file number */
+.grid-search { margin: var(--s2) 0; } .grid-search input[type=search] { min-width: min(420px, 80vw); } [data-taskgrid] .grid-hit { text-transform: none; font-weight: 400; letter-spacing: 0; }
 .due-overdue { color: #b42318; font-weight: 600; } .due-today { color: #b54708; font-weight: 600; } .due-future { color: #067647; font-weight: 600; } .due-none { color: inherit; }
 .view-pin { display: inline-flex; align-items: center; gap: 2px; } .view-pin-menu { position: relative; } .view-pin-menu summary { list-style: none; cursor: pointer; } .view-pin-menu summary::-webkit-details-marker { display: none; }
 .view-pin-menu div[role=menu] { position: absolute; z-index: 30; background: #fff; border: 1px solid #d9d9d9; border-radius: 8px; padding: 6px; min-width: 140px; box-shadow: 0 8px 20px rgba(0,0,0,.12); display: flex; flex-direction: column; align-items: stretch; }
