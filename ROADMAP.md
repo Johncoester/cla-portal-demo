@@ -13,6 +13,13 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Agents no longer see the Agent fees box; they use the Commission information task (MF-131)
+- **Status:** Built (PR open). Tracker row 593. Matt Landsberg, email Dec 6 2026 11:27 AM ET (Gmail 1a24c2ea923a7ccb), answered in his email of Dec 14 3:58 PM ET (Gmail 1a27659a51e4f60c) and confirm-back reply Dec 14 5:10 PM ET (Gmail 1a2769b722dc05be): "remove agent fees box."
+- **What's built:** Buyer's agents, listing agents and an agent's TC no longer get the Agent fees box under their task section on Tasks. They type their commission on the Commission information task (MF-127), which still saves it as that side's Agent fee. The task text an agent reads no longer points to the box. A commission CLA Title entered with a split, base or additional amount shows read-only to the agent with "Entered by CLA Title. To change it, message your processor."
+- **Unchanged:** CLA staff (Processor, Sales Processor, Sales Person, Sales Team, admins) and the CLA Transaction Coordinator keep the Agent fees box, including admin and other fees. Buyers and sellers never saw it.
+- **Database:** none. The hosted task template text is reworded on screen for agents only.
+- **Missing:** an agent can no longer see or confirm the admin fee or other fees CLA Title entered (they were only in the box). Test: `test/test-mf-131-agent-fees-box-staff-only.js`.
+
 ## Remove the duplicate Prorations link from CLA tools (FF-122)
 - **Status:** Built (PR open). Francis Santos, "CLA tools- Remove Duplicate" (Gmail 1a275e59604a1712, Dec 14 2026 1:51 PM ET).
 - **What's built:** the file sidebar's CLA tools section no longer lists Prorations. Processors, Preprocessors and admins still open Taxes & Prorations under General. The Prorations page itself (`?v=prorations`) and all proration calculation and data are unchanged.

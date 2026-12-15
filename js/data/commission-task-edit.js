@@ -7,7 +7,27 @@
 import { AGENT_ROLE_SIDE, readAgentFees, feeNumber } from './agent-fees.js?v=202611246500';
 import { formatCommissionMoney, moneyAmountOrZero } from './templates.js?v=202612101830';
 
-export const COMMISSION_EDIT_HINT = 'Type your commission amount. It is saved in Agent fees under your agent task section on Tasks.';
+export const COMMISSION_EDIT_HINT = 'Type your commission amount. Saving this task saves it for CLA Title.';
+// MF-131 (Matt, Dec 14 2026: "remove agent fees box"): agents no longer see the Agent fees box, so nothing an agent reads may point to it.
+export const AGENT_COMMISSION_READONLY_HINT = 'Entered by CLA Title. To change it, message your processor.';
+export const AGENT_COMMISSION_NOTE = 'Type your commission amount in Commission ($) below. Saving this task saves it for CLA Title, so it matches Accounting and the settlement statement. Enter a broker fee here if you have one. Total commission is your commission plus the broker fee.';
+export const AGENT_COMMISSION_NOTE_V2 = 'CLA Title enters your commission and fees. To change them, message your processor.';
+const AGENT_DESCRIPTION_FIXES = [
+  ['Your commission amount stays in the Agent fees box.', 'Type your commission amount in Commission ($).'],
+  ['Your commission and fees are entered in the Agent fees box under your agent task section on Tasks.', 'CLA Title enters your commission and fees.'],
+];
+/* MF-131: true when this person sees the Commission information task as an agent (a Buyer / Listing Agent, or an outside TC acting as one). */
+export const viewsAsAgent = (user) => !!user && (user.roles || [user.role]).some((r) => !!AGENT_ROLE_SIDE[r]);
+/* MF-131: display-only rewording of the commissions task for an agent. The hosted template text still names the Agent fees box; agents
+ * no longer have that box, so the description, the 'Your commission' note and the read-only hint are reworded when drawn. No database change. */
+export function agentCommissionWords(t, user) {
+  if (!t || t.templateCode !== 'commissions' || !viewsAsAgent(user)) return t;
+  t.agentNoFeesBox = true;
+  if (typeof t.description === 'string') for (const [a, b] of AGENT_DESCRIPTION_FIXES) t.description = t.description.replace(a, b);
+  const v3 = isCommissionTaskV3(t);
+  t.fields = (t.fields || []).map((f) => (f && f.k === 'agent_fees_note' && typeof f.text === 'string' && /Agent fees/.test(f.text) ? { ...f, text: v3 ? AGENT_COMMISSION_NOTE : AGENT_COMMISSION_NOTE_V2 } : f));
+  return t;
+}
 export const COMMISSION_READONLY_HINT = 'Shown from Agent fees. Change it in Agent fees under the agent task section on Tasks.';
 export const COMMISSION_AMOUNT_ERROR = 'Commission ($) must be a dollar amount, like 14,550.';
 export const BROKER_FEE_ERROR = 'Broker fee ($) must be a dollar amount, like 14,550.';
