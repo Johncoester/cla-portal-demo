@@ -879,6 +879,8 @@ details.po-card > summary { cursor: pointer; list-style: none; display: flex; al
 .op-sum-box strong { display: block; min-height: 1.2em; color: #222; font-size: 20px; font-weight: 600; overflow-wrap: anywhere; }
 .op-sum-box .op-box-label { display: block; margin-top: 4px; }
 .op-team-card { text-align: center; }
+/* MF-160: an agent's CLA contacts show work email and phone, one per line */
+.op-team-card [data-team-email], .op-team-card [data-team-phone] { display: block; margin-top: 4px; overflow-wrap: anywhere; }
 .op-team-av { display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; margin: 0 auto 8px; background: #e4e4e4; color: #666; border-radius: 4px; font-weight: 700; font-size: 15px; }
 .op-team-card strong { display: block; min-height: 1.2em; color: #222; font-size: 16px; overflow-wrap: anywhere; }
 .op-team-card .op-box-label { display: block; margin-top: 4px; }

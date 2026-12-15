@@ -11,6 +11,7 @@ import { partyDisplayName } from '../data/party-name.js?v=202611102000';
 import { shownAsOwnAgent, shownAsSideCoordinator } from '../data/party-role.js?v=202612080470';
 import { UPDATE_TOPICS } from '../data/agent-portal.js?v=202612121610';
 import { agreementsForViewer } from '../data/wire-fraud-buyer.js?v=202612022300';
+import { claTeamParties } from '../data/cla-team.js?v=202612151430';
 
 // The signed-in buyer or seller is not part of their own closing team. Match the
 // portal login when the contact row has it, and the email when that login id was not loaded.
@@ -112,8 +113,9 @@ export async function clientTabChrome({ api, user }, d, active, { light = false 
 
 export async function renderClientOverview(ctx, d, here) {
   const { api, user } = ctx; const side = clientSide(user); const refi = isRefi(d); const pure = isPureClient(user);
-  const [ov, ur, tasks, recips, myAgents, ag, shares] = await Promise.all([api.readOverview ? api.readOverview(d.id) : api.getOrderOverview(d.id), api.listUpdateRequests(d.id).catch(() => []), api.listTasks(d.id).catch(() => []),
-    api.listMessageRecipients(d.id).catch(() => []), api.listMyAgents ? api.listMyAgents({ dealId: d.id }).catch(() => []) : [], api.listAgreements(d.id).then((a) => agreementsForViewer(user, a)).catch(() => ({ pending: 0 })), api.listSharedAccess ? api.listSharedAccess(d.id).catch(() => []) : []]);
+  const [ov, ur, tasks, recips, myAgents, ag, shares, claTeam] = await Promise.all([api.readOverview ? api.readOverview(d.id) : api.getOrderOverview(d.id), api.listUpdateRequests(d.id).catch(() => []), api.listTasks(d.id).catch(() => []),
+    api.listMessageRecipients(d.id).catch(() => []), api.listMyAgents ? api.listMyAgents({ dealId: d.id }).catch(() => []) : [], api.listAgreements(d.id).then((a) => agreementsForViewer(user, a)).catch(() => ({ pending: 0 })), api.listSharedAccess ? api.listSharedAccess(d.id).catch(() => []) : [],
+    api.listFileClaTeam ? api.listFileClaTeam(d.id).catch(() => []) : []]);   // MF-160: the processor and pre-processor with contact details
   const canMsg = new Set(recips.map((r) => r.id)); const canWire = side === 'buyer';   // SAME rule as before: the buyer (and staff) only
   const closed = d.status === 'Closed'; const total = STAGES.length; const cur = Math.max(0, Math.min(total - 1, Number(d.stage) || 0)); const done = closed ? total : cur; const pct = Math.round(done * 100 / total);   // MF-123: real step count (11), not a fixed 10
   const what = refi ? 'refinance' : side === 'buyer' ? 'home purchase' : 'home sale';
@@ -140,6 +142,9 @@ export async function renderClientOverview(ctx, d, here) {
   const myRole = side === 'buyer' ? 'Client-Buyer' : 'Client-Seller'; const otherRole = side === 'buyer' ? 'Client-Seller' : 'Client-Buyer';
   const B = refi ? 'Borrower' : 'Buyer'; const L = { 'Client-Buyer': B, 'Client-Seller': 'Seller', 'Buyer Agent': "Buyer's agent", 'Listing Agent': 'Listing agent' };
   const listed = ps.filter((p) => !closingTeamSelf(p, user));
+  // MF-160 (Matt, Dec 14): the file's assigned processor and pre-processor (and CLA TC / sales rep) with work email and phone, from
+  // file_cla_team, when the file's Contacts does not already list them. Before, only CLA staff added as contacts showed here.
+  listed.push(...claTeamParties(claTeam, listed));
   // FF-117: buyers and sellers already see the Processor from Contacts. Show the file's Preprocessor in that same CLA list
   // when the order field is set and Contacts does not already have that row. No empty slot when nobody is assigned.
   if ((d.preprocessorUserId || String(d.preprocessorName || '').trim()) && !listed.some((p) => p.role === 'Preprocessor')) {

@@ -68,6 +68,7 @@ import { claRepresentationCode, claRepresentationLabel } from './cla-representat
 import { withMyAcknowledgements } from './agreement-link.js?v=202611091030';
 import { filterListedDocuments, shapeListedDocument } from './document-list.js?v=202611091030';
 import { nameDocSenders, sendersToLookUp, applyEmailSenders } from './doc-senders.js?v=202611310500';
+import { claTeamProfiles, docIdsFor } from './cla-team.js?v=202612151430';
 import { readThreadPeople, roleText, withThreadPeople, withFileInbox } from './portal-threads.js?v=202612022000';
 import { ensureShareInvite, waitingParticipant } from './share-invite.js?v=202611249900';
 import { activityFilters, actorList, applyActivityFilters, hasActivityFilter, matchesActivity, withActors } from './activity-filter.js?v=202611162000';
@@ -1363,8 +1364,24 @@ export async function createSupabaseAdapter(cfg) {
       const withEmail = applyEmailSenders(listed, emails, { participants });
       if (!withEmail.some((d) => d && d.uploadedBy && !d.uploadedByName)) return withEmail;
       const ids = sendersToLookUp(withEmail, { user, participants }).slice(0, 200); let profiles = [];
-      if (ids.length) { try { const r = await sb.from('profiles').select('id, first_name, last_name, role').in('id', ids); profiles = r && !r.error ? camel(r.data || []) : []; } catch (e) { profiles = []; } }
+      // MF-153: buyers, sellers and agents cannot read staff profiles; file_doc_senders gives names only (no email or phone) of the CLA staff
+      // who uploaded the documents on this page, checked one document at a time. Staff keep the profiles read.
+      if (ids.length && !staff && user) { profiles = claTeamProfiles(await a.listFileDocSenders(dealId, docIdsFor(withEmail, ids))); }
+      else if (ids.length) { try { const r = await sb.from('profiles').select('id, first_name, last_name, role').in('id', ids); profiles = r && !r.error ? camel(r.data || []) : []; } catch (e) { profiles = []; } }
       return nameDocSenders(withEmail, { user, participants, profiles }); },
+    // MF-153 + MF-160: the file's CLA team (name, team role, work email and phone) for anyone who can open the file. Carried per file like
+    // the other file reads. Empty until the database file is applied (the call then fails and the page shows what it showed before).
+    // MF-153 (rule 27 review): names only of the CLA staff who uploaded the given documents (at most 200) on this file, for documents the
+    // caller can read. Only the Documents page calls it; Overview and the agent box use listFileClaTeam (the team, no document walk).
+    async listFileDocSenders(dealId, docIds) {
+      const ids = (docIds || []).filter((x) => DOC_UUID.test(String(x || ''))).slice(0, 200);
+      if (!DOC_UUID.test(String(dealId || '')) || !ids.length) return [];
+      try { const r = await sb.rpc('file_doc_senders', { p_deal: dealId, p_documents: ids }); return r && !r.error ? camel(r.data || []) : []; } catch (e) { return []; }
+    },
+    async listFileClaTeam(dealId) {
+      if (!DOC_UUID.test(String(dealId || ''))) return [];
+      return fileRead('clateam:' + dealId, async () => { try { const r = await sb.rpc('file_cla_team', { p_deal: dealId }); return r && !r.error ? camel(r.data || []) : []; } catch (e) { return []; } });
+    },
     // ---- Matt, Nov 2 (migration 16): cross-file task list + Processor / Admin task grid. task_board / task_grid are SECURITY INVOKER (RLS decides). ----
     async listAllTasks({ fileStatus = 'All' } = {}) {
       const who = ident.current();
