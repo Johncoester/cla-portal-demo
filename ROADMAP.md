@@ -13,6 +13,13 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Files attached to a portal message open again (MF-164)
+- **Status:** Built (PR open). Tracker row 653. Matt Landsberg, email of Dec 14 2026 3:58 PM ET (Gmail 1a27659a51e4f60c), confirm-back 1a2766fc5d520705, confirmed Dec 14 5:10 PM ET (Gmail 1a2769b722dc05be). Related MF-067 (emailed documents, still on hold).
+- **What's built:** a file attached to a portal message (new message or reply, any role) is stored as the real file, so it opens from Documents for staff and everyone it is shared with. An empty file (0 bytes, for example a phone photo still in iCloud) is refused with a plain message instead of being saved.
+- **Cause:** the message sender handed each attachment over twice (as a data URL and as `file:` holding the same plain object); the uploader used the plain object, so storage kept the 15 characters "[object Object]". The listing agent's photo on MD-26-97677 (Dec 14) and four earlier TEST files since Nov 9 have that 15-byte body. Their bytes are lost; they have to be attached again.
+- **Database:** none.
+- **Missing:** a file attached in a message is listed in Documents and named in the message text ("Files on this order: …"), but the message itself still has no clickable attachment. Test: `test/test-mf-164-message-attachment-bytes.js`.
+
 ## Remove the duplicate Prorations link from CLA tools (FF-122)
 - **Status:** Built (PR open). Francis Santos, "CLA tools- Remove Duplicate" (Gmail 1a275e59604a1712, Dec 14 2026 1:51 PM ET).
 - **What's built:** the file sidebar's CLA tools section no longer lists Prorations. Processors, Preprocessors and admins still open Taxes & Prorations under General. The Prorations page itself (`?v=prorations`) and all proration calculation and data are unchanged.
