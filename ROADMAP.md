@@ -13,6 +13,13 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Buyers and sellers: "All your tasks are completed" and back to the Overview (MF-152)
+- **Status:** Built (PR open). Tracker row 641. Matt Landsberg, email Dec 14 2026 3:58 PM ET (Gmail 1a27659a51e4f60c): "When all tasks are completed, show that all tasks are completed and take the user back to the Overview Screen"; confirm-back answer Dec 14 5:10 PM ET (Gmail 1a2769b722dc05be): "buyers and sellers".
+- **What's built:** when a buyer or seller completes a task (or acknowledges an agreement) and nothing is left for them, they see "All your tasks are completed. Thank you! We will let you know if anything else is needed." and land on their Overview, which shows the same message at the top. If something is left, it works as before (next task opens, MF-144).
+- **Unchanged:** agents and CLA staff.
+- **Database:** none.
+- **Missing:** nothing known. Test: `test/test-mf-152-all-tasks-done-overview.js`.
+
 ## Buyers and sellers no longer see their own Email on Personal information (MF-151)
 - **Status:** Built (PR open). Tracker row 640. Matt Landsberg, email Dec 14 2026 3:58 PM ET (Gmail 1a27659a51e4f60c): "Remove the email field in Personal Information for buyers and sellers, as their email is how they access the portal." Confirm-back answer Dec 14 5:10 PM ET (Gmail 1a2769b722dc05be): "keep the spouses email, as it may be needed."
 - **What's built:** a buyer or seller filling their own Personal information has no Email question. The form sends their sign-in email (or the email already saved on that copy) in a hidden field, because every published version of the task still requires Email and the database checks it.
