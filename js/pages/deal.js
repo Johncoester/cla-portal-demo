@@ -20,10 +20,10 @@ import { canManageClosingLocations } from '../data/closing-location.js?v=2026120
 import { settlementSectionHtml, mountSettlement } from './settlement-section.js?v=202612080470';
 import { sampleFacts, SAMPLE } from './theme-cards.js?v=202612121610';
 import { themeOn } from '../theme.js?v=202611070139';
-import { renderClientOverview, clientSide, isPureClient, clientTabChrome } from './client-overview.js?v=202612151200';
+import { renderClientOverview, clientSide, isPureClient, clientTabChrome } from './client-overview.js?v=202612151430';
 import { renderTcOverview, tcTabChrome } from './tc-overview.js?v=202612151120';
 import { gatherReads } from '../data/read-batch.js?v=202612150810';
-import { prefetchDealTab, warmDealTabs } from './deal-tab.js?v=202612151200';
+import { prefetchDealTab, warmDealTabs } from './deal-tab.js?v=202612151430';
 import { placeText } from '../data/cla-offices.js?v=202612080470';
 import { CLA_REPRESENTATION, claRepresentationWritesEnabled } from '../data/cla-representation.js?v=202611090950';
 import { lenderRoleLabel } from '../data/lender-file.js?v=202612080470';
@@ -41,6 +41,7 @@ import { agentFeesPointer } from './agent-fees-box.js?v=202612151040';
 import { tcOnlyMap, tcOnlyPreviewNote, canReadTcOnly } from '../data/tc-only.js?v=202611301500';
 import { parseMilestones, milestonesDoneCount } from '../data/milestones.js?v=202612080470';
 import { applyActing, writeActing, kindOfRole } from '../data/acting-role.js?v=202612111400';
+import { claTeamMembers } from '../data/cla-team.js?v=202612151430';
 // The Settlement card (with its agent dropdowns) is drawn only off the staff view, for someone who runs orders.
 export const autoFillToast = (r) => `Fees filled in from CLA rates: ${r.added} added, ${r.updated} updated${r.retired ? `, ${r.retired} retired` : ''}${r.kept ? `, ${r.kept} changed by hand kept` : ''}.`;
 const agentDropdownsShown = (user) => !!user && (!!user.accountRole || user.role === 'Outside user') && runsOrders(user);

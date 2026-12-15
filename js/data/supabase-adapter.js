@@ -68,7 +68,7 @@ import { claRepresentationCode, claRepresentationLabel } from './cla-representat
 import { withMyAcknowledgements } from './agreement-link.js?v=202611091030';
 import { filterListedDocuments, shapeListedDocument } from './document-list.js?v=202611091030';
 import { nameDocSenders, sendersToLookUp, applyEmailSenders } from './doc-senders.js?v=202611310500';
-import { claTeamProfiles, docIdsFor } from './cla-team.js?v=202612151020';
+import { claTeamProfiles, docIdsFor } from './cla-team.js?v=202612151430';
 import { readThreadPeople, roleText, withThreadPeople, withFileInbox } from './portal-threads.js?v=202612022000';
 import { ensureShareInvite, waitingParticipant } from './share-invite.js?v=202611249900';
 import { activityFilters, actorList, applyActivityFilters, hasActivityFilter, matchesActivity, withActors } from './activity-filter.js?v=202611162000';
