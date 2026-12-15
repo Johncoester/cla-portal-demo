@@ -318,7 +318,7 @@ export async function advance(page, step) {
 export function macScreenshotPng(run) {
   // 1x1 transparent PNG
   const buffer = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
-  return { name: `Screenshot 2026-12-14 at 2.16.00\u202fPM e2e${run}.png`, mimeType: 'image/png', buffer };
+  return { name: `e2e-${run}-Screenshot 2026-12-14 at 2.16.00\u202fPM.png`, mimeType: 'image/png', buffer };   // name starts e2e-<run>- so the suite's cleanup removes it
 }
 
 export async function uploadMacScreenshotPng(page, run) {
@@ -339,7 +339,7 @@ export async function uploadMacScreenshotPng(page, run) {
     await form.locator('[data-upload-submit]').click();
     const err = form.locator('[data-upload-err]');
     const body = page.locator('#view, .co-cb').first();
-    const token = `e2e${run}.png`;
+    const token = `e2e-${run}-Screenshot`;
     await Promise.race([
       body.getByText(token).first().waitFor({ timeout: 20000 }),
       err.filter({ hasText: /\S/ }).waitFor({ timeout: 20000 }),
