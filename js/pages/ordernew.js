@@ -10,7 +10,7 @@
 // refinance hides price / EMD / sellers / agents / both transaction coordinators (the Agents step is skipped), Buyer Agent / Listing Agent / Lender are optional,
 // two buyer rows and two seller rows to start ("+ Add another" adds the rest; an empty extra row is not saved), entity representative, commas in money fields, source of business (who referred the file),
 // wires never shown to agents.
-import { html, raw, $, $$, guard, formData, options, toast, fmtSize, toText, fmtDate, fmtMoney } from '../ui.js?v=202611161500';
+import { html, raw, $, $$, guard, formData, options, toast, fmtSize, toText, fmtDate, fmtMoney, modal, closeModal } from '../ui.js?v=202611161500';
 import { occSelects, yesNo } from './occ-fields.js?v=202612080820';
 import { fmtPhone, TX_TYPES, runsOrders, US_STATE_NAMES, DOC_TYPES, MAX_UPLOAD_BYTES, ALLOWED_UPLOAD_EXT, visibilityChoices, visibilityLabel, CONTACT_TYPES, contactTypeForRole, isRefi, REFI_BLOCKED_ROLES, moneyAmount, AGENT_TC_TYPE_NOTE } from '../data/constants.js?v=202612080470';
 import { formatUploadMax, uploadTooLargeMessage, isOverUploadLimit, mapUploadError } from '../data/upload-limit.js?v=202611312900';
@@ -22,7 +22,7 @@ import { ENTITY_TYPES } from '../data/templates.js?v=202612101830';
 import { showMdQuestions, processorChoices, referralPartyByRole, encodeReferral, referralFromForm } from '../data/place-order.js?v=202612080470';
 import { closerChoices, resolveCloser } from '../data/closer.js?v=202612080470';
 import { preprocessorChoices, paintPreprocessorSelect, NO_PREPROCESSOR_HOWTO } from '../data/preprocessor-pick.js?v=202612080820';
-import { duplicateNotice } from '../data/order-duplicates.js?v=202612080470';
+import { duplicateNotice, sameAddressConfirm } from '../data/order-duplicates.js?v=202612151300';
 import { CLA_REPRESENTATION, claRepresentationLabel, claRepresentationWritesEnabled, draftKeepsUnrecordedRepresentation, representationPayload } from '../data/cla-representation.js?v=202611090950';
 import { orderDraftKey, readOrderDraft, writeOrderDraft, collectOrderFields, rememberedFiles, applyOrderDraft, claimOrderDraft, releaseOrderClaim, tombstoneOrderDraft } from '../data/order-draft.js?v=202612080820';
 import { looksLikeEntityName, entityIdentity, newPartyContact, lenderCompanyContact, lenderExtras, readLenderContactRows, brokerageContact, brokerageContactError } from '../data/lender-file.js?v=202612080470';
@@ -614,14 +614,35 @@ export async function render({ api, user, go }) {
     const dash = html`<span class="muted">&mdash;</span>`; const val = (v) => (v ? v : dash);
     const agentReview = (role) => { const slot = pickers[role]; if (!slot) return dash; const snap = slot.snapshot(); if (snap.id) return html`${nameOf(snap.id)}`; const who = [snap.person, snap.company].map((v) => String(v || '').trim()).filter(Boolean).join(' — '); return who ? html`${who} <span class="muted small">(typed on this file)</span>` : dash; };
     let dupGen = 0;
+    // MF-161: the latest address check, kept so Place order can ask before opening a second file at the same address
+    let dupLast = null;
+    const addrKey = (f) => ['street', 'city', 'state', 'zip'].map((k) => String(f[k] || '').trim().toLowerCase().replace(/\s+/g, ' ')).join('|');
+    const checkAddress = (f, buyerIds = [], sellerIds = []) => {
+      const run = typeof api.findDuplicateOrders === 'function' ? api.findDuplicateOrders({ street: f.street, city: f.city, state: f.state, zip: f.zip, buyerIds, sellerIds }) : Promise.reject(new Error('missing'));
+      const p = Promise.resolve(run).then((matches) => ({ failed: false, matches: matches || [] }), () => ({ failed: true, matches: [] }));
+      dupLast = { key: addrKey(f), p }; return p;
+    };
+    // resolves true when the order may be placed: no file at this address, the check could not run (the review already warns), or the person confirmed
+    const confirmSameAddress = async () => {
+      const f = formData(form);
+      const result = await (dupLast && dupLast.key === addrKey(f) ? dupLast.p : checkAddress(f));
+      const ask = sameAddressConfirm(result.failed ? [] : result.matches);
+      if (!ask.ask) return true;
+      return new Promise((resolve) => {
+        const el = modal(ask.title, html`<div data-same-address-confirm><p>${ask.intro}</p><ul>${ask.lines.map((line) => html`<li><a href="#/deals/${line.id}" target="_blank" rel="noopener">${line.text}</a></li>`)}</ul>
+          <p>Open a new file at this address anyway?</p><div class="actions"><button type="button" class="m-btn" data-same-address-yes>${ask.yes}</button> <button type="button" class="ghost" data-close>${ask.no}</button></div></div>`);
+        let done = false; const finish = (v) => { if (done) return; done = true; resolve(v); };
+        el.addEventListener('click', (e) => { if (e.target.closest('[data-same-address-yes]')) { finish(true); closeModal(); } else if (e.target === el || e.target.closest('[data-close]')) finish(false); });
+        new MutationObserver((recs, obs) => { if (!document.body.contains(el)) { obs.disconnect(); finish(false); } }).observe(document.body, { childList: true });
+      });
+    };
     const partyIds = (role) => (rows[role] || []).map((r) => r.pk && r.pk.value).filter(Boolean);
     const paintDuplicates = () => {
       const gen = ++dupGen; const f = formData(form);
       const buyerIds = partyIds('Client-Buyer'); const sellerIds = refi() ? [] : partyIds('Client-Seller');
       const box = $('[data-dup-orders]', root); if (!box) return;
       box.innerHTML = toText(html`<p class="muted small" data-dup-pending>Checking open files at this address.</p>`);
-      const run = typeof api.findDuplicateOrders === 'function' ? api.findDuplicateOrders({ street: f.street, city: f.city, state: f.state, zip: f.zip, buyerIds, sellerIds }) : Promise.reject(new Error('missing'));
-      Promise.resolve(run).then((matches) => ({ failed: false, matches: matches || [] }), () => ({ failed: true, matches: [] })).then((result) => {
+      checkAddress(f, buyerIds, sellerIds).then((result) => {
         if (gen !== dupGen) return; const host = $('[data-dup-orders]', root); if (!host) return;
         if (result.failed) { host.innerHTML = toText(html`<div class="notice warn" data-dup-failed><strong>Could not check for an existing file.</strong> Look this address up in Open Orders before you place it. You can still place this order.</div>`); return; }
         const note = duplicateNotice(result.matches); if (!note.show) { host.innerHTML = ''; return; }
@@ -897,6 +918,8 @@ export async function render({ api, user, go }) {
       if (cashNoLoan()) {
         for (const k of ['lenderName', 'lenderContact', 'lenderPhone', 'lenderEmail', 'lossPayeeName', 'lenderAddress', 'cplAddress', 'cplSameAsLender', 'mortgageBrokerName', 'mortgageBrokerContact', 'mortgageBrokerPhone', 'mortgageBrokerEmail', 'mortgageBrokerAddress']) delete input[k];
       }
+      // MF-161: a file already exists at this address: say so, list it and ask before opening another (Save as draft opens a file too)
+      { placing = true; let go = false; try { go = await confirmSameAddress(); } finally { placing = false; } if (!go) return; }
       if (draftStore && draftKey) { const claim = claimOrderDraft(draftStore, draftKey); if (!claim.ok) throw new Error(claim.message); }
       placing = true; const btn = $('[data-place-order]', root); if (btn) { btn.disabled = true; btn.textContent = asDraft ? 'Saving draft\u2026' : 'Placing order\u2026'; }
       let deal; try { deal = await api.createDeal(input); } catch (err) { placing = false; if (btn) { btn.disabled = false; btn.textContent = 'Place order'; } if (draftStore && draftKey) releaseOrderClaim(draftStore, draftKey); throw err; }
