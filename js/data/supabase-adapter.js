@@ -31,7 +31,7 @@ import { callItemsSupabase } from './supabase-callitems.js?v=202612080470';
 import { automationPart } from './automation.js?v=202612080470';
 import { runsOrders as runsOrdersCI, STAFF_ACCOUNT_ROLES } from './constants.js?v=202612080470';
 import { AGENT_ROLES } from './templates.js?v=202612101830';
-import { crmSupabase } from './supabase-crm.js?v=202612150710';
+import { crmSupabase } from './supabase-crm.js?v=202612151120';
 import { hrSupabase } from './supabase-hr.js?v=202612080470';
 import { feedbackNov4Supabase } from './supabase-feedback-nov4.js?v=202612080770';
 import { officesSupabase } from './supabase-offices.js?v=202612080470';
@@ -40,16 +40,16 @@ import { closingLocationSupabase } from './supabase-closing-location.js?v=202612
 import { tcSupabase } from './supabase-tc.js?v=202612080470';
 import { emailSendersSupabase } from './supabase-email-senders.js?v=202612080470';
 import { gmailSupabase } from './supabase-gmail.js?v=202612032300';
-import { nov5Supabase } from './supabase-nov5.js?v=202612150710';
+import { nov5Supabase } from './supabase-nov5.js?v=202612151120';
 import { orderOverviewSupabase, profileReadAllowed } from './supabase-order-overview.js?v=202612121610';
 import { agentInviteSupabase } from './supabase-agent-invite.js?v=202612121630';
 import { activityTimeSupabase } from './activity-time-part.js?v=202612111500';   // MF-135
-import { staffSupabase } from './supabase-staff.js?v=202612150710';
+import { staffSupabase } from './supabase-staff.js?v=202612151120';
 import { staffFeedbackSupabase } from './supabase-staff-feedback.js?v=202611312900';
 import { subscribeNotificationsChannel } from './notif-live.js?v=202612041430';
 import { withoutHiddenProfiles, PROCESSOR_PICK_ROLES, tidyPersonName } from './place-order.js?v=202612080470';
 import { CLOSER_STAFF_ROLES } from './closer.js?v=202612080470';
-import { coordinatorRoster, duplicateOrders } from './order-duplicates.js?v=202612080470';
+import { coordinatorRoster, duplicateOrders } from './order-duplicates.js?v=202612151300';
 import { processorFields, missingProcessorIds, nameOfProfile } from './processor-assign.js?v=202611091600';
 import { propertyAddressOf } from './nov5-rules.js?v=202612080470';
 import { HOSTED_TASK_COLUMNS, fetchHostedTask, fetchHostedTaskRows, mapHostedTaskList, viewerOnFile, readHostedTaskParts, dealContactsRead, dropDealContacts } from './task-actions.js?v=202612101830';
@@ -1412,6 +1412,25 @@ export async function createSupabaseAdapter(cfg) {
         grid.columns.forEach((c) => { c.partyRoles = roles.get(c.id) || []; });
         return grid;
       }); },
+    // MF-158: names for the Task grid search box (processor, pre-processor, TC, salespeople, buyers, sellers, agents, lender), read once
+    // when someone first types in the box, for the files on screen. Admin and Super admin only, like the grid. Same tables and RLS as the file pages.
+    async getTaskGridSearch(dealIds = []) {
+      const u = await me(); if (!u || !u.isAdmin) throw new Error('Only an Admin or Super admin can open the task grid.');
+      const ids = [...new Set((dealIds || []).filter((id) => DOC_UUID.test(String(id || ''))))].slice(0, 1000); if (!ids.length) return {};
+      const soft = (p) => Promise.resolve(p).then((r) => (r && !r.error && Array.isArray(r.data) ? r.data : []), () => []);
+      const [deals, sales, parts] = await Promise.all([
+        soft(sb.from('deals').select('id, processor_id, preprocessor_user_id, tc_user_id').in('id', ids)),
+        soft(sb.from('deal_sales_people').select('deal_id, sales_id').in('deal_id', ids)),
+        soft(sb.from('deal_participants').select('deal_id, role, contact:contacts(first_name, last_name, company)').in('deal_id', ids))]);
+      const pids = [...new Set([...deals.flatMap((d) => [d.processor_id, d.preprocessor_user_id, d.tc_user_id]), ...sales.map((s) => s.sales_id)].filter(Boolean))];
+      const profs = pids.length ? await soft(sb.from('profiles').select('id, first_name, last_name').in('id', pids)) : [];
+      const nm = new Map(profs.map((p) => [p.id, `${p.first_name || ''} ${p.last_name || ''}`.trim()]));
+      const out = {}; const add = (id, role, name) => { const n = String(name || '').trim(); if (!n) return; (out[id] ||= []).push({ role, name: n }); };
+      for (const d of deals) { add(d.id, 'Processor', nm.get(d.processor_id)); add(d.id, 'Preprocessor', nm.get(d.preprocessor_user_id)); add(d.id, 'Transaction coordinator', nm.get(d.tc_user_id)); }
+      for (const s of sales) add(s.deal_id, 'Salesperson', nm.get(s.sales_id));
+      for (const p of parts) { const c = p.contact || {}; add(p.deal_id, p.role, `${c.first_name || ''} ${c.last_name || ''}`); if (c.company) add(p.deal_id, p.role, c.company); }
+      return out;
+    },
     // NOTE: there is intentionally no deleteDocument anywhere.
     // ---- Matt, Oct 31, priority 2 (migration 14) ----
     async listAgreements(dealId) {

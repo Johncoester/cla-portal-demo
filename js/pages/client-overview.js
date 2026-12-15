@@ -38,6 +38,17 @@ export const isPureClient = (user) => isPureBuyer(user) || isPureSeller(user);
 export const BUYER_TAB_LABELS = { overview: 'Overview', tasks: 'To-do list', inbox: 'Messages', documents: 'Documents', closing: 'Closing appointment', activity: 'Activity' };
 export const clientSide = (user) => { const r = user.roles || [user.role]; return r.includes('Client-Buyer') ? 'buyer' : r.includes('Client-Seller') ? 'seller' : null; };
 const OPEN = ['todo', 'in_progress', 'blocked'];
+/* MF-152 (Matt Landsberg, Dec 14 2026: "When all tasks are completed, show that all tasks are completed and take the user back to the
+ * Overview Screen"; confirm-back answer: "buyers and sellers"). After a buyer or seller completes a task and nothing is left for them,
+ * the task page says so and opens the Overview with ?alldone=1, which shows the notice below. Same rule as the Overview's own to-do list:
+ * their open tasks plus agreements still to acknowledge. */
+export const ALL_TASKS_DONE = 'All your tasks are completed. Thank you! We will let you know if anything else is needed.';
+export async function clientTodoLeft(api, d, user) {
+  const [tasks, ag] = await Promise.all([api.listTasks(d.id), api.listAgreements ? api.listAgreements(d.id).then((a) => agreementsForViewer(user, a)) : { agreements: [] }]);
+  const mine = tasksWithLenderOnFile(tasks || [], d).filter((t) => t.mine && OPEN.includes(t.status));
+  return mine.length + agreementTasks(d, ag).length;
+}
+const allDoneShown = () => typeof location !== 'undefined' && /(?:\?|&)alldone=1(?:&|$)/.test(location.hash || '');
 const longDate = (d) => { if (!d) return ''; const [y, m, dd] = String(d).slice(0, 10).split('-').map(Number); if (!y || !m || !dd) return String(d);
   return new Date(y, m - 1, dd).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }); };
 const initials = (f, l) => `${(f || '')[0] || ''}${(l || '')[0] || ''}`.toUpperCase() || '?';
@@ -164,6 +175,7 @@ export async function renderClientOverview(ctx, d, here) {
   const body = html`<div class="co-page" data-client-overview="${side}">
     <h1 class="co-greet" data-co-greet>Hi ${user.firstName}, here\u2019s your ${what}</h1><p class="co-sub">${d.street}, ${d.city}, ${d.state} ${d.zip} \u00b7 Order ${d.fileNumber}</p>
     ${clientNav(d, user, 'overview', { todo: todo.length, tasks: cnt.tasks, msg: msgCount, docs: cnt.documents, ag: ag && ag.pending })}
+    ${allDoneShown() && !todo.length ? html`<div class="notice ok" role="status" data-all-tasks-done>${ALL_TASKS_DONE}</div>` : ''}
     ${myAgents && myAgents.length ? html`<div class="agent-inline co-your-agent" data-co-your-agent>${yourAgentHtml(withContactPhone(myAgents, d))}</div>` : ''}
     ${d.selfRep ? html`<div class="notice info" data-self-rep>You are the <strong>${d.myRoleLabel}</strong> on this file. Your tasks as the client and as the agent are in one list; the history records which capacity you acted in.</div>` : ''}
     ${sc ? html`<div class="notice info" data-scheduled-closing><strong>Closing scheduled:</strong> ${slotText(sc.at)} &middot; ${sc.location}${sc.note ? html` &middot; ${sc.note}` : ''} <a href="#/deals/${d.id}/closing">details</a></div>` : ''}

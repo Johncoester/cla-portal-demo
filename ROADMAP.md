@@ -13,13 +13,61 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
-## Buyers, sellers and agents see their CLA team: names on documents and contacts on the Overview (MF-153 + MF-160)
-- **Status:** Built (PR open, rule 27 review came back CHANGES NEEDED Dec 15; reworked into two reads, waits for re-review; database file not applied). Tracker rows 642 (MF-153) and 649 (MF-160). Matt Landsberg, email of Dec 14 2026 3:58 PM ET (Gmail 1a27659a51e4f60c), confirm-back 1a2766fc5d520705, Matt confirmed Dec 14 5:10 PM ET (Gmail 1a2769b722dc05be): MF-153 "documents, I believe"; MF-160 "buyer/seller/agent. They need to know how to contact their CLA contact."
-- **What's built:** on Documents, a buyer, seller or agent sees the name of the CLA staff member who shared a document (for example the processor) instead of "CLA Title & Escrow". The buyer and seller Overview "Your closing team" lists the file's assigned processor and pre-processor (and the CLA transaction coordinator and sales rep) with work email and phone, even when they were not added as contacts. Agents get a "Your closing team at CLA" box on their Overview with the same people.
-- **How:** two new reads, both only for someone who can already open the file (`private.can_access_deal`) and only inside the viewer's demo scope. `public.file_cla_team(deal)` (Overview and the agent box): the assigned processor, pre-processor, CLA TC and CLA sales people with name, team role, work email and work phone; it never reads documents. `public.file_doc_senders(deal, document ids)` (Documents only): names only, no email or phone, of the CLA staff who uploaded the documents the page shows (at most 200 ids), checked one document per uploader with `private.document_readable`. Outside users are never returned. Email and phone are blank for an inactive or removed login.
-- **Unchanged:** a buyer or seller still sees "CLA Title & Escrow" for a document another party (for example the other side's agent) uploaded and CLA shared with them. Staff screens are unchanged.
-- **Database:** `supabase/migrations/20261215080000_mf153_file_cla_team.sql` (new function and grants only; no table, policy or data change). Rollback: `supabase/rollbacks/20261215080000_mf153_file_cla_team.sql`. Until it is applied the pages show what they show today.
-- **Missing:** apply on TEST after review. Tests: `test/test-mf-153-file-cla-team.js`, `test/test-mf-153-file-cla-team-sql.sh`.
+## Task grid: one search box to find a file (MF-158)
+- **Status:** Built (PR open). Tracker row 647. Matt Landsberg, email of Dec 14 2026 3:58 PM ET (Gmail 1a27659a51e4f60c), confirm-back 1a2766fc5d520705, Matt confirmed Dec 14 5:10 PM ET (Gmail 1a2769b722dc05be): "one search box assuming the search is flexible enough when you type in "caroline" it knows that is a processor."
+- **What's built:** a "Find a file" box above the Task grid. Typing filters the rows to files whose file number, address, processor, pre-processor, transaction coordinator, salesperson, buyer, seller, agent (name or company) or lender matches every word typed, and shows who matched under the file number (for example "Processor: Caroline …"). A count says "3 of 40 file(s)". It works with the Open / On-hold / Closed / All tabs.
+- **How:** the names are read once, on the first letter typed, for the files on screen (`getTaskGridSearch`: deals, deal_sales_people, deal_participants with contacts, profiles; Admin and Super admin only, like the grid). Opening the grid makes no new reads. Matching is in `js/data/task-grid-search.js`.
+- **Database:** none.
+- **Missing:** nothing. Test: `test/test-mf-158-task-grid-search.js`.
+
+## Agents: one tap back to the file Overview, shorter phone header (MF-165)
+- **Status:** Built (PR open). Tracker row 654. Matt Landsberg, email of Dec 14 2026 3:58 PM ET (Gmail 1a27659a51e4f60c), confirm-back 1a2766fc5d520705, Matt confirmed Dec 14 5:10 PM ET (Gmail 1a2769b722dc05be): "file overview screen".
+- **What's built:** on every file page except the Overview, an agent (any outside user on the standard layout) sees a "‹ File overview" button at the top that opens the file's Overview. On a phone (700px wide or less) the agent's header is shorter: a 60px top bar with a smaller logo, no "Welcome ... to CLA Portal Live Test" line, no breadcrumb (the button replaces it), and no property search box on file pages (Switch order and Open Orders stay). About 130px more of the page shows on an iPhone 13. Buyers and sellers (client layout) and staff are unchanged.
+- **Database:** none.
+- **Missing:** nothing. Test: `test/test-mf-165-agent-file-home.js`.
+
+## Ask before opening a second file at the same address (MF-161)
+- **Status:** Built (PR open). Tracker row 650. Matt Landsberg, email of Dec 14 2026 3:58 PM ET (Gmail 1a27659a51e4f60c), confirm-back 1a2766fc5d520705, Matt confirmed Dec 14 5:10 PM ET (Gmail 1a2769b722dc05be): "yes" (the warning shows the existing file numbers).
+- **What's built:** when Place order (or Save as draft, which also opens a file) is pressed and a file already exists at that address (open, on hold or closed; cancelled files are not counted), a box says "A file with this address already exists", lists the file numbers (each opens in a new tab) and asks "Open a new file at this address anyway?". Cancel keeps the order form as it was; "Yes, open a new file" places it. A new address places with no question.
+- **How:** reuses the existing address check from the Review step (`findDuplicateOrders`, same match rules); `sameAddressConfirm` in `js/data/order-duplicates.js` builds the message.
+- **Database:** none.
+- **Missing:** nothing. Test: `test/test-mf-161-same-address-confirm.js`.
+
+## Buyers and sellers: "All your tasks are completed" and back to the Overview (MF-152)
+- **Status:** Built (PR open). Tracker row 641. Matt Landsberg, email Dec 14 2026 3:58 PM ET (Gmail 1a27659a51e4f60c): "When all tasks are completed, show that all tasks are completed and take the user back to the Overview Screen"; confirm-back answer Dec 14 5:10 PM ET (Gmail 1a2769b722dc05be): "buyers and sellers".
+- **What's built:** when a buyer or seller completes a task (or acknowledges an agreement) and nothing is left for them, they see "All your tasks are completed. Thank you! We will let you know if anything else is needed." and land on their Overview, which shows the same message at the top. If something is left, it works as before (next task opens, MF-144).
+- **Unchanged:** agents and CLA staff.
+- **Database:** none.
+- **Missing:** nothing known. Test: `test/test-mf-152-all-tasks-done-overview.js`.
+
+## Buyers and sellers no longer see their own Email on Personal information (MF-151)
+- **Status:** Built (PR open). Tracker row 640. Matt Landsberg, email Dec 14 2026 3:58 PM ET (Gmail 1a27659a51e4f60c): "Remove the email field in Personal Information for buyers and sellers, as their email is how they access the portal." Confirm-back answer Dec 14 5:10 PM ET (Gmail 1a2769b722dc05be): "keep the spouses email, as it may be needed."
+- **What's built:** a buyer or seller filling their own Personal information has no Email question. The form sends their sign-in email (or the email already saved on that copy) in a hidden field, because every published version of the task still requires Email and the database checks it.
+- **Unchanged:** the spouse email in the spouse section, the POA agent email and the entity representative email. CLA staff opening a buyer's or seller's Personal information still see Email.
+- **Database:** none.
+- **Missing:** the template itself still lists Email; a later template version could drop it. Test: `test/test-mf-151-no-own-email-personal-info.js`.
+
+## Mac screenshots (.png) upload for every role (MF-149)
+- **Status:** Built (PR open). Tracker row 638. Matt Landsberg, email Dec 14 2026 3:58 PM ET (Gmail 1a27659a51e4f60c): "allow for .png files to be uploaded to documents"; confirm-back answer Dec 14 5:10 PM ET (Gmail 1a2769b722dc05be): "all parties".
+- **Cause:** .png was already allowed. A Mac screenshot is named "Screenshot 2026-12-14 at 2.15.18 PM.png" with a special narrow space before PM. Hosted storage refuses a file key with that character, so the upload failed (TEST log Dec 14 2:16 PM ET: four refused tries on that name).
+- **What's built:** the stored file key is a safe copy of the name (special spaces become normal spaces, other unusual characters become _). The name people see is unchanged. Covers Documents uploads, message and email attachments, task uploads, the document library and CRM note files, for every role.
+- **Database:** none. Old files keep their keys.
+- **Missing:** nothing known. Test: `test/test-mf-149-png-upload-storage-key.js`.
+- **e2e-roles-test:** `tests/e2e-roles/specs/mf-149-png-upload.spec.js` uploads a Mac-named .png as seller, buyer and listing agent with the real role logins on TEST (added Dec 15 2026; test-only, no existing test changed).
+
+## Agents no longer see the Agent fees box; they use the Commission information task (MF-131)
+- **Status:** Built (PR open). Tracker row 593. Matt Landsberg, email Dec 6 2026 11:27 AM ET (Gmail 1a24c2ea923a7ccb), answered in his email of Dec 14 3:58 PM ET (Gmail 1a27659a51e4f60c) and confirm-back reply Dec 14 5:10 PM ET (Gmail 1a2769b722dc05be): "remove agent fees box."
+- **What's built:** Buyer's agents, listing agents and an agent's TC no longer get the Agent fees box under their task section on Tasks. They type their commission on the Commission information task (MF-127), which still saves it as that side's Agent fee. The task text an agent reads no longer points to the box. A commission CLA Title entered with a split, base or additional amount shows read-only to the agent with "Entered by CLA Title. To change it, message your processor."
+- **Unchanged:** CLA staff (Processor, Sales Processor, Sales Person, Sales Team, admins) and the CLA Transaction Coordinator keep the Agent fees box, including admin and other fees. Buyers and sellers never saw it.
+- **Database:** none. The hosted task template text is reworded on screen for agents only.
+- **Missing:** an agent can no longer see or confirm the admin fee or other fees CLA Title entered (they were only in the box). Test: `test/test-mf-131-agent-fees-box-staff-only.js`.
+
+## Reply to a processor email for buyers, sellers and agents (MF-154)
+- **Status:** Built (PR open). Tracker row 643. Matt Landsberg, email of Dec 14 2026 3:58 PM ET (Gmail 1a27659a51e4f60c), confirm-back 1a2766fc5d520705, confirmed Dec 14 5:10 PM ET (Gmail 1a2769b722dc05be).
+- **What's built:** on an email from the processor in Messages, a buyer, seller or agent now has a Reply button (on each email and under the thread), on a phone and a computer. Reply opens a short form addressed to the person who wrote (or the file's Processor, or the CLA Title file inbox when no Processor is assigned), with "Re: <subject>". Send starts a portal conversation; nothing is emailed. They can still answer from their own email as before.
+- **Unchanged:** CLA staff with connected Gmail keep the Gmail Reply; staff without Gmail see the same note as before.
+- **Database:** none.
+- **Missing:** the portal reply is its own conversation in Messages; it is not added to the Gmail thread. Test: `test/test-mf-154-email-reply-for-parties.js`.
 
 ## Task list shows a just-completed task as done right away (MF-150)
 - **Status:** Built (PR open). Tracker row 639. Matt Landsberg, email of Dec 14 2026 3:58 PM ET (Gmail 1a27659a51e4f60c), confirm-back 1a2766fc5d520705, Matt confirmed Dec 14 5:10 PM ET (Gmail 1a2769b722dc05be).
