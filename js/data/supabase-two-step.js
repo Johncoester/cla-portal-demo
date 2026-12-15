@@ -1,6 +1,6 @@
 /* [SUPABASE] TWO-STEP LOGIN (MFA-1, John Coester, Dec 14 2026). Supabase Auth's authenticator-app login (TOTP) plus the public.mfa_* functions
  * of supabase/migrations/20261214170000_staff_two_step_login.sql. Same names and shapes as mock-part-two-step.js. */
-import { ISSUER, APP_NAME, gateStep, cleanCode } from './two-step.js?v=202612141700';
+import { ISSUER, APP_NAME, gateStep, cleanCode } from './two-step.js?v=202612151830';
 
 const KEY = 'cla-portal-mfa-required';   // { uid, required, at }: "is it required for me" is asked at most every 10 minutes
 const FRESH_MS = 10 * 60 * 1000;

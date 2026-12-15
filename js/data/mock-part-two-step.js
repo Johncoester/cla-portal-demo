@@ -1,7 +1,7 @@
 /* mock adapter: TWO-STEP LOGIN (MFA-1, John Coester, Dec 14 2026). Same names and shapes as supabase-two-step.js. On demo data there is no QR code
  * picture: the setup screen shows the key to type into Google Authenticator by hand, and real authenticator codes are checked (two-step.js).
  * Demo data cannot enforce anything on a server; the sign-in screen asks for the code the same way. Nothing is ever emailed. */
-import { ISSUER, gateStep, randomSecret, totpMatches, otpauthUri, cleanCode } from './two-step.js?v=202612141700';
+import { ISSUER, gateStep, randomSecret, totpMatches, otpauthUri, cleanCode } from './two-step.js?v=202612151830';
 
 export function twoStepMock(x) {
   const { load, save, me, needUser, fail, sess, now } = x;

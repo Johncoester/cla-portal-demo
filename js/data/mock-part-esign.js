@@ -2,10 +2,16 @@
  * (public.esign_* functions). Replaces the Oct 31 demo e-sign. Demo data only: the signing code is also returned as demoCode so the page can
  * show it (nothing is emailed from the demo). See esign.js for what makes a signature count. */
 import { ESIGN_PROVIDER, ESIGN_LABEL, CODE_MINUTES, CODE_TRIES, CODE_RESEND_SECONDS, CODE_MAX_SENDS, normName, maskEmail, validImage, codeDigits, sha256Hex } from './esign.js?v=202612091200';
-import { esignRoomMock } from './mock-part-esign-room.js?v=202612110500';
+import { esignRoomMock } from './mock-part-esign-room.js?v=202612141900';
+import { cleanField, checkPlacement, MAX_FIELDS } from './esign-room.js?v=202612110400';
+import { MAX_RECIPIENTS, EMAIL_RE, normEmail, cleanName } from './esign-recipients.js?v=202612141900';
 
 export function esignMock(x) {
-  const { load, save, nid, needUser, isManager, onDeal, scopeTo, prof, nameOf, notify, log, clone, now, fail, str, localDate, C, docVisible, isStaffView } = x;
+  // FF-123: a signer with no portal login is a "guest" of one request (name, email, role); their id is never a profile
+  const guestOf = (id) => ((x.load().signatureGuests || []).find((g) => g.id === id) || null);
+  const xg = { ...x, nameOf: (id) => { const g = guestOf(id); return g ? g.name : x.nameOf(id); },
+    prof: (id) => { const g = guestOf(id); return g ? { id: g.id, email: g.email, firstName: g.name.split(' ')[0], lastName: g.name.split(' ').slice(1).join(' '), role: 'Guest', status: 'active', guest: true } : x.prof(id); } };
+  const { load, save, nid, needUser, isManager, onDeal, scopeTo, prof, nameOf, notify, log, clone, now, fail, str, localDate, C, docVisible, isStaffView } = xg;
   const d0 = () => load();
   const arr = (k) => { const d = d0(); if (!d[k]) d[k] = []; return d[k]; };
   const fileText = (pid, dealId) => x.fileRoleText(pid, dealId);
@@ -26,16 +32,106 @@ export function esignMock(x) {
     altaFingerprint: staff ? (r.altaFingerprint || null) : null, lenderConfirmed: !!r.lenderConfirmed, provider: r.provider, status: r.status, message: r.message,
     requestedBy: r.requestedBy, requestedByName: nameOf(r.requestedBy), requestedAt: r.requestedAt, completedAt: r.completedAt || null, cancelledAt: r.cancelledAt || null,
     signedDocumentId: r.signedDocumentId || null, signedDocumentName: r.signedDocumentId ? docName(r.signedDocumentId) : null,
-    signers: r.signers.map((s) => ({ profileId: s.profileId, name: nameOf(s.profileId), roleLabel: s.roleLabel, taskId: s.taskId, status: s.status, signedAt: s.signedAt || null,
+    signingOrder: !!r.signingOrder,
+    signers: r.signers.map((s) => ({ profileId: s.profileId, name: nameOf(s.profileId), roleLabel: s.roleLabel, taskId: s.taskId || null, status: s.status, signedAt: s.signedAt || null,
       typedName: s.typedName || null, method: s.method || null, declinedAt: s.declinedAt || null, declineReason: s.declineReason || null, isMe: s.profileId === u.id,
-      canSign: s.profileId === u.id && s.status === 'requested' && r.status === 'requested' })).sort((a, b) => a.name.localeCompare(b.name)) });
+      guest: !!s.guest, signOrder: s.signOrder || null,
+      canSign: s.profileId === u.id && s.status === 'requested' && r.status === 'requested' && room.turnOk(r, s) })).sort((a, b) => ((a.signOrder || 99) - (b.signOrder || 99)) || a.name.localeCompare(b.name)) });
   const propertyOf = (deal) => [deal.street, deal.city, [deal.state, deal.zip].filter(Boolean).join(' ')].filter(Boolean).join(', ');
   const signerOf = (u, r) => r.signers.find((z) => z.profileId === u.id);
 
   // what tasks.js puts on a Sign task (older callers); the signing page reads getSigningView
   x.signInfo = (u, t) => { const r = arr('signatureRequests').find((z) => z.id === t.signatureRequestId); return r ? clone(view(u, r, isStaffView(u))) : null; };
 
-  const room = esignRoomMock(x, { arr, reqOr404, event, docOf, docName, propertyOf, consentAt });
+  const room = esignRoomMock(xg, { arr, reqOr404, event, docOf, docName, propertyOf, consentAt });
+  // FF-123: the Send for signature popup's list (same rules as public.esign_recipients)
+  const tag = (role, refi) => (role === 'Client-Buyer' ? (refi ? 'Borrower' : 'Buyer') : role === 'Client-Seller' ? 'Seller' : role === 'Buyer Agent' ? 'Buyer\'s Agent' : role === 'Listing Agent' ? 'Listing Agent' : role === 'Lender' ? 'Lender' : 'Other');
+  const SIGN_ROLES = ['Client-Buyer', 'Client-Seller', 'Buyer Agent', 'Listing Agent', 'Lender', 'Other'];
+  const sideOf = (role) => (['Client-Buyer', 'Buyer Agent'].includes(role) ? 'buyer' : ['Client-Seller', 'Listing Agent'].includes(role) ? 'seller' : role === 'Lender' ? 'lender' : 'other');
+  const cName = (c) => [c.firstName, c.lastName].filter(Boolean).join(' ').trim() || String(c.company || '').trim() || 'Unnamed contact';
+  const recipientsOf = (doc) => {
+    const d = d0(); const deal = d.deals.find((z) => z.id === doc.dealId) || {}; const refi = deal.transactionType === C.REFI; const wire = x.isWireDoc(doc);
+    const who = people(doc.dealId); const out = [];
+    who.forEach((p) => out.push({ key: `p:${p.profileId}`, name: nameOf(p.profileId), roleLabel: tag(p.role, refi), fileRole: p.role, side: p.side, login: true, email: p.email, hasEmail: !!p.email,
+      canSee: docVisible(scopeTo(prof(p.profileId), doc.dealId), doc, { staffShare: true }) }));
+    const seen = new Set();
+    d.participants.filter((p) => p.dealId === doc.dealId && SIGN_ROLES.includes(p.role)).sort((a, b) => SIGN_ROLES.indexOf(a.role) - SIGN_ROLES.indexOf(b.role)).forEach((p) => {
+      const c = d.contacts.find((z) => z.id === p.contactId); if (!c || seen.has(c.id) || (c.profileId && who.has(c.profileId))) return; seen.add(c.id);
+      const email = String(c.email || '').trim().toLowerCase();
+      out.push({ key: `c:${c.id}`, name: cName(c), roleLabel: tag(p.role, refi), fileRole: p.role, side: sideOf(p.role), login: false, email, hasEmail: !!email, canSee: !wire }); });
+    (d.spouseInfo || []).forEach((s) => { const p = d.participants.find((z) => z.id === s.participantId && z.dealId === doc.dealId && ['Client-Buyer', 'Client-Seller'].includes(z.role));
+      if (!p || String(s.fullName || '').trim().length < 2) return; const email = String(s.email || '').trim().toLowerCase();
+      out.push({ key: `s:${p.id}`, name: String(s.fullName).trim(), roleLabel: `${tag(p.role, refi)} Spouse`, fileRole: p.role, side: sideOf(p.role), login: false, email, hasEmail: !!email, canSee: !wire }); });
+    const grp = (r) => (r.key.startsWith('s:') ? 3 : ({ 'Client-Buyer': 1, 'Client-Seller': 2, 'Buyer Agent': 4, 'Listing Agent': 5, Lender: 6 })[r.fileRole] || 7);
+    return out.sort((a, b) => (grp(a) - grp(b)) || a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
+  };
+  // FF-123: send to recipients picked per field (same rules as public.esign_send)
+  const sendToRecipients = async (docId, { recipients, signingOrder, message, docSha256, docKind, altaFingerprint, lenderConfirmed, fields }) => {
+    let u = needUser(); const d = d0(); const doc = docOf(docId); if (!doc || !doc.dealId) fail('Document not found.'); u = onDeal(u, doc.dealId);
+    if (!isManager(u)) fail('Only the processor, pre-processor or coordinator can ask for signatures.');
+    const kind = docKind || 'document'; if (!['document', 'alta_buyer', 'alta_seller'].includes(kind)) fail('Unknown kind of signing request.');
+    if (x.isWireDoc(doc)) fail('Wire instructions are never sent for signature. Share them with the buyer alone.');
+    if (String(doc.mimeType || '').toLowerCase() !== 'application/pdf' && !/\.pdf$/i.test(doc.name)) fail('Only a PDF can be sent for signature. Save the document as a PDF and upload it first.');
+    if (!/^[0-9a-f]{64}$/.test(String(docSha256 || ''))) fail('The document could not be fingerprinted. Reload the page and try again.');
+    const deal = d.deals.find((z) => z.id === doc.dealId) || {};
+    if (kind === 'alta_buyer' && Number(deal.loanAmount || 0) > 0 && !lenderConfirmed) fail('Tick "The lender\'s closing instructions allow the buyer to e-sign the ALTA" first. If they do not, the buyer signs at closing.');
+    if (!recipients.length) fail('Add at least one recipient: place a Sign here box and pick who signs it.');
+    if (recipients.length > MAX_RECIPIENTS) fail(`Use at most ${MAX_RECIPIENTS} recipients on one document.`);
+    const book = recipientsOf(doc); const ordered = !!signingOrder; const n = recipients.length; const seenRef = new Set(); const seenEmail = new Set(); const seenOrd = new Set();
+    const open = arr('signatureRequests').filter((r) => r.docId === docId && r.status === 'requested');
+    const list = recipients.map((q, i) => {
+      const ref = String(q.ref || '').slice(0, 40); if (!ref || seenRef.has(ref)) fail('A recipient could not be read. Add them again.'); seenRef.add(ref);
+      let one;
+      if (q.key) { const c = book.find((z) => z.key === q.key) || fail('One of the recipients is no longer on this order. Pick them again.'); one = { ...c }; }
+      else one = { key: '', name: cleanName(q.name), email: normEmail(q.email), roleLabel: 'Recipient', fileRole: 'Other', login: false, manual: true, canSee: true };
+      if (one.name.length < 2) fail('Every recipient needs a name of at least 2 letters.');
+      if (!EMAIL_RE.test(one.email || '')) fail(`${one.name} has no valid email address, so the signing link cannot be sent. Add their email first.`);
+      if (seenEmail.has(one.email)) fail(`${one.name} is on this document twice. Use one recipient per person.`); seenEmail.add(one.email);
+      if (one.login && !one.canSee) fail(`${one.name} cannot see this document. Change "Who can see it" first.`);
+      const bad = (role) => one.fileRole !== role || one.manual || String(one.key).startsWith('s:');
+      if (kind === 'alta_buyer' && bad('Client-Buyer')) fail(`Only the buyers sign the buyer's ALTA. ${one.name} is not a buyer on this file.`);
+      if (kind === 'alta_seller' && bad('Client-Seller')) fail(`Only the sellers sign the seller's ALTA. ${one.name} is not a seller on this file.`);
+      if (open.some((r) => r.signers.some((s) => s.status === 'requested' && (one.login ? s.profileId === one.key.slice(2) : s.signerEmail === one.email)))) fail(`${one.name} already has an open signature request for this document.`);
+      let order = null;
+      if (ordered) { order = Number(q.order); if (!Number.isInteger(order) || order < 1 || order > n || seenOrd.has(order)) fail(`Give everyone a different place in the signing order, from 1 to ${n}.`); seenOrd.add(order); }
+      return { ...one, ref, order, i };
+    });
+    const boxes = Array.isArray(fields) ? fields : [];
+    if (boxes.length) {
+      if (boxes.length > MAX_FIELDS) fail(`Use at most ${MAX_FIELDS} fields.`);
+      const clean = boxes.map((f) => cleanField(f, 0)); if (clean.some((f) => !f)) fail('A field could not be read. Place it again.');
+      const problem = checkPlacement(clean, list.map((r) => ({ profileId: r.ref, name: r.name }))); if (problem) fail(problem);
+    }
+    const r = { id: nid('sig'), dealId: doc.dealId, docId, provider: ESIGN_PROVIDER, envelopeId: `cla-${nid('e').slice(-10)}`, message: str(message, 500), status: 'requested',
+      requestedBy: u.id, requestedAt: now(), completedAt: null, docSha256, docKind: kind, altaFingerprint: altaFingerprint ? str(altaFingerprint, 128) : null,
+      lenderConfirmed: kind === 'alta_buyer' && !!lenderConfirmed, signedDocumentId: null, signers: [], signingOrder: ordered };
+    event(r, u, 'requested', `Sent ${doc.name} for signature (document fingerprint ${docSha256})${ordered ? '. Signing order: one after another.' : '. Everyone signs at the same time.'}`);
+    if (!d.signatureGuests) d.signatureGuests = [];
+    const idOf = {};
+    list.slice().sort((a, b) => ((a.order || 99) - (b.order || 99)) || (a.i - b.i)).forEach((one) => {
+      if (one.login) {
+        const pid = one.key.slice(2); const p = people(doc.dealId).get(pid);
+        const t = { id: nid('t'), dealId: doc.dealId, participantId: p.participantId, templateId: null, templateCode: null, templateVersion: null, kind: 'sign', title: `Sign: ${doc.name}`,
+          description: r.message || 'Please review and sign this document.', assignedRole: p.role, status: 'todo', dueDate: localDate(5), formData: {}, savedAt: null, savedBy: null, completedAt: null, completedBy: null,
+          signatureRequestId: r.id, createdBy: u.id, createdAt: now() };
+        d.tasks.push(t);
+        r.signers.push({ profileId: pid, roleLabel: fileText(pid, doc.dealId), taskId: t.id, status: 'requested', signedAt: null, typedName: null, certificate: null, signerEmail: one.email,
+          codeHash: null, codeSentAt: null, codeExpiresAt: null, codeSends: 0, codeAttempts: 0, signOrder: one.order, guest: false });
+        idOf[one.ref] = pid; event(r, u, 'signer_added', `${one.name} asked to sign${one.order ? ` (signs #${one.order})` : ''}`);
+      } else {
+        const gid = nid('sg');
+        d.signatureGuests.push({ id: gid, requestId: r.id, name: one.name, email: one.email, roleLabel: one.roleLabel, source: one.manual ? 'manual' : String(one.key).startsWith('s:') ? 'spouse' : 'contact' });
+        r.signers.push({ profileId: gid, roleLabel: one.roleLabel, taskId: null, status: 'requested', signedAt: null, typedName: null, certificate: null, signerEmail: one.email, signOrder: one.order, guest: true });
+        idOf[one.ref] = gid; event(r, u, 'signer_added', `${one.name} (${one.roleLabel}, no portal account) asked to sign by email link${one.order ? ` (signs #${one.order})` : ''}`);
+      }
+    });
+    arr('signatureRequests').push(r);
+    await room.afterRequest(u, r, deal, doc, boxes.map((f) => ({ ...f, signerId: idOf[f.signerId] })));
+    log(doc.dealId, u.id, 'signature.requested', 'document', docId, `Signature requested on ${doc.name} from ${r.signers.map((s) => nameOf(s.profileId)).join(', ')}`);
+    r.signers.filter((s) => !s.guest && room.turnOk(r, s)).forEach((s) => notify([s.profileId], { kind: 'task', dealId: doc.dealId, title: `Please sign: ${doc.name}`, link: `#/deals/${doc.dealId}/tasks/${s.taskId}` }, u.id));
+    save(); return clone(view(u, r, true));
+  };
+
   return {
     ...room.api,
     async listSignatureCandidates(docId) {
@@ -44,7 +140,13 @@ export function esignMock(x) {
       return clone([...people(doc.dealId).values()].map((p) => ({ profileId: p.profileId, name: nameOf(p.profileId), roleLabel: fileText(p.profileId, doc.dealId), side: p.side, fileRole: p.role,
         canSee: docVisible(scopeTo(prof(p.profileId), doc.dealId), doc, { staffShare: true }), hasEmail: !!p.email })).sort((a, b) => a.name.localeCompare(b.name)));
     },
-    async requestSignature(docId, { signerIds, message, docSha256, docKind = 'document', altaFingerprint = null, lenderConfirmed = false, fields = null } = {}) {
+    async listSignatureRecipients(docId) {
+      let u = needUser(); const doc = docOf(docId); if (!doc || !doc.dealId) fail('Document not found.'); u = onDeal(u, doc.dealId);
+      if (!isManager(u)) fail('Only the processor, pre-processor or coordinator can ask for signatures.');
+      return clone(recipientsOf(doc));
+    },
+    async requestSignature(docId, { signerIds, recipients = null, signingOrder = false, message, docSha256, docKind = 'document', altaFingerprint = null, lenderConfirmed = false, fields = null } = {}) {
+      if (Array.isArray(recipients)) return sendToRecipients(docId, { recipients, signingOrder, message, docSha256, docKind, altaFingerprint, lenderConfirmed, fields });
       let u = needUser(); const d = d0(); const doc = docOf(docId); if (!doc || !doc.dealId) fail('Document not found.'); u = onDeal(u, doc.dealId);
       if (!isManager(u)) fail('Only the processor, pre-processor or coordinator can ask for signatures.');
       const kind = docKind || 'document'; if (!['document', 'alta_buyer', 'alta_seller'].includes(kind)) fail('Unknown kind of signing request.');

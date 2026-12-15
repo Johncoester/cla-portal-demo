@@ -3,7 +3,7 @@
 //   2. Profile Setting > Two-step login: turn it on or off for yourself - cardHtml / mountCard
 //   3. Admin > Two-Step Login: who has set it up, reset a lost phone, and the "Require it for all CLA staff" switch - render
 import { html, raw, $, $$, guard, toast, fmtDateTime, pill } from '../ui.js?v=202611161500';
-import { APP_NAME, APP_LINKS, LOST_PHONE, STAFF_ROLES_NOTE, codeOk, canManageTwoStep } from '../data/two-step.js?v=202612141700';
+import { APP_NAME, APP_LINKS, LOST_PHONE, STAFF_ROLES_NOTE, codeOk, canManageTwoStep } from '../data/two-step.js?v=202612151830';
 
 const codeField = (name = 'code') => html`<label>6-digit code<input name="${name}" inputmode="numeric" autocomplete="one-time-code" maxlength="7" pattern="[0-9 ]*" required style="max-width:10em" data-two-step-code></label>`;
 

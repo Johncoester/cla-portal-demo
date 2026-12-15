@@ -163,7 +163,37 @@ async function thread({ api, user, deal, refresh, params }) {
   } };
 }
 
-async function gmailThread({ api, user, deal, refresh, params }, ref) {
+// MF-154: Reply to an email for a buyer, seller or agent. To = the person who wrote it when they can be messaged on this file, else the file's
+// Processor (MF-087), else the CLA Title inbox for this file when no Processor is assigned yet (MF-111). Nothing is emailed.
+export function portalReplyTo(email, people, deal) {
+  const writer = email && email.direction === 'out' ? email.fromEmail : (email && email.fromEmail) || '';
+  const sender = personByEmail(people, writer);
+  if (sender) return { id: sender.id, name: `${sender.firstName || ''} ${sender.lastName || ''}`.trim() || 'CLA Title', fileInbox: false };
+  if (!deal || !deal.processorId) return { id: '', name: 'CLA Title', fileInbox: true };
+  return { id: deal.processorId, name: String(deal.processorName || '').trim() || 'Processor', fileInbox: false };
+}
+async function portalReplyModal({ api, deal, go }, email, t) {
+  const people = api.listMessageRecipients ? await api.listMessageRecipients(deal.id).catch(() => []) : [];
+  const to = portalReplyTo(email, people, deal);
+  const m = modal('Reply', html`<form id="prf" class="form-grid" novalidate>
+    <p class="span2" data-portal-reply-to><span class="muted">To</span> <strong>${to.name}</strong>${to.fileInbox ? html` <span class="muted">(file inbox)</span>` : ''}</p>
+    <label class="span2">Subject<input name="subject" maxlength="150" value="${reSubject(t.subject)}" required></label>
+    <label class="span2">Message<textarea name="body" rows="5" maxlength="4000" required data-portal-reply-body></textarea></label>
+    <p class="span2 muted small">Your reply is sent here in the portal. It is not emailed.</p>
+    <div class="span2"><button class="m-btn" type="submit" data-send>Send</button> <button type="button" class="ghost" data-close>Cancel</button></div></form>`);
+  $('#prf', m).addEventListener('submit', guard(async (e) => {
+    e.preventDefault(); const f = e.target; const val = (n) => { const el = f.querySelector('[name="' + n + '"]'); return String((el && el.value) || '').trim(); };
+    const subject = val('subject') || reSubject(t.subject); const body = val('body');
+    if (!body) throw new Error('Write your reply first.');
+    let th;
+    if (to.fileInbox) th = await api.createFileInboxThread(deal.id, { subject, body });
+    else th = await api.createThread(deal.id, { subject, participantIds: [to.id], body });
+    closeModal(); toast(`Reply sent to ${to.name}`); if (go) go(`/deals/${deal.id}/inbox/${th.id}`);
+  }));
+  return m;
+}
+
+async function gmailThread({ api, user, deal, refresh, params, go: ctxGo }, ref) {
   const [emails, cursor, readIdList, g] = await Promise.all([
     api.listDealEmails ? api.listDealEmails(deal.id).catch(() => []) : Promise.resolve([]),
     api.emailReadCursor ? api.emailReadCursor(deal.id).catch(() => ({ readAt: '' })) : Promise.resolve({ readAt: '' }),
@@ -181,6 +211,9 @@ async function gmailThread({ api, user, deal, refresh, params }, ref) {
   }
   // MF-079: opening this thread does not mark every message on the file read.
   const canReply = !!(canUseGmail(user) && g && g.connected && !viewOnly(user));
+  // MF-154 (Matt, Dec 14 2026): a buyer, seller or agent (no Gmail in the portal) had no Reply on an email from the processor, so on a phone there
+  // was no way to answer it. They now get Reply: it sends a portal message to the person who wrote (or the file's Processor) with "Re: <subject>".
+  const partyReply = !canReply && !viewOnly(user) && !isStaffUser(user);
   const msgs = t.emails.map((e) => {
     const fresh = isUnreadFileEmail(e, { userId: user.id, readAt, readIds });
     const names = e.attachmentNames || e.attachment_names || [];
@@ -189,13 +222,13 @@ async function gmailThread({ api, user, deal, refresh, params }, ref) {
       <div class="text">${e.snippet || ''}</div>
       ${names.length ? html`<p class="small" data-mail-attachments>Attachments: ${names.join(', ')} <a href="#/deals/${deal.id}/documents">Documents</a> (CLA staff only)</p>` : ''}
       <button type="button" class="linkish small" data-mail-show="${e.id}">Show message</button>
-      ${canReply ? html` <button type="button" class="linkish small" data-mail-reply="${e.id}">Reply</button>` : ''}</div>
+      ${canReply ? html` <button type="button" class="linkish small" data-mail-reply="${e.id}">Reply</button>` : partyReply ? html` <button type="button" class="linkish small" data-portal-reply="${e.id}">Reply</button>` : ''}</div>
       <div data-mail-body="${e.id}" hidden></div>`;
   });
   const body = html`<div class="box-title"><h2><span class="h-ico"></span>${t.subject} ${pill('Email', 'info')}</h2><a class="ghost right" href="#/deals/${deal.id}/inbox">All conversations</a></div>
     <p class="muted">Gmail thread on this order${t.mailboxEmail ? html` · mailbox ${t.mailboxEmail}` : ''}</p>
     <div class="thread" data-gmail-thread="${t.gmailThreadId}">${msgs}</div>
-    ${canReply ? html`<p class="muted small">Reply sends from your connected Gmail and stays in this thread.</p>` : html`<p class="muted" data-mail-reply-hint>To reply, use the email you received. Your reply will show here after it is delivered.</p>`}
+    ${canReply ? html`<p class="muted small">Reply sends from your connected Gmail and stays in this thread.</p>` : partyReply ? html`<p data-portal-reply-box><button type="button" class="m-btn" data-portal-reply="${t.emails.length ? t.emails[t.emails.length - 1].id : ''}">Reply</button></p><p class="muted small" data-mail-reply-hint>Reply sends a message here in the portal. You can also use the email you received; a reply by email shows here after it is delivered.</p>` : html`<p class="muted" data-mail-reply-hint>To reply, use the email you received. Your reply will show here after it is delivered.</p>`}
     ${canReply ? html`<p><button type="button" class="ghost" data-mail-sync>Check for replies</button></p>` : ''}`;
   return { title: t.subject, crumbs: [[tabTitle(deal), `#/deals/${deal.id}/inbox`], [t.subject]], body, mount(root) {
     if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') window.dispatchEvent(new CustomEvent('cla:thread-read', { detail: { dealId: deal.id } }));
@@ -221,6 +254,7 @@ async function gmailThread({ api, user, deal, refresh, params }, ref) {
       const to = e.direction === 'in' ? [e.fromEmail] : (e.toEmails || []);
       return composeEmailModal({ api, deal, user, gmail: g, done: refresh }, { to, cc: e.direction === 'in' ? (e.ccEmails || []).filter((x) => x !== (g && g.mailbox)) : (e.ccEmails || []), subject: reSubject(e.subject), html: '<p><br></p>', replyToEmailId: e.id });
     })));
+    $$('[data-portal-reply]', root).forEach((b) => b.addEventListener('click', guard(() => portalReplyModal({ api, deal, go: ctxGo }, byId.get(b.dataset.portalReply) || t.emails[t.emails.length - 1] || {}, t))));
     const s = $('[data-mail-sync]', root);
     if (s) s.addEventListener('click', guard(async () => { s.disabled = true; try { const r = await api.checkGmailReplies(); toast(r.stored ? `${r.stored} new email${r.stored === 1 ? '' : 's'} added` : 'No new replies'); if (r.stored) refresh(); } finally { s.disabled = false; } }));
   } };
