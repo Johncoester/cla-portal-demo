@@ -13,6 +13,14 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Buyers, sellers and agents see their CLA team: names on documents and contacts on the Overview (MF-153 + MF-160)
+- **Status:** Built (PR open, waits for the Leader's rule 27 review; database file not applied). Tracker rows 642 (MF-153) and 649 (MF-160). Matt Landsberg, email of Dec 14 2026 3:58 PM ET (Gmail 1a27659a51e4f60c), confirm-back 1a2766fc5d520705, Matt confirmed Dec 14 5:10 PM ET (Gmail 1a2769b722dc05be): MF-153 "documents, I believe"; MF-160 "buyer/seller/agent. They need to know how to contact their CLA contact."
+- **What's built:** on Documents, a buyer, seller or agent sees the name of the CLA staff member who shared a document (for example the processor) instead of "CLA Title & Escrow". The buyer and seller Overview "Your closing team" lists the file's assigned processor and pre-processor (and the CLA transaction coordinator and sales rep) with work email and phone, even when they were not added as contacts. Agents get a "Your closing team at CLA" box on their Overview with the same people.
+- **How:** one new read, `public.file_cla_team(deal)`: only for someone who can already open the file (`private.can_access_deal`); returns profile id, first and last name, team role, work email and work phone, nothing else. CLA staff behind a document are only returned for documents the person can already read (`private.readable_document_ids`). Outside users are never returned. Contact details are blank for an inactive or removed login.
+- **Unchanged:** a buyer or seller still sees "CLA Title & Escrow" for a document another party (for example the other side's agent) uploaded and CLA shared with them. Staff screens are unchanged.
+- **Database:** `supabase/migrations/20261215080000_mf153_file_cla_team.sql` (new function and grants only; no table, policy or data change). Rollback: `supabase/rollbacks/20261215080000_mf153_file_cla_team.sql`. Until it is applied the pages show what they show today.
+- **Missing:** apply on TEST after review. Tests: `test/test-mf-153-file-cla-team.js`, `test/test-mf-153-file-cla-team-sql.sh`.
+
 ## Files attached to a portal message open again (MF-164)
 - **Status:** Built (PR open). Tracker row 653. Matt Landsberg, email of Dec 14 2026 3:58 PM ET (Gmail 1a27659a51e4f60c), confirm-back 1a2766fc5d520705, confirmed Dec 14 5:10 PM ET (Gmail 1a2769b722dc05be). Related MF-067 (emailed documents, still on hold).
 - **What's built:** a file attached to a portal message (new message or reply, any role) is stored as the real file, so it opens from Documents for staff and everyone it is shared with. An empty file (0 bytes, for example a phone photo still in iCloud) is refused with a plain message instead of being saved.

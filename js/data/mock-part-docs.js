@@ -162,6 +162,20 @@ export function contactsTasksDocs(x) {
       return clone(load().documents.filter((z) => z.dealId === dealId && docVisible(u, z) && (folderId === undefined || (folderId === '' ? !z.folderId : z.folderId === folderId)))
         .map((z) => docOut(z, u)).sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
     },
+    // MF-153 + MF-160: same rows as public.file_cla_team (processor, pre-processor, CLA TC, CLA sales people, CLA staff behind a document the
+    // viewer can open). Only for someone who can open the file; work email and phone are blank for an inactive or removed login.
+    async listFileClaTeam(dealId) {
+      const u0 = needUser(); const q = dealsFor(u0).find((z) => z.id === dealId); if (!q) return [];
+      const u = onDeal(u0, dealId);
+      const want = [[q.processorId, 'processor'], [q.preprocessorUserId, 'preprocessor'], [q.tcUserId, 'tc'],
+        ...(load().dealSalesPeople || []).filter((s) => s.dealId === dealId).map((s) => [s.salesId, 'sales']),
+        ...load().documents.filter((z) => z.dealId === dealId && z.uploadedBy && docVisible(u, z)).map((z) => [z.uploadedBy, 'sender'])];
+      const seen = new Set(); const out = [];
+      for (const [id, teamRole] of want) { const p = id && prof(id); if (!p || C.isOutside(p.role) || seen.has(id)) continue; seen.add(id);
+        const live = p.status === 'active' && !p.removedAt;
+        out.push({ profileId: id, firstName: p.firstName || '', lastName: p.lastName || '', teamRole, workEmail: live ? (p.email || null) : null, workPhone: live ? (p.phone || null) : null }); }
+      return clone(out);
+    },
     async addDocument(dealId, { name, description, mimeType, size, dataUrl, visibility, folderId, docType, wireInstructions }) {
       let u = needUser(); u = onDeal(u, dealId); notViewOnly(u);
       const doc = x.newDoc(u, { name, description, mimeType, size, dataUrl, visibility, docType, wireInstructions }); doc.dealId = dealId;
