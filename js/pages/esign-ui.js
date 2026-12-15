@@ -43,7 +43,7 @@ export async function requestSignatureModal({ api, doc, kind = 'document', altaF
     try {
       // ESIGN-ROOM-2: staff place the fields on the pages (DocuSign's prepare step), then the request goes out with them
       const bytes = await contentBytes(await api.getDocumentContent(doc.id)); const sha = await sha256Hex(bytes);
-      const { prepareFields } = await import('./esign-prepare.js?v=202612141900');
+      const { prepareFields } = await import('./esign-prepare.js?v=202612152000');
       m.style.display = 'none';
       const done = await prepareFields({ doc, signers: recips, contacts, allowManual: kind === 'document', saveContact, content: { dataUrl: bytesToDataUrl(bytes) }, initial: placed, signingOrder: ordered });
       m.style.display = '';

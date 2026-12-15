@@ -13,6 +13,38 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## CLA e-sign site (ESIGN-SITE-1)
+
+**How it should work.** A separate signing site (esign.clatitle.com) on the portal's own e-sign:
+- Invited users (HR, for example) upload any PDF, drag the Sign here boxes onto it and email it to anyone for signature.
+- Signers need no account.
+- Documents are kept per user, and Admins see everyone's.
+
+Full spec: [docs/specs/esign-site.md](docs/specs/esign-site.md).
+
+**Status: In progress.** Asked by John Coester, Dec 15 2026 (chat with Claude). Built by Claude. Pull request: PR_LINK.
+
+**What's built**
+
+- esign.html: sign in (portal logins work), Forgot password, the two-step code for those who turned it on, and the invite link to choose a password.
+- My documents: Send a document (PDF only, 50 MB), place fields and recipients by name and email, signing order, Download, Download signed copy, Certificate and Cancel request.
+- Admins: Everyone's documents; Users (invite by email, remove, cancel an invite).
+- Database: requests with no order; documents in each user's own folder, closed to everyone but the owner and Admins; the invite emails; the portal's own request functions refuse order-less requests.
+
+**What's still missing**
+
+- Apply the database file on TEST and redeploy accept-invite, esign-room and outbox-send. Add the reset URL in Supabase Auth.
+- John: the Cloudflare redirect for esign.clatitle.com.
+- CLA templates (ESIGN-SITE-2).
+
+**Decisions**
+
+- The same TEST project, logins, signing page and completed copy as the portal; no separate system.
+- Admin and Super admin run the site.
+- People new to CLA get an outside login.
+
+---
+
 ## Two-step login with Google Authenticator (MFA-1)
 
 **How it should work.** After their password, CLA staff enter a 6-digit code from Google Authenticator on their phone, so a stolen password alone cannot get into the portal. Anyone sets it up under Profile Setting. Admin > Two-Step Login shows who has set it up, resets a lost phone, and has the switch "Require two-step login for all CLA staff". Once it is on, staff who have not set it up must do so at their next sign-in, and the database refuses them until they enter the code. Buyers, sellers and agents are never made to use it.

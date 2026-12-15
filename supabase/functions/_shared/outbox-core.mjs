@@ -35,7 +35,9 @@ export function testModeProblem(row, regexSource) {
  * ESIGN-DONE: the "Completed: <document> for <file#>" email (template_key 'esign_completed') goes from the portal mailbox the same way.
  * MF-113: a "Your CLA Title portal link" email (template_key 'portal_access', File > Contacts > Resend portal invite for someone who already
  * has a login) goes from the portal mailbox the same way. */
-export const OWN_SENDER_TEMPLATES = ['added_to_order', 'esign_request', 'esign_completed', 'portal_access'];
+/* ESIGN-SITE-1: the CLA e-sign site's invite ('esign_site_invite') and access ('esign_site_access') emails, and its "please sign" /
+ * "Completed" emails for a document with no order, are not on a file: they go from the profile the row names (the portal mailbox). */
+export const OWN_SENDER_TEMPLATES = ['added_to_order', 'esign_request', 'esign_completed', 'portal_access', 'esign_site_invite', 'esign_site_access'];
 export function senderIdFor(row, deal) {
   if (row && OWN_SENDER_TEMPLATES.includes(row.template_key) && row.sender_profile_id) return row.sender_profile_id;
   return (deal && deal.processor_id) || null;
@@ -43,7 +45,7 @@ export function senderIdFor(row, deal) {
 
 /* who sends it: the processor on the row's file. { ok: true, processor } or { ok: false, reason } (never retried) */
 export function pickSender(file) {
-  if (!file || !file.dealId) return { ok: false, reason: REASONS.noFile };
+  if (!file || (!file.dealId && !file.standalone)) return { ok: false, reason: REASONS.noFile };   // standalone: ESIGN-SITE-1, no order
   if (!file.processorId) return { ok: false, reason: REASONS.noProcessor(file.fileNumber) };
   const name = String(file.processorName || '').trim() || 'The processor';
   if (file.processorStatus && file.processorStatus !== 'active') return { ok: false, reason: REASONS.inactive(name) };
