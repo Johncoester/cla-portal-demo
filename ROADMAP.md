@@ -13,6 +13,32 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Move or delete several CRM email templates (JN-CRM-TEMPLATES-2)
+
+**Status: In progress.** Asked by Janine Santos. Tracker JN-CRM-TEMPLATES-2. Not Live. Nothing is on TEST. The database file is in the repo and has not been applied.
+
+**How it should work.** On CRM, Templates, each template row has a checkbox, and the header has a select-all checkbox. When one or more are selected, Move to Folder and Delete appear. Move puts the selected templates into one folder that already exists. Delete removes them for good, after a window that shows how many and says this can't be undone. A person can move or delete only a template they are already allowed to edit. The others stay, and the page says which ones and why. The ticks clear and the list refreshes.
+
+**What's built**
+
+- The checkboxes and the two actions, in the same style as the Leads, Clients and Deals selection bar.
+- A Processor does not see the checkboxes. Retire is still there for hiding one template.
+- Move and delete each use one database call for the whole selection.
+- Spec: [docs/specs/jn-crm-templates-2.md](docs/specs/jn-crm-templates-2.md).
+
+**What's still missing**
+
+- The database file applied on TEST, and a check there. Not Live until that. Do not apply it to production.
+
+**Links**
+
+- Spec: [docs/specs/jn-crm-templates-2.md](docs/specs/jn-crm-templates-2.md)
+
+**Decisions**
+
+- Delete is permanent. It is not Retire. The stored file stays, so a copy that shares that file is not broken. A drafted email stays, and it no longer points at the deleted template.
+- The delete rule is the same check the template update rule already uses (`crm_email_templates_update`): a CRM editor who made the template, or an admin, and only a shared folder or their own folder. No new helper function.
+
 ## Scheduling Details box shows only the buyer's or seller's own side (MF-156d)
 - **Status:** Built (PR open). Tracker row MF-156d. Follow-up to MF-156 (PR 653, merged). Matt Landsberg, email Dec 14 2026 3:58 PM ET (Gmail 1a27659a51e4f60c), confirmed Dec 14 5:10 PM ET (Gmail 1a2769b722dc05be); found in John's browser check Dec 15 2026.
 - **What's built:** the Scheduling details box on a buyer's or seller's file showed an empty "Seller side" (or "Buyer side") heading with "Not scheduled yet" for the other side. A buyer or seller now gets only their own side's section. Agents, CLA staff and a person on both sides still see both sides. Display only, no database file.

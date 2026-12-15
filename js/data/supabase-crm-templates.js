@@ -23,6 +23,25 @@ export function crmTemplatesSupabase({ sb, ok, camel, me, on, one, self }) {
   const favIds = async (u) => (ok(await sb.from('crm_email_favorites').select('template_id, on').eq('user_id', u.id)) || []).filter((r) => r.on).map((r) => r.template_id);
   const row = async (id) => { const t = ok(await sb.from('crm_email_templates').select('*').eq('id', id).maybeSingle()); if (!t) throw new Error('Template not found.'); return t; };
   const where = (u, folderId) => { const id = folderId || personalFolderId(u.id); if (isPersonalFolder(id)) { if (id !== personalFolderId(u.id)) throw new Error('You can only save into shared folders or your own folder.'); return { folder_id: null, personal_owner: u.id }; } return { folder_id: id, personal_owner: null }; };
+  const bulkIds = (ids) => { const list = [...new Set((Array.isArray(ids) ? ids : []).map((id) => String(id || '').trim()).filter(Boolean))]; if (!list.length) throw new Error('Select at least one template.'); return list; };
+  // One read of the ids that did not change, so a partial failure can name the template. Not one call per row.
+  async function bulkMisses(unique, done) {
+    const got = new Set((done || []).map((r) => r.id));
+    const missed = unique.filter((id) => !got.has(id));
+    if (!missed.length) return [];
+    const rows = ok(await sb.from('crm_email_templates').select('id, name, created_by').in('id', missed)) || [];
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    return missed.map((id) => { const row = byId.get(id);
+      if (!row) return { id, name: 'A template', reason: 'That template is not on your list. Refresh and try again.' };
+      return { id, name: row.name || 'A template', reason: 'Only the person who made this template (or an Admin) can change it.' }; });
+  }
+  function bulkStop(err, verb) {
+    const msg = String(err && err.message || err || '');
+    if (/never deleted|foreign key|row-level security|permission denied|23503|42501/i.test(msg)) {
+      throw new Error(verb === 'moved' ? 'These templates were not moved. Pick a folder from the list, or change only templates you are allowed to edit. Then try again.' : 'These templates were not deleted. You can delete only templates you are allowed to edit. Refresh the list and try again.');
+    }
+    throw err instanceof Error ? err : new Error(msg || (verb === 'moved' ? 'These templates were not moved.' : 'These templates were not deleted.'));
+  }
   // A file link is allowed only when the attachment row belongs to that template. Clone inserts a new attachment row
   // that points at the same stored file (storage_path). No new file is uploaded and no storage policy is added.
   // The database refuses to delete a template or a file row, so a half-copied file list cannot be rolled back.
@@ -97,6 +116,22 @@ export function crmTemplatesSupabase({ sb, ok, camel, me, on, one, self }) {
       catch (err) { if (err && !err.templateId) err.templateId = t.id; throw err; }
       return out(u, t, await folders(), []); },
     async retireCrmEmailTemplate(id, retired = true) { const u = await who(); return out(u, await one(sb.from('crm_email_templates').update({ retired_at: retired ? new Date().toISOString() : null }).eq('id', id)), await folders(), await favIds(u)); },
+    // One update for every selected id. The database keeps a row the person cannot edit. Those are named afterwards.
+    async moveCrmEmailTemplates(ids, folderId) {
+      const u = await who(); if (crmReadOnly(u)) throw new Error('The Processor has read-only access to the CRM.');
+      const unique = bulkIds(ids); const place = where(u, folderId); let moved = [];
+      try { moved = ok(await sb.from('crm_email_templates').update(place).in('id', unique).select('id, name')) || []; }
+      catch (err) { bulkStop(err, 'moved'); }
+      return { moved: moved.map((r) => ({ id: r.id, name: r.name })), failed: await bulkMisses(unique, moved) };
+    },
+    // One delete for every selected id. File links and favorites go with the template. The stored file row stays.
+    async deleteCrmEmailTemplates(ids) {
+      const u = await who(); if (crmReadOnly(u)) throw new Error('The Processor has read-only access to the CRM.');
+      const unique = bulkIds(ids); let gone = [];
+      try { gone = ok(await sb.from('crm_email_templates').delete().in('id', unique).select('id, name')) || []; }
+      catch (err) { bulkStop(err, 'deleted'); }
+      return { deleted: gone.map((r) => ({ id: r.id, name: r.name })), failed: await bulkMisses(unique, gone) };
+    },
     async setCrmTemplateFavorite(id, on2 = true) { const u = await who(); ok(await sb.from('crm_email_favorites').upsert({ user_id: u.id, template_id: id, on: !!on2 })); return { favorite: !!on2 }; },
     async addCrmTemplateAttachment() { on(); throw new Error('CRM attachments are not set up on this portal yet.'); },
     async detachCrmTemplateAttachment(id, fileId, detached = true) { const u = await who(); ok(await sb.from('crm_email_template_files').update({ detached_at: detached ? new Date().toISOString() : null }).eq('template_id', id).eq('attachment_id', fileId));

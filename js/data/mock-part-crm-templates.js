@@ -2,7 +2,8 @@
  * Templates (one module each; Name, Module, Subject + a written (HTML) body or builder blocks; Active or Draft), folders (Admin / Super admin create
  * and rename shared folders; every user has a personal folder only they see), favorites (per user), attachments (PDF / PNG / JPG in the same file
  * store as record attachments; NEVER deleted, only detached), per-user signature (${User Signature}), preview / compose merged against a record.
- * Retire = hidden (undo with restore); there is no delete of any kind. Processor: read-only (view, preview, compose, copy; own signature + favorites).
+ * Retire = hidden (undo with restore). Delete (JN-CRM-TEMPLATES-2) removes the template itself. Stored files stay.
+ * Processor: read-only (view, preview, compose, copy; own signature + favorites). A person moves or deletes only templates they may already edit.
  * TC and outside users: no CRM. Mirrored by migration 27 (crm_email_folders, crm_email_templates, crm_email_template_files, crm_email_favorites, crm_user_signatures). */
 import { MODULE_CODES, MODULE_CHOICE, moduleLabel, TEMPLATE_STATUSES, ATTACH_EXT, NAME_MAX, SUBJECT_MAX, BODY_MAX, SIGNATURE_MAX, GMAIL_NOTE, mergeFieldsFor, renderTemplate, sanitizeHtml, cleanBlocks, cssColor,
   personalFolderId, isPersonalFolder, cleanFolderName, ensureEmailTemplates, htmlToText } from './crm-templates.js?v=202612110600';
@@ -31,6 +32,13 @@ export function crmTemplatesPart(x, h) {
   // a folder this person may save into: a shared folder, or their own personal folder
   const folderFor = (u, v) => { const id = str(v, 80) || personalFolderId(u.id); if (isPersonalFolder(id)) { if (id !== personalFolderId(u.id)) fail('You can only save into shared folders or your own folder.'); return id; }
     if (!folderOf(id)) fail('Pick a folder from the list.'); return id; };
+  const bulkIds = (ids) => { const list = [...new Set((Array.isArray(ids) ? ids : []).map((id) => str(id, 60)).filter(Boolean))]; if (!list.length) fail('Select at least one template.'); return list; };
+  const bulkSplit = (u, ids) => { const rows = []; const failed = [];
+    ids.forEach((id) => { const t = db().crmEmailTemplates.find((z) => z.id === id);
+      if (!t || !visible(u, t)) { failed.push({ id, name: 'A template', reason: 'That template is not on your list. Refresh and try again.' }); return; }
+      if (!mayEdit(u, t)) { failed.push({ id, name: t.name, reason: 'Only the person who made this template (or an Admin) can change it.' }); return; }
+      rows.push(t); });
+    return { rows, failed }; };
   const status = (v, d) => { const s = str(v, 20) || d; if (!TEMPLATE_STATUSES.some(([k]) => k === s)) fail('Status must be Active or Draft.'); return s; };
   function fields(u, t, input, create) {
     const has = (k) => create || input[k] !== undefined;
@@ -90,8 +98,28 @@ export function crmTemplatesPart(x, h) {
       const t = { ...clone(src), id: nid('et'), module: mod, attachments: (src.attachments || []).filter((a) => !a.detachedAt).map((a) => ({ fileId: a.fileId, attachedBy: u.id, attachedAt: now(), detachedAt: null, detachedBy: null })),
         retiredAt: null, retiredBy: null, createdBy: u.id, createdAt: now(), modifiedBy: u.id, modifiedAt: now(), copiedFrom: src.id };
       fields(u, t, { name: name == null || !String(name).trim() ? `Copy of ${src.name}`.slice(0, NAME_MAX) : name, folderId: folder, status: st || src.status }, false); db().crmEmailTemplates.push(t); save(); return out(u, t); },
-    // Retire = hidden from lists and from Compose; Restore undoes it. There is no delete.
+    // Retire = hidden from lists and from Compose; Restore undoes it.
     async retireCrmEmailTemplate(id, retired = true) { const u = crmUser(); const t = editable(u, id); t.retiredAt = retired ? t.retiredAt || now() : null; t.retiredBy = retired ? u.id : null; t.modifiedBy = u.id; t.modifiedAt = now(); save(); return out(u, t); },
+    // One pass over the chosen ids. A template this person cannot change is named and left as it is.
+    async moveCrmEmailTemplates(ids, folderId) {
+      const u = crmUser(); if (crmReadOnly(u)) fail('The Processor has read-only access to the CRM.');
+      const list = bulkIds(ids); const folder = folderFor(u, folderId); const split = bulkSplit(u, list);
+      split.rows.forEach((t) => { t.folderId = folder; t.modifiedBy = u.id; t.modifiedAt = now(); });
+      if (split.rows.length) save();
+      return { moved: split.rows.map((t) => ({ id: t.id, name: t.name })), failed: split.failed };
+    },
+    // The template row is removed. A favorite of it is removed. The stored file stays, so a copy that shares that file is unchanged.
+    async deleteCrmEmailTemplates(ids) {
+      const u = crmUser(); if (crmReadOnly(u)) fail('The Processor has read-only access to the CRM.');
+      const split = bulkSplit(u, bulkIds(ids)); const gone = new Set(split.rows.map((t) => t.id));
+      if (gone.size) {
+        const d = db();
+        d.crmEmailTemplates = d.crmEmailTemplates.filter((t) => !gone.has(t.id));
+        Object.keys(d.crmEmailFavorites).forEach((uid) => { d.crmEmailFavorites[uid] = (d.crmEmailFavorites[uid] || []).filter((id) => !gone.has(id)); });
+        save();
+      }
+      return { deleted: split.rows.map((t) => ({ id: t.id, name: t.name })), failed: split.failed };
+    },
     async setCrmTemplateFavorite(id, on = true) { const u = crmUser(); const t = tplOf(u, id); const f = favs(u); const i = f.indexOf(t.id); if (on && i < 0) f.push(t.id); if (!on && i >= 0) f.splice(i, 1); save(); return { favorite: !!on }; },
     // ---------- attachments (PDF / PNG / JPG). Kept forever in the file store; a template only detaches them (and can re-attach). ----------
     async addCrmTemplateAttachment(id, { name, mimeType, size, dataUrl } = {}) { const u = crmUser(); const t = editable(u, id);
