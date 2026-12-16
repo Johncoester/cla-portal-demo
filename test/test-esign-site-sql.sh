@@ -207,6 +207,15 @@ create or replace function private.document_readable(doc uuid) returns boolean l
 grant execute on function private.document_readable(uuid) to authenticated;
 alter table public.documents enable row level security;
 create policy documents_read on public.documents for select to authenticated using (private.document_readable(id));
+-- Re-review on PR 662: writes on documents, as on TEST (read-only check Dec 15 2026). Signed-in users may add documents and update five of
+-- their columns; the portal's update rule lets staff through via private.document_readable (bound here, before the migration renames it);
+-- the insert rule lets a Processor add a document with no order and visibility 'all'.
+grant insert on public.documents to authenticated;
+grant update (folder_id, visibility, doc_type, description, wire_instructions) on public.documents to authenticated;
+create policy documents_update on public.documents for update to authenticated
+  using (private.document_readable(id) and (private.is_staffish() or uploaded_by = private.effective_uid()));
+create policy documents_insert on public.documents for insert to authenticated
+  with check (uploaded_by = private.effective_uid() and ((deal_id is not null and private.can_access_deal(deal_id)) or (deal_id is null and private.is_staffish() and visibility = 'all')));
 -- as on TEST: signed-in users read signature_requests through private.sig_visible (staff: every request), and activity_log has no-order rows for processors
 alter table public.signature_requests enable row level security;
 create policy signature_requests_select on public.signature_requests for select to authenticated using (private.sig_visible(id));
@@ -234,7 +243,47 @@ begin return private.invite_service_accept(p_kind, p_token, p_user, p); end $$;
 revoke all on function private.invite_service_email(text, text), private.invite_service_accept(text, text, uuid, jsonb), public.service_invite_email(text, text), public.service_accept_invite(text, text, uuid, jsonb) from public, anon, authenticated;
 grant usage on schema private to service_role;
 grant execute on function private.assert_invite_service(), private.invite_service_email(text, text), private.invite_service_accept(text, text, uuid, jsonb), public.service_invite_email(text, text), public.service_accept_invite(text, text, uuid, jsonb) to service_role;
+-- Rule 27 review on PR 662: who may read e-sign requests, as on TEST (private.sig_visible, can_access_deal and is_staffish copied
+-- read-only from TEST on Dec 15 2026; only sig_visible's argument keeps this schema's name p_request), not the simplified stand-ins above. On TEST can_access_deal(null) is true for Processor,
+-- Sales Team and TC, so a request with no order was readable by portal staff until the restrictive rules in the migration.
+-- Only the pieces TEST's functions call and this schema lacks are stand-ins (no demo files, no agent links, no sides).
+alter table public.deals add column if not exists is_demo boolean not null default false;
+create table if not exists public.deal_sales_people (deal_id uuid not null, sales_id uuid not null);
+create or replace function private.viewer_is_demo() returns boolean language sql stable security definer set search_path to pg_catalog, public as $$ select false $$;
+create or replace function private.my_contact_id() returns uuid language sql stable security definer set search_path to pg_catalog, public as $$
+  select c.id from public.contacts c where c.profile_id = private.effective_uid() order by c.id limit 1 $$;
+create or replace function private.linked_agent_roles(p uuid, d uuid) returns text[] language sql stable security definer set search_path to pg_catalog, public as $$ select '{}'::text[] $$;
+create or replace function private.deal_role(d uuid) returns text language sql stable security definer set search_path to pg_catalog, public as $$
+  select dp.role from public.deal_participants dp where dp.deal_id = d and dp.contact_id = private.my_contact_id() limit 1 $$;
+create or replace function private.person_side(p uuid, d uuid) returns text language sql stable security definer set search_path to pg_catalog, public as $$ select null::text $$;
+create or replace function private.my_side(d uuid) returns text language sql stable security definer set search_path to pg_catalog, public as $$ select null::text $$;
+create or replace function private.is_staffish() returns boolean language sql stable security definer set search_path to pg_catalog, public as $$
+  select private.is_admin() or coalesce(private.me_role() in ('Processor', 'Preprocessor', 'Preprocessor', 'Sales Person', 'Sales Team', 'Transaction Coordinator', 'Admin', 'Super admin'), false) $$;
+create or replace function private.can_access_deal(d uuid) returns boolean language sql stable security definer set search_path to pg_catalog, public as $$
+  select private.me_role() is not null and (
+    private.is_admin() or private.me_role() in ('Processor', 'Sales Team', 'Transaction Coordinator')
+    or (private.me_role() = 'Preprocessor' and exists (select 1 from public.deals x where x.id = d and x.is_demo is not distinct from private.viewer_is_demo()))
+    or (private.me_role() in ('Sales Person', 'Sales Team') and exists (select 1 from public.deal_sales_people s where s.deal_id = d and s.sales_id = private.effective_uid()))
+    or exists (select 1 from public.deal_participants p where p.deal_id = d and p.contact_id = private.my_contact_id())
+    or cardinality(private.linked_agent_roles(private.effective_uid(), d)) > 0) $$;
+create or replace function private.sig_visible(p_request uuid) returns boolean language sql stable security definer set search_path to pg_catalog, public as $$
+  select exists (select 1 from public.signature_requests q where q.id = p_request and private.can_access_deal(q.deal_id) and (private.is_staffish()
+    or exists (select 1 from public.signature_signers s where s.request_id = q.id and (s.profile_id = private.effective_uid()
+      or (private.deal_role(q.deal_id) in ('Buyer Agent', 'Listing Agent') and private.person_side(s.profile_id, q.deal_id) = private.my_side(q.deal_id)))))) $$;
+grant execute on function private.viewer_is_demo(), private.my_contact_id(), private.linked_agent_roles(uuid, uuid), private.deal_role(uuid),
+  private.person_side(uuid, uuid), private.my_side(uuid), private.is_staffish(), private.can_access_deal(uuid), private.sig_visible(uuid) to authenticated;
+-- the row rules TEST has on the two tables (RLS on; the select rule and the demo rule; signers readable column by column)
+alter table public.signature_requests enable row level security;
+drop policy if exists signature_requests_select on public.signature_requests;
+create policy signature_requests_select on public.signature_requests for select to authenticated using (private.sig_visible(id));
+drop policy if exists demo_scope on public.signature_requests;
+create policy demo_scope on public.signature_requests as restrictive for all to authenticated using (case when deal_id is null then not private.viewer_is_demo()
+  else (select d.is_demo from public.deals d where d.id = signature_requests.deal_id) = private.viewer_is_demo() end);
+revoke select on public.signature_signers from authenticated;
+grant select (certificate, profile_id, request_id, role_label, signed_at, status, task_id, typed_name) on public.signature_signers to authenticated;
 insert into public.profiles (id, email, first_name, last_name, role, is_admin) values
+  ('00000000-0000-0000-0000-0000000005a1', 'sales@clatitle.com', 'Sid', 'Sales', 'Sales Person', false),
+  ('00000000-0000-0000-0000-0000000005b1', 'salesteam@clatitle.com', 'Tara', 'Team', 'Sales Team', false),
   ('00000000-0000-0000-0000-00000000ad01', 'JCoester@clatitle.com', 'John', 'Coester', 'Super admin', true),
   ('00000000-0000-0000-0000-00000000ad02', 'matt@clatitle.com', 'Matt', 'Superadmin', 'Super admin', true),
   ('00000000-0000-0000-0000-00000000aa01', 'hr@clatitle.com', 'Hana', 'Hr', 'Processor', false);
@@ -368,12 +417,54 @@ case "$(as "$H" "select private.esign_site_member('$H')")" in ERR:*denied*|t|tru
 RP=$(as "$P" "select public.esign_send('$DOC2', '[{\"ref\":\"z\",\"key\":\"\",\"name\":\"Pia Portal\",\"email\":\"pia@example.test\"}]'::jsonb, '', '$SHA', 'document', null, false, '[]'::jsonb, false)")
 ok "$(q "select count(*) from public.outbox where template_key = 'esign_request' and to_email = 'pia@example.test' and subject = 'You have a document to sign for MD-26-1' and body like '%File number: MD-26-1%'")" "1" "E: an order's request reads as before"
 
+# H. re-review on PR 662 (blocker): changing documents. Staff cannot move a site document into a folder (which once made it readable) or
+# change it, and nobody signed in can add a row under esign/; the owner and an e-sign admin still change their own; portal documents as before
+FOLDER=00000000-0000-0000-0000-0000000f0001
+q "create table public.zz_docs_before as select id, folder_id, description from public.documents" >/dev/null
+siteState() { q "select string_agg(id || ':' || coalesce(folder_id::text, '-') || ':' || description, ',' order by id) from public.documents where storage_path like 'esign/%'"; }
+SITE_BEFORE=$(siteState)
+as "$P" "update public.documents set folder_id = '$FOLDER', description = 'staff was here'" >/dev/null
+ok "$(q "select count(*) from public.documents where folder_id = '$FOLDER' and description = 'staff was here'")" "$(q "select count(*) from public.documents where storage_path is null or storage_path not like 'esign/%'")" "H: a Processor's update of every document's folder runs on portal documents"
+ok "$(siteState)" "$SITE_BEFORE" "H: and leaves every site document untouched (no folder, same description)"
+ok "$(as "$P" "select count(*) from public.documents where storage_path like 'esign/%'")" "0" "H: the Processor still reads 0 site documents afterwards"
+q "update public.documents d set folder_id = b.folder_id, description = b.description from public.zz_docs_before b where b.id = d.id; drop table public.zz_docs_before" >/dev/null
+case "$(as "$P" "insert into public.documents (id, deal_id, name, storage_path, uploaded_by, visibility) values (gen_random_uuid(), null, 'x.pdf', 'esign/$H/$D2/x.pdf', '$P', 'all')")" in ERR:*row-level\ security*) echo "ok H: a Processor cannot add a document under esign/";; *) echo "FAIL esign insert"; fails=$((fails + 1));; esac
+ok "$(as "$H" "with u as (update public.documents set description = 'Signed offer' where id = '$D1' returning 1) select count(*) from u")" "1" "H: the owner still changes their own site document"
+ok "$(as "$J" "with u as (update public.documents set description = 'Offer letter' where id = '$D1' returning 1) select count(*) from u")" "1" "H: an e-sign admin still can too"
+case "$(as "$H" "update public.documents set folder_id = '$FOLDER' where id = '$D1'")" in ERR:*cannot\ be\ moved*) echo "ok H: even the owner cannot move a site document into a folder";; *) echo "FAIL owner move"; fails=$((fails + 1));; esac
+case "$(as "$J" "update public.documents set folder_id = '$FOLDER' where id = '$D1'")" in ERR:*cannot\ be\ moved*) echo "ok H: nor an e-sign admin";; *) echo "FAIL admin move"; fails=$((fails + 1));; esac
+case "$(q "update public.documents set storage_path = 'esign/$H/$D2/y.pdf' where id = '$DOCS'" 2>&1)" in *cannot\ be\ moved\ there*) echo "ok H: no document's path is changed into esign/, not even by the service";; *) echo "FAIL path into esign"; fails=$((fails + 1));; esac
+case "$(q "insert into public.documents (id, deal_id, name, storage_path) values (gen_random_uuid(), '$DEAL', 'z.pdf', 'esign/$H/$D2/z.pdf')" 2>&1)" in *cannot\ be\ added*) echo "ok H: an esign/ row is never on an order";; *) echo "FAIL esign row on order"; fails=$((fails + 1));; esac
+ok "$(as "$P" "with u as (update public.documents set description = 'portal note' where id = '$DOCS' returning 1) select count(*) from u")" "1" "H: a Processor still changes an order's document as before"
+ok "$(q "select count(*) from pg_policy where polrelid = 'public.documents'::regclass and polname in ('documents_esign_site_update', 'documents_esign_site_delete', 'documents_esign_site_insert') and not polpermissive")" "3" "H: restrictive update, delete and insert rules on documents"
+
+# G. rule 27 review on PR 662: a site request (no order) is readable only by its sender and Admins; a file's request reads as before
+SP=00000000-0000-0000-0000-0000000005a1; ST=00000000-0000-0000-0000-0000000005b1
+NS=$(q "select count(*) from public.signature_signers where request_id = '$RS'"); NP=$(q "select count(*) from public.signature_signers where request_id = '$RP'")
+ok "$(as "$P" "select private.sig_visible('$RS')")" "t" "G: TEST's own rule (sig_visible) alone would let a Processor see a site request"
+for who in "$P:a Processor" "$SP:a Sales Person" "$ST:a Sales Team login" "$N:another e-sign user"; do
+  id=$(printf '%s' "$who" | cut -d: -f1); nm=$(printf '%s' "$who" | cut -d: -f2-)
+  ok "$(as "$id" "select count(*) from public.signature_requests where id = '$RS'")" "0" "G: $nm cannot read a site request"
+  ok "$(as "$id" "select count(*) from public.signature_signers where request_id = '$RS'")" "0" "G: $nm cannot read its signers (names, typed names, status)"
+  ok "$(as "$id" "select count(*) from public.signature_requests where deal_id is null")" "0" "G: $nm sees no request with no order at all"
+done
+ok "$(as "$H" "select count(*) from public.signature_requests where id = '$RS'")" "1" "G: the sender reads their request"
+ok "$(as "$H" "select count(*) from public.signature_signers where request_id = '$RS'")" "$NS" "G: and its signers"
+ok "$(as "$J" "select count(*) from public.signature_requests where id = '$RS'")" "1" "G: an Admin reads it"
+ok "$(as "$J" "select count(*) from public.signature_signers where request_id = '$RS'")" "$NS" "G: and its signers"
+ok "$(as "$P" "select count(*) from public.signature_requests where id = '$RP'")" "1" "G: a Processor still reads a file's request"
+ok "$(as "$P" "select count(*) from public.signature_signers where request_id = '$RP'")" "$NP" "G: and its signers"
+ok "$(as "$ST" "select count(*) from public.signature_requests where id = '$RP'")" "1" "G: a Sales Team login still reads a file's request"
+ok "$(as "$SP" "select count(*) from public.signature_requests where id = '$RP'")" "0" "G: a Sales Person not on the file still does not (as before)"
+ok "$(as "$H" "select count(*) from public.signature_requests where id = '$RP'")" "1" "G: the sender (a Processor) still reads file requests as staff"
+
 # F. rollback, and the migration again
 psql_super -f "$ROOT/supabase/rollbacks/20261215200000_esign_site.sql"
 psql_super -f "$ROOT/supabase/rollbacks/20261215200000_esign_site.sql"
 ok "$(q "select count(*) from pg_proc where proname like '%esign_site%' or proname like '%_portal' and proname like 'invite_service%'")" "0" "F: the rollback removes the site's functions and restores the invite functions' names"
 ok "$(svcj "select public.service_invite_email('hr', 'whatever')")" "hr-person@example.test" "F: the portal's invite functions work after the rollback"
 ok "$(q "select position('esign_site_invite' in pg_get_constraintdef(oid)) from pg_constraint where conname = 'outbox_recipient_check'")" "0" "F: the outbox rule is as before"
+ok "$(q "select count(*) from pg_policy where polname in ('documents_esign_site_update', 'documents_esign_site_delete', 'documents_esign_site_insert')")|$(q "select count(*) from pg_trigger where tgname = 'documents_esign_site_guard'")" "0|0" "F: the rollback removes the documents write rules and the guard"
 ok "$(q "select count(*) from public.documents where storage_path like 'esign/%'")" "3" "F: nothing made on the site is deleted"
 psql_super -f "$ROOT/supabase/migrations/20261215200000_esign_site.sql"
 ok "$(q "select count(*) from pg_proc where proname like 'esign_site_%' and pronamespace = 'public'::regnamespace")" "11" "F: applies again after the rollback"

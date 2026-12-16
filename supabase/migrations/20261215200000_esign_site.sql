@@ -57,13 +57,15 @@ alter table private.esign_site_invites enable row level security;
 revoke all on table private.esign_site_invites from public, anon, authenticated;
 
 -- 3. helpers
--- a CLA e-sign site document: no order, no folder, kept under esign/
+-- a CLA e-sign site document: no order, kept under esign/. Re-review on PR 662: told apart by its path and the missing order only, never by
+-- folder_id (a signed-in user may change folder_id, which used to turn a site document back into an ordinary one); the guard trigger below
+-- also refuses moving a site document into a folder or an order.
 create or replace function private.esign_site_doc(p_doc uuid) returns boolean
 language sql stable security definer set search_path = pg_catalog, public as $fn$
-  select exists (select 1 from public.documents d where d.id = p_doc and d.deal_id is null and d.folder_id is null and d.storage_path like 'esign/%') $fn$;
+  select exists (select 1 from public.documents d where d.id = p_doc and d.deal_id is null and d.storage_path like 'esign/%') $fn$;
 
 -- who is asking: the signed-in person, never someone shown through the portal's "View as" (a Super admin viewing as John must not see
--- John's NDAs), and nobody while a two-step code is owed (private.esign_site_uid() is then null)
+-- John's NDAs). While a two-step code is owed, private.effective_uid() is itself null (it checks private.mfa_blocked), so this is null too.
 create or replace function private.esign_site_uid() returns uuid
 language sql stable security definer set search_path = pg_catalog, public as $fn$
   select case when private.is_viewing_as() then null else private.effective_uid() end $fn$;
@@ -95,7 +97,7 @@ language sql stable security definer set search_path = pg_catalog, public as $fn
 create or replace function private.esign_site_object_ok(p_name text) returns boolean
 language sql stable security definer set search_path = pg_catalog, public as $fn$
   select private.esign_site_admin()
-      or exists (select 1 from public.documents d where d.storage_path = p_name and d.deal_id is null and d.folder_id is null
+      or exists (select 1 from public.documents d where d.storage_path = p_name and d.deal_id is null
                   and d.uploaded_by = private.esign_site_uid()) $fn$;
 
 -- a site upload goes in the uploader's own folder: esign/<me>/<new id>/<file>.pdf
@@ -116,6 +118,45 @@ language sql stable security definer set search_path = pg_catalog, public as $fn
 drop policy if exists documents_esign_site_owner on public.documents;
 create policy documents_esign_site_owner on public.documents as restrictive for select to authenticated
   using (deal_id is not null or storage_path is null or storage_path not like 'esign/%' or private.esign_site_doc_ok(id));
+-- Re-review on PR 662 (blocker): changes too, not only reads. Signed-in users may update some documents columns (folder_id, visibility,
+-- doc_type, description, wire_instructions) and the portal's documents_update rule lets staff through, so: only the owner or an e-sign
+-- admin may change or delete a site document, and nobody signed in may add a row under esign/ (only the site's own SECURITY DEFINER
+-- functions do that; they run as the table owner, which these rules do not cover). Plain column tests first, the person once per query.
+drop policy if exists documents_esign_site_update on public.documents;
+create policy documents_esign_site_update on public.documents as restrictive for update to authenticated
+  using (deal_id is not null or storage_path is null or storage_path not like 'esign/%'
+         or uploaded_by = (select private.esign_site_uid()) or (select private.esign_site_admin()))
+  with check (deal_id is not null or storage_path is null or storage_path not like 'esign/%'
+         or uploaded_by = (select private.esign_site_uid()) or (select private.esign_site_admin()));
+drop policy if exists documents_esign_site_delete on public.documents;
+create policy documents_esign_site_delete on public.documents as restrictive for delete to authenticated
+  using (deal_id is not null or storage_path is null or storage_path not like 'esign/%'
+         or uploaded_by = (select private.esign_site_uid()) or (select private.esign_site_admin()));
+drop policy if exists documents_esign_site_insert on public.documents;
+create policy documents_esign_site_insert on public.documents as restrictive for insert to authenticated
+  with check (storage_path is null or storage_path not like 'esign/%');
+-- and for everyone (the owner, Admins, the service role, the functions): a site document never moves into a folder or an order, and no
+-- document's path is changed into esign/. A new esign/ row has no order and no folder.
+create or replace function private.esign_site_doc_guard() returns trigger
+language plpgsql set search_path = pg_catalog, public as $fn$
+begin
+  if tg_op = 'UPDATE' then
+    if old.deal_id is null and old.storage_path like 'esign/%'
+       and (new.folder_id is distinct from old.folder_id or new.deal_id is distinct from old.deal_id or new.storage_path is distinct from old.storage_path) then
+      raise exception 'A CLA e-sign document cannot be moved to a file or a folder.' using errcode = '42501';
+    end if;
+    if new.storage_path like 'esign/%' and new.storage_path is distinct from old.storage_path then
+      raise exception 'This document cannot be moved there.' using errcode = '42501';
+    end if;
+  elsif new.storage_path like 'esign/%' and (new.deal_id is not null or new.folder_id is not null) then
+    raise exception 'A CLA e-sign document cannot be added to a file or a folder.' using errcode = '42501';
+  end if;
+  return new;
+end $fn$;
+revoke all on function private.esign_site_doc_guard() from public, anon, authenticated;
+drop trigger if exists documents_esign_site_guard on public.documents;
+create trigger documents_esign_site_guard before insert or update of folder_id, deal_id, storage_path on public.documents
+  for each row execute function private.esign_site_doc_guard();
 -- a site request, its signers and its activity lines are no one's but the sender's and Admins' (Grok's rule 27 review: portal staff could
 -- otherwise read who signs what through signature_requests / signature_signers / activity_log, because can_access_deal(null) is true for staff)
 create or replace function private.esign_site_signers_ok(p_request uuid) returns boolean
@@ -265,7 +306,7 @@ begin
         'ownerId', d.uploaded_by, 'ownerName', private.person_name(d.uploaded_by), 'completed', d.doc_type = 'Completed',
         'requests', (select count(*) from public.signature_requests q where q.document_id = d.id)) order by d.created_at desc)
       from public.documents d
-     where d.deal_id is null and d.folder_id is null and d.storage_path like 'esign/%' and (everyone or d.uploaded_by = me)), '[]'::jsonb),
+     where d.deal_id is null and d.storage_path like 'esign/%' and (everyone or d.uploaded_by = me)), '[]'::jsonb),
     'requests', coalesce((select jsonb_agg(private.esign_json(q, me, true) || jsonb_build_object(
         'ownerName', private.person_name(q.requested_by), 'docPath', (select storage_path from public.documents where id = q.document_id),
         'signedDocumentPath', (select storage_path from public.documents where id = q.signed_document_id),
@@ -317,7 +358,7 @@ begin
   return jsonb_build_object(
     'users', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'name', private.person_name(p.id), 'email', lower(p.email), 'admin', u.is_admin,
         'addedAt', u.added_at, 'addedBy', private.person_name(u.added_by), 'portalRole', p.role,
-        'documents', (select count(*) from public.documents d where d.deal_id is null and d.folder_id is null and d.storage_path like 'esign/%' and d.uploaded_by = p.id))
+        'documents', (select count(*) from public.documents d where d.deal_id is null and d.storage_path like 'esign/%' and d.uploaded_by = p.id))
         order by lower(p.first_name), lower(p.last_name))
       from public.profiles p join private.esign_site_users u on u.profile_id = p.id and u.removed_at is null
      where p.status = 'active'), '[]'::jsonb),

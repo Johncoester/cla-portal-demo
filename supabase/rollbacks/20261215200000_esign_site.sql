@@ -5,6 +5,11 @@ begin;
 set local lock_timeout = '3s';
 
 drop policy if exists documents_esign_site_owner on public.documents;
+drop policy if exists documents_esign_site_update on public.documents;
+drop policy if exists documents_esign_site_delete on public.documents;
+drop policy if exists documents_esign_site_insert on public.documents;
+drop trigger if exists documents_esign_site_guard on public.documents;
+drop function if exists private.esign_site_doc_guard();
 drop policy if exists esign_site_objects_read on storage.objects;
 drop policy if exists esign_site_objects_insert on storage.objects;
 drop policy if exists signature_requests_esign_site on public.signature_requests;
