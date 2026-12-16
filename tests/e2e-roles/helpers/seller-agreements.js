@@ -116,7 +116,9 @@ export async function resetSellerTask(dealId, templateCode) {
   // completes this task, it is Done, and the database refuses the service-role clearing of completed_at on a client's Done task
   // ("You can only complete tasks assigned to you"). Reopening it as the Processor first lets the reset through.
   if (t.status !== 'todo') await patchStatusAsProcessor(t.id, 'todo');
-  await rest('PATCH', `tasks?id=eq.${eq(t.id)}&select=id`, { form_data: {}, saved_at: null, saved_by: null, completed_at: null, completed_by: null });
+  // The guard refuses ANY service-role change of completed_at / completed_by on a client's task, even when the task is already To do
+  // (a task reopened earlier can still carry completed_at). So, like PR 657's restore, clear only the answers and who saved them.
+  await rest('PATCH', `tasks?id=eq.${eq(t.id)}&select=id`, { form_data: {}, saved_at: null, saved_by: null });
   return t.id;
 }
 
