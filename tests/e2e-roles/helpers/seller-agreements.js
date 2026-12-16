@@ -137,7 +137,7 @@ export async function cleanSellerAgreements(dealId, templateCodes = ['forwarding
 }
 
 /* MF-152 (Matt, Dec 14 2026): leave exactly ONE open task for an E2E buyer or seller on the fake file, so completing it is their last task.
- * Every other open task of that person is marked done (signed in as the E2E Processor, as above), and every agreement is acknowledged.
+ * Every other open task of that person is set to cancelled (the database refuses 'done' on an incomplete form) (signed in as the E2E Processor, as above), and every agreement is acknowledged.
  * Returns what to put back. Only that person's own rows on the fake file are touched. */
 export async function leaveOneOpenTask(dealId, key, templateCode) {
   await assertFakeFile(dealId);
@@ -147,11 +147,11 @@ export async function leaveOneOpenTask(dealId, key, templateCode) {
   const target = rows.find((r) => r.template_code === templateCode);
   if (!target) throw new Error(`The E2E ${key} has no ${templateCode} task on the fake file.`);
   const before = rows.map((r) => ({ id: r.id, status: r.status, template_code: r.template_code }));
-  await rest('PATCH', `tasks?id=eq.${eq(target.id)}&select=id`, { form_data: {}, saved_at: null, saved_by: null, completed_at: null, completed_by: null });
-  if (target.status !== 'todo') await patchStatusAsProcessor(target.id, 'todo');
+  if (target.status !== 'todo') await patchStatusAsProcessor(target.id, 'todo');   // status first: a service-role change of completed_at on a client's task is refused
+  await rest('PATCH', `tasks?id=eq.${eq(target.id)}&select=id`, { form_data: {}, saved_at: null, saved_by: null });
   for (const r of rows) {
     if (r.id === target.id || ['done', 'cancelled'].includes(r.status)) continue;
-    await patchStatusAsProcessor(r.id, 'done');
+    await patchStatusAsProcessor(r.id, 'cancelled');   // not 'done': the database refuses done on a form with required answers missing; cancelled tasks are not counted as to do
   }
   await clearAcks(dealId, [key]);
   await setAcks(dealId, key, (await agreementList()).map((a) => a.code));
@@ -167,8 +167,9 @@ export async function restoreOneOpenTask(state) {
   for (const r of state.before) {
     await step(`task ${r.template_code}`, async () => {
       const now = (await rest('GET', `tasks?select=id,status&id=eq.${eq(r.id)}`))[0];
-      if (r.id === state.targetId) await rest('PATCH', `tasks?id=eq.${eq(r.id)}&select=id`, { form_data: {}, saved_at: null, saved_by: null, completed_at: null, completed_by: null });
+      // status first (signed in as the Processor): the database refuses a service-role change of completed_at on a client's task
       if (now && now.status !== r.status) await patchStatusAsProcessor(r.id, r.status);
+      if (r.id === state.targetId) await rest('PATCH', `tasks?id=eq.${eq(r.id)}&select=id`, { form_data: {}, saved_at: null, saved_by: null });
     });
   }
   if (problems.length) console.error(`MF-152 cleanup left something behind:\n  ${problems.join('\n  ')}`);
