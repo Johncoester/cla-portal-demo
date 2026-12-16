@@ -5,6 +5,7 @@
 import { cleanPayoff, payoffCalc, payoffFeeInput, cleanCompany, cleanOrderInfo, orderInfoLines, cleanNote, hoaGrFeeInput, HOA_GR_PRESETS, PAYOFF_TABS, MAX_PAYOFFS, otherTypeLabel } from './payoffs.js?v=202611070139';
 import { ACCOUNTING_OFF, ACCOUNTING_STAFF_ONLY, ACCOUNTING_READ_ONLY } from './accounting.js?v=202611247900';
 import { SETTLEMENT_AGENT } from './qualia-charges.js?v=202611243300';
+import { dotFromRow } from './payoff-commitment-import.js?v=202612152200';
 
 const payoffOf = (r) => ({ id: r.id, dealId: r.deal_id, position: r.position, lender: r.lender, loanNumber: r.loan_number, lienHolder: r.lien_holder, trustee: r.trustee, isMortgage: r.is_mortgage, recording: r.recording || {},
   principal: num(r.principal), interest: num(r.interest), additionalInterest: num(r.additional_interest), escrow: num(r.escrow), prepayPenalty: num(r.prepay_penalty), releaseCharge: num(r.release_charge), lateCharge: num(r.late_charge),
@@ -46,6 +47,10 @@ export function payoffsSupabase({ sb, ok, flags, api }) {
     async updateOtherCompany(id, patch) { on(); const cur = ok(await sb.from('other_companies').select('*').eq('id', id).maybeSingle()); if (!cur) throw new Error('Company not found.');
       const c = cleanCompany({ ...companyOf(cur), ...patch, type: cur.company_type }); delete c.id;
       return companyOf(ok(await sb.from('other_companies').update({ name: c.name, phone: c.phone, fax: c.fax, address: c.address, management_company_id: c.managementCompanyId }).eq('id', id).select('*').single())); },
+    // FF-127: the file's Deed of Trust requirements (Title, Schedule B-I), read only when "Import From Commitment" is clicked. Editors only; Title's own row rules still decide what comes back.
+    async listDotRequirements(dealId) { await editor(dealId);
+      const rows = ok(await sb.from('title_items').select('id,position,status,dot_lender,dot_trustee,dot_amount,dot_date,dot_recorded_date,dot_instrument_number,dot_book,dot_page').eq('deal_id', dealId).eq('kind', 'requirement').eq('template_key', 'dot_release').is('deleted_at', null).order('position')) || [];
+      return rows.map(dotFromRow); },
     async listOtherContacts(dealId) { await access(dealId); return others(dealId); },
     async addOtherContact(dealId, companyId, type) { await editor(dealId); const co = ok(await sb.from('other_companies').select('*').eq('id', companyId).maybeSingle()); if (!co) throw new Error('Company not found.');
       ok(await sb.from('deal_other_contacts').insert({ deal_id: dealId, company_id: companyId, contact_type: type || co.company_type })); return (await others(dealId)).find((o) => o.companyId === companyId); },
