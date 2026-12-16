@@ -18,22 +18,25 @@ const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
 export const signerChips = (signers, { pick = false, signingOrder = false, who = null } = {}) => signers.map((s, i) => html`<div class="esp-chip-row"><button type="button" class="esp-signer${(who ? s.profileId === who : i === 0) ? ' on' : ''}" data-esp-signer="${s.profileId}" style="--esp-fill:${signerColor(i)[0]};--esp-line:${signerColor(i)[1]}">${pick && signingOrder ? html`<span class="esp-ord" data-esp-ord>${i + 1}</span>` : html`<span class="esp-dot"></span>`}<span>${s.name}<span class="muted small"> ${s.roleLabel || ''}</span>${pick && !s.login ? html`<span class="muted small esp-nologin" data-esp-nologin> &middot; signs by email link, no portal account</span>` : ''}</span><span class="esp-n" data-esp-n="${s.profileId}">0</span></button>${pick && signingOrder ? html`<span class="esp-move"><button type="button" class="ghost" data-esp-up="${s.profileId}" aria-label="Move ${s.name} up" ${i === 0 ? raw('disabled') : ''}>&uarr;</button><button type="button" class="ghost" data-esp-down="${s.profileId}" aria-label="Move ${s.name} down" ${i === signers.length - 1 ? raw('disabled') : ''}>&darr;</button></span>` : ''}</div>`);
 
 // FF-123: the recipient popup's list: who is already on this document, then the Order Contacts (search by name or role)
-export function pickList(onDoc, contacts, q = '', current = null) {
+// noBook (CLA e-sign site, ESIGN-SITE-1): there is no order, so no Order Contacts list or search; people are added by name and email
+export function pickList(onDoc, contacts, q = '', current = null, noBook = false) {
   const keys = new Set(onDoc.map((r) => r.key).filter(Boolean));
   const mine = filterRecipients(onDoc, q); const rest = filterRecipients((contacts || []).filter((c) => !keys.has(c.key)), q);
   const row = (id, r, why) => html`<label class="esp-pick-row${why ? ' off' : ''}" data-esp-pick-row="${id}"><input type="radio" name="esp-pick" value="${id}" ${why ? raw('disabled') : ''} ${!why && current && id === current ? raw('checked') : ''}><span class="esp-pick-name">${r.name}</span> <span class="esp-tag" data-esp-tag>${r.roleLabel || 'Recipient'}</span>${r.login === false ? html` <span class="muted small">no portal account</span>` : ''}${why ? html` <span class="muted small" data-esp-why>- ${why}</span>` : ''}</label>`;
+  if (noBook) return mine.length ? html`<p class="esp-h">On this document</p>${mine.map((r) => row(r.profileId, r, ''))}` : html`<p class="muted small" data-esp-pick-none>Add who signs this field: their name and email.</p>`;
   return html`${mine.length ? html`<p class="esp-h">On this document</p>${mine.map((r) => row(r.profileId, r, ''))}` : ''}
     <p class="esp-h">Order Contacts</p>${rest.length ? rest.map((c) => row(c.key, c, cannotPick(c))) : html`<p class="muted small" data-esp-pick-none>${String(q || '').trim() ? 'No contact matches.' : 'No other contacts on this order.'}</p>`}`;
 }
-export function pickerHtml({ kind = 'signature', onDoc = [], contacts = [], allowManual = true, canSave = false, current = null } = {}) {
+export function pickerHtml({ kind = 'signature', onDoc = [], contacts = [], allowManual = true, canSave = false, current = null, noBook = false } = {}) {
+  const openNew = noBook && !onDoc.length;   // nobody to pick yet: the name and email boxes are open
   return html`<div class="esp-pick-wrap" data-esp-pick-wrap><div class="esp-pick" data-esp-pick role="dialog" aria-modal="true" aria-label="Who is this field for?">
     <div class="esp-tabs" role="tablist">${PICK_TABS.map(([k, l]) => html`<button type="button" role="tab" class="esp-tab${k === kind ? ' on' : ''}" data-esp-tab="${k}" aria-selected="${k === kind ? 'true' : 'false'}">${l}</button>`)}</div>
     <p class="esp-pick-title" data-esp-pick-title>${pickTitle(kind)}</p>
-    <input type="search" class="esp-search" placeholder="Search contacts..." data-esp-pick-q aria-label="Search contacts" autocomplete="off">
-    <div class="esp-pick-list" data-esp-pick-list>${pickList(onDoc, contacts, '', current)}</div>
+    ${noBook ? '' : html`<input type="search" class="esp-search" placeholder="Search contacts..." data-esp-pick-q aria-label="Search contacts" autocomplete="off">`}
+    <div class="esp-pick-list" data-esp-pick-list>${pickList(onDoc, contacts, '', current, noBook)}</div>
     ${allowManual ? html`<button type="button" class="ghost esp-addnew" data-esp-addnew>+ Add Recipient</button>
-    <div class="esp-new" data-esp-new hidden><label>Name<input data-esp-new-name maxlength="80" autocomplete="off"></label><label>Email<input type="email" data-esp-new-email maxlength="254" autocomplete="off"></label>
-      ${canSave ? html`<label class="check"><input type="checkbox" data-esp-new-save> Save to Order Contacts</label>` : ''}<p class="muted small">They get their own signing link by email and do not need a portal account.${canSave ? ' Not saved: used for this document only.' : ''}</p></div>` : ''}
+    <div class="esp-new" data-esp-new ${openNew ? '' : raw('hidden')}><label>Name<input data-esp-new-name maxlength="80" autocomplete="off"></label><label>Email<input type="email" data-esp-new-email maxlength="254" autocomplete="off"></label>
+      ${canSave ? html`<label class="check"><input type="checkbox" data-esp-new-save> Save to Order Contacts</label>` : ''}<p class="muted small">They get their own signing link by email and do not need ${noBook ? 'an account' : 'a portal account'}.${canSave ? ' Not saved: used for this document only.' : ''}</p></div>` : ''}
     <p class="err-text" data-esp-pick-err role="alert"></p>
     <div class="esp-pick-btns"><button type="button" class="m-btn" data-esp-pick-ok>Add</button><button type="button" class="ghost" data-esp-pick-cancel>Cancel</button></div>
   </div></div>`;
@@ -75,7 +78,7 @@ export function prepareShell(doc, signers, { contacts = null, signingOrder = fal
 // doc: { id, name }; signers: [{ profileId, name, roleLabel }]; content: what api.getDocumentContent returned ({ dataUrl } or { blob })
 // FF-123: contacts (api.listSignatureRecipients) turns on the recipient popup; allowManual offers + Add Recipient; saveContact({ name, email })
 // adds the person to the Order Contacts and resolves with their list entry. signers then are the recipients already on this document.
-export function prepareFields({ doc, signers = [], content, initial = [], contacts = null, allowManual = true, saveContact = null, signingOrder = false }) {
+export function prepareFields({ doc, signers = [], content, initial = [], contacts = null, allowManual = true, saveContact = null, signingOrder = false, noBook = false }) {
   ensureCss();
   const pickMode = Array.isArray(contacts); const book = pickMode ? contacts.slice() : [];
   let recips = signers.slice(); let order = !!signingOrder; let mseq = recips.filter((r) => r.manual).length;
@@ -151,13 +154,13 @@ export function prepareFields({ doc, signers = [], content, initial = [], contac
     if (orderBox) orderBox.addEventListener('change', () => { order = orderBox.checked; $('[data-esp-order-help]', root).hidden = !order; renderChips(); });
     // FF-123: the recipient popup. Resolves with { ref, kind } or null (Cancel)
     const openPicker = (kind, current) => new Promise((done1) => {
-      const w = document.createElement('div'); w.innerHTML = toText(pickerHtml({ kind, onDoc: recips, contacts: book, allowManual, canSave: typeof saveContact === 'function', current }));
+      const w = document.createElement('div'); w.innerHTML = toText(pickerHtml({ kind, onDoc: recips, contacts: book, allowManual, canSave: typeof saveContact === 'function', current, noBook }));
       const el = w.firstElementChild; root.appendChild(el);
       let k = kind; const q = $('[data-esp-pick-q]', el); const list = $('[data-esp-pick-list]', el); const perr = $('[data-esp-pick-err]', el); const nw = $('[data-esp-new]', el); const okBtn = $('[data-esp-pick-ok]', el);
       const end = (v) => { el.remove(); done1(v); };
       const take = (r) => { if (!recips.some((z) => z.profileId === r.profileId)) recips.push(r); who = r.profileId; renderChips(); end({ ref: r.profileId, kind: k }); };
       $$('[data-esp-tab]', el).forEach((t) => t.addEventListener('click', () => { k = t.dataset.espTab; $$('[data-esp-tab]', el).forEach((z) => { z.classList.toggle('on', z === t); z.setAttribute('aria-selected', String(z === t)); }); $('[data-esp-pick-title]', el).textContent = pickTitle(k); }));
-      q.addEventListener('input', () => { list.innerHTML = toText(pickList(recips, book, q.value, current)); });
+      if (q) q.addEventListener('input', () => { list.innerHTML = toText(pickList(recips, book, q.value, current)); });
       list.addEventListener('change', () => { if (nw) nw.hidden = true; });
       const addNew = $('[data-esp-addnew]', el);
       if (addNew) addNew.addEventListener('click', () => { nw.hidden = !nw.hidden; if (!nw.hidden) { $$('input[name=esp-pick]', el).forEach((i) => { i.checked = false; }); $('[data-esp-new-name]', el).focus(); } });
@@ -185,7 +188,7 @@ export function prepareFields({ doc, signers = [], content, initial = [], contac
         if (c.email && recips.some((z) => normEmail(z.email) === normEmail(c.email))) { perr.textContent = `${c.name} has the same email as a recipient already on this document.`; return; }
         take(fromContact(c));
       });
-      setTimeout(() => q.focus(), 0);
+      setTimeout(() => { const f = q || (nw && !nw.hidden ? $('[data-esp-new-name]', el) : null); if (f) f.focus(); }, 0);
     });
     // a field the processor just placed: without contacts, as before; with contacts, ask who it is for (Cancel removes it)
     const placed = async (b) => {
