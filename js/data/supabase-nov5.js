@@ -5,7 +5,7 @@ import { ordinaryCoverageDoc } from './nov5-rules.js?v=202612080470';
 import { assertUploadSize, mapUploadError } from './upload-limit.js?v=202611312900';
 import { MAX_UPLOAD_BYTES } from './constants.js?v=202612080470';
 import { cleanDueRule } from './due-date.js?v=202611110300';
-import { uploadBytes } from './upload-bytes.js?v=202612150710';
+import { uploadBytes, storageKeyName } from './upload-bytes.js?v=202612151120';
 import { readThreadPeople, shapePortalThreads, withThreadPeople } from './portal-threads.js?v=202612022000';
 
 export const SAVED_UNCONFIRMED = 'This file was saved but the list could not be refreshed. It is already stored, so sending it again will not add a second copy.';
@@ -37,7 +37,7 @@ export function documentInsertRow({ dealId, file, userId, id }) {
     description: file.description || '',
     mime_type: file.mimeType || 'application/octet-stream',
     size_bytes: file.size || 0,
-    storage_path: `${dealId}/${id}/${name}`,
+    storage_path: `${dealId}/${id}/${storageKeyName(name)}`,   // MF-149: a safe storage key; the name people see is unchanged
     visibility: file.visibility || 'all',
     uploaded_by: userId,
     doc_type: file.docType || '',
@@ -89,7 +89,14 @@ export function nov5Supabase({ sb, ok, camel, me, confirmedId = null }) {
     },
     async markThreadRead(id) {
       const user = await uid(); if (!user) throw new Error('Please sign in.');
-      ok(await sb.from('thread_participants').update({ last_read_at: new Date().toISOString() }).eq('thread_id', id).eq('profile_id', user.id));
+      const at = new Date().toISOString();
+      ok(await sb.from('thread_participants').update({ last_read_at: at }).eq('thread_id', id).eq('profile_id', user.id));
+      // MF-155 (Matt, Dec 14 2026; confirmed "both"): reading a conversation also clears its bell notifications for this person (own rows
+      // only: notifications_update is profile_id = effective_uid, and this filter is the signed-in login, so View-as clears nothing).
+      // A failure here never stops the conversation from opening.
+      if (/^[0-9a-f-]{36}$/i.test(String(id || ''))) {
+        try { await sb.from('notifications').update({ read_at: at }).eq('profile_id', user.id).eq('kind', 'message').is('read_at', null).like('link', '%/' + id); } catch (e) { /* the bell recounts on the next page */ }
+      }
     },
     async addDocument(dealId, file) {
       const user = await uid(); if (!user) throw new Error('Please sign in.');

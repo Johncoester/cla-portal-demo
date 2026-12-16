@@ -1,10 +1,10 @@
 /* Staff screens that were still throwing "not implemented yet" in supabase mode.
  * Reads and writes go through the existing tables and RLS. This file does not create logins
  * and does not contain a service-role key. Nothing is emailed. */
-import { uploadBytes as blobOf, uploadFileName } from './upload-bytes.js?v=202612150710';
+import { uploadBytes as blobOf, uploadFileName, storageKeyName } from './upload-bytes.js?v=202612151120';
 import { assertUploadSize, mapUploadError } from './upload-limit.js?v=202611312900';
 import { MAX_UPLOAD_BYTES } from './constants.js?v=202612080470';
-import { idUploadStoredName } from './id-upload-name.js?v=202612150710';
+import { idUploadStoredName } from './id-upload-name.js?v=202612151120';
 import { SALES_PICK_ROLES, tidyPersonName } from './place-order.js?v=202612080470';
 import { parseMilestones, toggleMilestone, derivedStage, MILESTONE_COUNT } from './milestones.js?v=202612080470';
 import { shapeTeams } from './admin-overview.js?v=202612080470';
@@ -31,7 +31,8 @@ export function staffSupabase({ sb, ok, camel, me, api, sharedStaffRows = null }
     const id = (globalThis.crypto && crypto.randomUUID) ? crypto.randomUUID() : null;
     if (!id) throw new Error('This browser cannot mint a document id.');
     const name = safeName(file.name, file.mimeType);
-    const path = dealId ? `${dealId}/${id}/${name}` : `library/${folderId}/${id}/${name}`;
+    const key = storageKeyName(name);   // MF-149: a safe storage key; the name people see is unchanged
+    const path = dealId ? `${dealId}/${id}/${key}` : `library/${folderId}/${id}/${key}`;
     const body = await blobOf(file);
     assertUploadSize(Number(file && file.size) || body.size || 0, MAX_UPLOAD_BYTES);
     const up = await sb.storage.from('deal-documents').upload(path, body, { contentType: file.mimeType || 'application/octet-stream', upsert: false });

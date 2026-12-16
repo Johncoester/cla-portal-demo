@@ -192,6 +192,9 @@ export async function agentFeesPanel(ctx, deal) {
   const none = { bySide: {}, mount() {} };
   const { api } = ctx; const viewer = viewerOf(ctx.user);
   if (!viewer || !api || !api.getAgentFees || isRefi(deal)) return none;
+  // MF-131 (Matt, Dec 14 2026): agents no longer see the Agent fees box on Tasks. They enter their numbers in the
+  // Commission information task, which still saves into Agent fees. CLA staff and TCs keep the box.
+  if (viewer.kind === 'agent') return none;
   let data;
   try { data = await api.getAgentFees(deal.id); } catch (e) { return none; }   // not switched on, or no access: show nothing (AGENTS.md rule 13)
   if (!data || !data.sides || !Object.keys(data.sides).length) return none;
