@@ -101,7 +101,7 @@ export function cleanPayoff(input) {
   out.interestTo = date(v.interestTo, 'Interest to date'); out.interestMode = v.interestMode === 'through' ? 'through' : 'to';
   const C = v.calc || {}; if (typeof C !== 'object' || Array.isArray(C)) fail('Calculate Additional Interest: bad fields.'); noUnknown(C, CALC_KEYS, 'Calculate Additional Interest');
   const c = { daysPerYear: C.daysPerYear == null || C.daysPerYear === '' ? '365' : String(C.daysPerYear) }; if (!DAYS_PER_YEAR.includes(c.daysPerYear)) fail('Days per year must be 360, 365 or 366.');
-  c.from = date(C.from, 'Additional interest FROM date'); c.to = date(C.to, 'Additional interest TO date'); if (c.from && c.to && c.to < c.from) fail('Additional interest: the TO date is before the FROM date.');
+  c.from = date(C.from, 'Additional interest FROM date'); c.to = date(C.to, 'Additional interest TO date');   // FF-128 (Francis, Dec 16 2026): a TO date before the FROM date is allowed; it makes a negative adjustment that reduces the payoff.
   if (C.rate != null && C.rate !== '') { const t = String(C.rate).replace(/[%\s]/g, ''); if (!/^\d{1,2}(\.\d{1,5})?$/.test(t)) fail('Interest rate must be a percentage like 8 or 6.875.'); c.rate = Number(t); } else c.rate = null;
   if (C.perDiem != null && C.perDiem !== '') { const t = String(C.perDiem).replace(/[$,\s]/g, ''); if (!/^\d+(\.\d{1,5})?$/.test(t) || Number(t) > 1000000) fail('Per diem must be an amount like 24.71.'); c.perDiem = Number(t); } else c.perDiem = null;
   out.calc = c;
@@ -120,8 +120,10 @@ export function payoffCalc(p, { closingDate = null } = {}) {
   const calcPerDiem = p.principal != null && c.rate != null ? Math.round((p.principal * c.rate / 100 / dpy) * 100000) / 100000 : null;
   const perDiem = c.perDiem != null ? c.perDiem : calcPerDiem; const overridden = c.perDiem != null && calcPerDiem != null && Math.abs(c.perDiem - calcPerDiem) > 0.000005;
   // "through" = interest is already paid THROUGH the from date, so the extra days start the next day; "to" = up to (not including) it
-  const n = from && to && to >= from ? days(from, to) + 0 : 0;
-  const calcAdditional = perDiem != null && n > 0 ? r2(perDiem * n) : null;
+  // FF-128: days = TO - FROM (signed, date-only UTC math, so no timezone off-by-one). TO before FROM gives negative days,
+  // so the adjustment reduces the payoff; TO after FROM gives positive days and increases it; same day = 0.
+  const n = from && to ? days(from, to) : 0;
+  const calcAdditional = perDiem != null && n !== 0 ? r2(perDiem * n) : null;
   const additional = p.additionalInterest != null ? p.additionalInterest : calcAdditional;
   const parts = [['Principal', p.principal], ['Interest', p.interest], ['Additional interest', additional], ['Escrow', p.escrow], ['Prepay penalty', p.prepayPenalty], ['Release charge', p.releaseCharge], ['Late charge', p.lateCharge],
     ...(p.items || []).map((it) => [it.label, it.amount])].filter(([, x]) => x != null && x !== 0);
