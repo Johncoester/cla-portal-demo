@@ -7,7 +7,7 @@ import { cleanPayoff, payoffCalc, payoffFeeInput, cleanCompany, companyMatches, 
   OTHER_CONTACT_TYPES, MANAGED_TYPES, otherTypeLabel, MAX_PAYOFFS, PAYOFF_TABS } from './payoffs.js?v=202611070139';
 import { acctCanRead, acctCanEdit, ACCOUNTING_OFF, ACCOUNTING_STAFF_ONLY, ACCOUNTING_READ_ONLY, closingDateOf } from './accounting.js?v=202611247900';
 import { SETTLEMENT_AGENT } from './qualia-charges.js?v=202611243300';
-import { dotFromRow } from './payoff-commitment-import.js?v=202612151700';
+import { dotFromRow } from './payoff-commitment-import.js?v=202612152200';
 export function ensurePayoffs(d) { for (const k of ['payoffs', 'otherCompanies', 'dealOtherContacts', 'payoffInfo', 'payoffNotes', 'payoffLog']) if (!Array.isArray(d[k])) d[k] = []; return d; }
 
 export function payoffsPart(x, flags, api) {

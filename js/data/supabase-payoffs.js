@@ -5,7 +5,7 @@
 import { cleanPayoff, payoffCalc, payoffFeeInput, cleanCompany, cleanOrderInfo, orderInfoLines, cleanNote, hoaGrFeeInput, HOA_GR_PRESETS, PAYOFF_TABS, MAX_PAYOFFS, otherTypeLabel } from './payoffs.js?v=202611070139';
 import { ACCOUNTING_OFF, ACCOUNTING_STAFF_ONLY, ACCOUNTING_READ_ONLY } from './accounting.js?v=202611247900';
 import { SETTLEMENT_AGENT } from './qualia-charges.js?v=202611243300';
-import { dotFromRow } from './payoff-commitment-import.js?v=202612151700';
+import { dotFromRow } from './payoff-commitment-import.js?v=202612152200';
 
 const payoffOf = (r) => ({ id: r.id, dealId: r.deal_id, position: r.position, lender: r.lender, loanNumber: r.loan_number, lienHolder: r.lien_holder, trustee: r.trustee, isMortgage: r.is_mortgage, recording: r.recording || {},
   principal: num(r.principal), interest: num(r.interest), additionalInterest: num(r.additional_interest), escrow: num(r.escrow), prepayPenalty: num(r.prepay_penalty), releaseCharge: num(r.release_charge), lateCharge: num(r.late_charge),

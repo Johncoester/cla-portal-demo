@@ -13,6 +13,12 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Payoffs: Import From Commitment fills Recording Info (FF-127)
+- **Status:** Built (PR open, no database change). Francis, email Dec 15 2026 3:02 PM ET (Gmail 1a27b4c94f1deed0); confirmed Dec 15 3:59 PM ET (Gmail 1a27b80ab8c2ed9a): with several Deeds of Trust, show a dropdown of original mortgagee and amount, then fill Recording Info from the one picked.
+- **What's built:** the greyed-out Import From Commitment button on Payoffs > Recording Info now works for Processor, Preprocessor, Admin and Super admin. On click it reads the file's Deed of Trust requirements (Title, Schedule B-I): none gives a plain message, one fills straight away, several show a dropdown ("original mortgagee — $amount") and fill when one is picked. It fills only blank boxes (original mortgagee, trustee, amount, DOT date, date recorded, instrument #, book, page), never overwrites a typed value, leaves Cert of Title # and Doc # alone, and the user presses Save payoff. Nothing is read when the page opens.
+- **Missing:** the payoff is not linked back to the requirement (title_item_id); satisfied or waived Deeds of Trust are listed too; Francis has not answered the Cert of Title # / Doc # question.
+- Test: `test/test-ff-127-import-from-commitment.js`. Spec: [docs/specs/ff-127-import-from-commitment.md](docs/specs/ff-127-import-from-commitment.md)
+
 ## Sales people assigned to a file see the file's conversations (MF-163)
 - **Status:** Built (PR open, waits for the Leader's rule 27 review; database file not applied). Tracker row 652. Matt Landsberg, email Dec 14 2026 3:58 PM ET (Gmail 1a27659a51e4f60c), confirm-back 1a2766fc5d520705, Matt confirmed with a correction Dec 14 5:10 PM ET (Gmail 1a2769b722dc05be): 'all CLA users assigned to the file and messages or emails.'
 - **What's built:** a Sales Person or Sales Team login assigned to the file (Sales people on the file) now sees every conversation on that file, including messages to the processor, read-only (they still cannot post: view-only). Admins, Processors, Preprocessors and Transaction Coordinators already saw them; file emails were already readable by all CLA staff.
