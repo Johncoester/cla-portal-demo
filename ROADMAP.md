@@ -13,6 +13,11 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Assigned sales logins see the names in the file's conversations (MF-163b)
+- **Status:** Built (SQL; for John's rule 27 review, not merged, not applied). Follow-up to MF-163 (PR 654, tracker row 652), asked by John Dec 15 2026 9:14 AM ET; source Matt Landsberg's email Dec 14 2026 3:58 PM ET (Gmail 1a27659a51e4f60c), confirmed Gmail 1a2769b722dc05be.
+- **What's built:** public.thread_people (names and roles of the people in conversations) uses the same rule as private.thread_member after MF-163: a Sales Person / Sales Team login assigned to the file (deal_sales_people) gets the names, so the Inbox no longer shows them blank.
+- **Database:** supabase/migrations/20261215110000_mf163b_thread_people_sales.sql (drift-checked against TEST's Dec 15 body; rollback restores it exactly). No client change. Test: test/test-mf-163b-thread-people-sales-sql.sh (25 checks).
+
 ## Sales people assigned to a file see the file's conversations (MF-163)
 - **Status:** Built (PR open, waits for the Leader's rule 27 review; database file not applied). Tracker row 652. Matt Landsberg, email Dec 14 2026 3:58 PM ET (Gmail 1a27659a51e4f60c), confirm-back 1a2766fc5d520705, Matt confirmed with a correction Dec 14 5:10 PM ET (Gmail 1a2769b722dc05be): 'all CLA users assigned to the file and messages or emails.'
 - **What's built:** a Sales Person or Sales Team login assigned to the file (Sales people on the file) now sees every conversation on that file, including messages to the processor, read-only (they still cannot post: view-only). Admins, Processors, Preprocessors and Transaction Coordinators already saw them; file emails were already readable by all CLA staff.
