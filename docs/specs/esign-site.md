@@ -10,7 +10,11 @@ Asked by John Coester, Dec 15 2026 (chat with Claude):
 
 ### Who uses it
 
-- **Admins** (portal Admin or Super admin) always have the site. They see **Everyone's documents** and the **Users** page.
+- **E-sign administrators** are their own list, not the portal's admins. John, Dec 15 2026: "Only me, plus anyone I add". The site holds HR files, hiring papers and NDAs.
+  - It starts with John alone.
+  - On the Users page an administrator can **Make admin** or **Remove admin** for anyone on the list. Nobody can take away their own.
+  - Administrators see **Everyone's documents** and the **Users** page.
+  - A portal login alone, even Super admin, does not open the site.
 - **Invited users**: an Admin types an email (and a first name for someone new) under Users > Invite someone.
   - Someone with a CLA portal login is added at once. They get an email saying where to sign in, and use their portal password.
   - Anyone else gets a one-time link (14 days) to choose a password. Their login is an outside login with no portal files.
@@ -38,10 +42,14 @@ Asked by John Coester, Dec 15 2026 (chat with Claude):
 
 ### Who can see what
 
-- A user sees only their own documents. Admins see everyone's.
+- A user sees only their own documents. E-sign administrators see everyone's.
+- The portal's "View as" never reaches the site or its documents: a Super admin viewing as someone does not see that person's documents.
 - Portal staff do **not** see site documents through the portal, even though the portal lets staff read every order's documents.
   This is enforced in the database by restrictive row rules on `public.documents` and on the files.
 - The portal's own Certificate, View, Cancel and Attach functions refuse a request that has no order.
+- Every portal lookup of a document by its id goes through `private.document_readable`. It answers a site document only to its owner and e-sign administrators; the portal's own rule is kept as `document_readable_portal`.
+- The request, its signers and its activity lines are hidden from portal staff by restrictive rules on `signature_requests`, `signature_signers` and `activity_log`.
+- A site request is never tied to an order: `deal_id` stays empty, and the portal's lists only show requests on an order.
 
 ## Where things are
 

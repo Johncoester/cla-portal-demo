@@ -235,17 +235,21 @@ revoke all on function private.invite_service_email(text, text), private.invite_
 grant usage on schema private to service_role;
 grant execute on function private.assert_invite_service(), private.invite_service_email(text, text), private.invite_service_accept(text, text, uuid, jsonb), public.service_invite_email(text, text), public.service_accept_invite(text, text, uuid, jsonb) to service_role;
 insert into public.profiles (id, email, first_name, last_name, role, is_admin) values
-  ('00000000-0000-0000-0000-00000000ad01', 'john@clatitle.com', 'John', 'Admin', 'Super admin', true),
+  ('00000000-0000-0000-0000-00000000ad01', 'JCoester@clatitle.com', 'John', 'Coester', 'Super admin', true),
+  ('00000000-0000-0000-0000-00000000ad02', 'matt@clatitle.com', 'Matt', 'Superadmin', 'Super admin', true),
   ('00000000-0000-0000-0000-00000000aa01', 'hr@clatitle.com', 'Hana', 'Hr', 'Processor', false);
 SQL
 psql_super -f "$ROOT/supabase/migrations/20261215200000_esign_site.sql"
 psql_super -f "$ROOT/supabase/migrations/20261215200000_esign_site.sql"
-ok "$(q "select count(*) from pg_proc where proname like 'esign_site_%' and pronamespace = 'public'::regnamespace")" "10" "the site's 10 functions exist (applies twice)"
-J=00000000-0000-0000-0000-00000000ad01; H=00000000-0000-0000-0000-00000000aa01
+ok "$(q "select count(*) from pg_proc where proname like 'esign_site_%' and pronamespace = 'public'::regnamespace")" "11" "the site's 11 functions exist (applies twice)"
+J=00000000-0000-0000-0000-00000000ad01; H=00000000-0000-0000-0000-00000000aa01; M=00000000-0000-0000-0000-00000000ad02
+# view <actor> <target> <sql>: the actor using the portal's "View as" (stand-in: is_viewing_as() true and effective_uid() the target)
+view() { out=$(sudo -u postgres psql -X -q -t -A -d "$DB" -v ON_ERROR_STOP=1 -c "set role authenticated; select set_config('request.jwt.claim.sub', '$2', false); select set_config('cla.test_view_as', 'on', false);" -c "$3" 2>&1) && printf '%s' "$out" | tail -n 1 || printf 'ERR:%s' "$(printf '%s' "$out" | grep -o 'ERROR: .*' | head -n 1 | sed 's/^ERROR:  *//')"; }
 svcj() { out=$(sudo -u postgres psql -X -q -t -A -d "$DB" -v ON_ERROR_STOP=1 -c "set role service_role; select set_config('request.jwt.claims', '{\"role\":\"service_role\"}', false);" -c "$1" 2>&1) && printf '%s' "$out" | tail -n 1 || printf 'ERR:%s' "$(printf '%s' "$out" | grep -o 'ERROR: .*' | head -n 1 | sed 's/^ERROR:  *//')"; }
 
 # A. who may use the site
-ok "$(as "$J" "select (public.esign_site_me()->>'member') || '/' || (public.esign_site_me()->>'admin')")" "true/true" "A: an Admin can use the site"
+ok "$(as "$J" "select (public.esign_site_me()->>'member') || '/' || (public.esign_site_me()->>'admin')")" "true/true" "A: John is the first e-sign admin"
+ok "$(as "$M" "select (public.esign_site_me()->>'member') || '/' || (public.esign_site_me()->>'admin')")" "false/false" "A: a portal Super admin is not an e-sign user until added (HR files, NDAs)"
 ok "$(as "$H" "select (public.esign_site_me()->>'member') || '/' || (public.esign_site_me()->>'admin')")" "false/false" "A: portal staff need to be added first"
 case "$(as "$H" "select public.esign_site_overview()")" in ERR:*ask\ an\ administrator*|ERR:*Ask\ an\ administrator*) echo "ok A: someone not added is refused";; *) echo "FAIL not member overview"; fails=$((fails + 1));; esac
 case "$(as "$H" "select public.esign_site_invite('x@example.test', 'X')")" in ERR:*Only\ an\ administrator*) echo "ok A: only an Admin invites";; *) echo "FAIL non-admin invite"; fails=$((fails + 1));; esac
@@ -273,7 +277,7 @@ INV2=$(as "$J" "select public.esign_site_invite('later@example.test', 'Lee')->>'
 as "$J" "select public.esign_site_revoke_invite('$INV2')" >/dev/null
 LTOK=$(q "select substring(body from '#/invite/([0-9a-f]{64})') from public.outbox where to_email = 'later@example.test'")
 ok "$(svcj "select coalesce(public.service_invite_email('esign', '$LTOK'), 'none')")" "none" "A: a cancelled invite no longer works"
-ok "$(as "$J" "select jsonb_array_length(public.esign_site_users()->'users')")" "3" "A: the users list: the Admin, Hana and Nia"
+ok "$(as "$J" "select string_agg((x->>'name') || ':' || (x->>'admin'), ',' order by x->>'name') from jsonb_array_elements(public.esign_site_users()->'users') x")" "Hana Hr:false,John Coester:true,Nia New:false" "A: the users list: John (admin), Hana and Nia"
 
 # B. upload: only into your own folder; the document is yours
 D1=11111111-1111-1111-1111-111111111111; D2=22222222-2222-2222-2222-222222222222
@@ -287,6 +291,10 @@ ok "$(q "select coalesce(deal_id::text, 'none') || '|' || coalesce(folder_id::te
 ok "$(as "$H" "select count(*) from public.documents where id = '$D1'")" "1" "B: the owner can read it"
 ok "$(as "$J" "select count(*) from public.documents where id = '$D1'")" "1" "B: an Admin can read it"
 ok "$(as "$P" "select count(*) from public.documents where id = '$D1'")" "0" "B: other portal staff cannot, although the portal lets staff read documents"
+ok "$(as "$M" "select count(*) from public.documents where id = '$D1'")" "0" "B: nor a portal Super admin who is not an e-sign admin"
+ok "$(as "$P" "select private.document_readable('$D1')::text || '/' || private.document_readable('$DOCS')::text")" "false/true" "B: every portal lookup by document id refuses a site document (order documents as before)"
+ok "$(view "$M" "$H" "select count(*) from public.documents where id = '$D1'")" "0" "B: \"View as\" the owner does not reach their document"
+ok "$(view "$M" "$H" "select coalesce(public.esign_site_me()->>'member', 'none')")" "none" "B: nor the site"
 ok "$(as "$N" "select count(*) from public.documents where id = '$D1'")" "0" "B: another e-sign user cannot"
 ok "$(as "$P" "select count(*) from storage.objects where name like 'esign/%'")" "0" "B: nor download the file"
 ok "$(as "$H" "select count(*) from storage.objects where name like 'esign/%'")" "1" "B: the owner can download it"
@@ -327,7 +335,12 @@ case "$(as "$P" "select public.esign_certificate('$RS')")" in ERR:*not\ found*) 
 ok "$(as "$P" "select count(*) from public.signature_requests where id = '$RS'")" "0" "C: other portal staff cannot see the request (Grok's review)"
 ok "$(as "$P" "select count(*) from public.signature_signers where request_id = '$RS'")" "0" "C: nor who signs it"
 ok "$(as "$H" "select count(*) from public.signature_signers where request_id = '$RS'")" "2" "C: the sender can"
-ok "$(as "$J" "select count(*) from public.signature_requests where id = '$RS'")" "1" "C: and an Admin"
+ok "$(as "$J" "select count(*) from public.signature_requests where id = '$RS'")" "1" "C: and an e-sign admin"
+ok "$(as "$M" "select count(*) from public.signature_requests where id = '$RS'")" "0" "C: not a portal Super admin"
+as "$J" "select public.esign_site_invite('matt@clatitle.com')" >/dev/null; as "$J" "select public.esign_site_set_admin('$M', true)" >/dev/null
+ok "$(as "$M" "select count(*) from public.signature_requests where id = '$RS'")" "1" "C: once John makes Matt an e-sign admin, Matt sees it"
+as "$J" "select public.esign_site_set_admin('$M', false)" >/dev/null
+ok "$(as "$M" "select count(*) from public.signature_requests where id = '$RS'")" "0" "C: and not after John takes it away"
 ok "$(as "$P" "select count(*) from public.signature_requests where deal_id is not null")" "$(q "select count(*) from public.signature_requests where deal_id is not null")" "C: portal staff still see every order's requests"
 q "insert into public.activity_log (deal_id, entity, entity_id, detail) values (null, 'document', '$D1', 'Gail Guest signed Offer letter.pdf'), ('$DEAL', 'document', '$DOCS', 'order line')" >/dev/null
 ok "$(as "$P" "select string_agg(detail, ',') from public.activity_log")" "order line" "C: a site document's activity is hidden from portal staff"
@@ -342,7 +355,9 @@ case "$(as "$N" "select public.esign_site_cancel('$R4')")" in ERR:*not\ found*) 
 as "$H" "select public.esign_site_cancel('$R4')" >/dev/null
 ok "$(q "select status from public.signature_requests where id = '$R4'")" "cancelled" "D: the sender cancels"
 ok "$(svc "select public.service_esign_room_open('$(gtok gail@example.test)')->>'status'")" "cancelled" "D: the cancelled link says so"
-case "$(as "$J" "select public.esign_site_remove_user('$J')")" in ERR:*Administrators\ always*) echo "ok D: Admins cannot be removed here";; *) echo "FAIL remove admin"; fails=$((fails + 1));; esac
+case "$(as "$J" "select public.esign_site_remove_user('$J')")" in ERR:*cannot\ remove\ yourself*) echo "ok D: nobody removes themselves";; *) echo "FAIL remove self"; fails=$((fails + 1));; esac
+case "$(as "$J" "select public.esign_site_set_admin('$J', false)")" in ERR:*your\ own*) echo "ok D: nobody takes away their own admin access";; *) echo "FAIL unadmin self"; fails=$((fails + 1));; esac
+case "$(as "$H" "select public.esign_site_set_admin('$H', true)")" in ERR:*Only\ an\ e-sign\ administrator*) echo "ok D: a user cannot make themselves admin";; *) echo "FAIL self admin"; fails=$((fails + 1));; esac
 as "$J" "select public.esign_site_remove_user('$N')" >/dev/null
 ok "$(as "$N" "select public.esign_site_me()->>'member'")" "false" "D: a removed user loses the site"
 case "$(as "$N" "insert into storage.objects (bucket_id, name) values ('deal-documents', 'esign/$N/$D2/y.pdf')")" in ERR:*row-level\ security*) echo "ok D: and cannot upload";; *) echo "FAIL removed upload"; fails=$((fails + 1));; esac
@@ -361,6 +376,6 @@ ok "$(svcj "select public.service_invite_email('hr', 'whatever')")" "hr-person@e
 ok "$(q "select position('esign_site_invite' in pg_get_constraintdef(oid)) from pg_constraint where conname = 'outbox_recipient_check'")" "0" "F: the outbox rule is as before"
 ok "$(q "select count(*) from public.documents where storage_path like 'esign/%'")" "3" "F: nothing made on the site is deleted"
 psql_super -f "$ROOT/supabase/migrations/20261215200000_esign_site.sql"
-ok "$(q "select count(*) from pg_proc where proname like 'esign_site_%' and pronamespace = 'public'::regnamespace")" "10" "F: applies again after the rollback"
+ok "$(q "select count(*) from pg_proc where proname like 'esign_site_%' and pronamespace = 'public'::regnamespace")" "11" "F: applies again after the rollback"
 
 [ "$fails" -eq 0 ] && echo "esign site sql passed" || { echo "$fails failed"; exit 1; }

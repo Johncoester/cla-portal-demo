@@ -1,7 +1,7 @@
 // CLA e-sign site (ESIGN-SITE-1): the data layer. Live site: the portal's TEST project (same logins, same e-sign engine) through the
 // public.esign_site_* functions of supabase/migrations/20261215200000_esign_site.sql. Demo (tests, a local preview): the same names on
 // made-up data in memory. Nothing here decides who may see what: the database does.
-import { sitePath, cleanPdfName, sha256Hex, newId, looksLikePdf, INVITE_TOKEN_RE } from './site-data.js?v=202612152000';
+import { sitePath, cleanPdfName, sha256Hex, newId, looksLikePdf, INVITE_TOKEN_RE } from './site-data.js?v=202612152030';
 
 const SB = 'https://esm.sh/@supabase/supabase-js@2.45.4';   // pinned, the same build the portal uses
 const BUCKET = 'deal-documents';
@@ -89,6 +89,7 @@ export async function createSiteApi(cfg = {}) {
     invite: (email, first, last) => rpc('esign_site_invite', { p_email: email, p_first: first || '', p_last: last || '' }),
     removeUser: (id) => rpc('esign_site_remove_user', { p_profile: id }),
     revokeInvite: (id) => rpc('esign_site_revoke_invite', { p_invite: id }),
+    setAdmin: (id, on) => rpc('esign_site_set_admin', { p_profile: id, p_on: !!on }),
   };
   return api;
 }
@@ -97,12 +98,14 @@ export async function createSiteApi(cfg = {}) {
 export function createMockSiteApi({ now = () => new Date().toISOString() } = {}) {
   const ADMIN = { id: '00000000-0000-4000-8000-0000000000a1', firstName: 'John', lastName: 'Admin (FAKE)', email: 'john.fake@example.test', admin: true, password: 'password1' };
   const people = [ADMIN, { id: '00000000-0000-4000-8000-0000000000b1', firstName: 'Hana', lastName: 'HR (FAKE)', email: 'hana.fake@example.test', admin: false, password: 'password1' }];
-  const members = new Set([people[1].id]); const invites = []; const docs = []; const reqs = []; const files = new Map(); const sent = [];
+  const members = new Set([ADMIN.id, people[1].id]); const admins = new Set([ADMIN.id]);   // e-sign admins: their own list (HR files, NDAs)
+  const invites = []; const docs = []; const reqs = []; const files = new Map(); const sent = [];
   let me = null; let seq = 0;
   const name = (p) => `${p.firstName} ${p.lastName}`.trim();
-  const member = (p) => !!p && (p.admin || members.has(p.id));
+  const member = (p) => !!p && members.has(p.id);
+  const isAdmin = (p) => !!p && member(p) && admins.has(p.id);
   const need = () => { if (!me) throw new Error('Sign in again.'); if (!member(me)) throw new Error('You do not have access to CLA e-sign. Ask an administrator to invite you.'); return me; };
-  const needAdmin = () => { need(); if (!me.admin) throw new Error('Only an administrator can manage CLA e-sign users.'); return me; };
+  const needAdmin = () => { need(); if (!isAdmin(me)) throw new Error('Only an administrator can manage CLA e-sign users.'); return me; };
   const reqJson = (r) => ({ ...r, docName: (docs.find((d) => d.id === r.docId) || {}).name, ownerName: name(people.find((p) => p.id === r.requestedBy)),
     docPath: (docs.find((d) => d.id === r.docId) || {}).path, signedDocumentPath: (docs.find((d) => d.id === r.signedDocumentId) || {}).path || null,
     recipients: r.signers.map((s) => ({ name: s.name, email: s.email })) });
@@ -124,7 +127,7 @@ export function createMockSiteApi({ now = () => new Date().toISOString() } = {})
       const p = { id: newId(), firstName: i.firstName, lastName: i.lastName, email: i.email, admin: false, password };
       people.push(p); members.add(p.id); i.acceptedAt = now(); return { ok: true, email: i.email };
     },
-    async me() { return me ? { member: member(me), admin: !!me.admin, id: me.id, firstName: me.firstName, lastName: me.lastName, email: me.email } : null; },
+    async me() { return me ? { member: member(me), admin: isAdmin(me), id: me.id, firstName: me.firstName, lastName: me.lastName, email: me.email } : null; },
     async uploadPdf(file) {
       need(); const bytes = new Uint8Array(await file.arrayBuffer());
       if (!looksLikePdf(bytes)) throw new Error('That file is not a PDF. Save the document as a PDF first.');
@@ -134,7 +137,7 @@ export function createMockSiteApi({ now = () => new Date().toISOString() } = {})
     },
     async fileBytes(path) {
       need(); const d = docs.find((x) => x.path === path);
-      if (!d || (d.ownerId !== me.id && !me.admin) || !files.has(path)) throw new Error('The document could not be opened. Reload the page and try again.');
+      if (!d || (d.ownerId !== me.id && !isAdmin(me)) || !files.has(path)) throw new Error('The document could not be opened. Reload the page and try again.');
       return files.get(path);
     },
     async send(docId, o) {
@@ -151,19 +154,19 @@ export function createMockSiteApi({ now = () => new Date().toISOString() } = {})
       return r.id;
     },
     async overview(all = false) {
-      need(); if (all && !me.admin) throw new Error('Only an administrator can see everyone\'s documents.');
+      need(); if (all && !isAdmin(me)) throw new Error('Only an administrator can see everyone\'s documents.');
       return { documents: docs.filter((d) => all || d.ownerId === me.id).map((d) => ({ ...d, requests: reqs.filter((r) => r.docId === d.id).length })),
         requests: reqs.filter((r) => all || r.requestedBy === me.id).map(reqJson) };
     },
     async cancel(id) {
       need(); const r = reqs.find((x) => x.id === id);
-      if (!r || (r.requestedBy !== me.id && !me.admin)) throw new Error('Signature request not found.');
+      if (!r || (r.requestedBy !== me.id && !isAdmin(me))) throw new Error('Signature request not found.');
       if (r.status !== 'requested' && r.status !== 'declined') throw new Error('Only an open or declined request can be cancelled.');
       r.status = 'cancelled'; r.cancelledAt = now();
     },
     async certificate(id) {
       need(); const r = reqs.find((x) => x.id === id);
-      if (!r || (r.requestedBy !== me.id && !me.admin)) throw new Error('Signature request not found.');
+      if (!r || (r.requestedBy !== me.id && !isAdmin(me))) throw new Error('Signature request not found.');
       return { ...reqJson(r), evidence: r.signers.map((s) => ({ name: s.name, email: s.email, roleLabel: s.roleLabel, status: s.status, signedAt: s.signedAt || null })),
         events: [{ at: r.requestedAt, event: 'requested', detail: 'Sent for signature from CLA e-sign', who: '' }] };
     },
@@ -182,7 +185,7 @@ export function createMockSiteApi({ now = () => new Date().toISOString() } = {})
     },
     async users() {
       needAdmin();
-      return { users: people.filter(member).map((p) => ({ id: p.id, name: name(p), email: p.email, admin: !!p.admin, documents: docs.filter((d) => d.ownerId === p.id).length })),
+      return { users: people.filter(member).map((p) => ({ id: p.id, name: name(p), email: p.email, admin: isAdmin(p), documents: docs.filter((d) => d.ownerId === p.id).length })),
         invites: invites.filter((i) => !i.acceptedAt && !i.revokedAt).map((i) => ({ id: i.id, email: i.email, name: `${i.firstName} ${i.lastName}`.trim(), invitedAt: i.invitedAt })) };
     },
     async invite(email, first, last) {
@@ -198,9 +201,13 @@ export function createMockSiteApi({ now = () => new Date().toISOString() } = {})
       return { added: false, invited: true, inviteId: i.id, name: `${i.firstName} ${i.lastName}`.trim() };
     },
     async removeUser(id) {
-      needAdmin(); const p = people.find((x) => x.id === id);
-      if (p && p.admin) throw new Error('Administrators always have CLA e-sign. Change their admin access in the portal instead.');
-      if (!members.delete(id)) throw new Error('That person does not use CLA e-sign.');
+      needAdmin(); if (id === me.id) throw new Error('You cannot remove yourself.');
+      if (!members.delete(id)) throw new Error('That person does not use CLA e-sign.'); admins.delete(id);
+    },
+    async setAdmin(id, on) {
+      needAdmin(); if (id === me.id && !on) throw new Error('You cannot take away your own administrator access.');
+      if (!members.has(id)) throw new Error('That person does not use CLA e-sign.');
+      if (on) admins.add(id); else admins.delete(id);
     },
     async revokeInvite(id) {
       needAdmin(); const i = invites.find((x) => x.id === id && !x.acceptedAt && !x.revokedAt);

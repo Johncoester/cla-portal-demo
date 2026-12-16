@@ -62,7 +62,8 @@ msg = ''; try { await api.send(doc.id, { recipients: [{ ref: 'a', name: 'Ann', e
 const inv = await api.invite('New.Person@Example.test', 'Nia', 'New');
 ok(inv.invited && (await api.users()).invites.length === 1, 'an invite to someone new waits for them');
 msg = ''; try { await api.invite('hana.fake@example.test'); } catch (e) { msg = e.message; } ok(/already use CLA e-sign/.test(msg), 'inviting someone twice says so');
-msg = ''; try { await api.removeUser('00000000-0000-4000-8000-0000000000a1'); } catch (e) { msg = e.message; } ok(/Administrators always have/.test(msg), 'an Admin cannot be removed here');
+msg = ''; try { await api.removeUser('00000000-0000-4000-8000-0000000000a1'); } catch (e) { msg = e.message; } ok(/cannot remove yourself/.test(msg), 'nobody removes themselves');
+msg = ''; try { await api.setAdmin('00000000-0000-4000-8000-0000000000a1', false); } catch (e) { msg = e.message; } ok(/your own administrator/.test(msg), 'nobody takes away their own admin access');
 const token = api.sent.find((s) => s.to === 'new.person@example.test').token;
 await api.signOut();
 msg = ''; try { await api.acceptInvite(token, 'short'); } catch (e) { msg = e.message; } ok(/8 characters/.test(msg), 'the invite needs a real password');
@@ -98,6 +99,7 @@ ok(!!document.querySelector('[data-es-cert]') && /Gail Guest/.test(document.quer
 document.querySelector('[data-signout]').dispatchEvent(new window.Event('click')); await wait(40);
 ok(hash === '#/login' && !!document.querySelector('#es-login'), 'Sign out goes back to the sign-in page');
 await site.signIn('john.fake@example.test', 'password1'); hash = '#/users'; await main.render();
+ok(!!document.querySelector('[data-admin][data-on="1"]') && /You/.test(document.querySelector('[data-user]').textContent + document.body.textContent), 'Users: Make admin for others, not for yourself');
 ok(/People who can use CLA e-sign/.test(document.body.textContent) && document.querySelectorAll('[data-user]').length === 3 && !!document.querySelector('a[href="#/all"]'), 'the Admin: Users page with everyone, and the Everyone\'s documents tab');
 const iv = document.querySelector('#es-invite'); iv.querySelector('[name=\"email\"]').value = 'bad';
 iv.dispatchEvent(new window.Event('submit')); await wait();
@@ -137,8 +139,9 @@ ok(OWN_SENDER_TEMPLATES.includes('esign_site_invite') && OWN_SENDER_TEMPLATES.in
 ok(!NO_ORDER_TEMPLATES.includes('added_to_order') && !NO_ORDER_TEMPLATES.includes('portal_access') && NO_ORDER_TEMPLATES.includes('esign_site_invite') && /NO_ORDER_TEMPLATES\.includes\(o\.template_key\)/.test(readFileSync('supabase/functions/outbox-send/index.ts', 'utf8')), 'only the site\'s emails may go out with no order');
 ok(pickSender({ dealId: null, standalone: true, processorId: 'box', processorName: 'Portal Mailbox', processorStatus: 'active' }).ok && !pickSender({ dealId: null }).ok, 'an e-sign site email with no order is sent; any other email with no order still is not');
 const sql = readFileSync('supabase/migrations/20261215200000_esign_site.sql', 'utf8');
-ok(/as restrictive for select to authenticated\s+using \(private\.esign_site_doc_ok\(id\)\)/.test(sql) && /esign_site_objects_read on storage\.objects as restrictive/.test(sql), 'site documents are closed to everyone but the owner and Admins (restrictive rules)');
-const fns = ['me', 'add_document', 'send', 'overview', 'cancel', 'certificate', 'users', 'invite', 'remove_user', 'revoke_invite'];
+ok(/documents_esign_site_owner on public\.documents as restrictive for select to authenticated\s+using \(deal_id is not null or storage_path is null or storage_path not like 'esign\/%' or private\.esign_site_doc_ok\(id\)\)/.test(sql)
+  && /signature_requests_esign_site on public\.signature_requests as restrictive/.test(sql) && /signature_signers_esign_site on public\.signature_signers as restrictive/.test(sql) && /esign_site_objects_read on storage\.objects as restrictive/.test(sql), 'site documents are closed to everyone but the owner and Admins (restrictive rules)');
+const fns = ['me', 'add_document', 'send', 'overview', 'cancel', 'certificate', 'users', 'invite', 'remove_user', 'revoke_invite', 'set_admin'];
 const js = readFileSync('js/esign-site/site-api.js', 'utf8');
 ok(fns.every((f) => sql.includes(`function public.esign_site_${f}(`) && js.includes(`'esign_site_${f}'`)), 'every function the site calls exists in the migration');
 

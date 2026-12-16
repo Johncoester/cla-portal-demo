@@ -3,8 +3,8 @@
 // everyone's documents and invite or remove users. Signers sign on the portal's signing page through their emailed link.
 import { html, raw, $, $$, toText, toast, guard, modal, closeModal, fmtDateTime, fmtSize, pill } from '../ui.js?v=202611161500';
 import { sendRecipients } from '../data/esign-recipients.js?v=202612141900';
-import { createSiteApi } from './site-api.js?v=202612152000';
-import { SITE_NAME, parseRoute, pdfProblem, statusOf, signerLine, canCancel, documentRows, inviteProblem, passwordProblem, bytesToDataUrl, boxesFrom } from './site-data.js?v=202612152000';
+import { createSiteApi } from './site-api.js?v=202612152030';
+import { SITE_NAME, parseRoute, pdfProblem, statusOf, signerLine, canCancel, documentRows, inviteProblem, passwordProblem, bytesToDataUrl, boxesFrom } from './site-data.js?v=202612152030';
 
 const root = () => document.getElementById('site');
 const el = (form, name) => form.querySelector(`[name="${name}"]`);   // a form's field by name
@@ -112,7 +112,7 @@ async function docsPage(everyone) {
   const rows = documentRows(ov);
   show(shell(everyone ? 'all' : 'mine', html`<div class="es-head"><h1>${everyone ? 'Everyone\'s documents' : 'My documents'}</h1>
       ${everyone ? '' : html`<label class="m-btn es-upload">Send a document<input type="file" accept="application/pdf,.pdf" data-upload hidden></label>`}</div>
-    ${everyone ? html`<p class="muted small">Every CLA e-sign user's documents. Only administrators see this page.</p>` : html`<p class="muted small">Upload a PDF, place the Sign here boxes, and each person gets an email with their own signing link. Only you and CLA administrators can see your documents.</p>`}
+    ${everyone ? html`<p class="muted small">Every CLA e-sign user's documents. Only CLA e-sign administrators see this page.</p>` : html`<p class="muted small">Upload a PDF, place the Sign here boxes, and each person gets an email with their own signing link. Only you and CLA e-sign administrators can see your documents.</p>`}
     ${docsTable(rows, { everyone })}`));
   wireShell(); wireDocs();
 }
@@ -129,7 +129,7 @@ function wireDocs() {
   $$('[data-dl]').forEach((b) => b.addEventListener('click', guard(async () => download(await api.fileBytes(b.dataset.dl), b.dataset.name))));
   $$('[data-send]').forEach((b) => b.addEventListener('click', guard(async () => {
     const bytes = await api.fileBytes(b.dataset.path);
-    const { sha256Hex } = await import('./site-data.js?v=202612152000');
+    const { sha256Hex } = await import('./site-data.js?v=202612152030');
     await sendFlow({ id: b.dataset.send, name: b.dataset.name, bytes, sha: await sha256Hex(bytes) });
   })));
   $$('[data-cancel]').forEach((b) => b.addEventListener('click', guard(async () => {
@@ -150,7 +150,7 @@ async function sendFlow(doc) {
   f.addEventListener('submit', async (e) => {
     e.preventDefault(); err.textContent = ''; const btn = $('button[type=submit]', f); btn.disabled = true; btn.textContent = 'Opening...';
     try {
-      const { prepareFields } = await import('../pages/esign-prepare.js?v=202612152000');
+      const { prepareFields } = await import('../pages/esign-prepare.js?v=202612152030');
       m.style.display = 'none';
       const done = await prepareFields({ doc, signers: recips, contacts: [], allowManual: true, noBook: true, content: { dataUrl: bytesToDataUrl(doc.bytes) }, initial: placed, signingOrder: ordered });
       m.style.display = '';
@@ -181,7 +181,9 @@ async function usersPage() {
     <h2>People who can use CLA e-sign</h2>
     <table class="tbl es-users"><thead><tr><th>Name</th><th>Email</th><th>Documents</th><th></th></tr></thead><tbody>${u.users.map((p) => html`<tr data-user="${p.id}">
       <td data-label="Name">${p.name}${p.admin ? html` ${pill('Admin', 'info')}` : ''}</td><td data-label="Email">${p.email}</td><td data-label="Documents">${p.documents}</td>
-      <td>${p.admin ? '' : html`<button class="ghost small danger" type="button" data-remove="${p.id}" data-name="${p.name}">Remove</button>`}</td></tr>`)}</tbody></table>
+      <td class="nowrap">${p.id === me.id ? html`<span class="muted small">You</span>` : html`<button class="ghost small" type="button" data-admin="${p.id}" data-on="${p.admin ? '' : '1'}" data-name="${p.name}">${p.admin ? 'Remove admin' : 'Make admin'}</button>
+        <button class="ghost small danger" type="button" data-remove="${p.id}" data-name="${p.name}">Remove</button>`}</td></tr>`)}</tbody></table>
+    <p class="muted small">An administrator sees every user's documents and manages this list. Only people on this list can use CLA e-sign; a portal login alone is not enough.</p>
     ${u.invites.length ? html`<h2>Invites not used yet</h2><table class="tbl"><thead><tr><th>Name</th><th>Email</th><th>Invited</th><th></th></tr></thead><tbody>
       ${u.invites.map((i) => html`<tr><td data-label="Name">${i.name}</td><td data-label="Email">${i.email}</td><td data-label="Invited">${fmtDateTime(i.invitedAt)}</td>
         <td><button class="ghost small" type="button" data-revoke="${i.id}">Cancel invite</button></td></tr>`)}</tbody></table>` : ''}`));
@@ -200,6 +202,11 @@ async function usersPage() {
   $$('[data-remove]').forEach((b) => b.addEventListener('click', guard(async () => {
     if (!confirmBox(`Remove ${b.dataset.name} from CLA e-sign? Their documents are kept and you can still see them.`)) return;
     await api.removeUser(b.dataset.remove); toast('Removed.'); render();
+  })));
+  $$('[data-admin]').forEach((b) => b.addEventListener('click', guard(async () => {
+    const on = !!b.dataset.on;
+    if (on && !confirmBox(`Make ${b.dataset.name} an administrator? They will see every user's documents, including HR files and NDAs.`)) return;
+    await api.setAdmin(b.dataset.admin, on); toast(on ? `${b.dataset.name} is now an administrator.` : `${b.dataset.name} is no longer an administrator.`); render();
   })));
   $$('[data-revoke]').forEach((b) => b.addEventListener('click', guard(async () => { await api.revokeInvite(b.dataset.revoke); toast('Invite cancelled.'); render(); })));
 }

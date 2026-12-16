@@ -18,8 +18,17 @@ drop function if exists public.esign_site_me(), public.esign_site_add_document(u
 drop function if exists private.rpc_esign_site_me(), private.rpc_esign_site_add_document(uuid, text, text, bigint, text), private.rpc_esign_site_send(uuid, jsonb, text, text, jsonb, boolean),
   private.rpc_esign_site_overview(boolean), private.rpc_esign_site_cancel(uuid), private.rpc_esign_site_certificate(uuid), private.rpc_esign_site_users(),
   private.rpc_esign_site_invite(text, text, text), private.rpc_esign_site_remove_user(uuid), private.rpc_esign_site_revoke_invite(uuid);
-drop function if exists private.esign_site_signers_ok(uuid), private.esign_site_request_ok(uuid), private.esign_site_upload_ok(text), private.esign_site_object_ok(text), private.esign_site_doc_ok(uuid),
+drop function if exists private.esign_site_uid(), private.esign_site_signers_ok(uuid), private.esign_site_request_ok(uuid), private.esign_site_upload_ok(text), private.esign_site_object_ok(text), private.esign_site_doc_ok(uuid),
   private.esign_site_member(uuid), private.esign_site_admin(), private.esign_site_doc(uuid);
+
+-- the document rule: the portal's own again
+do $dr$ begin
+  if exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'private' and p.proname = 'document_readable_portal') then
+    drop function if exists private.document_readable(uuid);
+    alter function private.document_readable_portal(uuid) rename to document_readable;
+  end if;
+end $dr$;
+drop function if exists public.esign_site_set_admin(uuid, boolean), private.rpc_esign_site_set_admin(uuid, boolean);
 
 -- the invite functions: the portal's own again
 do $mv$ begin

@@ -4,7 +4,9 @@
 -- Example would be HR ... Documents will be saved at their user level. Admins should be able to see all documents."
 --
 -- What it adds:
---   * E-sign users: an Admin invites a person by email (a new login, role Outside user) or adds an existing portal login.
+--   * E-sign users: an e-sign admin invites a person by email (a new login, role Outside user) or adds an existing portal login.
+--     E-sign admins are their own list (John Dec 15 2026: "Only me, plus anyone I add"), NOT the portal's admins: HR files, hiring
+--     papers and NDAs. It starts with John (jcoester@clatitle.com). "View as" never reaches the site.
 --     private.esign_site_users (who may use the site), private.esign_site_invites (one-time invite links, hashed).
 --   * Documents with no order: public.documents rows with deal_id and folder_id empty and storage_path 'esign/<owner>/<id>/<file>.pdf'
 --     in the deal-documents bucket. Only the owner (the user who uploaded or sent it) and Admins can read them: a RESTRICTIVE policy
@@ -34,6 +36,7 @@ create table if not exists private.esign_site_users (
   added_at timestamptz not null default now(),
   removed_at timestamptz,
   removed_by uuid);
+alter table private.esign_site_users add column if not exists is_admin boolean not null default false;
 alter table private.esign_site_users enable row level security;
 revoke all on table private.esign_site_users from public, anon, authenticated;
 
@@ -59,42 +62,54 @@ create or replace function private.esign_site_doc(p_doc uuid) returns boolean
 language sql stable security definer set search_path = pg_catalog, public as $fn$
   select exists (select 1 from public.documents d where d.id = p_doc and d.deal_id is null and d.folder_id is null and d.storage_path like 'esign/%') $fn$;
 
--- Admins (portal Admin / Super admin) run the site; invited users use it
-create or replace function private.esign_site_admin() returns boolean
+-- who is asking: the signed-in person, never someone shown through the portal's "View as" (a Super admin viewing as John must not see
+-- John's NDAs), and nobody while a two-step code is owed (private.esign_site_uid() is then null)
+create or replace function private.esign_site_uid() returns uuid
 language sql stable security definer set search_path = pg_catalog, public as $fn$
-  select coalesce(private.is_admin(), false) $fn$;
+  select case when private.is_viewing_as() then null else private.effective_uid() end $fn$;
 
 create or replace function private.esign_site_member(p_profile uuid) returns boolean
 language sql stable security definer set search_path = pg_catalog, public as $fn$
-  select p_profile is not null and exists (select 1 from public.profiles p where p.id = p_profile and p.status = 'active')
-     and (exists (select 1 from public.profiles p where p.id = p_profile and p.is_admin and p.status = 'active')
-          or exists (select 1 from private.esign_site_users u where u.profile_id = p_profile and u.removed_at is null)) $fn$;
+  select p_profile is not null and exists (select 1 from private.esign_site_users u join public.profiles p on p.id = u.profile_id
+     where u.profile_id = p_profile and u.removed_at is null and p.status = 'active') $fn$;
+
+-- e-sign admins (their own list, not the portal's admins) see everyone's documents and manage users
+create or replace function private.esign_site_admin() returns boolean
+language sql stable security definer set search_path = pg_catalog, public as $fn$
+  select exists (select 1 from private.esign_site_users u join public.profiles p on p.id = u.profile_id
+     where u.profile_id = private.esign_site_uid() and u.is_admin and u.removed_at is null and p.status = 'active') $fn$;
+
+-- the first e-sign admin: John
+insert into private.esign_site_users (profile_id, is_admin)
+  select p.id, true from public.profiles p where lower(btrim(p.email)) = 'jcoester@clatitle.com' and p.status = 'active'
+  order by p.id limit 1
+on conflict (profile_id) do update set is_admin = true, removed_at = null, removed_by = null;
 
 -- a site document is readable by the person who owns it and by Admins; any other document is left to the portal's own rules
 create or replace function private.esign_site_doc_ok(p_doc uuid) returns boolean
 language sql stable security definer set search_path = pg_catalog, public as $fn$
   select not private.esign_site_doc(p_doc)
       or private.esign_site_admin()
-      or exists (select 1 from public.documents d where d.id = p_doc and d.uploaded_by = private.effective_uid()) $fn$;
+      or exists (select 1 from public.documents d where d.id = p_doc and d.uploaded_by = private.esign_site_uid()) $fn$;
 
 create or replace function private.esign_site_object_ok(p_name text) returns boolean
 language sql stable security definer set search_path = pg_catalog, public as $fn$
   select private.esign_site_admin()
       or exists (select 1 from public.documents d where d.storage_path = p_name and d.deal_id is null and d.folder_id is null
-                  and d.uploaded_by = private.effective_uid()) $fn$;
+                  and d.uploaded_by = private.esign_site_uid()) $fn$;
 
 -- a site upload goes in the uploader's own folder: esign/<me>/<new id>/<file>.pdf
 create or replace function private.esign_site_upload_ok(p_name text) returns boolean
 language sql stable security definer set search_path = pg_catalog, public as $fn$
-  select not private.is_viewing_as() and private.esign_site_member(private.effective_uid())
-     and split_part(p_name, '/', 1) = 'esign' and split_part(p_name, '/', 2) = private.effective_uid()::text
+  select not private.is_viewing_as() and private.esign_site_member(private.esign_site_uid())
+     and split_part(p_name, '/', 1) = 'esign' and split_part(p_name, '/', 2) = private.esign_site_uid()::text
      and split_part(p_name, '/', 3) ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
      and split_part(p_name, '/', 4) ~* '^[^/]{1,200}\.pdf$' and split_part(p_name, '/', 5) = '' $fn$;
 
 create or replace function private.esign_site_request_ok(p_request uuid) returns boolean
 language sql stable security definer set search_path = pg_catalog, public as $fn$
   select exists (select 1 from public.signature_requests q where q.id = p_request and q.deal_id is null and private.esign_site_doc(q.document_id)
-                  and (q.requested_by = private.effective_uid() or private.esign_site_admin())) $fn$;
+                  and (q.requested_by = private.esign_site_uid() or private.esign_site_admin())) $fn$;
 
 -- 4. row rules: the portal's document rules never open a site document to anyone but its owner and Admins
 -- the cheap tests come first, so an order's document never calls the function (Grok's review: speed)
@@ -129,14 +144,14 @@ create policy esign_site_objects_insert on storage.objects for insert to authent
 -- 5. the site's own functions
 create or replace function private.rpc_esign_site_me() returns jsonb
 language sql stable security definer set search_path = pg_catalog, public as $fn$
-  select jsonb_build_object('member', private.esign_site_member(private.effective_uid()), 'admin', private.esign_site_admin(),
+  select jsonb_build_object('member', private.esign_site_member(private.esign_site_uid()), 'admin', private.esign_site_admin(),
     'id', p.id, 'firstName', p.first_name, 'lastName', p.last_name, 'email', lower(p.email), 'viewingAs', private.is_viewing_as())
-  from public.profiles p where p.id = private.effective_uid() $fn$;
+  from public.profiles p where p.id = private.esign_site_uid() $fn$;
 
 -- after the PDF is uploaded to esign/<me>/<id>/<file>.pdf: the document row, owned by the uploader
 create or replace function private.rpc_esign_site_add_document(p_id uuid, p_name text, p_path text, p_size bigint, p_sha256 text) returns jsonb
 language plpgsql security definer set search_path = pg_catalog, public as $fn$
-declare me uuid := private.effective_uid(); nm text;
+declare me uuid := private.esign_site_uid(); nm text;
 begin
   if private.is_viewing_as() then raise exception 'View as is read-only.' using errcode = '42501'; end if;
   if not private.esign_site_member(me) then raise exception 'You do not have access to CLA e-sign. Ask an administrator to invite you.' using errcode = '42501'; end if;
@@ -154,7 +169,7 @@ end $fn$;
 -- send a site document for signature: every recipient is a name and an email, each signs through their own emailed link
 create or replace function private.rpc_esign_site_send(p_doc uuid, p_recipients jsonb, p_message text, p_doc_sha256 text, p_fields jsonb, p_signing_order boolean) returns uuid
 language plpgsql security definer set search_path = pg_catalog, public, extensions as $fn$
-declare me uuid := private.effective_uid(); d public.documents; ordered boolean := coalesce(p_signing_order, false);
+declare me uuid := private.esign_site_uid(); d public.documents; ordered boolean := coalesce(p_signing_order, false);
         r uuid; rec jsonb; fld jsonb; n integer; v_ref text; v_nm text; v_em text; v_ord integer; sid uuid;
         recs jsonb := '[]'::jsonb; refs text[] := '{}'; emails text[] := '{}'; ords integer[] := '{}'; idmap jsonb := '{}'::jsonb;
         boxes jsonb := '[]'::jsonb; k text; pg integer; bx numeric; by_ numeric; bw numeric; bh numeric; lbl text; req boolean; missing text;
@@ -241,7 +256,7 @@ end $fn$;
 -- my documents and requests (p_all: every user's, Admins only)
 create or replace function private.rpc_esign_site_overview(p_all boolean) returns jsonb
 language plpgsql stable security definer set search_path = pg_catalog, public as $fn$
-declare me uuid := private.effective_uid(); everyone boolean := coalesce(p_all, false);
+declare me uuid := private.esign_site_uid(); everyone boolean := coalesce(p_all, false);
 begin
   if not private.esign_site_member(me) then raise exception 'You do not have access to CLA e-sign. Ask an administrator to invite you.' using errcode = '42501'; end if;
   if everyone and not private.esign_site_admin() then raise exception 'Only an administrator can see everyone''s documents.' using errcode = '42501'; end if;
@@ -265,18 +280,18 @@ language plpgsql security definer set search_path = pg_catalog, public as $fn$
 declare q public.signature_requests;
 begin
   if private.is_viewing_as() then raise exception 'View as is read-only.' using errcode = '42501'; end if;
-  if not private.esign_site_member(private.effective_uid()) or not private.esign_site_request_ok(p_request) then
+  if not private.esign_site_member(private.esign_site_uid()) or not private.esign_site_request_ok(p_request) then
     raise exception 'Signature request not found.' using errcode = 'P0001'; end if;
   select * into q from public.signature_requests where id = p_request for update;
   if q.status not in ('requested', 'declined') then raise exception 'Only an open or declined request can be cancelled.' using errcode = 'P0001'; end if;
-  update public.signature_requests set status = 'cancelled', cancelled_at = now(), cancelled_by = private.effective_uid() where id = p_request;
-  perform private.esign_event(p_request, 'cancelled', 'Request cancelled by ' || private.person_name(private.effective_uid()));
+  update public.signature_requests set status = 'cancelled', cancelled_at = now(), cancelled_by = private.esign_site_uid() where id = p_request;
+  perform private.esign_event(p_request, 'cancelled', 'Request cancelled by ' || private.person_name(private.esign_site_uid()));
 end $fn$;
 
 -- the full signing record (the same shape the portal's Certificate uses)
 create or replace function private.rpc_esign_site_certificate(p_request uuid) returns jsonb
 language plpgsql stable security definer set search_path = pg_catalog, public as $fn$
-declare me uuid := private.effective_uid(); q public.signature_requests;
+declare me uuid := private.esign_site_uid(); q public.signature_requests;
 begin
   if not private.esign_site_member(me) or not private.esign_site_request_ok(p_request) then raise exception 'Signature request not found.' using errcode = 'P0001'; end if;
   select * into q from public.signature_requests where id = p_request;
@@ -300,12 +315,12 @@ language plpgsql stable security definer set search_path = pg_catalog, public as
 begin
   if not private.esign_site_admin() then raise exception 'Only an administrator can manage CLA e-sign users.' using errcode = '42501'; end if;
   return jsonb_build_object(
-    'users', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'name', private.person_name(p.id), 'email', lower(p.email), 'admin', p.is_admin,
+    'users', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'name', private.person_name(p.id), 'email', lower(p.email), 'admin', u.is_admin,
         'addedAt', u.added_at, 'addedBy', private.person_name(u.added_by), 'portalRole', p.role,
         'documents', (select count(*) from public.documents d where d.deal_id is null and d.folder_id is null and d.storage_path like 'esign/%' and d.uploaded_by = p.id))
         order by lower(p.first_name), lower(p.last_name))
-      from public.profiles p left join private.esign_site_users u on u.profile_id = p.id and u.removed_at is null
-     where p.status = 'active' and (p.is_admin or u.profile_id is not null)), '[]'::jsonb),
+      from public.profiles p join private.esign_site_users u on u.profile_id = p.id and u.removed_at is null
+     where p.status = 'active'), '[]'::jsonb),
     'invites', coalesce((select jsonb_agg(jsonb_build_object('id', i.id, 'email', i.email, 'name', btrim(i.first_name || ' ' || i.last_name),
         'invitedAt', i.created_at, 'invitedBy', private.person_name(i.invited_by), 'expiresAt', i.expires_at) order by i.created_at desc)
       from private.esign_site_invites i where i.accepted_at is null and i.revoked_at is null and i.expires_at > now()), '[]'::jsonb));
@@ -315,7 +330,7 @@ end $fn$;
 -- one-time link (14 days) to choose a password. The link is only in the email (the database keeps its SHA-256).
 create or replace function private.rpc_esign_site_invite(p_email text, p_first text, p_last text) returns jsonb
 language plpgsql security definer set search_path = pg_catalog, public, extensions as $fn$
-declare me uuid := private.effective_uid(); em text := lower(btrim(coalesce(p_email, ''))); f text := left(btrim(coalesce(p_first, '')), 60);
+declare me uuid := private.esign_site_uid(); em text := lower(btrim(coalesce(p_email, ''))); f text := left(btrim(coalesce(p_first, '')), 60);
         l text := left(btrim(coalesce(p_last, '')), 60); pr public.profiles; tok text; inv uuid; boxer uuid; asker text;
 begin
   if private.is_viewing_as() then raise exception 'View as is read-only.' using errcode = '42501'; end if;
@@ -367,9 +382,8 @@ language plpgsql security definer set search_path = pg_catalog, public as $fn$
 begin
   if private.is_viewing_as() then raise exception 'View as is read-only.' using errcode = '42501'; end if;
   if not private.esign_site_admin() then raise exception 'Only an administrator can remove CLA e-sign users.' using errcode = '42501'; end if;
-  if exists (select 1 from public.profiles p where p.id = p_profile and p.is_admin) then
-    raise exception 'Administrators always have CLA e-sign. Change their admin access in the portal instead.' using errcode = 'P0001'; end if;
-  update private.esign_site_users set removed_at = now(), removed_by = private.effective_uid() where profile_id = p_profile and removed_at is null;
+  if p_profile = private.esign_site_uid() then raise exception 'You cannot remove yourself.' using errcode = 'P0001'; end if;
+  update private.esign_site_users set removed_at = now(), removed_by = private.esign_site_uid(), is_admin = false where profile_id = p_profile and removed_at is null;
   if not found then raise exception 'That person does not use CLA e-sign.' using errcode = 'P0001'; end if;
 end $fn$;
 
@@ -380,6 +394,17 @@ begin
   if not private.esign_site_admin() then raise exception 'Only an administrator can cancel an invite.' using errcode = '42501'; end if;
   update private.esign_site_invites set revoked_at = now(), token_hash = null where id = p_invite and accepted_at is null and revoked_at is null;
   if not found then raise exception 'That invite was already used or cancelled.' using errcode = 'P0001'; end if;
+end $fn$;
+
+-- make a user an e-sign admin (sees everyone's documents, manages users) or take it away; nobody takes it from themselves
+create or replace function private.rpc_esign_site_set_admin(p_profile uuid, p_on boolean) returns void
+language plpgsql security definer set search_path = pg_catalog, public as $fn$
+begin
+  if private.is_viewing_as() then raise exception 'View as is read-only.' using errcode = '42501'; end if;
+  if not private.esign_site_admin() then raise exception 'Only an e-sign administrator can change who is an administrator.' using errcode = '42501'; end if;
+  if p_profile = private.esign_site_uid() and not coalesce(p_on, false) then raise exception 'You cannot take away your own administrator access.' using errcode = 'P0001'; end if;
+  update private.esign_site_users set is_admin = coalesce(p_on, false) where profile_id = p_profile and removed_at is null;
+  if not found then raise exception 'That person does not use CLA e-sign.' using errcode = 'P0001'; end if;
 end $fn$;
 
 -- 7. the invite link: the accept-invite edge function's new kind 'esign'. The portal's own kinds (hr, agent) are untouched:
@@ -645,6 +670,20 @@ begin perform private.esign_portal_request(p_request); return private.rpc_esign_
 create or replace function public.esign_view(p_request uuid default null, p_task uuid default null) returns jsonb language plpgsql set search_path to pg_catalog, public as $fn$
 begin perform private.esign_portal_request(p_request); return private.rpc_esign_view(p_request, p_task); end $fn$;
 
+-- 9c. every portal lookup of a document by its id (private.document_readable, called by name from the portal's functions) answers for a
+-- site document only to its owner and e-sign admins. The portal's own rule is kept under a new name; the row rules that already point at
+-- it keep using it, and the restrictive rules above cover them.
+do $dr$ begin
+  if not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'private' and p.proname = 'document_readable_portal') then
+    alter function private.document_readable(uuid) rename to document_readable_portal;
+  end if;
+end $dr$;
+create or replace function private.document_readable(doc uuid) returns boolean
+language sql stable security definer set search_path = pg_catalog, public as $fn$
+  select case when private.esign_site_doc(doc) then private.esign_site_doc_ok(doc) else private.document_readable_portal(doc) end $fn$;
+revoke all on function private.document_readable(uuid) from public, anon;
+grant execute on function private.document_readable(uuid) to authenticated;
+
 -- 10. who may call what
 create or replace function public.esign_site_me() returns jsonb language plpgsql set search_path = pg_catalog, public as $fn$
 begin return private.rpc_esign_site_me(); end $fn$;
@@ -667,6 +706,12 @@ create or replace function public.esign_site_remove_user(p_profile uuid) returns
 begin perform private.rpc_esign_site_remove_user(p_profile); end $fn$;
 create or replace function public.esign_site_revoke_invite(p_invite uuid) returns void language plpgsql set search_path = pg_catalog, public as $fn$
 begin perform private.rpc_esign_site_revoke_invite(p_invite); end $fn$;
+create or replace function public.esign_site_set_admin(p_profile uuid, p_on boolean) returns void language plpgsql set search_path = pg_catalog, public as $fn$
+begin perform private.rpc_esign_site_set_admin(p_profile, p_on); end $fn$;
+revoke all on function private.rpc_esign_site_set_admin(uuid, boolean), public.esign_site_set_admin(uuid, boolean) from public, anon;
+grant execute on function private.rpc_esign_site_set_admin(uuid, boolean), public.esign_site_set_admin(uuid, boolean) to authenticated;
+revoke all on function private.esign_site_uid() from public, anon;
+grant execute on function private.esign_site_uid() to authenticated;
 
 revoke all on function private.esign_site_doc(uuid), private.esign_site_admin(), private.esign_site_member(uuid), private.esign_site_doc_ok(uuid),
   private.esign_site_object_ok(text), private.esign_site_upload_ok(text), private.esign_site_request_ok(uuid), private.esign_site_signers_ok(uuid),
