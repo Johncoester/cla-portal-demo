@@ -72,7 +72,7 @@ function codePage(factorId) {
     <p class="err-text" data-err role="alert"></p><button class="m-btn" type="submit">Continue</button> <button class="ghost" type="button" data-out>Sign out</button></form>`));
   $('#es-code').addEventListener('submit', async (e) => {
     e.preventDefault(); const err = $('[data-err]'); err.textContent = '';
-    try { await api.enterCode(factorId, e.el(target, 'code').value); render(); } catch (ex) { err.textContent = ex.message; }
+    try { await api.enterCode(factorId, el(e.target, 'code').value); render(); } catch (ex) { err.textContent = ex.message; }
   });
   $('[data-out]').addEventListener('click', async () => { await api.signOut(); go('#/login'); });
 }
