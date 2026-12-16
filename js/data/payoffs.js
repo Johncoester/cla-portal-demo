@@ -112,11 +112,13 @@ export function cleanPayoff(input) {
   out.goodThrough = date(v.goodThrough, 'Good through date'); out.note = str(v.note, 500);
   return out;
 }
-// Calculate Additional Interest: FROM defaults to the interest-to date (Qualia), TO = the good-through date (else the closing date).
+// Calculate Additional Interest: FROM defaults to the interest-to date (Qualia); TO is only the entered TO date (FF-131: blank TO = 0 days).
 // Per diem is precalculated from Days Per Year, Principal and Interest Rate; a typed per diem is a User Override (orange in Qualia).
 export function payoffCalc(p, { closingDate = null } = {}) {
   const c = p.calc || {}; const dpy = Number(c.daysPerYear || 365);
-  const from = c.from || p.interestTo || null; const to = c.to || p.goodThrough || closingDate || null;
+  // FF-131 (Francis, Dec 16 2026): a blank TO date no longer borrows the good-through date or the closing date. With TO blank the
+  // day count is 0 and additional interest is $0.00. FROM blank still defaults to the interest date (FF-128 example 1).
+  const from = c.from || p.interestTo || null; const to = c.to || null;
   const calcPerDiem = p.principal != null && c.rate != null ? Math.round((p.principal * c.rate / 100 / dpy) * 100000) / 100000 : null;
   const perDiem = c.perDiem != null ? c.perDiem : calcPerDiem; const overridden = c.perDiem != null && calcPerDiem != null && Math.abs(c.perDiem - calcPerDiem) > 0.000005;
   // "through" = interest is already paid THROUGH the from date, so the extra days start the next day; "to" = up to (not including) it
