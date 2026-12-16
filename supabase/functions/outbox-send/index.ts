@@ -4,7 +4,7 @@
  * GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET function secrets; no new secret. Nothing is logged or returned that holds a token.
  * Deploy with --no-verify-jwt: the caller proves itself with the Vault token instead. */
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
-import { handleOutboxSend, senderIdFor } from '../_shared/outbox-core.mjs';
+import { handleOutboxSend, senderIdFor, NO_ORDER_TEMPLATES } from '../_shared/outbox-core.mjs';
 
 const url = Deno.env.get('SUPABASE_URL') ?? '';
 const service = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
@@ -26,7 +26,16 @@ const deps = {
   async fileFor(outboxId: string) {
     const { data: o, error } = await admin.from('outbox').select('deal_id, template_key, sender_profile_id').eq('id', outboxId).maybeSingle();
     if (error) throw new Error('outbox read failed');
-    if (!o || !o.deal_id) return null;
+    if (!o) return null;
+    // ESIGN-SITE-1: an e-sign site email has no order; it goes from the profile the row names (the portal mailbox), never a processor
+    if (!o.deal_id) {
+      const own = senderIdFor(o, null);
+      if (!own || !NO_ORDER_TEMPLATES.includes(o.template_key)) return null;
+      const { data: pr, error: pe } = await admin.from('profiles').select('id, first_name, last_name, status').eq('id', own).maybeSingle();
+      if (pe) throw new Error('sender read failed');
+      return { dealId: null, standalone: true, fileNumber: '', processorId: pr ? pr.id : null,
+        processorName: pr ? `${pr.first_name || ''} ${pr.last_name || ''}`.replace(/\s+/g, ' ').trim() : '', processorStatus: pr ? pr.status : null };
+    }
     const { data: d, error: de } = await admin.from('deals').select('id, file_number, processor_id').eq('id', o.deal_id).maybeSingle();
     if (de) throw new Error('file read failed');
     if (!d) return null;
