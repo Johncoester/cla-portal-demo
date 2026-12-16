@@ -207,6 +207,12 @@ create or replace function private.document_readable(doc uuid) returns boolean l
 grant execute on function private.document_readable(uuid) to authenticated;
 alter table public.documents enable row level security;
 create policy documents_read on public.documents for select to authenticated using (private.document_readable(id));
+-- as on TEST: signed-in users read signature_requests through private.sig_visible (staff: every request), and activity_log has no-order rows for processors
+alter table public.signature_requests enable row level security;
+create policy signature_requests_select on public.signature_requests for select to authenticated using (private.sig_visible(id));
+create table public.activity_log (id uuid primary key default gen_random_uuid(), deal_id uuid, actor_id uuid, action text, entity text, entity_id uuid, detail text);
+alter table public.activity_log enable row level security; grant select on public.activity_log to authenticated;
+create policy activity_select on public.activity_log for select to authenticated using (private.is_staffish());
 create schema if not exists storage;
 create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text not null, name text not null);
 alter table storage.objects enable row level security;
@@ -318,6 +324,14 @@ ok "$(as "$J" "select jsonb_array_length(public.esign_site_overview(true)->'docu
 ok "$(as "$J" "select jsonb_array_length(public.esign_site_certificate('$RS')->'evidence')")" "2" "C: Admin opens the certificate"
 case "$(as "$N" "select public.esign_site_certificate('$RS')")" in ERR:*not\ found*) echo "ok C: another user cannot";; *) echo "FAIL cert other"; fails=$((fails + 1));; esac
 case "$(as "$P" "select public.esign_certificate('$RS')")" in ERR:*not\ found*) echo "ok C: nor through the portal's certificate";; *) echo "FAIL portal cert"; fails=$((fails + 1));; esac
+ok "$(as "$P" "select count(*) from public.signature_requests where id = '$RS'")" "0" "C: other portal staff cannot see the request (Grok's review)"
+ok "$(as "$P" "select count(*) from public.signature_signers where request_id = '$RS'")" "0" "C: nor who signs it"
+ok "$(as "$H" "select count(*) from public.signature_signers where request_id = '$RS'")" "2" "C: the sender can"
+ok "$(as "$J" "select count(*) from public.signature_requests where id = '$RS'")" "1" "C: and an Admin"
+ok "$(as "$P" "select count(*) from public.signature_requests where deal_id is not null")" "$(q "select count(*) from public.signature_requests where deal_id is not null")" "C: portal staff still see every order's requests"
+q "insert into public.activity_log (deal_id, entity, entity_id, detail) values (null, 'document', '$D1', 'Gail Guest signed Offer letter.pdf'), ('$DEAL', 'document', '$DOCS', 'order line')" >/dev/null
+ok "$(as "$P" "select string_agg(detail, ',') from public.activity_log")" "order line" "C: a site document's activity is hidden from portal staff"
+ok "$(as "$H" "select count(*) from public.activity_log where entity_id = '$D1'")" "1" "C: the sender still sees it"
 case "$(as "$P" "select public.cancel_signature_request('$RS')")" in ERR:*not\ found*) echo "ok C: nor cancel it through the portal";; *) echo "FAIL portal cancel"; fails=$((fails + 1));; esac
 
 # D. cancel; remove a user

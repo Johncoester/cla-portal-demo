@@ -18,12 +18,14 @@
 -- esign_site_cancel, esign_site_certificate, esign_site_users, esign_site_invite, esign_site_remove_user, esign_site_revoke_invite.
 -- Portal requests (with an order) work exactly as before: every changed function keeps its body for them.
 begin;
+set local lock_timeout = '3s';   -- Grok's rule 27 review: never queue behind long reads on documents, outbox or signature_requests
 
 -- 1. requests and documents with no order
 alter table public.signature_requests alter column deal_id drop not null;
 alter table public.documents drop constraint if exists documents_library_needs_folder;
 alter table public.documents add constraint documents_library_needs_folder
-  check (deal_id is not null or folder_id is not null or (storage_path like 'esign/%' and deal_id is null and folder_id is null));
+  check (deal_id is not null or folder_id is not null or (storage_path like 'esign/%' and deal_id is null and folder_id is null)) not valid;
+alter table public.documents validate constraint documents_library_needs_folder;   -- checked under a lighter lock than the add
 
 -- 2. who may use the site, and the invites
 create table if not exists private.esign_site_users (
@@ -95,9 +97,28 @@ language sql stable security definer set search_path = pg_catalog, public as $fn
                   and (q.requested_by = private.effective_uid() or private.esign_site_admin())) $fn$;
 
 -- 4. row rules: the portal's document rules never open a site document to anyone but its owner and Admins
+-- the cheap tests come first, so an order's document never calls the function (Grok's review: speed)
 drop policy if exists documents_esign_site_owner on public.documents;
 create policy documents_esign_site_owner on public.documents as restrictive for select to authenticated
-  using (private.esign_site_doc_ok(id));
+  using (deal_id is not null or storage_path is null or storage_path not like 'esign/%' or private.esign_site_doc_ok(id));
+-- a site request, its signers and its activity lines are no one's but the sender's and Admins' (Grok's rule 27 review: portal staff could
+-- otherwise read who signs what through signature_requests / signature_signers / activity_log, because can_access_deal(null) is true for staff)
+create or replace function private.esign_site_signers_ok(p_request uuid) returns boolean
+language sql stable security definer set search_path = pg_catalog, public as $fn$
+  select exists (select 1 from public.signature_requests q where q.id = p_request and q.deal_id is not null) or private.esign_site_request_ok(p_request) $fn$;
+drop policy if exists signature_requests_esign_site on public.signature_requests;
+create policy signature_requests_esign_site on public.signature_requests as restrictive for select to authenticated
+  using (deal_id is not null or private.esign_site_request_ok(id));
+drop policy if exists signature_signers_esign_site on public.signature_signers;
+create policy signature_signers_esign_site on public.signature_signers as restrictive for select to authenticated
+  using (private.esign_site_signers_ok(request_id));
+do $al$ begin
+  if to_regclass('public.activity_log') is not null then
+    execute 'drop policy if exists activity_log_esign_site on public.activity_log';
+    execute 'create policy activity_log_esign_site on public.activity_log as restrictive for select to authenticated
+      using (deal_id is not null or entity is distinct from ''document'' or entity_id is null or private.esign_site_doc_ok(entity_id))';
+  end if;
+end $al$;
 drop policy if exists esign_site_objects_read on storage.objects;
 create policy esign_site_objects_read on storage.objects as restrictive for select to authenticated
   using (bucket_id <> 'deal-documents' or split_part(name, '/', 1) <> 'esign' or private.esign_site_object_ok(name));
@@ -648,14 +669,14 @@ create or replace function public.esign_site_revoke_invite(p_invite uuid) return
 begin perform private.rpc_esign_site_revoke_invite(p_invite); end $fn$;
 
 revoke all on function private.esign_site_doc(uuid), private.esign_site_admin(), private.esign_site_member(uuid), private.esign_site_doc_ok(uuid),
-  private.esign_site_object_ok(text), private.esign_site_upload_ok(text), private.esign_site_request_ok(uuid),
+  private.esign_site_object_ok(text), private.esign_site_upload_ok(text), private.esign_site_request_ok(uuid), private.esign_site_signers_ok(uuid),
   private.rpc_esign_site_me(), private.rpc_esign_site_add_document(uuid, text, text, bigint, text), private.rpc_esign_site_send(uuid, jsonb, text, text, jsonb, boolean),
   private.rpc_esign_site_overview(boolean), private.rpc_esign_site_cancel(uuid), private.rpc_esign_site_certificate(uuid), private.rpc_esign_site_users(),
   private.rpc_esign_site_invite(text, text, text), private.rpc_esign_site_remove_user(uuid), private.rpc_esign_site_revoke_invite(uuid),
   private.invite_service_email(text, text), private.invite_service_accept(text, text, uuid, jsonb), private.esign_site_blank_invite_link() from public, anon, authenticated;
 -- the row rules call these as the signed-in person
 grant execute on function private.esign_site_doc(uuid), private.esign_site_admin(), private.esign_site_member(uuid), private.esign_site_doc_ok(uuid),
-  private.esign_site_object_ok(text), private.esign_site_upload_ok(text) to authenticated;
+  private.esign_site_object_ok(text), private.esign_site_upload_ok(text), private.esign_site_request_ok(uuid), private.esign_site_signers_ok(uuid) to authenticated;
 grant execute on function private.rpc_esign_site_me(), private.rpc_esign_site_add_document(uuid, text, text, bigint, text), private.rpc_esign_site_send(uuid, jsonb, text, text, jsonb, boolean),
   private.rpc_esign_site_overview(boolean), private.rpc_esign_site_cancel(uuid), private.rpc_esign_site_certificate(uuid), private.rpc_esign_site_users(),
   private.rpc_esign_site_invite(text, text, text), private.rpc_esign_site_remove_user(uuid), private.rpc_esign_site_revoke_invite(uuid) to authenticated;

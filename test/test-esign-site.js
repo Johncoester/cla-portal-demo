@@ -6,7 +6,7 @@ import { cleanPdfName, sitePath, pdfProblem, parseRoute, signerLine, documentRow
 import { createMockSiteApi, plainMessage } from '../js/esign-site/site-api.js';
 import { checkBody } from '../supabase/functions/accept-invite/logic.mjs';
 import { makeComplete } from '../supabase/functions/esign-room/logic.mjs';
-import { pickSender, senderIdFor, OWN_SENDER_TEMPLATES } from '../supabase/functions/_shared/outbox-core.mjs';
+import { pickSender, senderIdFor, OWN_SENDER_TEMPLATES, NO_ORDER_TEMPLATES } from '../supabase/functions/_shared/outbox-core.mjs';
 import { pickerHtml } from '../js/pages/esign-prepare.js';
 import { toText } from '../js/ui.js';
 
@@ -134,6 +134,7 @@ ok((await complete('t')).path === `esign/${U}/33333333-3333-4333-8333-3333333333
 const bad = makeComplete({ rpc: async () => ({ dealId: null, siteFolder: 'esign/../x', docPath: 'a.pdf', signers: [] }), download: async () => pdf, upload: async () => {}, remove: async () => {}, build: () => pdf, sha256Bytes: async () => '', uuid: () => D });
 msg = ''; try { await bad('t'); } catch (e) { msg = e.message; } ok(/could not be made/.test(msg), 'a malformed folder is refused');
 ok(OWN_SENDER_TEMPLATES.includes('esign_site_invite') && OWN_SENDER_TEMPLATES.includes('esign_site_access') && senderIdFor({ template_key: 'esign_site_invite', sender_profile_id: 'box' }, null) === 'box', 'invites go from the portal mailbox');
+ok(!NO_ORDER_TEMPLATES.includes('added_to_order') && !NO_ORDER_TEMPLATES.includes('portal_access') && NO_ORDER_TEMPLATES.includes('esign_site_invite') && /NO_ORDER_TEMPLATES\.includes\(o\.template_key\)/.test(readFileSync('supabase/functions/outbox-send/index.ts', 'utf8')), 'only the site\'s emails may go out with no order');
 ok(pickSender({ dealId: null, standalone: true, processorId: 'box', processorName: 'Portal Mailbox', processorStatus: 'active' }).ok && !pickSender({ dealId: null }).ok, 'an e-sign site email with no order is sent; any other email with no order still is not');
 const sql = readFileSync('supabase/migrations/20261215200000_esign_site.sql', 'utf8');
 ok(/as restrictive for select to authenticated\s+using \(private\.esign_site_doc_ok\(id\)\)/.test(sql) && /esign_site_objects_read on storage\.objects as restrictive/.test(sql), 'site documents are closed to everyone but the owner and Admins (restrictive rules)');

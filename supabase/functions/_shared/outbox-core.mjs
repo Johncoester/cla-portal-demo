@@ -38,6 +38,8 @@ export function testModeProblem(row, regexSource) {
 /* ESIGN-SITE-1: the CLA e-sign site's invite ('esign_site_invite') and access ('esign_site_access') emails, and its "please sign" /
  * "Completed" emails for a document with no order, are not on a file: they go from the profile the row names (the portal mailbox). */
 export const OWN_SENDER_TEMPLATES = ['added_to_order', 'esign_request', 'esign_completed', 'portal_access', 'esign_site_invite', 'esign_site_access'];
+// the only emails that may go out with no order (ESIGN-SITE-1, Grok's review: not every own-sender template)
+export const NO_ORDER_TEMPLATES = ['esign_request', 'esign_completed', 'esign_site_invite', 'esign_site_access'];
 export function senderIdFor(row, deal) {
   if (row && OWN_SENDER_TEMPLATES.includes(row.template_key) && row.sender_profile_id) return row.sender_profile_id;
   return (deal && deal.processor_id) || null;

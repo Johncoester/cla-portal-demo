@@ -7,6 +7,9 @@ set local lock_timeout = '3s';
 drop policy if exists documents_esign_site_owner on public.documents;
 drop policy if exists esign_site_objects_read on storage.objects;
 drop policy if exists esign_site_objects_insert on storage.objects;
+drop policy if exists signature_requests_esign_site on public.signature_requests;
+drop policy if exists signature_signers_esign_site on public.signature_signers;
+do $al$ begin if to_regclass('public.activity_log') is not null then execute 'drop policy if exists activity_log_esign_site on public.activity_log'; end if; end $al$;
 drop trigger if exists outbox_esign_site_blank_invite on public.outbox;
 drop function if exists private.esign_site_blank_invite_link();
 drop function if exists public.esign_site_me(), public.esign_site_add_document(uuid, text, text, bigint, text), public.esign_site_send(uuid, jsonb, text, text, jsonb, boolean),
@@ -15,7 +18,7 @@ drop function if exists public.esign_site_me(), public.esign_site_add_document(u
 drop function if exists private.rpc_esign_site_me(), private.rpc_esign_site_add_document(uuid, text, text, bigint, text), private.rpc_esign_site_send(uuid, jsonb, text, text, jsonb, boolean),
   private.rpc_esign_site_overview(boolean), private.rpc_esign_site_cancel(uuid), private.rpc_esign_site_certificate(uuid), private.rpc_esign_site_users(),
   private.rpc_esign_site_invite(text, text, text), private.rpc_esign_site_remove_user(uuid), private.rpc_esign_site_revoke_invite(uuid);
-drop function if exists private.esign_site_request_ok(uuid), private.esign_site_upload_ok(text), private.esign_site_object_ok(text), private.esign_site_doc_ok(uuid),
+drop function if exists private.esign_site_signers_ok(uuid), private.esign_site_request_ok(uuid), private.esign_site_upload_ok(text), private.esign_site_object_ok(text), private.esign_site_doc_ok(uuid),
   private.esign_site_member(uuid), private.esign_site_admin(), private.esign_site_doc(uuid);
 
 -- the invite functions: the portal's own again
