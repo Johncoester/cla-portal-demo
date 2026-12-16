@@ -1,5 +1,4 @@
 // app.js : hash router + role-aware layout (topbar, sidebar, welcome title, footer).
-import { showOrderMoney, showOrderMoneyAll } from './data/money-dollars.js?v=202612161230';   // NG-2
 import { openNotification } from './data/bell-open.js?v=202611162100';
 import { getAdapter } from './data/adapter.js?v=202612161030';
 import { createNotificationLive, paintNotificationBadge, bellNum, keepBellCount, keptBellCount } from './data/notif-live.js?v=202612041430';
@@ -70,10 +69,6 @@ document.addEventListener('input', (e) => { const el = e.target; if (!(el instan
 // MONEY FORMAT (Matt, Nov 3 (b)): every <input data-money> shows commas while typing (485,000). The save does not depend on this display.
 document.addEventListener('input', (e) => { const el = e.target; if (el instanceof HTMLInputElement && el.hasAttribute('data-money')) formatMoneyInput(el); });
 document.addEventListener('focusout', (e) => { const el = e.target; if (el instanceof HTMLInputElement && el.hasAttribute('data-money')) { formatMoneyInput(el); el.value = el.value.replace(/\.$/, ''); } });
-// NG-2 (Nathaly, Dec 16 2026): on the new order screen only, a money box shows $X,XXX.XX when the user leaves it. Display only; saves read it through moneyAmount.
-document.addEventListener('focusout', (e) => { const el = e.target; if (el instanceof HTMLInputElement) showOrderMoney(el); });
-// NG-2: an amount the form filled in itself (commission $ from the %) gets the same $X,XXX.XX, unless the user is typing in that box.
-document.addEventListener('input', (e) => { const el = e.target; const form = el instanceof HTMLElement && typeof el.closest === 'function' ? el.closest('#nof') : null; if (form) showOrderMoneyAll(form, el); });
 
 let fetchRoute = (load) => load();
 export function useRouteLoader(next) {
@@ -809,7 +804,7 @@ export async function render() {
       const jokeId = String(u.authId || u.id); const jokeEmail = String((u.authId ? u.authEmail : u.email) || '').trim().toLowerCase();
       if (jokeId === 'd02722a1-582b-42c0-b3d1-28d25adb758d' || jokeEmail === 'mlandsberg@clatitle.com') {
         let jokeSeen = 'unavailable'; try { jokeSeen = localStorage.getItem('cla-portal:matt-joke-broken-screen:' + jokeId); } catch (e) { /* blocked storage: skip */ }
-        if (!jokeSeen && !mattJokeAsked) { mattJokeAsked = true; import('./matt-joke-screen.js?v=202612161030').then((m) => m.showMattJokeOverlay({ user: u })).catch(() => { /* a joke never breaks the page */ }); }
+        if (!jokeSeen && !mattJokeAsked) { mattJokeAsked = true; import('./matt-joke-screen.js?v=202612161230').then((m) => m.showMattJokeOverlay({ user: u })).catch(() => { /* a joke never breaks the page */ }); }
       }
     }
   };
