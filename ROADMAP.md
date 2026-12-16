@@ -13,6 +13,11 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Assigned sales logins see the names in the file's conversations (MF-163b)
+- **Status:** Built (SQL; for John's rule 27 review, not merged, not applied). Follow-up to MF-163 (PR 654, tracker row 652), asked by John Dec 15 2026 9:14 AM ET; source Matt Landsberg's email Dec 14 2026 3:58 PM ET (Gmail 1a27659a51e4f60c), confirmed Gmail 1a2769b722dc05be.
+- **What's built:** public.thread_people (names and roles of the people in conversations) uses the same rule as private.thread_member after MF-163: a Sales Person / Sales Team login assigned to the file (deal_sales_people) gets the names, so the Inbox no longer shows them blank.
+- **Database:** supabase/migrations/20261215110000_mf163b_thread_people_sales.sql (drift-checked against TEST's Dec 15 body; rollback restores it exactly). No client change. Test: test/test-mf-163b-thread-people-sales-sql.sh (25 checks).
+
 ## Payoffs: Import From Commitment fills Recording Info (FF-127)
 - **Status:** Built (PR open, no database change). Francis, email Dec 15 2026 3:02 PM ET (Gmail 1a27b4c94f1deed0); confirmed Dec 15 3:59 PM ET (Gmail 1a27b80ab8c2ed9a): with several Deeds of Trust, show a dropdown of original mortgagee and amount, then fill Recording Info from the one picked.
 - **What's built:** the greyed-out Import From Commitment button on Payoffs > Recording Info now works for Processor, Preprocessor, Admin and Super admin. On click it reads the file's Deed of Trust requirements (Title, Schedule B-I): none gives a plain message, one fills straight away, several show a dropdown ("original mortgagee — $amount") and fill when one is picked. It fills only blank boxes (original mortgagee, trustee, amount, DOT date, date recorded, instrument #, book, page), never overwrites a typed value, leaves Cert of Title # and Doc # alone, and the user presses Save payoff. Nothing is read when the page opens.
