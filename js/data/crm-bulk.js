@@ -1,8 +1,8 @@
 /* crm-bulk.js : mass actions on the rows currently shown. Nothing is deleted. Email is a draft only.
  * Each write still goes through the existing record method, so a refused row is reported and the rest continue. */
-import { ACCOUNT_KINDS, LEAD_SOURCES, OPP_STAGES, ROLES_IN_COMPANY } from './crm.js?v=202612022100';
+import { ACCOUNT_KINDS, LEAD_SOURCES, OPP_STAGES, ROLES_IN_COMPANY } from './crm.js?v=202612161400';
 import { US_STATES } from './constants.js?v=202612080470';
-import { activeOptions, defaultSettings } from './crm-config.js?v=202612022100';
+import { activeOptions, defaultSettings } from './crm-config.js?v=202612161400';
 export const PAGE_SIZE_OPTIONS = [10, 20, 30, 40, 50, 100];
 export const DEFAULT_PAGE_SIZE = 100;
 export const BULK_PAGE_SIZE = DEFAULT_PAGE_SIZE;

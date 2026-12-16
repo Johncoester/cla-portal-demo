@@ -54,6 +54,13 @@ warns=$(grep -c 'deal-parties-3: company link skipped' /tmp/deal-parties-3-check
 [[ "$warns" == "1" ]] || { echo "FAIL expected one link warning, got $warns"; exit 1; }
 grep -q 'Company name cannot be linked' /tmp/deal-parties-3-checks.err || { echo "FAIL warning was not the long name"; exit 1; }
 echo "ok one link warning for the long name"
+echo "rollback refuses while a company uses Mortgage Company"
+if "${PSQL[@]}" -d "$DB" -f "$RB" > /tmp/deal-parties-3-rb.out 2>&1; then echo "FAIL rollback ran while a Mortgage Company exists"; exit 1; fi
+grep -q 'a company uses Mortgage Company' /tmp/deal-parties-3-rb.out || { echo "FAIL rollback stopped for another reason"; cat /tmp/deal-parties-3-rb.out; exit 1; }
+still=$("${PSQL[@]}" -d "$DB" -tAc "select count(*) from pg_trigger where tgname = 'contacts_crm_link' and tgrelid = 'public.contacts'::regclass and not tgisinternal")
+[[ "$still" == "1" ]] || { echo "FAIL refused rollback still removed the link"; exit 1; }
+echo "ok rollback refuses while a company uses Mortgage Company, and changes nothing"
+"${PSQL[@]}" -d "$DB" -c "update public.crm_accounts set kind = 'lender' where kind = 'mortgage_company';"
 echo "rollback"
 "${PSQL[@]}" -d "$DB" -f "$RB"
 left=$("${PSQL[@]}" -d "$DB" -tAc "select count(*) from pg_trigger where tgname = 'contacts_crm_link' and tgrelid = 'public.contacts'::regclass and not tgisinternal")
@@ -61,11 +68,20 @@ left=$("${PSQL[@]}" -d "$DB" -tAc "select count(*) from pg_trigger where tgname 
 "${PSQL[@]}" -d "$DB" -c "select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111', false); insert into public.contacts (id, first_name, last_name, company, contact_type) values ('f1111111-1111-4111-8111-111111111111', 'After', 'Rollback', 'Fake Rollback Realty', 'realtor');"
 unlinked=$("${PSQL[@]}" -d "$DB" -tAc "select account_id is null from public.contacts where id = 'f1111111-1111-4111-8111-111111111111'")
 [[ "$unlinked" == "t" ]] || { echo "FAIL rollback still linked a contact"; exit 1; }
+kindcheck=$("${PSQL[@]}" -d "$DB" -tAc "select pg_get_constraintdef(oid) from pg_constraint where conrelid = 'public.crm_accounts'::regclass and contype = 'c' and pg_get_constraintdef(oid) ~* '\\mkind\\M'")
+[[ "$kindcheck" != *mortgage_company* && "$kindcheck" == *payoff_lender* ]] || { echo "FAIL rollback kind check is $kindcheck"; exit 1; }
+mc=$("${PSQL[@]}" -d "$DB" -tAc "select count(*) from public.crm_picklist_options where list_key = 'accountKind' and value = 'mortgage_company'")
+[[ "$mc" == "0" ]] || { echo "FAIL rollback left Mortgage Company in the list"; exit 1; }
+mu=$("${PSQL[@]}" -d "$DB" -tAc "select pg_get_functiondef('public.crm_mass_update(text,jsonb,text,text,uuid[])'::regprocedure) like '%''lender'', ''payoff_lender''%'")
+[[ "$mu" == "t" ]] || { echo "FAIL rollback left mortgage_company in mass update"; exit 1; }
+echo "ok rollback restores the kind check, the Company Type list, and mass update"
 echo "ok rollback leaves the next save unlinked"
 echo "reapply"
 "${PSQL[@]}" -d "$DB" -f "$MIG"
 "${PSQL[@]}" -d "$DB" -c "select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111', false); set role authenticated; insert into public.contacts (id, first_name, last_name, company, contact_type) values ('f1111111-1111-4111-8111-111111111112', 'After', 'Reapply', 'Fake Reapply Realty', 'realtor'); reset role;"
 relinked=$("${PSQL[@]}" -d "$DB" -tAc "select (c.account_id is not null and a.created_by_link and a.state = '' and a.owner_id is null and a.kind = 'brokerage') from public.contacts c join public.crm_accounts a on a.id = c.account_id where c.id = 'f1111111-1111-4111-8111-111111111112'")
 [[ "$relinked" == "t" ]] || { echo "FAIL reapply did not link"; exit 1; }
+re_mc=$("${PSQL[@]}" -d "$DB" -tAc "select (select pg_get_constraintdef(oid) from pg_constraint where conrelid = 'public.crm_accounts'::regclass and contype = 'c' and pg_get_constraintdef(oid) ~* '\\mkind\\M') like '%mortgage_company%' and exists (select 1 from public.crm_picklist_options where list_key = 'accountKind' and value = 'mortgage_company')")
+[[ "$re_mc" == "t" ]] || { echo "FAIL reapply did not restore Mortgage Company"; exit 1; }
 echo "ok reapply links again"
 echo "PASS deal-parties-3"

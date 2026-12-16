@@ -2,6 +2,9 @@
 -- Drops the link triggers, the flag guard, the link function, other_companies.crm_account_id,
 -- and crm_accounts.created_by_link. Puts the state check back the way it was.
 -- Companies already inserted by a link are left in place. Their blank state is not filled.
+-- Removes the Mortgage Company type from the kind check, the Company Type list, and the
+-- mass update type check. It stops if a company still uses Mortgage Company, so no row is left
+-- with a type the check refuses.
 -- Contacts and other companies already linked keep no account id once the columns are gone.
 -- No contact rows are rewritten. NOT applied by this commit. Never production.
 
@@ -60,8 +63,67 @@ drop index public.other_companies_crm_account_idx;
 alter table public.other_companies drop column crm_account_id;
 alter table public.crm_accounts drop column created_by_link;
 
+
+do $kinds$
+declare
+  r record;
+  prev text;
+  src text;
+  n int;
+  old_list text := $n$(field = 'kind' and val in ('brokerage', 'lender', 'payoff_lender', 'hoa', 'utility', 'other'))$n$;
+  new_list text := $n$(field = 'kind' and val in ('brokerage', 'lender', 'mortgage_company', 'payoff_lender', 'hoa', 'utility', 'other'))$n$;
+begin
+  if exists (select 1 from public.crm_accounts where kind = 'mortgage_company') then
+    raise exception 'rollback: a company uses Mortgage Company; change its type first';
+  end if;
+  for r in
+    select c.oid, c.conname, pg_get_constraintdef(c.oid) as def,
+           pg_catalog.obj_description(c.oid, 'pg_constraint') as cmt
+    from pg_constraint c
+    where c.conrelid = 'public.crm_accounts'::regclass and c.contype = 'c'
+      and pg_get_constraintdef(c.oid) ~* '\mkind\M'
+      and pg_get_constraintdef(c.oid) ~* 'mortgage_company'
+  loop
+    if r.cmt like 'dp3-kind-prev:%' then
+      prev := substr(r.cmt, length('dp3-kind-prev:') + 1);
+    else
+      -- The check already had a comment, so the migration left it. Remove only the clause it added.
+      prev := regexp_replace(r.def, '\s+OR\s+\(kind = ''mortgage_company''::text\)', '');
+      if prev = r.def or prev ~* 'mortgage_company' then
+        raise exception 'rollback: cannot remove mortgage_company from kind check %: %', r.conname, r.def;
+      end if;
+    end if;
+    execute format('alter table public.crm_accounts drop constraint %I', r.conname);
+    execute format('alter table public.crm_accounts add constraint %I %s', r.conname, prev);
+    if r.cmt is not null and r.cmt not like 'dp3-kind-prev:%' then
+      execute format('comment on constraint %I on public.crm_accounts is %L', r.conname, r.cmt);
+    end if;
+  end loop;
+  if to_regclass('public.crm_picklist_options') is not null then
+    delete from public.crm_picklist_options
+    where list_key = 'accountKind' and value = 'mortgage_company';
+  end if;
+  if to_regprocedure('public.crm_mass_update(text,jsonb,text,text,uuid[])') is not null then
+    src := pg_get_functiondef('public.crm_mass_update(text,jsonb,text,text,uuid[])'::regprocedure);
+    n := (length(src) - length(replace(src, new_list, ''))) / length(new_list);
+    if n = 1 then
+      execute replace(src, new_list, old_list);
+    elsif position(old_list in src) = 0 then
+      raise exception 'rollback: mass update company type list not found';
+    end if;
+  end if;
+end
+$kinds$;
+
 do $readback$
 begin
+  if exists (
+    select 1 from pg_constraint c
+    where c.conrelid = 'public.crm_accounts'::regclass and c.contype = 'c'
+      and pg_get_constraintdef(c.oid) ~* 'mortgage_company'
+  ) then
+    raise exception 'rollback: a kind check still allows mortgage_company';
+  end if;
   if to_regprocedure('private.crm_link_account(text,text)') is not null
      or to_regprocedure('private.contacts_crm_link()') is not null then
     raise exception 'rollback: a link function is still there';

@@ -162,16 +162,45 @@ begin
     'an archived match links and the duplicate trigger does not insert');
 end $$;
 
--- Mortgage broker stays kind lender, matching accountKindForType.
+-- Mortgage broker is saved as Mortgage Company (Janine, Dec 16 2026). Loan officer and lender TC stay Lender.
 select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', false);
 set role authenticated;
 insert into public.contacts (id, first_name, last_name, company, contact_type, lender_role)
 values ('c1111111-1111-4111-8111-111111111114', 'Mo', 'Broker', 'Fake Broker House', 'lender', 'mortgage_broker');
+insert into public.contacts (id, first_name, last_name, company, contact_type, lender_role)
+values ('c1111111-1111-4111-8111-111111111120', 'Lou', 'Officer', 'Fake Loan Officer Bank', 'lender', 'loan_officer');
+insert into public.contacts (id, first_name, last_name, company, contact_type, lender_role)
+values ('c1111111-1111-4111-8111-111111111121', 'Lana', 'Coord', 'Fake Lender TC Bank', 'lender', 'lender_tc');
+insert into public.contacts (id, first_name, last_name, company, contact_type)
+values ('c1111111-1111-4111-8111-111111111122', 'Len', 'Der', 'Fake Plain Lender Bank', 'lender');
 reset role;
 select public.dp3_assert(
   (select a.kind from public.contacts c join public.crm_accounts a on a.id = c.account_id
-    where c.id = 'c1111111-1111-4111-8111-111111111114') = 'lender',
-  'mortgage_broker links as lender');
+    where c.id = 'c1111111-1111-4111-8111-111111111114') = 'mortgage_company',
+  'mortgage_broker links as mortgage_company');
+select public.dp3_assert(
+  (select count(*) from public.contacts c join public.crm_accounts a on a.id = c.account_id
+    where c.id in ('c1111111-1111-4111-8111-111111111120', 'c1111111-1111-4111-8111-111111111121', 'c1111111-1111-4111-8111-111111111122')
+      and a.kind = 'lender') = 3,
+  'loan officer, lender TC, and a plain lender still link as lender');
+select public.dp3_assert(
+  exists (select 1 from public.crm_picklist_options where list_key = 'accountKind' and value = 'mortgage_company' and label = 'Mortgage Company' and not retired),
+  'Mortgage Company is an active Company Type');
+select set_config('request.jwt.claim.sub', '44444444-4444-4444-8444-444444444444', false);
+insert into public.crm_accounts (name, kind, state) values ('Fake Chosen Mortgage Co', 'mortgage_company', 'MD');
+select public.dp3_assert(
+  (select kind from public.crm_accounts where name = 'Fake Chosen Mortgage Co') = 'mortgage_company',
+  'a company can be saved with type mortgage_company');
+select public.crm_mass_update('account', '{}'::jsonb, 'kind', 'mortgage_company');
+select public.dp3_assert(true, 'mass update accepts mortgage_company');
+do $$
+begin
+  perform public.crm_mass_update('account', '{}'::jsonb, 'kind', 'not_a_kind');
+  raise exception 'FAIL mass update accepted an unknown kind';
+exception
+  when invalid_parameter_value then
+    perform public.dp3_assert(true, 'mass update still refuses an unknown kind');
+end $$;
 
 -- A name the CRM company table cannot store does not block the contact.
 select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', false);
@@ -199,6 +228,7 @@ reset role;
 select public.dp3_assert(
   (select account_id from public.contacts where id = 'c1111111-1111-4111-8111-111111111117') is null
   and (select account_id from public.contacts where id = 'c1111111-1111-4111-8111-111111111118') is null
+  and not exists (select 1 from public.crm_accounts where name in ('Fake Buyer Co', 'Fake Agent TC Co'))
   and (select account_id from public.contacts where id = 'c1111111-1111-4111-8111-111111111111')
       = (select id from public.crm_accounts where name = 'Fake Harbor Realty'),
   'buyer/seller and agent_tc stay unlinked, and a phone edit does not drop the link');
@@ -225,7 +255,7 @@ select public.dp3_assert(
   and not exists (select 1 from public.crm_accounts where name in ('Fake Prep Realty', 'Fake Prep Realty Two', 'Fake Coord Realty', 'Fake Coord Realty Two', 'Fake Prep HOA')),
   'preprocessor and transaction coordinator saves do not link or create a CRM company');
 
--- Other companies: kind map, including the two types that become other.
+-- Other companies: kind map. Ground rent and other company do not link (item 5 pending Janine).
 select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', false);
 set role authenticated;
 insert into public.other_companies (id, name, company_type) values
@@ -241,12 +271,13 @@ select public.dp3_assert(
   and (select a.kind from public.other_companies o join public.crm_accounts a on a.id = o.crm_account_id where o.id = 'd1111111-1111-4111-8111-111111111112') = 'hoa'
   and (select a.kind from public.other_companies o join public.crm_accounts a on a.id = o.crm_account_id where o.id = 'd1111111-1111-4111-8111-111111111113') = 'hoa'
   and (select a.kind from public.other_companies o join public.crm_accounts a on a.id = o.crm_account_id where o.id = 'd1111111-1111-4111-8111-111111111114') = 'utility'
-  and (select a.kind from public.other_companies o join public.crm_accounts a on a.id = o.crm_account_id where o.id = 'd1111111-1111-4111-8111-111111111115') = 'other'
-  and (select a.kind from public.other_companies o join public.crm_accounts a on a.id = o.crm_account_id where o.id = 'd1111111-1111-4111-8111-111111111116') = 'other'
+  and (select crm_account_id from public.other_companies where id = 'd1111111-1111-4111-8111-111111111115') is null
+  and (select crm_account_id from public.other_companies where id = 'd1111111-1111-4111-8111-111111111116') is null
+  and not exists (select 1 from public.crm_accounts where name in ('Fake Ground Rent Holder', 'Fake Other Co'))
   and (select a.state from public.other_companies o join public.crm_accounts a on a.id = o.crm_account_id where o.id = 'd1111111-1111-4111-8111-111111111112') = ''
   and (select a.owner_id from public.other_companies o join public.crm_accounts a on a.id = o.crm_account_id where o.id = 'd1111111-1111-4111-8111-111111111112') is null
   and (select a.created_by_link from public.other_companies o join public.crm_accounts a on a.id = o.crm_account_id where o.id = 'd1111111-1111-4111-8111-111111111112'),
-  'other company inserts link payoff_lender, hoa, hoa, utility, other, other');
+  'other company inserts link payoff_lender, hoa, hoa, utility; ground rent and other company do not link or create');
 
 -- A client role cannot set or change the flag. A normal company still requires a state.
 select set_config('request.jwt.claim.sub', '44444444-4444-4444-8444-444444444444', false);

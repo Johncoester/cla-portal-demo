@@ -2,7 +2,10 @@
 -- to the CRM company with the same normalized name, or a new CRM company is added.
 -- The contact guard is not changed. No policy is changed. No backfill.
 -- A blank State is allowed only on rows this link inserts. That exemption is marked
--- in private.crm_account_rules and may be removed if the CRM user says no.
+-- in private.crm_account_rules. Janine confirmed it on Dec 16 2026 (Gmail msg 1a27ffba86c2ac0f).
+-- Adds the company type mortgage_company ("Mortgage Company") to the kind check, the
+-- Company Type list, and the mass update type check. Mortgage broker contacts link as
+-- mortgage_company. Ground rent and other company do not link (item 5 pending Janine).
 -- NOT applied by this commit. TEST only, after merge. Never production.
 -- Rollback: supabase/rollbacks/20261216140000_deal_parties_3_crm_company_link.sql
 
@@ -157,6 +160,94 @@ begin
 end
 $drift$;
 
+
+-- Company type Mortgage Company (Janine, Dec 16 2026). Same pattern as the
+-- company lookup migration: a simple allowed-value check gains the new value,
+-- and the old definition is kept in the constraint comment for the rollback.
+-- The Company Type list gains mortgage_company so the screens offer and filter it.
+do $kinds$
+declare
+  r record;
+  old_def text;
+  old_cmt text;
+  body text;
+begin
+  for r in
+    select c.oid, c.conname, pg_get_constraintdef(c.oid) as def
+    from pg_constraint c
+    where c.conrelid = 'public.crm_accounts'::regclass
+      and c.contype = 'c'
+      and pg_get_constraintdef(c.oid) ~* '\mkind\M'
+      and pg_get_constraintdef(c.oid) ~* '\m(any|in)\M'
+  loop
+    if r.def ~* 'mortgage_company' then
+      continue;
+    end if;
+    -- A comment already on the check (for example ff030-kind-prev from the company
+    -- lookup migration) is left alone. The rollback then removes the added clause.
+    old_def := r.def;
+    old_cmt := pg_catalog.obj_description(r.oid, 'pg_constraint');
+    body := btrim(regexp_replace(old_def, '^\s*CHECK\s*', '', 'i'));
+    execute format('alter table public.crm_accounts drop constraint %I', r.conname);
+    execute format(
+      'alter table public.crm_accounts add constraint %I check ((%s) or kind in (''mortgage_company''))',
+      r.conname, body);
+    if old_cmt is null then
+      execute format(
+        'comment on constraint %I on public.crm_accounts is %L',
+        r.conname, 'dp3-kind-prev:' || old_def);
+    else
+      execute format(
+        'comment on constraint %I on public.crm_accounts is %L',
+        r.conname, old_cmt);
+    end if;
+  end loop;
+
+  if exists (
+    select 1 from pg_constraint c
+    where c.conrelid = 'public.crm_accounts'::regclass and c.contype = 'c'
+      and pg_get_constraintdef(c.oid) ~* '\mkind\M'
+      and pg_get_constraintdef(c.oid) !~* 'mortgage_company'
+  ) then
+    raise exception 'drift: a crm_accounts kind check is not a simple list and cannot gain mortgage_company';
+  end if;
+
+  if to_regclass('public.crm_picklist_options') is not null then
+    insert into public.crm_picklist_options (list_key, value, label, retired, position)
+    select 'accountKind', 'mortgage_company', 'Mortgage Company', false,
+           coalesce((select max(o.position) from public.crm_picklist_options o where o.list_key = 'accountKind'), 0) + 1
+    where not exists (
+      select 1 from public.crm_picklist_options o
+      where o.list_key = 'accountKind' and o.value = 'mortgage_company'
+    );
+  end if;
+end
+$kinds$;
+
+-- Mass update of Company type has its own fixed list. Add mortgage_company there too.
+-- The function body is patched in place, so nothing else in it changes.
+do $mass$
+declare
+  src text;
+  n int;
+  old_list text := $n$(field = 'kind' and val in ('brokerage', 'lender', 'payoff_lender', 'hoa', 'utility', 'other'))$n$;
+  new_list text := $n$(field = 'kind' and val in ('brokerage', 'lender', 'mortgage_company', 'payoff_lender', 'hoa', 'utility', 'other'))$n$;
+begin
+  if to_regprocedure('public.crm_mass_update(text,jsonb,text,text,uuid[])') is null then
+    return;
+  end if;
+  src := pg_get_functiondef('public.crm_mass_update(text,jsonb,text,text,uuid[])'::regprocedure);
+  if position(new_list in src) > 0 then
+    return;
+  end if;
+  n := (length(src) - length(replace(src, old_list, ''))) / length(old_list);
+  if n <> 1 then
+    raise exception 'drift: mass update company type list occurs % times', n;
+  end if;
+  execute replace(src, old_list, new_list);
+end
+$mass$;
+
 -- Rows this link creates. Clients cannot set or change it (trigger below).
 -- PENDING the CRM user's confirmation. Drop this column and the state exemption
 -- together if they say a link must still pick a state. Existing rows are not updated.
@@ -208,7 +299,7 @@ begin
   if v_name = '' or pg_catalog.char_length(v_name) > 160 then
     raise exception 'Company name cannot be linked.' using errcode = '22023';
   end if;
-  if v_kind not in ('brokerage', 'lender', 'payoff_lender', 'hoa', 'utility', 'other') then
+  if v_kind not in ('brokerage', 'lender', 'mortgage_company', 'payoff_lender', 'hoa', 'utility', 'other') then
     raise exception 'Company type cannot be linked.' using errcode = '22023';
   end if;
   v_key := private.crm_company_key(v_name);
@@ -283,13 +374,15 @@ begin
   if pg_catalog.btrim(coalesce(new.company, ''::text)) = '' then
     return new;
   end if;
-  -- realtor -> brokerage. lender, and lender_role loan_officer / lender_tc /
-  -- mortgage_broker, -> lender (the same map as accountKindForType). Buyer/seller
+  -- realtor -> brokerage. mortgage_broker -> mortgage_company (Janine, Dec 16 2026).
+  -- lender, and lender_role loan_officer / lender_tc, -> lender. Buyer/seller
   -- and agent_tc are not company-bearing.
   v_kind := case
+    when new.contact_type in ('buyer_seller', 'agent_tc') then null
     when new.contact_type = 'realtor' then 'brokerage'
+    when new.lender_role = 'mortgage_broker' then 'mortgage_company'
     when new.contact_type = 'lender'
-      or new.lender_role in ('loan_officer', 'lender_tc', 'mortgage_broker') then 'lender'
+      or new.lender_role in ('loan_officer', 'lender_tc') then 'lender'
     else null
   end;
   if v_kind is null then
@@ -330,14 +423,18 @@ begin
   if pg_catalog.btrim(coalesce(new.name, ''::text)) = '' then
     return new;
   end if;
-  -- grLeaseholder and otherCompany have no CRM kind of their own, so they are other.
+  -- grLeaseholder and otherCompany do not link or create a CRM company.
+  -- Item 5 pending Janine's clarification (she said No to saving them as Other).
   v_kind := case new.company_type
     when 'payoffLender' then 'payoff_lender'
     when 'hoa' then 'hoa'
     when 'hoaMgmt' then 'hoa'
     when 'utility' then 'utility'
-    else 'other'
+    else null
   end;
+  if v_kind is null then
+    return new;
+  end if;
   begin
     new.crm_account_id := private.crm_link_account(pg_catalog.btrim(new.name), v_kind);
   exception
@@ -503,6 +600,31 @@ begin
       where table_schema = 'public' and table_name = 'crm_accounts' and column_name = 'created_by_link')
      is distinct from 'false' then
     raise exception 'readback: created_by_link default is not false';
+  end if;
+
+  if exists (
+    select 1 from pg_constraint c
+    where c.conrelid = 'public.crm_accounts'::regclass and c.contype = 'c'
+      and pg_get_constraintdef(c.oid) ~* '\mkind\M'
+      and pg_get_constraintdef(c.oid) !~* 'mortgage_company'
+  ) then
+    raise exception 'readback: a crm_accounts kind check does not allow mortgage_company';
+  end if;
+  if to_regclass('public.crm_picklist_options') is not null and not exists (
+    select 1 from public.crm_picklist_options
+    where list_key = 'accountKind' and value = 'mortgage_company' and not retired
+  ) then
+    raise exception 'readback: Mortgage Company is not an active Company Type';
+  end if;
+  if to_regprocedure('public.crm_mass_update(text,jsonb,text,text,uuid[])') is not null
+     and position($n$(field = 'kind' and val in ('brokerage', 'lender', 'mortgage_company', 'payoff_lender', 'hoa', 'utility', 'other'))$n$
+                 in pg_get_functiondef('public.crm_mass_update(text,jsonb,text,text,uuid[])'::regprocedure)) = 0 then
+    raise exception 'readback: mass update does not allow mortgage_company';
+  end if;
+  if pg_get_functiondef('private.other_companies_crm_link()'::regprocedure) ~* 'when ''(grLeaseholder|otherCompany)'''
+     or pg_get_functiondef('private.other_companies_crm_link()'::regprocedure) ~* 'else ''other'''
+     or pg_get_functiondef('private.other_companies_crm_link()'::regprocedure) !~* 'if v_kind is null then' then
+    raise exception 'readback: ground rent or other company still maps to a CRM kind';
   end if;
 end
 $readback$;

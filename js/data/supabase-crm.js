@@ -4,20 +4,20 @@
  * With the browser flag off every method refuses before calling the database. Meetings never send invitations; nothing is emailed. */
 import { CRM_OFF } from './features.js?v=202611070139';
 import { assertUploadSize, mapUploadError } from './upload-limit.js?v=202611312900';
-import { canUseCrm, crmReadOnly, orderTotals, normTags, crmStageLabel, LINK_KEYS, taskOpen, meetingOpen, localStamp, entityLabel, TASK_CLOSED, companyKey } from './crm.js?v=202612022100';
+import { canUseCrm, crmReadOnly, orderTotals, normTags, crmStageLabel, LINK_KEYS, taskOpen, meetingOpen, localStamp, entityLabel, TASK_CLOSED, companyKey } from './crm.js?v=202612161400';
 import { localDate, runsOrders as runsOrdersCI, MAX_UPLOAD_BYTES, ALLOWED_UPLOAD_EXT } from './constants.js?v=202612080470';
 import { uploadBytes, uploadFileName, storageKeyName } from './upload-bytes.js?v=202612151120';
-import { ensureSettings, activeFields, cleanCustomValue, cleanLabel, gatherCustom } from './crm-config.js?v=202612022100';
-import { crmTemplatesSupabase } from './supabase-crm-templates.js?v=202612152330';
-import { crmCallsSupabase } from './supabase-crm-calls.js?v=202612031300';
-import { withDealName, cleanUiModule, cleanUiPrefs } from './crm-columns.js?v=202612080470';
-import { dealStageOf } from './crm-analytics.js?v=202612022100';
+import { ensureSettings, activeFields, cleanCustomValue, cleanLabel, gatherCustom } from './crm-config.js?v=202612161400';
+import { crmTemplatesSupabase } from './supabase-crm-templates.js?v=202612161400';
+import { crmCallsSupabase } from './supabase-crm-calls.js?v=202612161400';
+import { withDealName, cleanUiModule, cleanUiPrefs } from './crm-columns.js?v=202612161400';
+import { dealStageOf } from './crm-analytics.js?v=202612161400';
 import { applyOrderFields } from './crm-deal-order-fields.js?v=202612021300';
-import { normalizeDealParties } from './crm-templates.js?v=202612110600';
-import { crmJanineSupabase } from './supabase-crm-janine.js?v=202612080470';
-import { crmSurfaceSupabase } from './supabase-crm-surface.js?v=202612110600';
+import { normalizeDealParties } from './crm-templates.js?v=202612161400';
+import { crmJanineSupabase } from './supabase-crm-janine.js?v=202612161400';
+import { crmSurfaceSupabase } from './supabase-crm-surface.js?v=202612161400';
 import { contactTypeSaveError } from './contact-insert.js?v=202612080470';
-import { propertyAddressOf } from './nov5-rules.js?v=202612080470';
+import { propertyAddressOf } from './nov5-rules.js?v=202612161400';
 
 export function crmSupabase({ sb, ok, camel, me, flags }) {
   const on = () => { if (!flags.crm) throw new Error(CRM_OFF); };

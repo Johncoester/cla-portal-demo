@@ -6,8 +6,8 @@
  * Processor: read-only (view, preview, compose, copy; own signature + favorites). A person moves or deletes only templates they may already edit.
  * TC and outside users: no CRM. Mirrored by migration 27 (crm_email_folders, crm_email_templates, crm_email_template_files, crm_email_favorites, crm_user_signatures). */
 import { MODULE_CODES, MODULE_CHOICE, moduleLabel, TEMPLATE_STATUSES, ATTACH_EXT, NAME_MAX, SUBJECT_MAX, BODY_MAX, SIGNATURE_MAX, GMAIL_NOTE, mergeFieldsFor, renderTemplate, sanitizeHtml, cleanBlocks, cssColor,
-  personalFolderId, isPersonalFolder, cleanFolderName, ensureEmailTemplates, htmlToText } from './crm-templates.js?v=202612110600';
-import { crmReadOnly } from './crm.js?v=202612022100';
+  personalFolderId, isPersonalFolder, cleanFolderName, ensureEmailTemplates, htmlToText } from './crm-templates.js?v=202612161400';
+import { crmReadOnly } from './crm.js?v=202612161400';
 import { uploadTooLargeMessage, isOverUploadLimit } from './upload-limit.js?v=202611312900';
 
 

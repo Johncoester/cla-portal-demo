@@ -15,21 +15,21 @@ This file lists the portal's major features: how each one should work, how far a
 
 ## Link a saved company to the CRM (DEAL-PARTIES-3)
 
-**Status: In progress.** Tech lead review, tracker row 551. Not Live. No pull request yet. The database file is in the repo and has not been applied on TEST.
+**Status: In review.** Tech lead review, tracker row 551. Not Live. [Pull request 666](https://github.com/Johncoester/cla-portal-demo/pull/666) is updated for Janine's confirm-back (Gmail msg 1a27ffba86c2ac0f, Dec 16 2026). The database file has not been applied on TEST.
 
-**How it should work.** Saving a file contact or another company (an HOA, a payoff lender, a utility, and the other company types) ties a Realtor or a Lender to the CRM company of the same name. If none exists, one is added with no owner and no state. An archived match is reused. A buyer, a seller, or a transaction coordinator contact is left alone. A Preprocessor or a Transaction Coordinator staff login still saves without a CRM company. A failed link does not block the save. Nothing on the screen changes. Existing rows are not rewritten.
+**How it should work.** Saving a file contact or another company (an HOA, a payoff lender, a utility, and the other company types) ties a Realtor, a Lender, or a mortgage broker to the CRM company of the same name. If none exists, one is added with no owner and no state. An archived match is reused. A buyer, a seller, or a transaction coordinator contact is left alone. A Preprocessor or a Transaction Coordinator staff login still saves without a CRM company. A failed link does not block the save. CRM Companies gains a new type, Mortgage Company. Existing rows are not rewritten.
 
 **What's built**
 
-- The link runs in the database when the contact or other company is saved. The screen code is unchanged.
+- The link runs in the database when the contact or other company is saved. A mortgage broker is linked as the new type Mortgage Company, which is added to the kind check, the Company Type list, the mass update type check, and the screen list in `js/data/crm.js`.
 - A Processor still cannot type a CRM company id by hand.
-- A signed-in person cannot mark a company as created by this link. A blank state is allowed only on those new rows, and that exception is marked so it can be removed if the CRM user says no. The order's state is not copied.
+- A signed-in person cannot mark a company as created by this link. A blank state is allowed only on those new rows. Janine confirmed that on Dec 16 2026. The order's state is not copied.
 - Spec: [docs/specs/deal-parties-3.md](docs/specs/deal-parties-3.md).
 
 **What's still missing**
 
-- No pull request, and the database file is not on TEST. Do not mark Live before that, and not before the CRM user confirms a blank state is acceptable.
-- Ground-rent holders and "other company" are stored as CRM kind Other. A mortgage broker is stored as Lender, the same as the other lender roles.
+- Rule 27 review of the updated pull request, then merge and apply on TEST. Do not mark Live before that.
+- Item 5 is pending Janine's clarification. For now, ground-rent holders and "other company" do not link or create a CRM company.
 
 **Links**
 
@@ -37,8 +37,8 @@ This file lists the portal's major features: how each one should work, how far a
 
 **Decisions**
 
-- Realtor becomes a brokerage. Lender, loan officer, lender TC, and mortgage broker become a lender. Payoff lender, HOA, HOA management, and utility use those CRM kinds. Ground rent and other company use Other.
-- The blank-state exception is pending the CRM user's confirmation.
+- Janine, Dec 16 2026 (Gmail msg 1a27ffba86c2ac0f): blank State is OK on link-created companies; buyer and seller entities are not CRM companies; archived matches link; mortgage broker companies are saved as a new type "Mortgage Company"; ground rent and other company are not saved as Other.
+- Realtor becomes a brokerage. Lender, loan officer and lender TC become a lender. Mortgage broker becomes Mortgage Company. Payoff lender, HOA, HOA management, and utility use those CRM kinds. Ground rent and other company do not link for now.
 
 ---
 

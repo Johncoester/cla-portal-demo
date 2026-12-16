@@ -217,6 +217,18 @@ language sql stable security definer set search_path = public as $$
   )
 $$;
 
+-- Stand-in for public.crm_mass_update: only the company type list the migration patches.
+create function public.crm_mass_update(p_module text, p_filter jsonb, p_field text, p_value text, p_ids uuid[] default null)
+returns jsonb language plpgsql as $$
+declare field text := p_field; val text := p_value; kind text := 'pick';
+begin
+  if kind = 'pick' and not (
+    (field = 'state' and val in ('MD','VA','DC','FL'))
+    or (field = 'kind' and val in ('brokerage', 'lender', 'payoff_lender', 'hoa', 'utility', 'other'))
+  ) then raise exception 'Choose a value from the list.' using errcode = '22023'; end if;
+  return jsonb_build_object('ok', true);
+end $$;
+
 create function private.zz_test_kind_check() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
