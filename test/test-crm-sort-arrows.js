@@ -313,7 +313,7 @@ const issues = [];
 const dual = [];
 const missing = [];
 for (const target of closure) {
-  if (target === 'index.html') continue;
+  if (target === 'index.html' || target === 'esign.html') continue;   // the top-level pages: the portal and (ESIGN-SITE-1) the CLA e-sign site
   const list = hits.get(target) || [];
   const stamps = [...new Set(list.map((h) => h.stamp))];
   if (!list.length && !files.some((f) => path.relative(root, f) !== target && readFileSync(f, 'utf8').includes(path.basename(target)))) continue;

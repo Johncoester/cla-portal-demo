@@ -28,7 +28,7 @@ export function checkBody(body) {
   const kind = body.kind;
   const token = typeof body.token === 'string' ? body.token.trim().toLowerCase() : '';
   const password = typeof body.password === 'string' ? body.password : '';
-  if (kind !== 'hr' && kind !== 'agent') return { ok: false, status: 400, error: GENERIC };
+  if (kind !== 'hr' && kind !== 'agent' && kind !== 'esign') return { ok: false, status: 400, error: GENERIC };   // esign: CLA e-sign site invite (ESIGN-SITE-1)
   if (!/^[0-9a-f]{64}$/.test(token)) return { ok: false, status: 400, error: GENERIC };
   if (password.length < 8 || password.length > 72) return { ok: false, status: 400, error: 'Password must be at least 8 characters.' };
   const profile = {};

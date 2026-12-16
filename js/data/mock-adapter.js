@@ -16,7 +16,7 @@ import { dealsAndAuth } from './mock-part-deals.js?v=202612151300';
 import { devAuth } from './mock-part-auth.js?v=202611110800';
 import { contactsTasksDocs } from './mock-part-docs.js?v=202612151430';
 import { tasksAndForms } from './mock-part-tasks.js?v=202612151120';
-import { messagesActivity } from './mock-part-msgs.js?v=202612022000';
+import { messagesActivity } from './mock-part-msgs.js?v=202612151900';
 import { adminUsersTeams } from './mock-part-admin.js?v=202611245800';
 import { libraryFolders } from './mock-part-library.js?v=202611070139';
 import { closingSchedule } from './mock-part-schedule.js?v=202612080470';
@@ -37,7 +37,7 @@ import { referralLabel } from './place-order.js?v=202612080470';
 import { upgradeCalls } from './crm-calls.js?v=202611247700';
 import { accountingPart, ensureAccounting } from './mock-part-accounting.js?v=202612080470';
 import { taxRatesPart } from './mock-part-tax-rates.js?v=202612080470';
-import { payoffsPart, ensurePayoffs } from './mock-part-payoffs.js?v=202611247900';
+import { payoffsPart, ensurePayoffs } from './mock-part-payoffs.js?v=202612152200';
 import { modulesPart, ensureModules } from './mock-part-modules.js?v=202612080470';
 import { roleAccessPart } from './mock-part-role-access.js?v=202611100100';   // John, Nov 9: Admin > Role access (Super admin)
 import { taskShownTo } from './task-switches.js?v=202612121610';
@@ -405,7 +405,10 @@ export function createMockAdapter({ storage, sessionStorage, fileStore, features
     const sides = sidesOfUser(u);
     return sides.includes(doc.visibility);
   };
-  const threadVisible = (u, t) => runsOrders(u) || u.isAdmin || (u.role === 'Transaction Coordinator' && dealsFor(u).some((q) => q.id === t.dealId)) || t.participantIds.includes(u.id);
+  // MF-163 (Matt, Dec 14 2026): a Sales Person / Sales Team assigned to the file sees the file's conversations too (same as private.thread_member)
+  const threadVisible = (u, t) => runsOrders(u) || u.isAdmin || (u.role === 'Transaction Coordinator' && dealsFor(u).some((q) => q.id === t.dealId))
+    || ((u.role === 'Sales Person' || u.role === 'Sales Team') && (load().dealSalesPeople || []).some((s) => s.dealId === t.dealId && s.salesId === u.id))
+    || t.participantIds.includes(u.id);
   const unreadIn = (u, t) => { const d = load(); const r = d.reads.find((x) => x.threadId === t.id && x.profileId === u.id); const last = r ? r.at : ''; return d.messages.filter((m) => m.threadId === t.id && m.authorId !== u.id && m.createdAt > last).length; };
   // CLA staff (any staff login, incl. TC and Admin) vs an outside user acting on this order (agent / client / plain outside user)
   const isStaffView = (u) => !!u && (u.isAdmin || isStaff(u.role) || u.role === 'Transaction Coordinator') && !isOutside(u.accountRole || u.role);

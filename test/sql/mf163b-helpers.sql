@@ -1,0 +1,193 @@
+-- MF-163b fixture: copy of test/sql/mf163-helpers.sql (TEST columns and helper bodies, read-only copy, Dec 15 2026) plus public.messages (TEST columns). No data.
+-- private helpers it calls (pg_get_functiondef, read-only, Dec 15 2026). Disposable local Postgres only.
+create table public.profiles (id uuid, email text, first_name text, last_name text, phone text, role text, status text, created_at timestamp with time zone, is_admin boolean, removed_at timestamp with time zone, removed_by uuid, is_demo boolean, can_own_crm boolean);
+create table public.contacts (id uuid, profile_id uuid, first_name text, last_name text, email text, phone text, company text, created_by uuid, created_at timestamp with time zone, contact_type text, crm_owner_id uuid, account_id uuid, crm_stage text, last_contacted_on date, tags text[], crm_notes text, crm_lead_id uuid, crm_archived_at timestamp with time zone, role_in_company text, title text, mobile text, assistant text, asst_phone text, agent_split numeric(5,2), license_no text, sales_volume_last_year numeric(16,2), deals_closed_last_year integer, zillow_url text, crm_street text, crm_city text, crm_state text, crm_zip text, crm_county text, links jsonb, modified_by uuid, modified_at timestamp with time zone, lead_source text, relationship_status text, custom jsonb, zillow_moved boolean, is_demo boolean, lender_role text);
+create table public.deals (id uuid, file_number text, street text, city text, state text, zip text, transaction_type text, stage smallint, status text, open_date date, closing_date date, purchase_price numeric(14,2), loan_amount numeric(14,2), lender_name text, lender_contact text, lender_email text, lender_phone text, notes text, processor_id uuid, sales_person_id uuid, created_by uuid, created_at timestamp with time zone, scheduled_at timestamp without time zone, scheduled_location text, scheduled_note text, scheduled_by uuid, scheduled_confirmed_at timestamp with time zone, emd_amount numeric(14,2), emd_due_date date, county text, primary_residence text, first_time_buyer text, scheduled_office_id text, scheduled_by_role text, title_review_status text, loan_id_number text, loss_payee_name text, uses_mers boolean, funding_type text, first_payment_date date, interest_type text, loan_type text, contract_date date, listing_commission_pct numeric(8,4), listing_commission_amount numeric(14,2), buyer_commission_pct numeric(8,4), buyer_commission_amount numeric(14,2), seller_concessions numeric(14,2), emd_holder text, emd_received boolean, emd_received_date date, emd_received_amount numeric(14,2), alta_received boolean, alta_received_date date, alta_document_id uuid, preprocessor_user_id uuid, is_demo boolean, cla_representation text, tc_user_id uuid, closer_name text, closer_profile_id uuid, lender_address text, cpl_address text, cpl_same_as_lender boolean, mortgage_broker_name text, latitude double precision, longitude double precision, closing_time text, parcel_id text, financial jsonb, buyer_sign_status text, seller_sign_status text, buyer_signed_on date, seller_signed_on date, buyer_place_kind text, seller_place_kind text, buyer_office_id text, seller_office_id text, buyer_signing_date date, seller_signing_date date, buyer_signing_time text, seller_signing_time text, buyer_manual_street text, buyer_manual_city text, buyer_manual_state text, buyer_manual_zip text, seller_manual_street text, seller_manual_city text, seller_manual_state text, seller_manual_zip text, closing_manual_street text, closing_manual_city text, closing_manual_state text, closing_manual_zip text, lender_history jsonb, parcel_ids jsonb, disbursement_date date, mortgage_broker_contact text, mortgage_broker_phone text, mortgage_broker_email text, mortgage_broker_address text, sched_buyer_ask boolean, sched_buyer_date date, sched_buyer_time text, sched_buyer_place text, sched_buyer_office_id text, sched_buyer_office_name text, sched_buyer_street text, sched_buyer_city text, sched_buyer_state text, sched_buyer_zip text, sched_buyer_notes text, sched_buyer_ron boolean, sched_buyer_by text, sched_seller_ask boolean, sched_seller_date date, sched_seller_time text, sched_seller_place text, sched_seller_office_id text, sched_seller_office_name text, sched_seller_street text, sched_seller_city text, sched_seller_state text, sched_seller_zip text, sched_seller_notes text, sched_seller_ron boolean, sched_seller_by text, settlement_agent_name text, settlement_agent_profile_id uuid, settlement_agent_confirmed boolean, scheduling_processor_notes text, settlement_agent_phone text, settlement_agent_email text, seller_settlement_agent_name text, seller_settlement_agent_profile_id uuid, seller_settlement_agent_phone text, seller_settlement_agent_email text, seller_settlement_agent_confirmed boolean, milestones_done jsonb);
+create table public.deal_participants (id uuid, deal_id uuid, contact_id uuid, role text, created_at timestamp with time zone, tc_only boolean);
+create table public.deal_sales_people (deal_id uuid, sales_id uuid, added_by uuid, added_at timestamp with time zone);
+create table public.documents (id uuid, deal_id uuid, name text, description text, mime_type text, size_bytes bigint, storage_path text, visibility text, uploaded_by uuid, created_at timestamp with time zone, folder_id uuid, doc_type text, wire_instructions boolean, shared_with_client boolean, shared_with_client_by uuid, shared_with_client_at timestamp with time zone, title_doc_kind text, title_generated boolean, shared_with_seller boolean, shared_with_seller_by uuid, shared_with_seller_at timestamp with time zone, final_policy boolean, policy_side text, email_attachment_key text);
+create table public.folders (id uuid, scope text, deal_id uuid, name text, staff_only boolean, created_by uuid, created_at timestamp with time zone);
+create table public.signature_requests (id uuid, deal_id uuid, document_id uuid, provider text, envelope_id text, message text, status text, requested_by uuid, requested_at timestamp with time zone, completed_at timestamp with time zone, doc_sha256 text, doc_kind text, alta_fingerprint text, lender_confirmed boolean, signed_document_id uuid, cancelled_at timestamp with time zone, cancelled_by uuid, signing_order boolean);
+create table public.signature_signers (request_id uuid, profile_id uuid, role_label text, task_id uuid, status text, signed_at timestamp with time zone, typed_name text, certificate text, sign_order integer, is_guest boolean);
+create table public.agent_tc_links (id uuid, agent_contact_id uuid, tc_contact_id uuid, created_by uuid, created_at timestamp with time zone);
+create table private.view_as_sessions (actor_id uuid, target_id uuid, started_at timestamp with time zone, expires_at timestamp with time zone, stopped_at timestamp with time zone);
+
+CREATE OR REPLACE FUNCTION private.effective_uid()
+ RETURNS uuid
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'extensions'
+AS $function$
+declare
+  actor text;
+  found uuid;
+begin
+  actor := coalesce(auth.uid()::text, '');
+  if current_setting('cla.effective_uid_for', true) is not distinct from actor
+     and current_setting('cla.effective_uid_for', true) is not null then
+    return nullif(current_setting('cla.effective_uid', true), '')::uuid;
+  end if;
+  select coalesce(
+    (select s.target_id
+       from private.view_as_sessions s
+       join public.profiles a on a.id = s.actor_id
+      where s.actor_id = auth.uid()
+        and a.role = 'Super admin' and a.is_admin and a.status = 'active'
+        and s.stopped_at is null
+        and s.expires_at > pg_catalog.now()),
+    auth.uid())
+  into found;
+  perform set_config('cla.effective_uid_for', actor, true);
+  perform set_config('cla.effective_uid', coalesce(found::text, ''), true);
+  return found;
+end
+$function$;
+CREATE OR REPLACE FUNCTION private.is_admin()
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'extensions'
+AS $function$
+  select coalesce((select is_admin from public.profiles where id = private.effective_uid() and status = 'active'), false) $function$;
+CREATE OR REPLACE FUNCTION private.linked_agent_roles(pid uuid, d uuid)
+ RETURNS text[]
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'extensions'
+AS $function$
+-- plpgsql keeps its query plan between calls. This runs once per file for every list of files and tasks.
+begin
+  return coalesce((
+    select array_agg(s.role order by s.role)
+    from (
+      select p.role
+      from public.agent_tc_links l
+      join public.contacts tc on tc.id = l.tc_contact_id and tc.profile_id = pid
+      join public.deal_participants p on p.deal_id = d and p.contact_id = l.agent_contact_id
+      where p.role in ('Buyer Agent', 'Listing Agent')
+      union
+      select a.role
+      from public.deal_participants x
+      join public.contacts tc on tc.id = x.contact_id and tc.profile_id = pid
+      join public.deal_participants a
+        on a.deal_id = x.deal_id
+       and a.role = case x.role when 'Buyer Agent TC' then 'Buyer Agent' else 'Listing Agent' end
+      where x.deal_id = d and x.role in ('Buyer Agent TC', 'Listing Agent TC')
+    ) s
+    where exists (
+      select 1 from public.profiles pr
+      where pr.id = pid and pr.role = 'Outside user' and pr.status = 'active'
+    )
+  ), '{}'::text[]);
+end
+$function$;
+CREATE OR REPLACE FUNCTION private.me_role()
+ RETURNS text
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'extensions'
+AS $function$
+  select role from public.profiles where id = private.effective_uid() and status = 'active' $function$;
+CREATE OR REPLACE FUNCTION private.my_contact_id()
+ RETURNS uuid
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'extensions'
+AS $function$
+  select id from public.contacts where profile_id = private.effective_uid() $function$;
+CREATE OR REPLACE FUNCTION private.can_access_deal(d uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'extensions'
+AS $function$
+  select private.me_role() is not null and (
+    private.is_admin() or private.me_role() in ('Processor', 'Sales Team', 'Transaction Coordinator')
+    or (private.me_role() = 'Preprocessor' and exists (select 1 from public.deals x where x.id = d and x.is_demo is not distinct from private.viewer_is_demo()))
+    or (private.me_role() in ('Sales Person', 'Sales Team') and exists (select 1 from public.deal_sales_people s where s.deal_id = d and s.sales_id = private.effective_uid()))
+    or exists (select 1 from public.deal_participants p where p.deal_id = d and p.contact_id = private.my_contact_id())
+    or cardinality(private.linked_agent_roles(private.effective_uid(), d)) > 0)
+$function$;
+
+create table public.threads (id uuid not null default gen_random_uuid(), deal_id uuid not null, subject text not null default 'New conversation', created_by uuid not null, created_at timestamp with time zone not null default now(), task_id uuid, staff_coordinated boolean not null default false, file_inbox boolean not null default false);
+create table public.thread_participants (thread_id uuid not null, profile_id uuid not null, last_read_at timestamp with time zone);
+
+CREATE OR REPLACE FUNCTION private.reader_gate()
+ RETURNS TABLE(uid uuid, role text, active boolean, is_admin boolean, staffish boolean, is_processor boolean, is_demo boolean, contact_id uuid)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER ROWS 1
+ SET search_path TO 'pg_catalog', 'public', 'extensions'
+ SET jit TO 'off'
+AS $function$
+  select v.uid,
+         case when p.status = 'active' then p.role else null end,
+         coalesce(p.status = 'active' and p.role is not null, false),
+         coalesce(p.status = 'active' and p.is_admin, false),
+         coalesce(p.status = 'active' and (p.is_admin or p.role in (
+           'Processor', 'Preprocessor', 'Sales Person', 'Sales Team',
+           'Transaction Coordinator', 'Admin', 'Super admin')), false),
+         coalesce(p.status = 'active' and (p.is_admin or p.role in ('Processor', 'Preprocessor')), false),
+         coalesce(p.status = 'active' and p.is_demo, false),
+         c.id
+  from (
+    select coalesce(
+      (select s.target_id
+         from private.view_as_sessions s
+         join public.profiles a on a.id = s.actor_id
+        where s.actor_id = auth.uid()
+          and a.role = 'Super admin' and a.is_admin and a.status = 'active'
+          and s.stopped_at is null
+          and s.expires_at > pg_catalog.now()),
+      auth.uid()
+    ) as uid
+  ) v
+  left join public.profiles p on p.id = v.uid
+  left join public.contacts c on c.profile_id = v.uid
+$function$;
+
+CREATE OR REPLACE FUNCTION private.reader_can_deal(p_deal uuid, p_uid uuid, p_role text, p_admin boolean, p_contact uuid, p_active boolean)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'extensions'
+ SET jit TO 'off'
+AS $function$
+  select coalesce(p_active, false) and (
+    coalesce(p_admin, false)
+    or coalesce(p_role in ('Processor', 'Sales Team', 'Transaction Coordinator'), false)
+    or (p_role = 'Preprocessor' and exists (
+          select 1 from public.deals x where x.id = p_deal and x.is_demo is not distinct from coalesce((select pr.is_demo from public.profiles pr where pr.id = p_uid), false)))
+    or (p_role in ('Sales Person', 'Sales Team') and exists (
+          select 1 from public.deal_sales_people s where s.deal_id = p_deal and s.sales_id = p_uid))
+    or exists (
+          select 1 from public.deal_participants p
+          where p.deal_id = p_deal and p.contact_id = p_contact)
+    or cardinality(private.linked_agent_roles(p_uid, p_deal)) > 0
+  )
+$function$;
+
+-- TEST body of private.thread_member before MF-163 (the migration replaces it; the rollback restores it)
+CREATE OR REPLACE FUNCTION private.thread_member(t uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public', 'extensions'
+ SET jit TO 'off'
+AS $function$
+  select exists (
+    select 1
+    from private.reader_gate() g
+    join public.threads x on x.id = t
+    where private.reader_can_deal(x.deal_id, g.uid, g.role, g.is_admin, g.contact_id, g.active)
+      and (
+        g.is_processor
+        or coalesce(g.role = 'Transaction Coordinator', false)
+        or exists (
+          select 1 from public.thread_participants tp
+          where tp.thread_id = t and tp.profile_id = g.uid
+        )
+      )
+  )
+$function$;
+
+create table public.messages (id uuid not null default gen_random_uuid(), thread_id uuid, author_id uuid, body text, created_at timestamp with time zone default now(), body_html text);
