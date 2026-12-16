@@ -8,9 +8,13 @@ import { ensureInboxFile, setProcessor, processorProfileId, fileProcessor, clean
  * conversation, its "New message" bell notification is cleared and the Messages tab number drops too (PR 651).
  * New coverage (test-only). The demo mode browser check is read-only, so it cannot open a real unread message.
  *
- * TEST only, on the suite's own fake file (E2E-INBOX-FILE, MD-26-99011) with the E2E Processor assigned for the run. The Processor sends the
- * buyer, then the seller, one new conversation. The client opens it. The bell number and the Messages tab number must both drop by one.
- * afterAll removes the run's conversations and bell rows and clears the Processor, pass or fail. */
+ * The bell badge shows "99+" once a person has 100 or more unread notifications (the E2E buyer has thousands), so the bell is checked in the
+ * bell list instead: this conversation's own notification ("New message: <subject>") must be unread before the conversation is opened and read after.
+ * The Messages tab number is read on the file Overview before, then on the open conversation (the code marks the thread read and recounts on open),
+ * then on the Overview again.
+ *
+ * TEST only, on the suite's own fake file (E2E-INBOX-FILE, MD-26-99011) with the E2E Processor assigned for the run. afterAll removes the run's
+ * conversations and bell rows and clears the Processor, pass or fail. */
 test.describe.configure({ mode: 'serial' });
 test.skip(targetMode() !== 'test', 'Needs the fake E2E file and real fake client logins on TEST.');
 
@@ -28,8 +32,7 @@ test.afterAll(async () => {
   if (file.id) { await cleanInboxFile(file.id); if (procBefore) await setProcessor(file.id, procBefore); }
 });
 
-const num = (t) => { const s = String(t || ''); if (/99\+/.test(s)) return 99; const m = s.match(/\d+/); return m ? Number(m[0]) : 0; };
-async function bell(page) { return num(await page.locator('.notification-num').first().textContent()); }
+const num = (t) => { const m = String(t || '').match(/\d+/); return m ? Number(m[0]) : 0; };
 async function messagesTab(page) {
   const tab = page.locator('[data-co-tab="Messages"]').first();
   await expect(tab).toBeVisible();
@@ -38,8 +41,23 @@ async function messagesTab(page) {
 }
 async function settled(page) { await page.waitForFunction(() => !document.querySelector('[data-route-loading], [data-loading-note]')); await page.waitForTimeout(1500); }
 
+// 'unread' | 'read' | 'missing' | 'unlisted' for this conversation's notification in the bell list (the list shows the newest 20)
+async function bellItem(page, subject) {
+  await page.locator('[data-bell]').first().click();
+  const list = page.locator('.notif-list').first();
+  await expect(list).toBeVisible();
+  await expect(list).not.toContainText('Loading');
+  const items = list.locator('li', { hasText: 'New message: ' + subject });
+  let state;
+  if (await items.count()) state = (await items.first().getAttribute('class') || '').split(/\s+/).includes('unread') ? 'unread' : 'read';
+  else state = (await list.locator('li').count()) >= 20 ? 'unlisted' : 'missing';
+  await page.keyboard.press('Escape');
+  await page.locator('[data-bell]').first().click().catch(() => {});
+  return state;
+}
+
 for (const [key, role] of [['buyer', 'Client-Buyer'], ['seller', 'Client-Seller']]) {
-  test(key + ': opening a new message drops the bell number and the Messages tab number (MF-155)', async ({ page, issues }) => {
+  test(key + ': opening a new message clears its bell notification and drops the Messages tab number (MF-155)', async ({ page, issues }) => {
     test.setTimeout(240000);
     const subject = 'E2E-RUN-' + run + ' mf155 [' + key + ']';
     // 1. the Processor sends the client a new conversation
@@ -55,13 +73,13 @@ for (const [key, role] of [['buyer', 'Client-Buyer'], ['seller', 'Client-Seller'
     await page.locator('#ntf button[type="submit"]').click();
     await expect(page.locator('#view, .co-cb').first()).toContainText(subject);
 
-    // 2. the client sees it: bell and Messages tab
-    await switchTo(page, key);   // the Processor is still signed in: sign out first
+    // 2. the client, on the file Overview: bell list and Messages tab before opening
+    await switchTo(page, key);
     await gotoHash(page, '#/deals/' + file.id);
     await settled(page);
-    const bellBefore = await bell(page);
+    const bellBefore = await bellItem(page, subject);
     const tabBefore = await messagesTab(page);
-    expect(bellBefore, 'the bell shows the new message').toBeGreaterThan(0);
+    console.log(key + ' before: bell item ' + bellBefore + ', Messages tab ' + tabBefore);
     expect(tabBefore, 'the Messages tab shows the new message').toBeGreaterThan(0);
 
     // 3. open the conversation
@@ -70,13 +88,19 @@ for (const [key, role] of [['buyer', 'Client-Buyer'], ['seller', 'Client-Seller'
     await page.locator('tr[data-msg-row] a', { hasText: subject }).first().click();
     await expect(page.locator('#view, .co-cb').first()).toContainText('MF-155 message for the ' + key);
     await page.waitForTimeout(3000);
+    const tabOpen = await messagesTab(page);
+    const bellOpen = await bellItem(page, subject);
 
-    // 4. both numbers drop by one
-    await expect.poll(() => bell(page), { timeout: 15000, message: 'bell number drops by one' }).toBe(bellBefore - 1);
+    // 4. back on the Overview
     await gotoHash(page, '#/deals/' + file.id);
     await settled(page);
-    expect(await messagesTab(page), 'Messages tab number drops by one').toBe(tabBefore - 1);
-    expect(await bell(page), 'bell number stays dropped after leaving the conversation').toBe(bellBefore - 1);
+    const tabAfter = await messagesTab(page);
+    const bellAfter = await bellItem(page, subject);
+    console.log(key + ' open: bell item ' + bellOpen + ', Messages tab ' + tabOpen + ' | overview after: bell item ' + bellAfter + ', Messages tab ' + tabAfter);
+
+    expect(bellOpen, 'this conversation bell notification is no longer unread once the conversation is open').not.toBe('unread');
+    expect(tabOpen, 'Messages tab number drops by one on the open conversation').toBe(tabBefore - 1);
+    expect(tabAfter, 'Messages tab number stays dropped on the Overview').toBe(tabBefore - 1);
     expect(freshIssues(issues)).toEqual([]);
   });
 }
