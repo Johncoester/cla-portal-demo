@@ -66,6 +66,18 @@ function warmPlaceOrderModules() {
 // PHONE FORMAT (Matt, Oct 31): every phone input (data-phone, or a form field of type tel) formats itself as xxx-xxx-xxxx while typing
 document.addEventListener('input', (e) => { const el = e.target; if (!(el instanceof HTMLInputElement) || !(el.type === 'tel' || el.hasAttribute('data-phone'))) return;
   const v = phoneTyping(el.value); if (v !== el.value) el.value = v; });
+// NG-3 (Nathaly, Dec 16 2026): a phone pasted or filled in by the browser (autofill) with dashes, dots, parentheses or +1
+// is formatted the same way, even when a maxlength would cut the pasted text short. Leaving the box formats it too.
+const isPhoneBox = (el) => el instanceof HTMLInputElement && (el.type === 'tel' || el.hasAttribute('data-phone'));
+const formatPhoneBox = (el) => { const v = phoneTyping(el.value); if (v !== el.value) el.value = v; };
+document.addEventListener('paste', (e) => { const el = e.target; if (!isPhoneBox(el) || !e.clipboardData) return;
+  const text = e.clipboardData.getData('text'); if (!text) return; e.preventDefault();
+  const a = el.selectionStart ?? el.value.length, b = el.selectionEnd ?? el.value.length;
+  el.value = phoneTyping(el.value.slice(0, a) + text + el.value.slice(b));
+  try { el.setSelectionRange(el.value.length, el.value.length); } catch (err) { /* some input types have no selection */ }
+  el.dispatchEvent(new Event('input', { bubbles: true })); });
+document.addEventListener('change', (e) => { if (isPhoneBox(e.target)) formatPhoneBox(e.target); });
+document.addEventListener('focusout', (e) => { if (isPhoneBox(e.target)) formatPhoneBox(e.target); });
 // MONEY FORMAT (Matt, Nov 3 (b)): every <input data-money> shows commas while typing (485,000). The save does not depend on this display.
 document.addEventListener('input', (e) => { const el = e.target; if (el instanceof HTMLInputElement && el.hasAttribute('data-money')) formatMoneyInput(el); });
 document.addEventListener('focusout', (e) => { const el = e.target; if (el instanceof HTMLInputElement && el.hasAttribute('data-money')) { formatMoneyInput(el); el.value = el.value.replace(/\.$/, ''); } });
@@ -804,7 +816,7 @@ export async function render() {
       const jokeId = String(u.authId || u.id); const jokeEmail = String((u.authId ? u.authEmail : u.email) || '').trim().toLowerCase();
       if (jokeId === 'd02722a1-582b-42c0-b3d1-28d25adb758d' || jokeEmail === 'mlandsberg@clatitle.com') {
         let jokeSeen = 'unavailable'; try { jokeSeen = localStorage.getItem('cla-portal:matt-joke-broken-screen:' + jokeId); } catch (e) { /* blocked storage: skip */ }
-        if (!jokeSeen && !mattJokeAsked) { mattJokeAsked = true; import('./matt-joke-screen.js?v=202612161030').then((m) => m.showMattJokeOverlay({ user: u })).catch(() => { /* a joke never breaks the page */ }); }
+        if (!jokeSeen && !mattJokeAsked) { mattJokeAsked = true; import('./matt-joke-screen.js?v=202612161330').then((m) => m.showMattJokeOverlay({ user: u })).catch(() => { /* a joke never breaks the page */ }); }
       }
     }
   };
