@@ -30,6 +30,7 @@ need("revoke all on function private.crm_link_account(text, text) from public, a
 need("DEAL-PARTIES-3 state exemption" in mig and "DEAL-PARTIES-3 state exemption" in rb, "state exemption is marked in both files")
 need("public.deals" not in body, "migration reads a deal")
 need("drop function private.crm_link_account(text, text)" in rb and "drop column created_by_link" in rb and "drop column crm_account_id" in rb, "rollback drops the link objects")
+need("delete from public.crm_picklist_options" not in rb.lower() and "delete from crm_picklist_options" not in rb.lower(), "rollback deletes a picklist option (the settings guard refuses deletes)")
 if fail:
     print("FAIL static " + "; ".join(fail))
     sys.exit(1)
@@ -70,18 +71,18 @@ unlinked=$("${PSQL[@]}" -d "$DB" -tAc "select account_id is null from public.con
 [[ "$unlinked" == "t" ]] || { echo "FAIL rollback still linked a contact"; exit 1; }
 kindcheck=$("${PSQL[@]}" -d "$DB" -tAc "select pg_get_constraintdef(oid) from pg_constraint where conrelid = 'public.crm_accounts'::regclass and contype = 'c' and pg_get_constraintdef(oid) ~* '\\mkind\\M'")
 [[ "$kindcheck" != *mortgage_company* && "$kindcheck" == *payoff_lender* ]] || { echo "FAIL rollback kind check is $kindcheck"; exit 1; }
-mc=$("${PSQL[@]}" -d "$DB" -tAc "select count(*) from public.crm_picklist_options where list_key = 'accountKind' and value = 'mortgage_company'")
-[[ "$mc" == "0" ]] || { echo "FAIL rollback left Mortgage Company in the list"; exit 1; }
+mc=$("${PSQL[@]}" -d "$DB" -tAc "select coalesce((select retired::text from public.crm_picklist_options where list_key = 'accountKind' and value = 'mortgage_company'), 'missing')")
+[[ "$mc" == "true" ]] || { echo "FAIL rollback Company Type Mortgage Company is $mc, expected retired (row kept)"; exit 1; }
 mu=$("${PSQL[@]}" -d "$DB" -tAc "select pg_get_functiondef('public.crm_mass_update(text,jsonb,text,text,uuid[])'::regprocedure) like '%''lender'', ''payoff_lender''%'")
 [[ "$mu" == "t" ]] || { echo "FAIL rollback left mortgage_company in mass update"; exit 1; }
-echo "ok rollback restores the kind check, the Company Type list, and mass update"
+echo "ok rollback restores the kind check and mass update, and retires Mortgage Company in the Company Type list"
 echo "ok rollback leaves the next save unlinked"
 echo "reapply"
 "${PSQL[@]}" -d "$DB" -f "$MIG"
 "${PSQL[@]}" -d "$DB" -c "select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111', false); set role authenticated; insert into public.contacts (id, first_name, last_name, company, contact_type) values ('f1111111-1111-4111-8111-111111111112', 'After', 'Reapply', 'Fake Reapply Realty', 'realtor'); reset role;"
 relinked=$("${PSQL[@]}" -d "$DB" -tAc "select (c.account_id is not null and a.created_by_link and a.state = '' and a.owner_id is null and a.kind = 'brokerage') from public.contacts c join public.crm_accounts a on a.id = c.account_id where c.id = 'f1111111-1111-4111-8111-111111111112'")
 [[ "$relinked" == "t" ]] || { echo "FAIL reapply did not link"; exit 1; }
-re_mc=$("${PSQL[@]}" -d "$DB" -tAc "select (select pg_get_constraintdef(oid) from pg_constraint where conrelid = 'public.crm_accounts'::regclass and contype = 'c' and pg_get_constraintdef(oid) ~* '\\mkind\\M') like '%mortgage_company%' and exists (select 1 from public.crm_picklist_options where list_key = 'accountKind' and value = 'mortgage_company')")
+re_mc=$("${PSQL[@]}" -d "$DB" -tAc "select (select pg_get_constraintdef(oid) from pg_constraint where conrelid = 'public.crm_accounts'::regclass and contype = 'c' and pg_get_constraintdef(oid) ~* '\\mkind\\M') like '%mortgage_company%' and exists (select 1 from public.crm_picklist_options where list_key = 'accountKind' and value = 'mortgage_company' and not retired)")
 [[ "$re_mc" == "t" ]] || { echo "FAIL reapply did not restore Mortgage Company"; exit 1; }
 echo "ok reapply links again"
 echo "PASS deal-parties-3"

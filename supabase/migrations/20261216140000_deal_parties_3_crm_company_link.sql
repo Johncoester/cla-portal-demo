@@ -220,6 +220,11 @@ begin
       select 1 from public.crm_picklist_options o
       where o.list_key = 'accountKind' and o.value = 'mortgage_company'
     );
+    -- The rollback retires this option instead of deleting it (the settings guard refuses
+    -- deletes). Re-applying after a rollback makes the kept row active again.
+    update public.crm_picklist_options
+    set retired = false
+    where list_key = 'accountKind' and value = 'mortgage_company' and retired;
   end if;
 end
 $kinds$;

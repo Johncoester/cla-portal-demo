@@ -198,8 +198,51 @@ create table public.crm_picklist_options (
   value text not null,
   label text not null,
   retired boolean not null default false,
-  position integer not null default 0
+  position integer not null default 0,
+  modified_by uuid references public.profiles (id),
+  modified_at timestamptz not null default now(),
+  primary key (list_key, value)
 );
+
+-- TEST's settings guard on crm_picklist_options (crm_picklist_options_guard). It refuses every
+-- delete, so a rollback that deletes an option fails here as it would on TEST.
+-- Body: supabase/baseline/test_schema.sql (current TEST body, effective_uid); trigger:
+-- supabase/migrations/20261105222924_crm_settings.sql.
+create function private.crm_locked_option(k text, v text) returns boolean language sql immutable as $$
+  select (k, v) in (('relationshipStatus', 'Converted/Current Client'), ('taskStatus', 'Not Started'), ('taskStatus', 'Completed'), ('oppStage', 'New'), ('accountKind', 'other')) $$;
+
+create function private.crm_settings_guard() returns trigger
+language plpgsql security definer set search_path = 'pg_catalog', 'public', 'extensions' as $$
+declare v_field uuid;
+begin
+  if tg_op = 'DELETE' then raise exception 'CRM settings are never deleted; retire the option or delete (hide) the field instead.' using errcode = 'P0001'; end if;
+  if tg_table_name = 'crm_picklist_options' then
+    new.label := btrim(new.label); new.modified_by := coalesce(private.effective_uid(), new.modified_by); new.modified_at := now();
+    if tg_op = 'INSERT' then
+      if new.list_key like 'cf:%' then v_field := substr(new.list_key, 4)::uuid;
+        if not exists (select 1 from public.crm_custom_fields where id = v_field and type in ('dropdown', 'multiselect', 'radio')) then raise exception 'That dropdown field does not exist.' using errcode = 'P0002'; end if; end if;
+      if (select count(*) from public.crm_picklist_options where list_key = new.list_key) >= 100 then raise exception 'A list can have at most 100 options.' using errcode = 'P0001'; end if;
+      if new.position = 0 then new.position := coalesce((select max(position) from public.crm_picklist_options where list_key = new.list_key), 0) + 10; end if;
+    else
+      if (new.list_key, new.value) is distinct from (old.list_key, old.value) then raise exception 'An option''s stored value never changes; rename its label instead.' using errcode = 'P0001'; end if;
+      if new.retired and not old.retired then
+        if private.crm_locked_option(new.list_key, new.value) then raise exception '"%" cannot be retired: the CRM depends on it.', old.label using errcode = 'P0001'; end if;
+        if not exists (select 1 from public.crm_picklist_options where list_key = new.list_key and value <> new.value and not retired) then
+          raise exception 'Each list keeps at least one active option.' using errcode = 'P0001'; end if; end if;
+    end if;
+  elsif tg_table_name = 'crm_custom_fields' then
+    new.label := btrim(new.label); new.modified_by := coalesce(private.effective_uid(), new.modified_by); new.modified_at := now();
+    if tg_op = 'INSERT' then new.created_by := coalesce(private.effective_uid(), new.created_by); new.created_at := now();
+      if (select count(*) from public.crm_custom_fields where entity = new.entity) >= 50 then raise exception 'At most 50 custom fields per record type.' using errcode = 'P0001'; end if;
+      if new.position = 0 then new.position := coalesce((select max(position) from public.crm_custom_fields where entity = new.entity), 0) + 10; end if;
+    elsif (new.entity, new.type) is distinct from (old.entity, old.type) then raise exception 'A field''s record type and field type never change (stored values depend on them); add a new field instead.' using errcode = 'P0001'; end if;
+  else
+    new.modified_by := coalesce(private.effective_uid(), new.modified_by); new.modified_at := now();
+  end if;
+  return new; end $$;
+
+create trigger crm_picklist_options_guard before insert or update or delete on public.crm_picklist_options
+  for each row execute function private.crm_settings_guard();
 
 insert into public.crm_picklist_options (list_key, value, label, position) values
   ('accountKind', 'brokerage', 'Brokerage', 10),

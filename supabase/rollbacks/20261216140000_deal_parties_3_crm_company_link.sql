@@ -2,8 +2,9 @@
 -- Drops the link triggers, the flag guard, the link function, other_companies.crm_account_id,
 -- and crm_accounts.created_by_link. Puts the state check back the way it was.
 -- Companies already inserted by a link are left in place. Their blank state is not filled.
--- Removes the Mortgage Company type from the kind check, the Company Type list, and the
--- mass update type check. It stops if a company still uses Mortgage Company, so no row is left
+-- Removes the Mortgage Company type from the kind check and the mass update type check,
+-- and retires it in the Company Type list (the settings guard never allows a delete).
+-- It stops if a company still uses Mortgage Company, so no row is left
 -- with a type the check refuses.
 -- Contacts and other companies already linked keep no account id once the columns are gone.
 -- No contact rows are rewritten. NOT applied by this commit. Never production.
@@ -100,8 +101,12 @@ begin
     end if;
   end loop;
   if to_regclass('public.crm_picklist_options') is not null then
-    delete from public.crm_picklist_options
-    where list_key = 'accountKind' and value = 'mortgage_company';
+    -- crm_picklist_options_guard refuses every delete ("CRM settings are never deleted;
+    -- retire the option ..."), so retire the option instead of deleting it. The row stays,
+    -- retired. Re-applying the migration makes it active again.
+    update public.crm_picklist_options
+    set retired = true
+    where list_key = 'accountKind' and value = 'mortgage_company' and not retired;
   end if;
   if to_regprocedure('public.crm_mass_update(text,jsonb,text,text,uuid[])') is not null then
     src := pg_get_functiondef('public.crm_mass_update(text,jsonb,text,text,uuid[])'::regprocedure);
