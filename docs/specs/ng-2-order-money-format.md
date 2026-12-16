@@ -17,7 +17,7 @@ Purchase price, Loan amount, EMD amount, and on each agent side (Listing agent, 
 
 ## Code
 - js/data/money-dollars.js: new helper (moneyDollars, showOrderMoney, showOrderMoneyAll). Uses moneyAmount from constants.js, so constants.js and its cache stamp are unchanged.
-- js/app.js: focusout shows $X,XXX.XX on money boxes inside #nof; an input in #nof formats the other money boxes the form filled in.
+- js/pages/ordernew.js: focusout shows $X,XXX.XX on money boxes inside #nof; an input in #nof formats the other money boxes the form filled in (listeners moved out of app.js).
 - js/pages/ordernew.js: a restored draft is formatted.
 
 ## NG-1
