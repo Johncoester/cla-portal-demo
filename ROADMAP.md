@@ -5911,6 +5911,22 @@ Matt Landsberg, Portal Feedback Nov 25 2026. Tracker item MF-068.
 - Matt, Dec 2 2026, 11:20 AM ET: “Should we take the seller to My Tasks automatically, or show a message with a Go to My Tasks button?” “automatically”.
 - A seller who opens the Agreements page when everything is already done is not moved; only finishing the last agreement moves them.
 
+## Buyer and agent tasks: no "agent filled this in" note on tasks they filled in themselves (MF-107b)
+
+**How it should work.** Same rule as MF-107 for seller tasks: the note "Your agent filled this in for you. Please check the answers and correct anything that is wrong." shows on a buyer's own task, or on an agent's own form task (Commission information), only when someone other than the task owner saved it. Seller wording and behaviour are unchanged.
+
+**Status: In review.** Tracker row MF-107b. Source: Matt Dec 16 reply, Gmail 1a27fd4d1748cf07 (via Matts Feed Back): "yes". TEST only. No database file (SQL: No).
+
+**What's built**
+
+- agentFilledNote in js/pages/dealtaskform.js now compares against the real owner (ownerId, else ownerProfileId, else the signed-in viewer) for every own task, not only seller tasks.
+- The separate agent task pages (Confirm Client Contact Information, Schedule the Settlement) never showed this note or any filled-by note, so nothing changed there.
+- No extra page calls. Cache stamp 202612161430 on the task form and the files that load it.
+
+**What's still missing**
+
+- Not merged, not on TEST. Signed-in check on TEST still to do after merge.
+
 ## Seller: no "agent filled this in" note on tasks the seller filled in (MF-107)
 
 **How it should work.** The note “Your agent filled this in for you. Please check the answers and correct anything that is wrong.” no longer shows on a seller task the seller saved or completed themselves (Matt first saw it on Upload Identification). It still shows on a seller task that someone else, such as the agent, really filled in.
@@ -5925,6 +5941,7 @@ Matt Landsberg, Portal Feedback Nov 25 2026. Tracker item MF-068.
 **What's still missing**
 
 - Buyer and agent tasks keep the old check, so a buyer who filled their own task can still see the note. Questions for Matt: (1) should the same fix apply to buyer and agent tasks? (2) what should the seller see when an agent really did fill a task (keep the note as is, or something else)?
+  - Update MF-107b (Dec 16 2026): Matt answered yes to question (1), so buyer and agent form tasks now use the seller rule. See MF-107b below.
 - An automated signed-in check runs in the e2e-roles-test suite (`tests/e2e-roles/specs/seller-agreements-tasks.spec.js`, on the fake E2E file MD-26-99011). A human check is still open.
 
 **Decisions**
