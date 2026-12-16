@@ -54,6 +54,13 @@ This file lists the portal's major features: how each one should work, how far a
 - **What's built:** public.thread_people (names and roles of the people in conversations) uses the same rule as private.thread_member after MF-163: a Sales Person / Sales Team login assigned to the file (deal_sales_people) gets the names, so the Inbox no longer shows them blank.
 - **Database:** supabase/migrations/20261215110000_mf163b_thread_people_sales.sql (drift-checked against TEST's Dec 15 body; rollback restores it exactly). No client change. Test: test/test-mf-163b-thread-people-sales-sql.sh (25 checks).
 
+## Place Order: money boxes show $ and cents (NG-2)
+- **Status:** In review (PR open, no database change). Nathaly Guerrero, video Dec 16 2026; confirmed "Yes, this is correct" (Gmail 1a27f96413c61b79).
+- **How it should work:** on the new order screen, money boxes (purchase price, loan amount, EMD, agent fee amounts) keep commas while typing and show $X,XXX.XX when the user leaves the box, the way Qualia does.
+- **What's built:** new helper js/data/money-dollars.js, used by app.js and the draft restore in ordernew.js. Display only; the stored number is unchanged. Test: test/test-ng-2-money-dollars.js.
+- **Missing:** not yet checked on TEST. NG-1's Initial / Additional Deposit boxes should use data-money inside #nof to get the same format.
+- Spec: [docs/specs/ng-2-order-money-format.md](docs/specs/ng-2-order-money-format.md)
+
 ## Payoffs: additional interest follows the From and To dates (FF-128)
 - **Status:** In review (PR open, no database change). Francis, email Dec 15 2026 4:08 PM ET (Gmail 1a27b89c15948d86); confirmed Dec 16 9:35 AM ET (Gmail 1a27f478a248fa38).
 - **How it should work:** on Accounting > Payoffs > Calculate Additional Interest, days = TO - FROM. TO earlier than FROM gives a negative adjustment that reduces the payoff; TO later gives a positive one. The adjusted Total Due carries to the Settlement Statement / CD payoff line on save.
