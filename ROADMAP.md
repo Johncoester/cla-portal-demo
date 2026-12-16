@@ -54,6 +54,13 @@ This file lists the portal's major features: how each one should work, how far a
 - **What's built:** public.thread_people (names and roles of the people in conversations) uses the same rule as private.thread_member after MF-163: a Sales Person / Sales Team login assigned to the file (deal_sales_people) gets the names, so the Inbox no longer shows them blank.
 - **Database:** supabase/migrations/20261215110000_mf163b_thread_people_sales.sql (drift-checked against TEST's Dec 15 body; rollback restores it exactly). No client change. Test: test/test-mf-163b-thread-people-sales-sql.sh (25 checks).
 
+## Payoffs: a blank To date gives $0.00 additional interest (FF-131)
+- **Status:** In review (PR 672 open, no database change). Francis, email Dec 16 2026 1:48 PM ET (Gmail 1a2802fd2d92a272); confirmed Dec 16 2:29 PM ET (Gmail 1a280548d4515d95).
+- **How it should work:** on Accounting > Payoffs > Calculate Additional Interest, a blank TO date means 0 days and $0.00 additional interest, so the Total Due and the Settlement Statement payoff line do not include interest.
+- **What's built:** a blank TO no longer borrows the good-through date or the closing date. FF-128 (both dates entered, signed days) is unchanged; a blank FROM still defaults to the interest date.
+- **Missing:** not yet checked on TEST. A payoff saved earlier with a blank TO keeps its old Settlement Statement line until it is saved again.
+- Spec: [docs/specs/ff-131-blank-to-date.md](docs/specs/ff-131-blank-to-date.md)
+
 ## Payoffs: additional interest follows the From and To dates (FF-128)
 - **Status:** In review (PR open, no database change). Francis, email Dec 15 2026 4:08 PM ET (Gmail 1a27b89c15948d86); confirmed Dec 16 9:35 AM ET (Gmail 1a27f478a248fa38).
 - **How it should work:** on Accounting > Payoffs > Calculate Additional Interest, days = TO - FROM. TO earlier than FROM gives a negative adjustment that reduces the payoff; TO later gives a positive one. The adjusted Total Due carries to the Settlement Statement / CD payoff line on save.
