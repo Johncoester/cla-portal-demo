@@ -1311,3 +1311,14 @@ body.theme-cards .nav-fold .nav-label { white-space: normal; overflow: visible; 
 .notice.warn[data-open-tasks-banner] { background: #c2410c; border-color: #9a3412; color: #fff; font-weight: 600; }
 .notice.warn[data-open-tasks-banner] a, .notice.warn[data-open-tasks-banner] .linkish { color: #fff; text-decoration: underline; font-weight: 700; }
 .notice.warn[data-open-tasks-banner] a:focus-visible, .notice.warn[data-open-tasks-banner] .linkish:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+/* MF-159 (Matt, Dec 14 2026): Call, Email and Message sit in the same columns on every File Overview row (an empty slot keeps the column);
+   Processor / Pre-processor (and agent TC) get a small Edit button in the fourth column. Phones keep the stacked buttons. */
+@media (min-width: 701px) {
+  .op-acts[data-act-cols] { display: grid; grid-template-columns: 58px 62px 74px 46px; gap: 4px; justify-content: end; align-items: center; }
+  .op-acts[data-act-cols] > .op-act { justify-content: center; padding: 3px 4px; min-width: 0; }
+  .op-acts[data-act-cols] > :nth-child(n+5) { grid-column: 4; }
+  .op-prow { grid-template-columns: 170px minmax(160px, 1.2fr) 130px minmax(160px, 1.4fr) 260px; }
+  .op-plist[data-referral-on] .op-prow { grid-template-columns: 148px minmax(140px, 1.05fr) 118px minmax(140px, 1.15fr) 256px 152px; }
+  .op-acts-wide { justify-content: flex-end; }
+}
+@media (max-width: 700px) { .op-slot { display: none; } }

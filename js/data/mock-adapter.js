@@ -16,12 +16,13 @@ import { dealsAndAuth } from './mock-part-deals.js?v=202612151300';
 import { devAuth } from './mock-part-auth.js?v=202611110800';
 import { contactsTasksDocs } from './mock-part-docs.js?v=202612151430';
 import { tasksAndForms } from './mock-part-tasks.js?v=202612151120';
-import { messagesActivity } from './mock-part-msgs.js?v=202612022000';
+import { messagesActivity } from './mock-part-msgs.js?v=202612151900';
 import { adminUsersTeams } from './mock-part-admin.js?v=202611245800';
 import { libraryFolders } from './mock-part-library.js?v=202611070139';
 import { closingSchedule } from './mock-part-schedule.js?v=202612080470';
 import { notificationsPart } from './mock-part-notify.js?v=202611070139';
 import { mattP2 } from './mock-part-matt.js?v=202612141900';
+import { twoStepMock } from './mock-part-two-step.js?v=202612151830';
 import { mattNov2 } from './mock-part-nov2.js?v=202612151400';
 import { crmPart } from './mock-part-crm.js?v=202612110600';
 import { featureFlags } from './features.js?v=202611070139';
@@ -404,7 +405,10 @@ export function createMockAdapter({ storage, sessionStorage, fileStore, features
     const sides = sidesOfUser(u);
     return sides.includes(doc.visibility);
   };
-  const threadVisible = (u, t) => runsOrders(u) || u.isAdmin || (u.role === 'Transaction Coordinator' && dealsFor(u).some((q) => q.id === t.dealId)) || t.participantIds.includes(u.id);
+  // MF-163 (Matt, Dec 14 2026): a Sales Person / Sales Team assigned to the file sees the file's conversations too (same as private.thread_member)
+  const threadVisible = (u, t) => runsOrders(u) || u.isAdmin || (u.role === 'Transaction Coordinator' && dealsFor(u).some((q) => q.id === t.dealId))
+    || ((u.role === 'Sales Person' || u.role === 'Sales Team') && (load().dealSalesPeople || []).some((s) => s.dealId === t.dealId && s.salesId === u.id))
+    || t.participantIds.includes(u.id);
   const unreadIn = (u, t) => { const d = load(); const r = d.reads.find((x) => x.threadId === t.id && x.profileId === u.id); const last = r ? r.at : ''; return d.messages.filter((m) => m.threadId === t.id && m.authorId !== u.id && m.createdAt > last).length; };
   // CLA staff (any staff login, incl. TC and Admin) vs an outside user acting on this order (agent / client / plain outside user)
   const isStaffView = (u) => !!u && (u.isAdmin || isStaff(u.role) || u.role === 'Transaction Coordinator') && !isOutside(u.accountRole || u.role);
@@ -521,6 +525,7 @@ export function createMockAdapter({ storage, sessionStorage, fileStore, features
   Object.assign(api, accountingPart(ctx, flags));
   Object.assign(api, taxRatesPart(ctx));
   Object.assign(api, gmailMock());   // Gmail phase 1 runs on CLA Portal Live Test only
+  Object.assign(api, twoStepMock(ctx));   // MFA-1 (John, Dec 14 2026): two-step login with Google Authenticator
   Object.assign(api, payoffsPart(ctx, flags, api));   // John, Nov 4: Qualia payoffs / HOA / FFB / ground rent (same `accounting` flag; staff only)   // John, Nov 3: the Accounting tab (behind the `accounting` flag; off = every method refuses)
   Object.assign(api, mattNov3b(ctx));   // Matt, Nov 3 (b): source-of-business options for Place Order
   Object.assign(api, taskSwitchesPart(ctx));   // John, Nov 4: Task Templates > Task switches (Admin only; off = not created on new files, existing kept)

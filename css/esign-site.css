@@ -1,0 +1,39 @@
+/* CLA e-sign site (ESIGN-SITE-1): only what portal.css does not already have. Buttons, tables, pills, the login card and the modal come
+   from portal.css, so the site looks like the portal (Build standard 11). */
+.es-body { background: var(--bg); }
+.es-loading { padding: 40px; text-align: center; }
+.es-login .login-card h2 { margin-bottom: 4px; }
+.es-logo { height: 40px; }
+.es-login .es-logo { height: 52px; }
+.es-note { background: var(--navy-100); border-radius: var(--r-lg); padding: 10px 12px; }
+.link-btn { background: none; border: 0; padding: 0; color: var(--navy-700); text-decoration: underline; cursor: pointer; font: inherit; }
+.es-top { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 10px 20px; background: var(--surface); border-bottom: 1px solid var(--line); }
+.es-name { font-size: var(--fs-lg); }
+.es-tabs { display: flex; gap: 4px; flex: 1; flex-wrap: wrap; }
+.es-tab { padding: 6px 12px; border-radius: var(--r-pill); color: var(--ink-2); text-decoration: none; font-weight: 500; }
+.es-tab:hover { background: var(--surface-2); }
+.es-tab.on { background: var(--navy-100); color: var(--navy-800); }
+.es-main { max-width: 1100px; margin: 0 auto; padding: 20px; }
+.es-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.es-upload { cursor: pointer; }
+.es-signers { list-style: none; margin: 6px 0; padding: 0; }
+.es-signers li { margin: 2px 0; }
+.es-req + .es-req { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line); }
+.es-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.es-empty { padding: 24px; text-align: center; background: var(--surface); border: 1px dashed var(--line-2); border-radius: var(--r-lg); }
+.es-invite { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 16px; margin-bottom: 20px; }
+.es-invite h2 { margin-top: 0; }
+.es-row { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 10px; }
+.es-row label { display: flex; flex-direction: column; gap: 4px; }
+.es-events { list-style: none; padding: 0; max-height: 260px; overflow: auto; }
+.es-events li { padding: 4px 0; border-bottom: 1px solid var(--line); }
+/* phones (Build standard 14): the header wraps, the invite fields stack, each table row becomes a card */
+@media (max-width: 700px) {
+  .es-main { padding: 12px; }
+  .es-me { display: none; }
+  .es-row { grid-template-columns: 1fr; }
+  .es-main .tbl thead { display: none; }
+  .es-main .tbl tr { display: block; border-bottom: 1px solid var(--line); padding: 8px 0; }
+  .es-main .tbl td { display: block; border: 0; padding: 4px 10px; }
+  .es-main .tbl td[data-label]::before { content: attr(data-label); display: block; font-size: 11px; text-transform: uppercase; color: var(--ink-3); }
+}
