@@ -66,6 +66,17 @@ export function duplicateOrders({ street, city, state, zip, buyerIds, sellerIds,
   }
   return matches;
 }
+/* MF-161 (Matt Landsberg, email Dec 14 2026 3:58 PM ET; confirmed Dec 14 5:10 PM ET): before a new file is opened at an address that
+ * already has a file (any status the check returns: open, on hold or closed; cancelled files are not checked), say so, list the existing
+ * file numbers and ask to confirm. Pure: matches = the rows findDuplicateOrders returned. */
+export function sameAddressConfirm(matches) {
+  const list = (matches || []).filter((m) => m && m.id);
+  if (!list.length) return { ask: false, title: '', intro: '', lines: [], yes: '', no: '' };
+  const one = list.length === 1;
+  return { ask: true, title: 'A file with this address already exists',
+    intro: one ? 'There is already a file at this address:' : `There are already ${list.length} files at this address:`,
+    lines: duplicateNotice(list).lines, yes: 'Yes, open a new file', no: 'Cancel' };
+}
 export function duplicateNotice(matches) {
   const list = matches || [];
   if (!list.length) return { show: false, title: '', lines: [], proceed: '' };

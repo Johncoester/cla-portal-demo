@@ -83,7 +83,9 @@ const diffLines = (file) => execFileSync('git', ['diff', '-U0', mainRef, 'HEAD',
 // JN-CRM-DEAL-SHORTCUTS-1 moved nov5-rules.js to a December stamp (202612022100). A stamp-only
 // diff is still only a cache stamp, including 202612 as well as 202611.
 const MF123_TC_INDEX = [/i === 3 \? q\.closingDate : i === 9 &&/, /i === 4 \? q\.closingDate : i === 10 &&/];
-const stampOnlyOrUnchanged = (file) => { const diff = diffLines(file); return diff.length === 0 || diff.every((l) => /\?v=20261\d+/.test(l) || (file === 'js/data/supabase-tc.js' && MF123_TC_INDEX.some((re) => re.test(l)))); };
+// MF-156b (rule 5, PR 655): the one TC line that moves from select('*') to the readable columns list. Exactly these two lines (old and new) and nothing else in supabase-tc.js.
+const MF156B_TC_DEALROW = [/^-  const dealRow = async \(id\) => camel\(ok\(await sb\.from\('deals'\)\.select\('\*'\)\.eq\('id', id\)\.single\(\)\)\);$/, /^\+  const dealRow = async \(id\) => camel\(ok\(await sb\.from\('deals'\)\.select\(DEAL_READ_COLS\)\.eq\('id', id\)\.single\(\)\)\);   \/\/ MF-156b: no scheduling columns needed here$/];
+const stampOnlyOrUnchanged = (file) => { const diff = diffLines(file); return diff.length === 0 || diff.every((l) => /\?v=20261\d+/.test(l) || (file === 'js/data/supabase-tc.js' && (MF123_TC_INDEX.some((re) => re.test(l)) || MF156B_TC_DEALROW.some((re) => re.test(l))))); };
 ok(stampOnlyOrUnchanged('js/data/supabase-tc.js') && stampOnlyOrUnchanged('js/data/nov5-rules.js') && stampOnlyOrUnchanged('js/data/county-auto.js'), 'supabase-tc, nov5-rules, and county-auto are unchanged or change only a cache stamp');
 const moneySlice = (src) => src.slice(src.indexOf('export const moneyClean'));
 ok(moneySlice(execFileSync('git', ['show', mainRef + ':js/data/constants.js'], { cwd: root, encoding: 'utf8' })) === moneySlice(read('js/data/constants.js')), 'money helpers in constants.js are unchanged');
@@ -120,7 +122,7 @@ for (const [target, hits] of stamps) {
 const janinePins = (stamps.get('js/data/crm-janine.js') || []).filter((h) => allowOld.has(h.from));
 if (janinePins.length !== allowOld.size || janinePins.some((h) => h.stamp !== '202612080470')) issues.push('crm-janine pin moved');
 ok(issues.length === 0, 'cache stamps agree' + (issues.length ? ': ' + issues.join('; ') : ''));
-ok(html.includes('js/app.js?v=202612151110') && html.includes('css/portal.css?v=202612121310'), 'index.html uses the current shell stamp');
+ok(html.includes('js/app.js?v=202612152100') && html.includes('css/portal.css?v=202612152100'), 'index.html uses the current shell stamp');
 const tList = performance.now();
 const api = createMockAdapter({ storage: mem(), sessionStorage: mem() });
 await api.signInDev('u-admin');

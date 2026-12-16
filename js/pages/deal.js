@@ -7,7 +7,7 @@ import { runsOrders, STAGES, DEAL_STATUSES, isProcessor, fmtPhone, localDate, US
 import { clientInfoHidden } from '../data/agent-client-info.js?v=202612121400';
 import { officeDate } from '../data/office-date.js?v=202611102100';
 import { modOn } from '../data/modules.js?v=202612080470';
-import { slotText } from './dealclosing.js?v=202612080470';
+import { slotText } from './dealclosing.js?v=202612151640';
 import { pickerHtml, mountPicker } from './person-picker.js?v=202612080820';
 import { buyerSellerEntry, manualPartyEntry, directoryModel, directoryChoice, directoryGroups } from '../data/file-party.js?v=202612080820';
 import { cleanFileNumber } from '../data/file-number.js?v=202611222500';
@@ -20,10 +20,10 @@ import { canManageClosingLocations } from '../data/closing-location.js?v=2026120
 import { settlementSectionHtml, mountSettlement } from './settlement-section.js?v=202612080470';
 import { sampleFacts, SAMPLE } from './theme-cards.js?v=202612121610';
 import { themeOn } from '../theme.js?v=202611070139';
-import { renderClientOverview, clientSide, isPureClient, clientTabChrome } from './client-overview.js?v=202612121610';
-import { renderTcOverview, tcTabChrome } from './tc-overview.js?v=202612150710';
+import { renderClientOverview, clientSide, isPureClient, clientTabChrome } from './client-overview.js?v=202612151640';
+import { renderTcOverview, tcTabChrome } from './tc-overview.js?v=202612151900';
 import { gatherReads } from '../data/read-batch.js?v=202612150810';
-import { prefetchDealTab, warmDealTabs } from './deal-tab.js?v=202612150910';
+import { prefetchDealTab, warmDealTabs } from './deal-tab.js?v=202612152100';
 import { placeText } from '../data/cla-offices.js?v=202612080470';
 import { CLA_REPRESENTATION, claRepresentationWritesEnabled } from '../data/cla-representation.js?v=202611090950';
 import { lenderRoleLabel } from '../data/lender-file.js?v=202612080470';
@@ -37,10 +37,11 @@ import { assignedPartyRole, retargetOverviewParty, staffCoordinatorTitle } from 
 import { parcelFieldsHtml, mountParcelFields, parcelsFromForm } from './parcel-fields.js?v=202612080820';
 import { bindAddressFill } from '../data/address-fill.js?v=202612080470';
 import { countyFieldHtml, mountCountySelect } from './county-field.js?v=202612080820';
-import { agentFeesPointer } from './agent-fees-box.js?v=202612080820';
+import { agentFeesPointer } from './agent-fees-box.js?v=202612151040';
 import { tcOnlyMap, tcOnlyPreviewNote, canReadTcOnly } from '../data/tc-only.js?v=202611301500';
 import { parseMilestones, milestonesDoneCount } from '../data/milestones.js?v=202612080470';
 import { applyActing, writeActing, kindOfRole } from '../data/acting-role.js?v=202612111400';
+import { claTeamMembers } from '../data/cla-team.js?v=202612151430';
 // The Settlement card (with its agent dropdowns) is drawn only off the staff view, for someone who runs orders.
 export const autoFillToast = (r) => `Fees filled in from CLA rates: ${r.added} added, ${r.updated} updated${r.retired ? `, ${r.retired} retired` : ''}${r.kept ? `, ${r.kept} changed by hand kept` : ''}.`;
 const agentDropdownsShown = (user) => !!user && (!!user.accountRole || user.role === 'Outside user') && runsOrders(user);
@@ -165,6 +166,7 @@ async function renderFile(ctx, after) {
   }
   // The sections need the file id, not the party rows. They run with the file read, and the page still waits for every section.
   // FF-101c: Agent fees moved off File Overview onto the buyer/listing agent task sections (Tasks tab).
+  const claTeamP = (user.role === 'Outside user' || user.accountRole === 'Outside user') && ctx.api.listFileClaTeam ? ctx.api.listFileClaTeam(deal.id).catch(() => []) : null;   // MF-160: agents' CLA contacts, read with the sections
   const pack = await (earlySections || staffSections(ctx, deal.id));
   const { ag, salesStaff, ov, ur, inv, splits, demoLocked } = pack;
   deal.staffOrderNotes = pack.notes;   // John, Nov 4: staff-only order notes (Title module sticky notes; never clients / agents)
@@ -176,7 +178,8 @@ async function renderFile(ctx, after) {
   const settlement = { staffView, canEdit, canEditSigning: staffView && canManageClosingLocations(user) && !demoLocked, closerStaff, contactChoices, locations };
   const v = overview({ ...ctx, demoLocked, settlement }, deal, here, ag, salesStaff, ov, splits); const extra = agentPanels(ctx, deal, ov, ur, inv); const done = placedPanel(deal);
   const staffLayout = staffView ? html`${staffSummaryHtml(deal)}${closingTeamHtml(deal)}` : '';
-  return { ...v, deal, body: html`${done.html}${v.head}${extra.top}${staffLayout}${v.body}${extra.bottom}`, mount(root) { done.mount(root); v.mount(root); extra.mount(root); } };
+  const agentTeam = claTeamP ? agentClaTeamHtml(await claTeamP) : '';
+  return { ...v, deal, body: html`${done.html}${v.head}${extra.top}${agentTeam}${staffLayout}${v.body}${extra.bottom}`, mount(root) { done.mount(root); v.mount(root); extra.mount(root); } };
 }
 
 // REDESIGN (John, Nov 3): the confirmation after Place Order. ordernew.js leaves a note in sessionStorage (key below) and opens the new order; the
@@ -619,6 +622,14 @@ export function closingTeamCards(d) {
     ...salesCards,
   ];
 }
+/* MF-160 (Matt, Dec 14 2026; confirmed "buyer/seller/agent. They need to know how to contact their CLA contact."): an agent's Overview lists
+ * the file's CLA contacts (processor and pre-processor first) with work email and phone, from file_cla_team. Nothing shows when the read is empty. */
+export function agentClaTeamHtml(rows) {
+  const team = claTeamMembers(rows);
+  if (!team.length) return '';
+  return html`<div class="box-title"><h2><span class="h-ico"></span>Your closing team at CLA</h2></div>
+    <div class="op-team" data-agent-cla-team>${team.map((m) => html`<div class="op-team-card" data-cla-team-card="${m.teamRole}" data-team-id="${m.profileId}"><span class="op-team-av" aria-hidden="true">${nameInitials(m.name)}</span><strong data-team-name>${m.name}</strong><span class="op-box-label">${m.chip}</span>${m.email ? html`<a class="small" href="mailto:${m.email}" data-team-email>${m.email}</a>` : ''}${m.phone ? html`<a class="small" href="tel:${m.phone.replace(/[^0-9+]/g, '')}" data-team-phone>${fmtPhone(m.phone)}</a>` : ''}</div>`)}</div>`;
+}
 export function closingTeamHtml(d) {
   return html`<div class="box-title"><h2><span class="h-ico"></span>Closing Team</h2></div>
     <div class="op-team" data-closing-team>${closingTeamCards(d).map((c) => html`<div class="op-team-card" data-team-card="${c.role}"${c.id ? html` data-team-id="${c.id}"` : ''}${c.blankBecause ? html` data-team-blank="${c.blankBecause}"` : ''}><span class="op-team-av" aria-hidden="true">${nameInitials(c.name)}</span><strong data-team-name>${c.name}</strong><span class="op-box-label">${c.role}</span></div>`)}</div>`;
@@ -697,6 +708,8 @@ export function partyRows(d, ov, staffView, splits = []) {
       : { label: role, name: 'Not specified', company: role === 'Abstractor' ? 'No abstractor on this order yet' : 'No underwriter on this order yet', email: '', phone: '', placeholder: true }); }
   return rows;
 }
+// MF-159 (Matt, Dec 14 2026): Call, Email and Message line up in fixed columns on every row; an empty slot keeps the column when one does not apply
+const SLOT = html`<span class="op-slot" aria-hidden="true"></span>`;
 export function partiesList(d, ov, staffView, { splits = [], edit = false, source = '', sourceLabel = '', viewer = null } = {}) {
   const rows = partyRows(d, ov, staffView, splits);
   const clientHidden = (p) => clientInfoHidden(p, viewer, staffView);   // MF-141: agents do not see the buyer / seller phone and email
@@ -711,15 +724,15 @@ export function partiesList(d, ov, staffView, { splits = [], edit = false, sourc
     return html`<div class="op-prow${p.salesRep ? ' sales-rep-party' : ''}${p.placeholder ? ' is-placeholder' : ''}" data-party="${p.label}"${p.placeholder ? html` data-party-placeholder` : ''}${pickProcessor ? html` data-processor-editable` : ''}${pickPreprocessor ? html` data-preprocessor-editable` : ''}${p.salesRep ? html` data-sales-rep="${p.profileId || ''}"` : ''} data-party-row="${at}">
       <span class="op-role">${title}${p.agentNote ? html` · ${p.agentNote}` : ''}</span><span class="op-nm">${avatar(p)}${p.entity && p.name === p.entity.name ? '' : entityLine(p.entity)}<strong>${p.name}</strong>${p.entity && p.name === p.entity.name && (p.entity.repName || p.entity.type) ? html`<small data-entity-rep>${[p.entity.type, p.entity.repName].filter(Boolean).join(' · ')}</small>` : ''}${p.company ? html`<small>${p.company}</small>` : ''}</span>
       ${agentHid ? html`<span class="op-ph" data-client-info-hidden></span><span class="op-em"></span>` : hid ? html`<span class="op-ph op-hidden muted small contact-hidden" data-contact-hidden>${HIDDEN_CONTACT}</span><span class="op-em"></span>` : html`<span class="op-ph">${tel ? html`<span class="op-copy-val">${fmtPhone(p.phone)}</span>${partyCopyButton('phone', fmtPhone(p.phone))}` : html`<span class="muted">&mdash;</span>`}</span><span class="op-em">${em ? html`<span class="op-copy-val">${em}</span>${partyCopyButton('email', em)}` : html`<span class="muted">&mdash;</span>`}</span>`}
-      <span class="op-acts">${agentHid ? '' : tel ? html`<a class="op-act" href="tel:${tel}" data-call aria-label="Call ${p.name}">&#9742; Call</a>` : html`<span class="op-act is-off" aria-disabled="true">&#9742; Call</span>`}
+      <span class="op-acts" data-act-cols>${agentHid ? html`${SLOT}${SLOT}` : ''}${agentHid ? '' : tel ? html`<a class="op-act" href="tel:${tel}" data-call aria-label="Call ${p.name}">&#9742; Call</a>` : html`<span class="op-act is-off" aria-disabled="true">&#9742; Call</span>`}
         ${agentHid ? '' : em ? html`<a class="op-act" href="mailto:${em}" data-email aria-label="Email ${p.name} (opens your mail app)">&#9993; Email</a>` : html`<span class="op-act is-off" aria-disabled="true">&#9993; Email</span>`}
-        ${p.canMessage ? html`<button type="button" class="op-act" data-message-to="${p.profileId}">Message</button>` : ''}
-        ${pickProcessor ? html`<button type="button" class="op-act" data-pick-processor>${processorPickLabel(p.name)}</button>` : ''}
-        ${pickPreprocessor ? html`<button type="button" class="op-act" data-pick-preprocessor>${preprocessorPickLabel(p.name)}</button>` : ''}
+        ${p.canMessage ? html`<button type="button" class="op-act" data-message-to="${p.profileId}">Message</button>` : SLOT}
+        ${pickProcessor ? html`<button type="button" class="op-act" data-pick-processor data-edit-person aria-label="${processorPickLabel(p.name)}" title="${processorPickLabel(p.name)}">Edit</button>` : ''}
+        ${pickPreprocessor ? html`<button type="button" class="op-act" data-pick-preprocessor data-edit-person aria-label="${preprocessorPickLabel(p.name)}" title="${preprocessorPickLabel(p.name)}">Edit</button>` : ''}
         ${p.placeholder && edit && !p.agentTc ? html`<a class="op-act" href="#/deals/${d.id}/contacts" data-add-role="${p.label}" aria-label="Add ${p.label.toLowerCase()} on Contacts">+ Add</a>` : ''}
-        ${p.agentTc && edit ? html`<button type="button" class="op-act" data-add-party="${p.addRole}"${p.replaceId ? html` data-replace-party="${p.replaceId}"` : ''}>${p.placeholder ? '+ Add' : 'Change'}</button>` : ''}</span></div>`; };
+        ${p.agentTc && edit ? html`<button type="button" class="op-act" data-add-party="${p.addRole}"${p.placeholder ? '' : html` data-edit-person aria-label="Change ${p.label}" title="Change ${p.label}"`}${p.replaceId ? html` data-replace-party="${p.replaceId}"` : ''}>${p.placeholder ? '+ Add' : 'Edit'}</button>` : ''}</span></div>`; };
   const one = (p) => row(p, p.rowIndex);
-  const agencyRow = (title, name) => html`<div class="op-prow" data-party-display="${title}"><span class="op-role">${title}</span><span class="op-nm"><strong>${name}</strong></span><span class="op-ph"><span class="muted">&mdash;</span></span><span class="op-em"><span class="muted">&mdash;</span></span><span class="op-acts"><span class="op-act is-off" aria-disabled="true">&#9742; Call</span><span class="op-act is-off" aria-disabled="true">&#9993; Email</span></span></div>`;
+  const agencyRow = (title, name) => html`<div class="op-prow" data-party-display="${title}"><span class="op-role">${title}</span><span class="op-nm"><strong>${name}</strong></span><span class="op-ph"><span class="muted">&mdash;</span></span><span class="op-em"><span class="muted">&mdash;</span></span><span class="op-acts" data-act-cols><span class="op-act is-off" aria-disabled="true">&#9742; Call</span><span class="op-act is-off" aria-disabled="true">&#9993; Email</span>${SLOT}</span></div>`;
   const staffRows = plan ? html`${plan.image.map((item) => item.kind === 'agency' ? agencyRow(item.title, item.name) : one(item.party))}${plan.rest.map(one)}` : '';
   const legacy = referral && referral.legacy ? html`<p class="op-ref-legacy" data-referral-unmatched>Source of business: ${referral.unmatched}. This value is not tied to one person on the file.</p>` : '';
   const hint = referral ? html`<p class="muted small" data-referral-hint>Source of business is an identifying field only. It shows which buyer, seller, or agent referred the business to CLA, and does not add a role in the transaction. It is not the CLA salesperson and it does not change a contact's Lead Source.</p>` : '';
@@ -735,7 +748,7 @@ export function partiesList(d, ov, staffView, { splits = [], edit = false, sourc
       <span class="op-nm"><strong data-source-of-business>${sourceLabel || 'Not set'}</strong><small>Identifying only. This person referred the business to CLA and has no extra role in the transaction.</small></span>
       <span class="op-ph"><span class="muted">&mdash;</span></span>
       <span class="op-em"><span class="muted">&mdash;</span></span>
-      <span class="op-acts">${sourceSelect}</span></div>` : '';
+      <span class="op-acts op-acts-wide">${sourceSelect}</span></div>` : '';
   return html`<div class="op-plist" data-parties data-party-list-all>${plan ? staffRows : rows.length ? rows.map(row) : html`<p class="muted">Nobody on this order yet.</p>`}${sourceRow}</div>
     ${legacy}${hint}
     <p class="muted small op-pnote">Call and Email open your phone or mail app. The portal does not send anything.</p>`;

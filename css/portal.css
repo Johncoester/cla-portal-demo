@@ -709,6 +709,22 @@ tr.bad-row td { background: var(--warn-bg); } .invite-body { white-space: pre-wr
   .ws-dd, .bots-dd { width: min(280px, calc(100vw - 16px)); min-width: 0; }
   .bots-dd { left: auto; right: 0; }
 }
+/* MF-158: Task grid search box and the "who matched" hint under the file number */
+.grid-search { margin: var(--s2) 0; } .grid-search input[type=search] { min-width: min(420px, 80vw); } [data-taskgrid] .grid-hit { text-transform: none; font-weight: 400; letter-spacing: 0; }
+/* MF-165 (Matt, Dec 14 2026; confirmed "file overview screen"): one tap back to the file Overview for agents, and a shorter phone header */
+.file-home-btn { display: inline-flex; align-items: center; gap: 4px; margin: 0 0 var(--s2); padding: 8px 14px; min-height: 40px; border: 1px solid var(--line, #d0d5dd); border-radius: 8px; background: #fff; color: var(--navy-800, #1d3557); font-weight: 600; text-decoration: none; }
+.file-home-btn:hover, .file-home-btn:focus { background: #f2f6fb; }
+@media (max-width: 700px) {
+  #app.outside-compact { --topbar-h: 60px; }
+  #app.outside-compact .topbar-inner { padding: 4px 8px; }
+  #app.outside-compact .brand img { height: 26px; }
+  #app.outside-compact .right-bar .welcome-title { display: none; }
+  #app.outside-compact .breadcrumb { display: none; }
+  #app.outside-compact .file-home-btn { display: flex; width: 100%; justify-content: center; }
+  #app.outside-compact .order-header .oh-address { font-size: 20px; line-height: 1.25; }
+  #app.outside-compact .ss-pin .ss-wrap { display: none; }
+  #app.outside-compact .ss-pin { padding-top: 6px; padding-bottom: 6px; }
+}
 .due-overdue { color: #b42318; font-weight: 600; } .due-today { color: #b54708; font-weight: 600; } .due-future { color: #067647; font-weight: 600; } .due-none { color: inherit; }
 .view-pin { display: inline-flex; align-items: center; gap: 2px; } .view-pin-menu { position: relative; } .view-pin-menu summary { list-style: none; cursor: pointer; } .view-pin-menu summary::-webkit-details-marker { display: none; }
 .view-pin-menu div[role=menu] { position: absolute; z-index: 30; background: #fff; border: 1px solid #d9d9d9; border-radius: 8px; padding: 6px; min-width: 140px; box-shadow: 0 8px 20px rgba(0,0,0,.12); display: flex; flex-direction: column; align-items: stretch; }
@@ -863,6 +879,8 @@ details.po-card > summary { cursor: pointer; list-style: none; display: flex; al
 .op-sum-box strong { display: block; min-height: 1.2em; color: #222; font-size: 20px; font-weight: 600; overflow-wrap: anywhere; }
 .op-sum-box .op-box-label { display: block; margin-top: 4px; }
 .op-team-card { text-align: center; }
+/* MF-160: an agent's CLA contacts show work email and phone, one per line */
+.op-team-card [data-team-email], .op-team-card [data-team-phone] { display: block; margin-top: 4px; overflow-wrap: anywhere; }
 .op-team-av { display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; margin: 0 auto 8px; background: #e4e4e4; color: #666; border-radius: 4px; font-weight: 700; font-size: 15px; }
 .op-team-card strong { display: block; min-height: 1.2em; color: #222; font-size: 16px; overflow-wrap: anywhere; }
 .op-team-card .op-box-label { display: block; margin-top: 4px; }
@@ -1293,3 +1311,14 @@ body.theme-cards .nav-fold .nav-label { white-space: normal; overflow: visible; 
 .notice.warn[data-open-tasks-banner] { background: #c2410c; border-color: #9a3412; color: #fff; font-weight: 600; }
 .notice.warn[data-open-tasks-banner] a, .notice.warn[data-open-tasks-banner] .linkish { color: #fff; text-decoration: underline; font-weight: 700; }
 .notice.warn[data-open-tasks-banner] a:focus-visible, .notice.warn[data-open-tasks-banner] .linkish:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+/* MF-159 (Matt, Dec 14 2026): Call, Email and Message sit in the same columns on every File Overview row (an empty slot keeps the column);
+   Processor / Pre-processor (and agent TC) get a small Edit button in the fourth column. Phones keep the stacked buttons. */
+@media (min-width: 701px) {
+  .op-acts[data-act-cols] { display: grid; grid-template-columns: 58px 62px 74px 46px; gap: 4px; justify-content: end; align-items: center; }
+  .op-acts[data-act-cols] > .op-act { justify-content: center; padding: 3px 4px; min-width: 0; }
+  .op-acts[data-act-cols] > :nth-child(n+5) { grid-column: 4; }
+  .op-prow { grid-template-columns: 170px minmax(160px, 1.2fr) 130px minmax(160px, 1.4fr) 260px; }
+  .op-plist[data-referral-on] .op-prow { grid-template-columns: 148px minmax(140px, 1.05fr) 118px minmax(140px, 1.15fr) 256px 152px; }
+  .op-acts-wide { justify-content: flex-end; }
+}
+@media (max-width: 700px) { .op-slot { display: none; } }

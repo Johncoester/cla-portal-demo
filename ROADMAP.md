@@ -13,11 +13,160 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
-## Sales people assigned to a file see the file's conversations (MF-163)
-- **Status:** Built (PR open, waits for the Leader's rule 27 review; database file not applied). Tracker row 652. Matt Landsberg, email Dec 14 2026 3:58 PM ET (Gmail 1a27659a51e4f60c), confirm-back 1a2766fc5d520705, Matt confirmed with a correction Dec 14 5:10 PM ET (Gmail 1a2769b722dc05be): 'all CLA users assigned to the file and messages or emails.'
-- **What's built:** a Sales Person or Sales Team login assigned to the file (Sales people on the file) now sees every conversation on that file, including messages to the processor, read-only (they still cannot post: view-only). Admins, Processors, Preprocessors and Transaction Coordinators already saw them; file emails were already readable by all CLA staff.
-- **Database:** `supabase/migrations/20261215090000_mf163_sales_see_file_messages.sql` (one clause in `private.thread_member`; no table, grant or policy change). Rollback: `supabase/rollbacks/20261215090000_mf163_sales_see_file_messages.sql`.
-- **Missing:** apply on TEST after review. Tests: `test/test-mf-163-sales-see-file-messages.js`, `test/test-mf-163-sales-see-file-messages-sql.sh`.
+## File Overview: Call, Email and Message line up; small Edit button for Processor and Pre-processor (MF-159)
+- **Status:** Built (PR open). Tracker row 648. Matt Landsberg, email Dec 14 2026 3:58 PM ET (Gmail 1a27659a51e4f60c), confirm-back 1a2766fc5d520705, Matt confirmed Dec 14 5:10 PM ET (Gmail 1a2769b722dc05be): 'yes' (Edit opens the picker to change the person).
+- **What's built:** on the staff File Overview contact list, Call, Email and Message sit in the same columns on every row; an empty space keeps the column when one does not apply (for example no Message for a lender). Change processor / Choose pre-processor (and Change for an agent TC) are now a small Edit button in a fourth column that opens the same picker; screen readers still hear Change processor / Choose pre-processor.
+- **Unchanged:** who can edit, the pickers and what they save; phones keep the stacked buttons.
+- **Database:** none.
+- **Missing:** nothing known. Test: `test/test-mf-159-overview-columns.js`.
+
+## CLA e-sign site (ESIGN-SITE-1)
+
+**How it should work.** A separate signing site (esign.clatitle.com) on the portal's own e-sign:
+- Invited users (HR, for example) upload any PDF, drag the Sign here boxes onto it and email it to anyone for signature.
+- Signers need no account.
+- Documents are kept per user, and Admins see everyone's.
+
+Full spec: [docs/specs/esign-site.md](docs/specs/esign-site.md).
+
+**Status: In progress.** Asked by John Coester, Dec 15 2026 (chat with Claude). Built by Claude. Pull request: [PR 662](https://github.com/Johncoester/cla-portal-demo/pull/662).
+
+**What's built**
+
+- esign.html: sign in (portal logins work), Forgot password, the two-step code for those who turned it on, and the invite link to choose a password.
+- My documents: Send a document (PDF only, 50 MB), place fields and recipients by name and email, signing order, Download, Download signed copy, Certificate and Cancel request.
+- Admins: Everyone's documents; Users (invite by email, remove, cancel an invite).
+- Database: requests with no order; documents in each user's own folder, closed to everyone but the owner and Admins; the invite emails; the portal's own request functions refuse order-less requests.
+
+**What's still missing**
+
+- Apply the database file on TEST and redeploy accept-invite, esign-room and outbox-send. Add the reset URL in Supabase Auth.
+- John: the Cloudflare redirect for esign.clatitle.com.
+- CLA templates (ESIGN-SITE-2).
+
+**Decisions**
+
+- The same TEST project, logins, signing page and completed copy as the portal; no separate system.
+- E-sign administrators are their own list, starting with John ("Only me, plus anyone I add"). Portal admins and "View as" do not reach the site's documents.
+- People new to CLA get an outside login.
+
+---
+## Reading a message clears its bell notification (MF-155)
+- **Status:** Built (PR open). Tracker row 644. Matt Landsberg, email of Dec 14 2026 3:58 PM ET (Gmail 1a27659a51e4f60c), confirm-back 1a2766fc5d520705, Matt confirmed Dec 14 5:10 PM ET (Gmail 1a2769b722dc05be): "both" (the bell and the number on the Messages tab).
+- **What's built:** when anyone opens a conversation, that person's unread "New message" bell notifications for it are marked read and the bell number updates at once. The Messages tab number already dropped when a conversation was read (FF-070); it still does.
+- **How:** `markThreadRead` also updates `notifications` (own rows only, kind message, link ending in the conversation id); `app.js` recounts the bell on the existing `cla:thread-read` event. No database change: the existing notifications update rule already limits it to the person's own rows.
+- **Missing:** nothing. Test: `test/test-mf-155-read-clears-bell.js`.
+
+## Two-step login with Google Authenticator (MFA-1)
+
+**How it should work.** After their password, CLA staff enter a 6-digit code from Google Authenticator on their phone, so a stolen password alone cannot get into the portal. Anyone sets it up under Profile Setting. Admin > Two-Step Login shows who has set it up, resets a lost phone, and has the switch "Require two-step login for all CLA staff". Once it is on, staff who have not set it up must do so at their next sign-in, and the database refuses them until they enter the code. Buyers, sellers and agents are never made to use it.
+
+**Status: In progress.** Asked by John Coester, Dec 14 2026 (worried about hacking; "Let's use Google"). Built by Claude. Pull request: [PR 636](https://github.com/Johncoester/cla-portal-demo/pull/636). Not Live until `supabase/migrations/20261214170000_staff_two_step_login.sql` is applied on TEST and someone signs in with a code there.
+
+**What's built**
+
+- Profile Setting > Two-step login: turn on (QR code or typed key, then the first code) and turn off (only while not required).
+- Every sign-in of someone who set it up asks for the code first. Staff who must set it up see only the set-up screen.
+- Admin > Two-Step Login: staff list with set-up status and last reset, Reset (lost phone) with a reason, and the switch. The switch starts off, and only an admin who signed in with a code can turn it on.
+- The database treats a staff sign-in without the code as signed out once the switch is on (`private.effective_uid()`).
+- A permanent record of every switch change and reset.
+
+**What's still missing**
+
+- Apply the database file on TEST (rule 4). Until then the Profile card and the admin page do not appear on the live site.
+- Backup codes, text or email codes, and "remember this computer". A lost phone goes through an admin reset.
+- The agent profile page has no two-step option yet.
+- Turn on the requirement only after every staff member has set it up (the admin page counts who hasn't).
+
+**Links**
+
+- Spec: [docs/specs/two-step-login.md](docs/specs/two-step-login.md)
+- Database file: `supabase/migrations/20261214170000_staff_two_step_login.sql`; rollback: `supabase/rollbacks/20261214170000_staff_two_step_login.sql`
+- Tests: `test/test-two-step.js`, `test/test-two-step-sql.sh`
+
+**Decisions**
+
+- John, Dec 14 2026: use Google Authenticator. Any authenticator app works, because it is the standard 6-digit code.
+- Required for CLA staff, optional for buyers, sellers and agents. The switch starts off, so nobody is locked out when it goes live.
+
+---
+## Scheduling Details box shows only the buyer's or seller's own side (MF-156d)
+- **Status:** Built (PR open). Tracker row MF-156d. Follow-up to MF-156 (PR 653, merged). Matt Landsberg, email Dec 14 2026 3:58 PM ET (Gmail 1a27659a51e4f60c), confirmed Dec 14 5:10 PM ET (Gmail 1a2769b722dc05be); found in John's browser check Dec 15 2026.
+- **What's built:** the Scheduling details box on a buyer's or seller's file showed an empty "Seller side" (or "Buyer side") heading with "Not scheduled yet" for the other side. A buyer or seller now gets only their own side's section. Agents, CLA staff and a person on both sides still see both sides. Display only, no database file.
+- **Missing:** the database still sends the other side's columns until MF-156b (PR 655) is applied on TEST. Test: `test/test-mf-156d-own-side-panel.js`.
+
+## Buyers and sellers see only their own side's scheduling details (MF-156)
+- **Status:** Built (PR open). Tracker row 645. Matt Landsberg, email Dec 14 2026 3:58 PM ET (Gmail 1a27659a51e4f60c), confirm-back 1a2766fc5d520705, Matt confirmed Dec 14 5:10 PM ET (Gmail 1a2769b722dc05be): 'I think Scheduling Details. Final agreed closing date/time should NOT show on both sides. Each side only sees their own details.'
+- **What's built:** a buyer (Client-Buyer) or seller (Client-Seller) gets only their own side's scheduling and signing details: the Scheduling Details button lists only their side, the Overview shows 'Your settlement' with their own date and time, and the Closing page's Scheduled closing card becomes 'Your settlement'. The file's agreed closing (date, time, place) and the other side's settlement agent / notary no longer reach their screens. The closing date shown to them is their own side's date when set, otherwise the order's settlement date.
+- **Unchanged:** agents, an agent who is also a client, and CLA staff see what they saw before (Matt did not answer whether agents follow the same rule).
+- **How:** one pure helper `js/data/own-side-only.js` applied to the file, list and header reads in both adapters.
+- **Database:** none. The hosted deals row still carries both sides' columns to a client's browser (RLS is per row, not per column); hiding them at the database needs a SQL change (follow-up, not built).
+- **Missing:** the 'Closing confirmed: <time>' bell notification and the closing-date request rounds still show the agreed time option to both sides. Test: `test/test-mf-156-own-side-scheduling.js`.
+
+## The database stops sending the other side's scheduling to buyers and sellers (MF-156b)
+- **Status:** Built (PR open, SQL; for John's rule 27 review, not merged, not applied). Follow-up to MF-156 (tracker row 645), asked by John Dec 15 2026 9:08 AM ET; source Matt Landsberg's email Dec 14 2026 3:58 PM ET (Gmail 1a27659a51e4f60c), confirmed Gmail 1a2769b722dc05be.
+- **What's built:** signed-in users can no longer select the 69 scheduling columns of public.deals directly (column grants). They come from `public.deal_schedule_fields(deal ids)`: a Client-Buyer gets only the buyer columns, a Client-Seller only the seller columns, and neither gets the file's agreed closing (scheduled_*, closing_time, closing manual address) or the other side's settlement agent. Agents, an agent who is also a client, and staff get every column, as before.
+- **Client:** deal reads list the readable columns (`js/data/deal-columns.js`) and merge the function's answer; before the database file is applied the function is missing and the columns are read from deals as today.
+- **Unchanged:** deals.closing_date stays readable to everyone on the file; the 'Closing confirmed' bell and the joint closing-date request (questions for Matt).
+- **Database:** `supabase/migrations/20261215100000_mf156b_deal_schedule_columns.sql` (rollback in supabase/rollbacks). A new deals column must be granted to authenticated and added to DEAL_READ_COLS. Tests: `test/test-mf-156b-schedule-columns-sql.sh`, `test/test-mf-156b-schedule-columns.js`.
+
+## Buyers, sellers and agents see their CLA team: names on documents and contacts on the Overview (MF-153 + MF-160)
+- **Status:** Built (PR open, rule 27 review came back CHANGES NEEDED Dec 15; reworked into two reads, waits for re-review; database file not applied). Tracker rows 642 (MF-153) and 649 (MF-160). Matt Landsberg, email of Dec 14 2026 3:58 PM ET (Gmail 1a27659a51e4f60c), confirm-back 1a2766fc5d520705, Matt confirmed Dec 14 5:10 PM ET (Gmail 1a2769b722dc05be): MF-153 "documents, I believe"; MF-160 "buyer/seller/agent. They need to know how to contact their CLA contact."
+- **What's built:** on Documents, a buyer, seller or agent sees the name of the CLA staff member who shared a document (for example the processor) instead of "CLA Title & Escrow". The buyer and seller Overview "Your closing team" lists the file's assigned processor and pre-processor (and the CLA transaction coordinator and sales rep) with work email and phone, even when they were not added as contacts. Agents get a "Your closing team at CLA" box on their Overview with the same people.
+- **MF-153b fix (Dec 15 browser check, PR open, tracker row MF-153b):** buyers and sellers still saw "CLA Title & Escrow / Shared with you by CLA Title" on documents the processor shared, because the processor is listed as a file party and the client rule hid every other file party. Now CLA staff who are file parties (Processor, Preprocessor, Transaction Coordinator, Sales Person) show by name and role to buyers and sellers. Agents and the other client are still shown as "CLA Title & Escrow" on what CLA shared (unchanged, John Nov 4). No database file. Test: `test/test-doc-senders.js`.
+- **How:** two new reads, both only for someone who can already open the file (`private.can_access_deal`) and only inside the viewer's demo scope. `public.file_cla_team(deal)` (Overview and the agent box): the assigned processor, pre-processor, CLA TC and CLA sales people with name, team role, work email and work phone; it never reads documents. `public.file_doc_senders(deal, document ids)` (Documents only): names only, no email or phone, of the CLA staff who uploaded the documents the page shows (at most 200 ids), checked one document per uploader with `private.document_readable`. Outside users are never returned. Email and phone are blank for an inactive or removed login.
+- **Unchanged:** a buyer or seller still sees "CLA Title & Escrow" for a document another party (for example the other side's agent) uploaded and CLA shared with them. Staff screens are unchanged.
+- **Database:** `supabase/migrations/20261215080000_mf153_file_cla_team.sql` (new function and grants only; no table, policy or data change). Rollback: `supabase/rollbacks/20261215080000_mf153_file_cla_team.sql`. Until it is applied the pages show what they show today.
+- **Missing:** apply on TEST after review. Tests: `test/test-mf-153-file-cla-team.js`, `test/test-mf-153-file-cla-team-sql.sh`.
+
+## Task grid: one search box to find a file (MF-158)
+- **Status:** Built (PR open). Tracker row 647. Matt Landsberg, email of Dec 14 2026 3:58 PM ET (Gmail 1a27659a51e4f60c), confirm-back 1a2766fc5d520705, Matt confirmed Dec 14 5:10 PM ET (Gmail 1a2769b722dc05be): "one search box assuming the search is flexible enough when you type in "caroline" it knows that is a processor."
+- **What's built:** a "Find a file" box above the Task grid. Typing filters the rows to files whose file number, address, processor, pre-processor, transaction coordinator, salesperson, buyer, seller, agent (name or company) or lender matches every word typed, and shows who matched under the file number (for example "Processor: Caroline …"). A count says "3 of 40 file(s)". It works with the Open / On-hold / Closed / All tabs.
+- **How:** the names are read once, on the first letter typed, for the files on screen (`getTaskGridSearch`: deals, deal_sales_people, deal_participants with contacts, profiles; Admin and Super admin only, like the grid). Opening the grid makes no new reads. Matching is in `js/data/task-grid-search.js`.
+- **Database:** none.
+- **Missing:** nothing. Test: `test/test-mf-158-task-grid-search.js`.
+
+## Agents: one tap back to the file Overview, shorter phone header (MF-165)
+- **Status:** Built (PR open). Tracker row 654. Matt Landsberg, email of Dec 14 2026 3:58 PM ET (Gmail 1a27659a51e4f60c), confirm-back 1a2766fc5d520705, Matt confirmed Dec 14 5:10 PM ET (Gmail 1a2769b722dc05be): "file overview screen".
+- **What's built:** on every file page except the Overview, an agent (any outside user on the standard layout) sees a "‹ File overview" button at the top that opens the file's Overview. On a phone (700px wide or less) the agent's header is shorter: a 60px top bar with a smaller logo, no "Welcome ... to CLA Portal Live Test" line, no breadcrumb (the button replaces it), and no property search box on file pages (Switch order and Open Orders stay). About 130px more of the page shows on an iPhone 13. Buyers and sellers (client layout) and staff are unchanged.
+- **Database:** none.
+- **Missing:** nothing. Test: `test/test-mf-165-agent-file-home.js`.
+
+## Ask before opening a second file at the same address (MF-161)
+- **Status:** Built (PR open). Tracker row 650. Matt Landsberg, email of Dec 14 2026 3:58 PM ET (Gmail 1a27659a51e4f60c), confirm-back 1a2766fc5d520705, Matt confirmed Dec 14 5:10 PM ET (Gmail 1a2769b722dc05be): "yes" (the warning shows the existing file numbers).
+- **What's built:** when Place order (or Save as draft, which also opens a file) is pressed and a file already exists at that address (open, on hold or closed; cancelled files are not counted), a box says "A file with this address already exists", lists the file numbers (each opens in a new tab) and asks "Open a new file at this address anyway?". Cancel keeps the order form as it was; "Yes, open a new file" places it. A new address places with no question.
+- **How:** reuses the existing address check from the Review step (`findDuplicateOrders`, same match rules); `sameAddressConfirm` in `js/data/order-duplicates.js` builds the message.
+- **Database:** none.
+- **Missing:** nothing. Test: `test/test-mf-161-same-address-confirm.js`.
+
+## Buyers and sellers: "All your tasks are completed" and back to the Overview (MF-152)
+- **Status:** Built (PR open). Tracker row 641. Matt Landsberg, email Dec 14 2026 3:58 PM ET (Gmail 1a27659a51e4f60c): "When all tasks are completed, show that all tasks are completed and take the user back to the Overview Screen"; confirm-back answer Dec 14 5:10 PM ET (Gmail 1a2769b722dc05be): "buyers and sellers".
+- **What's built:** when a buyer or seller completes a task (or acknowledges an agreement) and nothing is left for them, they see "All your tasks are completed. Thank you! We will let you know if anything else is needed." and land on their Overview, which shows the same message at the top. If something is left, it works as before (next task opens, MF-144).
+- **Unchanged:** agents and CLA staff.
+- **Database:** none.
+- **Missing:** nothing known. Test: `test/test-mf-152-all-tasks-done-overview.js`.
+
+## Buyers and sellers no longer see their own Email on Personal information (MF-151)
+- **Status:** Built (PR open). Tracker row 640. Matt Landsberg, email Dec 14 2026 3:58 PM ET (Gmail 1a27659a51e4f60c): "Remove the email field in Personal Information for buyers and sellers, as their email is how they access the portal." Confirm-back answer Dec 14 5:10 PM ET (Gmail 1a2769b722dc05be): "keep the spouses email, as it may be needed."
+- **What's built:** a buyer or seller filling their own Personal information has no Email question. The form sends their sign-in email (or the email already saved on that copy) in a hidden field, because every published version of the task still requires Email and the database checks it.
+- **Unchanged:** the spouse email in the spouse section, the POA agent email and the entity representative email. CLA staff opening a buyer's or seller's Personal information still see Email.
+- **Database:** none.
+- **Missing:** the template itself still lists Email; a later template version could drop it. Test: `test/test-mf-151-no-own-email-personal-info.js`.
+
+## Mac screenshots (.png) upload for every role (MF-149)
+- **Status:** Built (PR open). Tracker row 638. Matt Landsberg, email Dec 14 2026 3:58 PM ET (Gmail 1a27659a51e4f60c): "allow for .png files to be uploaded to documents"; confirm-back answer Dec 14 5:10 PM ET (Gmail 1a2769b722dc05be): "all parties".
+- **Cause:** .png was already allowed. A Mac screenshot is named "Screenshot 2026-12-14 at 2.15.18 PM.png" with a special narrow space before PM. Hosted storage refuses a file key with that character, so the upload failed (TEST log Dec 14 2:16 PM ET: four refused tries on that name).
+- **What's built:** the stored file key is a safe copy of the name (special spaces become normal spaces, other unusual characters become _). The name people see is unchanged. Covers Documents uploads, message and email attachments, task uploads, the document library and CRM note files, for every role.
+- **Database:** none. Old files keep their keys.
+- **Missing:** nothing known. Test: `test/test-mf-149-png-upload-storage-key.js`.
+- **e2e-roles-test:** `tests/e2e-roles/specs/mf-149-png-upload.spec.js` uploads a Mac-named .png as seller, buyer and listing agent with the real role logins on TEST (added Dec 15 2026; test-only, no existing test changed).
+
+## Agents no longer see the Agent fees box; they use the Commission information task (MF-131)
+- **Status:** Built (PR open). Tracker row 593. Matt Landsberg, email Dec 6 2026 11:27 AM ET (Gmail 1a24c2ea923a7ccb), answered in his email of Dec 14 3:58 PM ET (Gmail 1a27659a51e4f60c) and confirm-back reply Dec 14 5:10 PM ET (Gmail 1a2769b722dc05be): "remove agent fees box."
+- **What's built:** Buyer's agents, listing agents and an agent's TC no longer get the Agent fees box under their task section on Tasks. They type their commission on the Commission information task (MF-127), which still saves it as that side's Agent fee. The task text an agent reads no longer points to the box. A commission CLA Title entered with a split, base or additional amount shows read-only to the agent with "Entered by CLA Title. To change it, message your processor."
+- **Unchanged:** CLA staff (Processor, Sales Processor, Sales Person, Sales Team, admins) and the CLA Transaction Coordinator keep the Agent fees box, including admin and other fees. Buyers and sellers never saw it.
+- **Database:** none. The hosted task template text is reworded on screen for agents only.
+- **Missing:** an agent can no longer see or confirm the admin fee or other fees CLA Title entered (they were only in the box). Test: `test/test-mf-131-agent-fees-box-staff-only.js`.
 
 ## Reply to a processor email for buyers, sellers and agents (MF-154)
 - **Status:** Built (PR open). Tracker row 643. Matt Landsberg, email of Dec 14 2026 3:58 PM ET (Gmail 1a27659a51e4f60c), confirm-back 1a2766fc5d520705, confirmed Dec 14 5:10 PM ET (Gmail 1a2769b722dc05be).

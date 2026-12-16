@@ -14,6 +14,23 @@ export function uploadFileName(name, mime) {
   return `${base}.${add}`.slice(0, 200);
 }
 
+/* MF-149 (Matt Landsberg, Dec 14 2026: "allow for .png files to be uploaded to documents"; Matt: "all parties").
+ * A Mac screenshot is a .png named like "Screenshot 2026-12-14 at 2.15.18 PM.png" where macOS puts a narrow no-break space
+ * (U+202F) before AM/PM. Hosted storage refuses a key with that character (or other non-ASCII / unusual characters) with
+ * 400 Invalid key, so the upload failed for every role (TEST edge log Dec 14 2:16 PM ET: four POST 400s on that name).
+ * The storage key now uses a safe copy of the name. The name people see (documents.name) is unchanged. */
+const STORAGE_KEY_OK = /[A-Za-z0-9 _.!*'()&$@=;:+,-]/;
+export function storageKeyName(name) {
+  const raw = String(name || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[\u00a0\u2000-\u200a\u202f\u205f\u3000]/g, ' ');
+  let out = '';
+  for (const ch of raw) out += STORAGE_KEY_OK.test(ch) ? ch : '_';
+  out = out.replace(/_+/g, '_').replace(/ {2,}/g, ' ').replace(/^[ .]+/, '').trim();
+  const dot = out.lastIndexOf('.');
+  const base = dot >= 0 ? out.slice(0, dot) : out;
+  if (!base.replace(/[_ ]/g, '')) out = 'file' + (dot >= 0 ? out.slice(dot) : '');   // nothing readable left: file.png
+  return out.slice(0, 200);
+}
+
 // MF-164 (Matt, Dec 14 2026): only real bytes count as the upload body: a File / Blob, an ArrayBuffer or typed array, or text.
 // A portal message hands each attachment over as { name, size, mimeType, dataUrl } and also as file: <that same object>. That plain
 // object was taken as the body, so storage kept the 15 characters "[object Object]" instead of the file: the document was listed but

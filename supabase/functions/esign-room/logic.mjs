@@ -108,15 +108,18 @@ export async function handleRoom(req, deps) {
 
 // ESIGN-DONE: make the completed PDF once and save it on the order. deps: { rpc(fn, args), download(path)->Uint8Array, upload(path, bytes),
 // remove(path), build(originalBytes, data)->Uint8Array (js/data/esign-done-pdf.js with pdf-lib), sha256Bytes(bytes)->hex, uuid() }
+const SITE_FOLDER_RE = /^esign\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export function makeComplete(deps) {
   return async function complete(token) {
     const d = await deps.rpc('service_esign_done_data', { p_token: token });
     if (!d) return null;
     if (d.doneDocumentId && d.donePath) return { name: d.doneName || 'Completed document', path: d.donePath };
-    if (!d.docPath || !UUID_RE.test(String(d.dealId || ''))) throw { code: 'P0001', message: 'The completed document could not be made.' };
+    // the order's folder, or (CLA e-sign site, ESIGN-SITE-1: no order) the sender's own folder esign/<sender>
+    const folder = UUID_RE.test(String(d.dealId || '')) ? String(d.dealId) : SITE_FOLDER_RE.test(String(d.siteFolder || '')) ? String(d.siteFolder) : '';
+    if (!d.docPath || !folder) throw { code: 'P0001', message: 'The completed document could not be made.' };
     const original = await deps.download(d.docPath);
     const bytes = await deps.build(original, d);
-    const id = deps.uuid(); const path = `${d.dealId}/${id}/completed.pdf`;
+    const id = deps.uuid(); const path = `${folder}/${id}/completed.pdf`;
     await deps.upload(path, bytes);
     let r;
     try { r = await deps.rpc('service_esign_done_save', { p_token: token, p_doc: id, p_path: path, p_size: bytes.length, p_sha256: await deps.sha256Bytes(bytes) }); }
