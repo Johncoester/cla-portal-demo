@@ -60,6 +60,41 @@ drop function private.other_companies_crm_link();
 drop function private.crm_account_link_flag();
 drop function private.crm_link_account(text, text);
 
+-- If this migration renamed Company Type 'other' from "Mortgage Company" back to "Other"
+-- (recorded in the crm_picklist_options table comment), put "Mortgage Company" back, but only while the
+-- label is still "Other". After a rollback the retired mortgage_company option still
+-- carries "Mortgage Company", so where labels are unique per list (crm_picklist_options_label_idx)
+-- the old label cannot go back without renaming or deleting that option; the rollback then
+-- leaves "Other" and says so. An update only, never a delete. Read before the column is dropped.
+do $other_label$
+declare
+  prev text;
+  changed boolean := false;
+begin
+  if to_regclass('public.crm_picklist_options') is not null then
+    prev := obj_description('public.crm_picklist_options'::regclass, 'pg_class');
+    changed := coalesce(prev, '') like '%dp3-other-label-restored%';
+  end if;
+  if changed and to_regclass('public.crm_picklist_options') is not null
+     and exists (select 1 from public.crm_picklist_options
+                 where list_key = 'accountKind' and value = 'other' and label = 'Other') then
+    -- The retired mortgage_company option still carries "Mortgage Company", so a unique
+    -- label index refuses this. Catch only that and leave "Other"; anything else still fails.
+    begin
+      update public.crm_picklist_options
+      set label = 'Mortgage Company'
+      where list_key = 'accountKind' and value = 'other' and label = 'Other';
+    exception when unique_violation then
+      raise warning 'rollback: Company Type other stays "Other"; another Company Type option already uses the label "Mortgage Company"';
+    end;
+  end if;
+  if changed then
+    prev := nullif(btrim(replace(prev, 'dp3-other-label-restored', '')), '');
+    execute format('comment on table public.crm_picklist_options is %L', prev);
+  end if;
+end
+$other_label$;
+
 drop index public.other_companies_crm_account_idx;
 alter table public.other_companies drop column crm_account_id;
 alter table public.crm_accounts drop column created_by_link;

@@ -186,6 +186,13 @@ select public.dp3_assert(
 select public.dp3_assert(
   exists (select 1 from public.crm_picklist_options where list_key = 'accountKind' and value = 'mortgage_company' and label = 'Mortgage Company' and not retired),
   'Mortgage Company is an active Company Type');
+select public.dp3_assert(
+  exists (select 1 from public.crm_picklist_options where list_key = 'accountKind' and value = 'other' and label = 'Other'),
+  'Company Type other is labeled Other again (was Mortgage Company on TEST; Janine, Dec 16 2026 3:12 PM ET)');
+select public.dp3_assert(
+  (select label from public.crm_picklist_options where list_key = 'accountKind' and value = 'mortgage_company') = 'Mortgage Company'
+  and (select count(*) from public.crm_picklist_options where list_key = 'accountKind' and lower(label) = 'mortgage company') = 1,
+  'mortgage_company keeps the label Mortgage Company, and it appears once');
 select set_config('request.jwt.claim.sub', '44444444-4444-4444-8444-444444444444', false);
 insert into public.crm_accounts (name, kind, state) values ('Fake Chosen Mortgage Co', 'mortgage_company', 'MD');
 select public.dp3_assert(

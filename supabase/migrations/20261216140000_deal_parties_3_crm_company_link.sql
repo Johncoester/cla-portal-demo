@@ -213,6 +213,24 @@ begin
   end if;
 
   if to_regclass('public.crm_picklist_options') is not null then
+    -- On TEST the Company Type 'other' was renamed to "Mortgage Company" (Nov 6 2026).
+    -- Janine confirmed on Dec 16 2026, 3:12 PM ET, that it goes back to "Other".
+    -- Done before the insert below: crm_picklist_options_label_idx is unique on
+    -- (list_key, lower(label)), so the new "Mortgage Company" option cannot be added
+    -- while 'other' still carries that label. Only the label changes; retired and
+    -- position stay, and the settings guard stamps modified_by/modified_at.
+    -- A marker in the table comment records that this migration made the rename, so the
+    -- rollback puts "Mortgage Company" back only in that case.
+    if exists (
+      select 1 from public.crm_picklist_options
+      where list_key = 'accountKind' and value = 'other' and label = 'Mortgage Company'
+    ) then
+      update public.crm_picklist_options
+      set label = 'Other'
+      where list_key = 'accountKind' and value = 'other' and label = 'Mortgage Company';
+      execute format('comment on table public.crm_picklist_options is %L',
+        concat_ws(' ', obj_description('public.crm_picklist_options'::regclass, 'pg_class'), 'dp3-other-label-restored'));
+    end if;
     insert into public.crm_picklist_options (list_key, value, label, retired, position)
     select 'accountKind', 'mortgage_company', 'Mortgage Company', false,
            coalesce((select max(o.position) from public.crm_picklist_options o where o.list_key = 'accountKind'), 0) + 1
@@ -620,6 +638,12 @@ begin
     where list_key = 'accountKind' and value = 'mortgage_company' and not retired
   ) then
     raise exception 'readback: Mortgage Company is not an active Company Type';
+  end if;
+  if to_regclass('public.crm_picklist_options') is not null and exists (
+    select 1 from public.crm_picklist_options
+    where list_key = 'accountKind' and value = 'other' and label = 'Mortgage Company'
+  ) then
+    raise exception 'readback: Company Type other is still labeled Mortgage Company';
   end if;
   if to_regprocedure('public.crm_mass_update(text,jsonb,text,text,uuid[])') is not null
      and position($n$(field = 'kind' and val in ('brokerage', 'lender', 'mortgage_company', 'payoff_lender', 'hoa', 'utility', 'other'))$n$

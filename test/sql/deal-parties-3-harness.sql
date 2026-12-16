@@ -203,6 +203,8 @@ create table public.crm_picklist_options (
   modified_at timestamptz not null default now(),
   primary key (list_key, value)
 );
+-- As on TEST (supabase/migrations/20261105222924_crm_settings.sql): labels are unique per list.
+create unique index crm_picklist_options_label_idx on public.crm_picklist_options (list_key, lower(label));
 
 -- TEST's settings guard on crm_picklist_options (crm_picklist_options_guard). It refuses every
 -- delete, so a rollback that deletes an option fails here as it would on TEST.
@@ -247,7 +249,8 @@ create trigger crm_picklist_options_guard before insert or update or delete on p
 insert into public.crm_picklist_options (list_key, value, label, position) values
   ('accountKind', 'brokerage', 'Brokerage', 10),
   ('accountKind', 'lender', 'Lender', 20),
-  ('accountKind', 'other', 'Other', 30),
+  -- TEST's label: 'other' was renamed to 'Mortgage Company' on Nov 6 2026.
+  ('accountKind', 'other', 'Mortgage Company', 30),
   ('accountKind', 'payoff_lender', 'Payoff lender', 40),
   ('accountKind', 'hoa', 'HOA', 50),
   ('accountKind', 'utility', 'Utility', 60);
