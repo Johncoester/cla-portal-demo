@@ -11,6 +11,7 @@ import { buildFileNumber, retagFileNumber, sentOutside, cleanFileNumber, FILE_NU
 import { officeDate } from './office-date.js?v=202611102100';
 import { lenderExtras, lenderColumnsTouched, lossPayeeSuggestions, brokerageContact, brokerageContactError, brokerageWrite } from './lender-file.js?v=202612080470';
 import { parcelInput } from './parcels.js?v=202612080470';
+import { emdTotalOf } from './emd-split.js?v=202612161230';
 import { earnestDealPatch, earnestTouched, OLD_COMMISSION_KEYS, OLD_COMMISSION_REFUSED, withoutOldCommission } from './earnest-commission.js?v=202611246500';
 import { cleanFee, feeChanges } from './accounting.js?v=202611247900';
 import { waterEscrowFeeInput } from './prorate-defaults.js?v=202611223100';
@@ -165,7 +166,7 @@ export function dealsAndAuth(x) {
       const parcels = parcelInput(input);
       const deal = { id: nid('deal'), fileNumber: buildFileNumber(state, localDate().slice(2, 4), nextNum), street, city, state, zip, county, countySource: ac.countySource, parcelId: parcels.parcelId, parcelIds: parcels.parcelIds, transactionType, stage: 0, status: 'Open',
         openDate, closingDate: dateOrNull(input.closingDate, 'Closing date'), disbursementDate: dateOrNull(input.disbursementDate, 'Disbursement date'), purchasePrice: money(input.purchasePrice, 'Purchase price'), loanAmount: money(input.loanAmount, 'Loan amount'),
-        emdAmount: money(input.emdAmount, 'EMD amount'), emdDueDate: dateOrNull(input.emdDueDate, 'EMD due date'),
+        emdAmount: money(input.emdAmount, 'EMD amount'), emdAdditionalAmount: isRefi(transactionType) ? null : money(input.emdAdditionalAmount, 'Additional Deposit'), emdDueDate: dateOrNull(input.emdDueDate, 'EMD due date'),
         financial: earnest.financial, ...earnest.patch,
         // Matt, Nov 3 (b): lender phone + email (and the picked lender's name / company) and the source of business are set at placement
         lenderName: str(input.lenderName, 200), lenderContact: str(input.lenderContact, 200), lenderEmail: str(input.lenderEmail, 200).toLowerCase(), lenderPhone: x.phone(input.lenderPhone, 'Lender phone'), lossPayeeName: str(input.lossPayeeName, 400),
@@ -235,13 +236,14 @@ export function dealsAndAuth(x) {
       if (patch.loanAmount !== undefined) q.loanAmount = money(patch.loanAmount, 'Loan amount');
       // John, Nov 2: earnest money deposit (optional; amount >= 0)
       if (patch.emdAmount !== undefined) q.emdAmount = money(patch.emdAmount, 'EMD amount');
+      if (patch.emdAdditionalAmount !== undefined) q.emdAdditionalAmount = money(patch.emdAdditionalAmount, 'Additional Deposit');   // NG-1
       if (patch.emdDueDate !== undefined) q.emdDueDate = dateOrNull(patch.emdDueDate, 'EMD due date');
       if (patch.parcelId !== undefined || patch.parcelIds !== undefined) { const parcels = parcelInput(patch); q.parcelId = parcels.parcelId; q.parcelIds = parcels.parcelIds; }
       // one source (Nov 13): commissions are Agent fees, never the order (same message as the database guard)
       if (['listingCommissionPct', 'listingCommissionAmount', 'buyerCommissionPct', 'buyerCommissionAmount'].some((k) => patch[k] != null && patch[k] !== '')
         || (patch.financial && OLD_COMMISSION_KEYS.some((k) => patch.financial[k] != null))) fail(OLD_COMMISSION_REFUSED);
       if (earnestTouched(patch)) {
-        const next = earnestDealPatch({ emdHeldBy: q.financial && q.financial.emdHeldBy, emdToSeller: q.financial && q.financial.emdToSeller, ...patch }, { refinance: isRefi(q), emdAmount: q.emdAmount });
+        const next = earnestDealPatch({ emdHeldBy: q.financial && q.financial.emdHeldBy, emdToSeller: q.financial && q.financial.emdToSeller, ...patch }, { refinance: isRefi(q), emdAmount: emdTotalOf(q.emdAmount, q.emdAdditionalAmount) });
         q.financial = { ...withoutOldCommission(q.financial), ...next.financial }; if (!next.earnest.emdHeldBy) delete q.financial.emdHeldBy; if (!next.earnest.emdToSeller) delete q.financial.emdToSeller;
         q.emdHolder = next.earnest.emdHeldBy || '';
       }

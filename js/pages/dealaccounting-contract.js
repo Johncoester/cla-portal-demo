@@ -3,6 +3,7 @@ import { html, raw, $, $$, guard, formData, toast, options } from '../ui.js?v=20
 import { runsOrders, isRefi, moneyShow, moneyAmount } from '../data/constants.js?v=202612080470';
 import { earnestView, readEarnest } from '../data/earnest-commission.js?v=202611246500';
 import { emdHolderSelect, wireEmdHolderFields, applyNoEmdToForm } from '../data/emd-holder.js?v=202612080820';
+import { emdTotalOf } from '../data/emd-split.js?v=202612161230';
 import { agentFeesSummaryHtml } from './agent-fees-box.js?v=202612151040';
 import { sourceChoices, referralContacts } from '../data/place-order.js?v=202612080470';
 import { disbursementFor } from '../data/disbursement.js?v=202611190600';
@@ -15,7 +16,8 @@ function earnestAccounting(deal, user) {
   return html`<form class="card acct-form" data-earnest-accounting data-earnest-edit="${edit ? 'yes' : 'no'}"><h3>Earnest money</h3>
     <p class="muted small">Earnest money is optional. Saved on the order, the same place as Add New Order. A refinance has none.</p>
     <div class="form-grid">
-      ${moneyBox('emdAmount', 'EMD amount', deal.emdAmount)}
+      ${moneyBox('emdAmount', 'Initial Deposit', deal.emdAmount)}
+      ${moneyBox('emdAdditionalAmount', 'Additional Deposit', deal.emdAdditionalAmount)}
       <label>EMD due date<input type="date" name="emdDueDate" value="${deal.emdDueDate || ''}"></label>
       ${emdHolderSelect(html, raw, ev.held, { name: 'emdHeldBy', label: 'EMD held by', aria: 'EMD held by' })}
       ${moneyBox('emdToSeller', 'Deposit already paid to the seller', ev.toSeller)}
@@ -34,8 +36,8 @@ function mountEarnest(root, api, deal, user, refresh) {
     e.preventDefault();
     const f = formData(form);
     applyNoEmdToForm(f);
-    const earnest = readEarnest(f, { emdAmount: moneyAmount(f.emdAmount) });
-    await api.updateDeal(deal.id, { emdAmount: moneyAmount(f.emdAmount), emdDueDate: f.emdDueDate || '', ...earnest });
+    const earnest = readEarnest(f, { emdAmount: emdTotalOf(moneyAmount(f.emdAmount), moneyAmount(f.emdAdditionalAmount)) });   // NG-1: the deposit paid to the seller is checked against the total EMD
+    await api.updateDeal(deal.id, { emdAmount: moneyAmount(f.emdAmount), emdAdditionalAmount: moneyAmount(f.emdAdditionalAmount), emdDueDate: f.emdDueDate || '', ...earnest });
     toast('Earnest money saved');
     if (refresh) refresh();
   }));

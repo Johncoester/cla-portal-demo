@@ -96,7 +96,7 @@ export const TX_TYPES = ['Purchase', 'Refinance'];
 export const REFI = 'Refinance';
 export const isRefi = (d) => !!d && (d === REFI || d.transactionType === REFI || d.transaction_type === REFI);
 export const REFI_BLOCKED_ROLES = ['Client-Seller', 'Buyer Agent', 'Listing Agent', 'Transaction Coordinator'];
-export const REFI_BLOCKED_FIELDS = [['purchasePrice', 'Purchase price'], ['emdAmount', 'EMD amount'], ['emdDueDate', 'EMD due date']];
+export const REFI_BLOCKED_FIELDS = [['purchasePrice', 'Purchase price'], ['emdAmount', 'EMD amount'], ['emdAdditionalAmount', 'Additional Deposit'], ['emdDueDate', 'EMD due date']];
 export const refiRoleMsg = (role) => `A refinance has no ${role === 'Client-Seller' ? 'seller' : role === 'Transaction Coordinator' ? 'transaction coordinator' : 'realtor (' + role + ')'}. Its people are the borrower(s), salespeople, the Processor and the Lender.`;
 // CONTACT TYPE (John, Nov 2): a person-level reporting attribute that will flow into the CRM. Fixed list, stored as stable codes.
 // Separate from per-file roles: a Realtor stays a Realtor even when buying a home on one file. CLA staff have none.

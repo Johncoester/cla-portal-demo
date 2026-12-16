@@ -11,6 +11,7 @@
  *    page 2 Loan Costs / Other Costs (with Lender Credits in J), page 3 Calculating Cash to Close + Summaries of Transactions, page 4 Loan
  *    Disclosures + Escrow Account, page 5 Loan Calculations, Other Disclosures, Contact Information. */
 import { addMonths, isDate, mdy, PRORATION_CYCLES } from './prorations.js?v=202611070139';
+import { emdTotal } from './emd-split.js?v=202612161230';
 const fail = (m) => { throw new Error(m); };
 const c = (n) => Math.round((Number(n) || 0) * 100); const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 const usd = (n) => (Number(n) < 0 ? '-' : '') + '$' + Math.abs(Number(n || 0)).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -183,7 +184,7 @@ export function diffCdcalc(lines, fees) {
 // ---------------- CD pages 1-5 ----------------
 export function cashToCloseTable(deal, cd, details = {}) {
   const v = details || {}; const refi = cd.refi; const K = cd.summaries.K, L = cd.summaries.L;
-  const price = Number(deal.purchasePrice ?? deal.purchase_price) || 0; const loan = Number(deal.loanAmount ?? deal.loan_amount) || 0; const emd = Number(deal.emdAmount ?? deal.emd_amount) || 0;
+  const price = Number(deal.purchasePrice ?? deal.purchase_price) || 0; const loan = Number(deal.loanAmount ?? deal.loan_amount) || 0; const emd = Number(emdTotal(deal)) || 0;   // NG-1: Initial + Additional Deposit
   const J = cd.J; const jAt = Math.max(0, c(J.borrowerAt)); const Kc = c(K.total), Lc = c(L.total);
   const sale = refi ? 0 : c(price); const sellerCredits = L.rows.filter((r) => /^Seller Credit/.test(r.label)).reduce((t, r) => t + c(r.amount), 0);
   const financed = Math.max(0, Math.min(jAt, c(loan) - (Kc - jAt)));

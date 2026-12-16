@@ -4,19 +4,20 @@
  *  - typed columns on deals (contract, EMD received, signed ALTA). Commissions are Agent fees (Nov 13 2026), not contract figures.; threads.staff_coordinated */
 import { STAGES, moneyAmount } from './constants.js?v=202612080470';
 import { DEAL_READ_COLS } from './deal-columns.js?v=202612151530';
+import { emdTotal } from './emd-split.js?v=202612161230';
 export function tcSupabase({ sb, ok, camel, api }) {
   const dealRow = async (id) => camel(ok(await sb.from('deals').select(DEAL_READ_COLS).eq('id', id).single()));   // MF-156b: no scheduling columns needed here
   const milestones = (q) => STAGES.map((name, i) => ({ index: i, name,
     state: q.status === 'Closed' ? 'done' : i < (q.stage || 0) ? 'done' : i === (q.stage || 0) ? 'current' : 'upcoming',
     date: i === 0 ? q.openDate : i === 4 ? q.closingDate : i === 10 && q.status === 'Closed' ? q.closingDate : null }));
   const emdAlta = (q) => ({ received: !!q.emdReceived, receivedDate: q.emdReceivedDate || null,
-    receivedAmount: q.emdReceivedAmount == null ? q.emdAmount : q.emdReceivedAmount, holder: q.emdHolder || '',
+    receivedAmount: q.emdReceivedAmount == null ? emdTotal(q) : q.emdReceivedAmount,   // NG-1: Initial + Additional Deposit holder: q.emdHolder || '',
     altaReceived: !!q.altaReceived, altaReceivedDate: q.altaReceivedDate || null, altaDocumentId: q.altaDocumentId || null });
   return {
     async getContractInfo(id) {
       const q = await dealRow(id); const deal = await api.getDeal(id);
       return { purchasePrice: q.purchasePrice ?? '', contractDate: q.contractDate || '', sellerConcessions: q.sellerConcessions ?? '',
-        emdAmount: q.emdAmount ?? '', emdHolder: q.emdHolder || '', closingDate: q.closingDate || '',
+        emdAmount: q.emdAmount ?? '', emdAdditionalAmount: q.emdAdditionalAmount ?? '', emdHolder: q.emdHolder || '', closingDate: q.closingDate || '',
         clients: deal.participants.filter((p) => ['Client-Buyer', 'Client-Seller'].includes(p.role)).map((p) => ({
           participantId: p.id, contactId: p.contactId, role: p.role, firstName: p.contact.firstName, lastName: p.contact.lastName,
           email: p.contact.email || '', phone: p.contact.phone || '' })) };
@@ -32,6 +33,13 @@ export function tcSupabase({ sb, ok, camel, api }) {
         p_closing_date: patch.closingDate || null,
         p_clear_contract_date: patch.contractDate === '' || patch.contractDate === null,
         p_clear_closing_date: patch.closingDate === '' || patch.closingDate === null }));
+      // NG-1: Additional Deposit is saved by its own function, with the same checks as update_tc_contract.
+      if (patch.emdAdditionalAmount !== undefined) {
+        const want = moneyAmount(patch.emdAdditionalAmount);
+        const cur = ok(await sb.from('deals').select('emd_additional_amount').eq('id', id).single()) || {};
+        const have = cur.emd_additional_amount == null ? null : Number(cur.emd_additional_amount);
+        if ((want == null ? null : Number(want)) !== have) ok(await sb.rpc('set_deal_emd_additional', { p_deal: id, p_amount: want }));
+      }
       return this.getContractInfo(id);
     },
     async updateClientContact(id, participantId, patch) {

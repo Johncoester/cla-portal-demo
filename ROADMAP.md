@@ -47,6 +47,14 @@ This file lists the portal's major features: how each one should work, how far a
 - **What's built:** public.thread_people (names and roles of the people in conversations) uses the same rule as private.thread_member after MF-163: a Sales Person / Sales Team login assigned to the file (deal_sales_people) gets the names, so the Inbox no longer shows them blank.
 - **Database:** supabase/migrations/20261215110000_mf163b_thread_people_sales.sql (drift-checked against TEST's Dec 15 body; rollback restores it exactly). No client change. Test: test/test-mf-163b-thread-people-sales-sql.sh (25 checks).
 
+## Orders: EMD split into Initial Deposit and Additional Deposit (NG-1)
+- **Status:** In review (PR open). Nathaly Guerrero, video 12/16/2026; confirmed by email "Yes, this is correct" Dec 16 2026 11:01 AM ET (Gmail 1a27f96413c61b79).
+- **How it should work:** the one EMD amount becomes two fields, Initial Deposit and Additional Deposit. The existing EMD amount is the Initial Deposit, so existing files keep their value. Wherever a total EMD is used (TC dashboard Outstanding / overdue EMDs, settlement / accounting Deposit, cash to close, the client / agent EMD box), the total is Initial + Additional.
+- **What's built:** both fields on Place Order (and its review), Edit order details, Accounting > Basic Info > Earnest money, and the TC Contract info window. New column deals.emd_additional_amount, readable like emd_amount (MF-156b column grants). "No EMD" sets both to 0. A refinance has neither.
+- **Missing:** the database file is not applied on TEST yet. The agent's own "Earnest deposit amount" task answer stays one amount. Money input formatting is NG-2.
+- **Database:** supabase/migrations/20261216130000_ng1_emd_additional_deposit.sql (rollback supabase/rollbacks/20261216130000_ng1_emd_additional_deposit.sql). Tests: test/test-ng1-emd-split.js, test/test-ng1-emd-additional-sql.sh.
+- Spec: [docs/specs/ng-1-emd-initial-additional-deposit.md](docs/specs/ng-1-emd-initial-additional-deposit.md)
+
 ## Payoffs: additional interest follows the From and To dates (FF-128)
 - **Status:** In review (PR open, no database change). Francis, email Dec 15 2026 4:08 PM ET (Gmail 1a27b89c15948d86); confirmed Dec 16 9:35 AM ET (Gmail 1a27f478a248fa38).
 - **How it should work:** on Accounting > Payoffs > Calculate Additional Interest, days = TO - FROM. TO earlier than FROM gives a negative adjustment that reduces the payoff; TO later gives a positive one. The adjusted Total Due carries to the Settlement Statement / CD payoff line on save.
