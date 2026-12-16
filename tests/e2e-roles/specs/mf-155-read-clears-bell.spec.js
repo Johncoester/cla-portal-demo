@@ -1,5 +1,6 @@
 import { test, expect, signIn, freshIssues, runId } from '../fixtures.js';
 import { gotoHash } from '../helpers/portal.js';
+import { switchTo } from '../helpers/matt.js';
 import { targetMode } from '../helpers/gate.js';
 import { ensureInboxFile, setProcessor, processorProfileId, fileProcessor, cleanInboxFile } from '../helpers/file-inbox.js';
 
@@ -55,7 +56,7 @@ for (const [key, role] of [['buyer', 'Client-Buyer'], ['seller', 'Client-Seller'
     await expect(page.locator('#view, .co-cb').first()).toContainText(subject);
 
     // 2. the client sees it: bell and Messages tab
-    await signIn(page, key);
+    await switchTo(page, key);   // the Processor is still signed in: sign out first
     await gotoHash(page, '#/deals/' + file.id);
     await settled(page);
     const bellBefore = await bell(page);
