@@ -1,8 +1,9 @@
 // Closing Date tab: the processor sends time options; each side answers through its own link; the processor confirms; a request can be reopened.
 // Links are shown here to copy. Nothing is emailed from this build.
 import { html, raw, $, $$, guard, formData, modal, closeModal, toast, fmtDate, fmtDateTime, pill } from '../ui.js?v=202611161500';
-import { schedulingPanelHtml, wireSchedulingPanel } from './scheduling-panel.js?v=202612080470';
+import { schedulingPanelHtml, wireSchedulingPanel } from './scheduling-panel.js?v=202612151640';
 import { settlementAgentChoices } from '../data/scheduling-details.js?v=202612080470';
+import { timeLabel } from '../data/own-side-only.js?v=202612151530';
 import { runsOrders, viewOnly, isProcessor, isClient, sideOf, isViewOnly, CLOSING_LOCATIONS } from '../data/constants.js?v=202612080470';
 import { placeText, OFFICE_LOCATION } from '../data/cla-offices.js?v=202612080470';
 import { canManageClosingLocations, canScheduleClosing } from '../data/closing-location.js?v=202612080470';
@@ -20,7 +21,9 @@ export async function render({ api, user, deal, refresh }) {
   const sideName = (sd) => (sd === 'buyer' ? 'Buyer side' : 'Seller side');
   const editLoc = staffView && canManageClosingLocations(user);   // staff who may edit each side's signing date, time and place
   const typedPlace = scheduledPlace(sc, deal);
-  const scheduled = html`<div class="card" id="scheduled"><h3>Scheduled closing</h3>${sc ? html`<p><strong>${slotText(sc.at)}</strong> &middot; <span data-scheduled-place>${typedPlace || placeText(sc.location, sc.officeId, sc.officeName)}</span>${sc.officeRetired ? html` <span class="muted small" data-office-retired>(this office is retired)</span>` : ''}${sc.note ? html` &middot; ${sc.note}` : ''}</p><p class="muted small" data-scheduled-by>${sc.confirmedByRole === 'Buyer Agent' || sc.confirmedByRole === 'Listing Agent' ? `Scheduled by the ${sc.confirmedByRole}` : 'Confirmed by CLA Title'} ${fmtDateTime(sc.confirmedAt)}</p>`
+  const own = deal.ownSideOnly ? deal.ownClosing : null;   // MF-156: a buyer or seller sees their own side's settlement, not the file's agreed closing
+  const scheduled = deal.ownSideOnly ? html`<div class="card" id="scheduled" data-own-side-closing><h3>Your settlement</h3>${own ? html`<p><strong>${[own.date ? fmtDate(own.date) : '', own.time ? timeLabel(own.time) : ''].filter(Boolean).join(' at ')}</strong></p>` : html`<p class="muted">Not scheduled yet.${canPropose ? ' Propose a date, time and place below; CLA Title confirms it.' : ''}</p>`}<p class="muted small">Only your side's details show here.</p></div>`
+    : html`<div class="card" id="scheduled"><h3>Scheduled closing</h3>${sc ? html`<p><strong>${slotText(sc.at)}</strong> &middot; <span data-scheduled-place>${typedPlace || placeText(sc.location, sc.officeId, sc.officeName)}</span>${sc.officeRetired ? html` <span class="muted small" data-office-retired>(this office is retired)</span>` : ''}${sc.note ? html` &middot; ${sc.note}` : ''}</p><p class="muted small" data-scheduled-by>${sc.confirmedByRole === 'Buyer Agent' || sc.confirmedByRole === 'Listing Agent' ? `Scheduled by the ${sc.confirmedByRole}` : 'Confirmed by CLA Title'} ${fmtDateTime(sc.confirmedAt)}</p>`
       : html`<p class="muted">Not scheduled yet.${canPropose ? ' Propose a date, time and place below; CLA Title confirms it.' : ''}</p>`}
     ${manager ? html`<p><button class="ghost" id="confirmnew">${sc ? 'Change the scheduled closing' : 'Schedule the closing'}</button></p>` : ''}</div>`;
   const propTable = proposals.length || canPropose ? html`<div class="card" id="proposals"><div class="deal-card-head"><h3>Proposed closing times</h3>${canPropose ? html`<button class="m-btn" id="propose">+ Propose a closing time</button>` : ''}</div>

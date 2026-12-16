@@ -102,7 +102,10 @@ export function messagesActivity(x) {
     },
     async markThreadRead(threadId) {
       let u = needUser(); const d = load(); let r = d.reads.find((z) => z.threadId === threadId && z.profileId === u.id);
-      if (!r) { r = { threadId, profileId: u.id, at: '' }; d.reads.push(r); } r.at = new Date(Date.now() + 1).toISOString(); save();
+      if (!r) { r = { threadId, profileId: u.id, at: '' }; d.reads.push(r); } r.at = new Date(Date.now() + 1).toISOString();
+      // MF-155: the same as the hosted adapter: this person's unread message notifications for this conversation are marked read
+      (d.notifications || []).forEach((n) => { if (n.profileId === u.id && n.kind === 'message' && !n.readAt && String(n.link || '').endsWith('/' + threadId)) n.readAt = r.at; });
+      save();
     },
     // ---------- Activity log (read-only; written by the actions above). Filters: action prefix, actor, date range, text. ----------
     // dealId given: that order's log (not for clients). No dealId: the whole log (processor and Admin only).

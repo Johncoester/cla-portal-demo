@@ -43,8 +43,11 @@ export function schedulingPanelHtml({ deal, staff, choices, links }) {
   const sellerLink = (links || []).find((l) => l.side === 'seller');
   const linkRow = (row, label) => row ? html`<p data-sched-link="${row.side}"><span>${label} link (queued, not emailed):</span> <input readonly value="${row.path}" aria-label="${label} scheduling link"></p>` : '';
   const column = (side, label) => html`<section class="sched-side" data-sched-side="${side}">${sideBlock(view[side], label)}${staff ? agentBox(side, deal, list) : ''}</section>`;
+  // MF-156d (Matt, Dec 14; John browser check Dec 15): a buyer or seller (deal.ownSideOnly) gets only their own side's section, not an empty heading for the other side
+  const only = !staff && deal && (deal.ownSideOnly === 'buyer' || deal.ownSideOnly === 'seller') ? deal.ownSideOnly : '';
+  const sides = only ? column(only, only === 'seller' ? 'Seller side' : 'Buyer side') : html`${column('buyer', 'Buyer side')}${column('seller', 'Seller side')}`;
   return html`<div class="card" data-scheduling-details><h3>Scheduling details</h3>
-    <div class="sum-grid sched-sides">${column('buyer', 'Buyer side')}${column('seller', 'Seller side')}</div>
+    <div class="sum-grid sched-sides" ${only ? raw('data-own-side-only') : ''}>${sides}</div>
     ${staff ? html`<p><button class="ghost" type="button" data-processor-notes>Processor notes</button></p>
       ${view.processorNotes ? html`<p class="muted" data-processor-notes-preview>Processor notes: ${view.processorNotes}</p>` : ''}
       ${linkRow(buyerLink, 'Buyer')}${linkRow(sellerLink, 'Seller')}` : ''}</div>`;

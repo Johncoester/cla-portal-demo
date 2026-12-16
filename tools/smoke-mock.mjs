@@ -108,7 +108,8 @@ else {
   await page.goto(`${base}#/deals/${syncProblem.id}`); await page.reload(); await settle('processor picker file');
   const opened = await page.evaluate(() => {
     const btn = document.querySelector('[data-party="Processor"] [data-pick-processor]');
-    return btn ? btn.textContent.trim() : '';
+    // MF-159: the row's button is now a small Edit button; its accessible name still says Choose processor when nobody is assigned
+    return btn ? (btn.getAttribute('aria-label') || btn.textContent).trim() : '';
   });
   if (opened !== 'Choose processor') problems.push(`unassigned Processor row should say Choose processor, got ${opened || 'nothing'}`);
   else {

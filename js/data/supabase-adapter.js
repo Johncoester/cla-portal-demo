@@ -3,6 +3,7 @@
  * Everything else throws "not implemented yet" and is the next piece of work (see docs/PLAN.md). Method names match mock-adapter.js. */
 import { buildTaskGrid, groupOfRole, GRID_ROLES } from './task-board.js?v=202612080470';
 import { localDate, fileRoleLabel, moneyAmount, viewOnly } from './constants.js?v=202612080470';
+import { maskOtherSide } from './own-side-only.js?v=202612151530';
 import { textToHtml } from './gmail-email.js?v=202611191000';
 import { agentTcAlreadyMessage, isAgentTcRole, selfTcOnOrderProblem } from './agent-tc.js?v=202612080470';
 import { cleanFileNumber, FILE_NUMBER_TAKEN } from './file-number.js?v=202611222500';
@@ -17,6 +18,7 @@ import { ACCOUNTING_OFF, ACCOUNTING_STAFF_ONLY, ACCOUNTING_READ_ONLY } from './a
 import { taxRatesSupabase } from './supabase-tax-rates.js?v=202612080470';
 import { payoffsSupabase } from './supabase-payoffs.js?v=202611247900';
 import { esignSupabase } from './supabase-esign.js?v=202612141900';
+import { twoStepSupabase } from './supabase-two-step.js?v=202612151830';
 import { agentFeesSupabase } from './supabase-agent-fees.js?v=202611247900';
 import { titleSupabase } from './supabase-title.js?v=202612080470';
 import { tcOnlySupabase } from './supabase-tc-only.js?v=202611300545';
@@ -37,10 +39,10 @@ import { feedbackNov4Supabase } from './supabase-feedback-nov4.js?v=202612080770
 import { officesSupabase } from './supabase-offices.js?v=202612080470';
 import { taskBuilderSupabase } from './supabase-task-builder.js?v=202611310000';   // John, Nov 13: Admin > Task Builder (TB-1)
 import { closingLocationSupabase } from './supabase-closing-location.js?v=202612080470';
-import { tcSupabase } from './supabase-tc.js?v=202612080470';
+import { tcSupabase } from './supabase-tc.js?v=202612151530';
 import { emailSendersSupabase } from './supabase-email-senders.js?v=202612080470';
 import { gmailSupabase } from './supabase-gmail.js?v=202612032300';
-import { nov5Supabase } from './supabase-nov5.js?v=202612151120';
+import { nov5Supabase } from './supabase-nov5.js?v=202612151900';
 import { orderOverviewSupabase, profileReadAllowed } from './supabase-order-overview.js?v=202612121610';
 import { agentInviteSupabase } from './supabase-agent-invite.js?v=202612121630';
 import { activityTimeSupabase } from './activity-time-part.js?v=202612111500';   // MF-135
@@ -67,12 +69,14 @@ import { earnestDealPatch, earnestTouched } from './earnest-commission.js?v=2026
 import { claRepresentationCode, claRepresentationLabel } from './cla-representation.js?v=202611090950';
 import { withMyAcknowledgements } from './agreement-link.js?v=202611091030';
 import { filterListedDocuments, shapeListedDocument } from './document-list.js?v=202611091030';
-import { nameDocSenders, sendersToLookUp, applyEmailSenders } from './doc-senders.js?v=202611310500';
+import { nameDocSenders, sendersToLookUp, applyEmailSenders } from './doc-senders.js?v=202612151600';
+import { claTeamProfiles, docIdsFor } from './cla-team.js?v=202612151430';
 import { readThreadPeople, roleText, withThreadPeople, withFileInbox } from './portal-threads.js?v=202612022000';
 import { ensureShareInvite, waitingParticipant } from './share-invite.js?v=202611249900';
 import { activityFilters, actorList, applyActivityFilters, hasActivityFilter, matchesActivity, withActors } from './activity-filter.js?v=202611162000';
 import { resetRedirect } from './reset-redirect.js?v=202611161900';
 import { authEventAction, carriedReads, gatherReads, identitySlot, mapLimit, navigationReads, profileFlight, speculativeReads } from './read-batch.js?v=202612150810';
+import { DEAL_READ_COLS, withScheduleFields } from './deal-columns.js?v=202612151530';
 const NOTIFICATION_COUNT_CAP = 100;   // the bell count reads at most this many unread rows; 100 shows as "99+"
 const SB = 'https://esm.sh/@supabase/supabase-js@2.45.4';   // pinned. Used only after John confirms the login switch on CLA Portal Live Test.
 const todo = (n) => async () => { throw new Error('Supabase adapter: ' + n + ' is not implemented yet.'); };
@@ -599,7 +603,8 @@ export async function createSupabaseAdapter(cfg) {
     const got = await gatherReads({
       roles: fileRoles,
       parties: parties,
-      row: async () => camel(ok(await sb.from('deals').select('*').eq('id', id).single())),
+      // MF-156b: the scheduling columns come from deal_schedule_fields (own side only for a buyer or seller), read alongside the row
+      row: async () => { const box = { id }; const [r] = await Promise.all([sb.from('deals').select(DEAL_READ_COLS).eq('id', id).single(), withScheduleFields(sb, camel, box)]); const { id: _sid, ...sched } = box; return { ...camel(ok(r)), ...sched }; },
       contacts: async () => ok(await sb.rpc('deal_contacts', { p_deal: id })) || [],
       sales: () => salesMap(id),
       titles: () => titles(id),
@@ -623,13 +628,14 @@ export async function createSupabaseAdapter(cfg) {
     attachScheduled(d);
     // Who CLA represents (deals.cla_representation, migration 20261109150000): shown to CLA staff only; null = not recorded
     if (ident.current() && ident.current().role === 'Outside user') { d.claRepresentation = null; d.claRepresentationLabel = ''; d.closerName = ''; d.closerProfileId = null; } else { d.claRepresentation = d.claRepresentation || null; d.claRepresentationLabel = claRepresentationLabel(d.claRepresentation); d.closerName = d.closerName || ''; d.closerProfileId = d.closerProfileId || null; }
-    return withRole(d, got.roles.get(d.id), got.parties);
+    return maskOtherSide(withRole(d, got.roles.get(d.id), got.parties));   // MF-156: a buyer or seller gets only their own side's scheduling
   }
   async function fetchFileShell(id) {
     // Nov 11 (e2e-roles): the pinned staff file header shows the buyer / seller title. The shell used to leave it blank, so the
     // header lost the names on every tab but Overview and Contacts. One deal_file_titles read runs alongside; a failed read leaves it blank.
-    const [raw, names, tt] = await Promise.all([sb.from('deals').select('*').eq('id', id).single(), processorNames(), titles(id).catch(() => new Map())]);
-    const row = camel(ok(raw));
+    const box = { id };   // MF-156b: scheduling columns via deal_schedule_fields, read alongside
+    const [raw, names, tt] = await Promise.all([sb.from('deals').select(DEAL_READ_COLS).eq('id', id).single(), processorNames(), titles(id).catch(() => new Map()), withScheduleFields(sb, camel, box)]);
+    const { id: _sid, ...sched } = box; const row = { ...camel(ok(raw)), ...sched };
     const nm = await withProcessorNames([row, { processorId: row.tcUserId || null }, { processorId: row.preprocessorUserId || null }], new Map(names));
     Object.assign(row, processorFields(row, nm)); row.tcUserId = row.tcUserId || null; row.tcName = row.tcUserId ? (nm.get(row.tcUserId) || '') : '';
     row.preprocessorUserId = row.preprocessorUserId || null; row.preprocessorName = row.preprocessorUserId ? (nm.get(row.preprocessorUserId) || '') : '';
@@ -645,7 +651,7 @@ export async function createSupabaseAdapter(cfg) {
     if (ident.current() && ident.current().role === 'Outside user') {
       row.closerName = ''; row.closerProfileId = null;
       const roles = await fileRoles();
-      return withRole(row, roles.get(row.id), new Map());
+      return maskOtherSide(withRole(row, roles.get(row.id), new Map()));   // MF-156
     }
     row.closerName = row.closerName || ''; row.closerProfileId = row.closerProfileId || null;
     return withRole(row, null, new Map());
@@ -695,7 +701,7 @@ export async function createSupabaseAdapter(cfg) {
     async signIn(email, password) { ok(await sb.auth.signInWithPassword({ email, password })); return me(); },
     // FF-073b (Janine, Nov 12): the reset link opens the portal the person is using (testportal.clatitle.com on TEST), not the old GitHub address.
     async requestPasswordReset(email) { const { error } = await sb.auth.resetPasswordForEmail(String(email || '').trim(), { redirectTo: resetRedirect() }); if (error) throw new Error(error.message); return { ok: true }; },
-    async updatePassword(password) { const { data, error } = await sb.auth.updateUser({ password: String(password || '') }); if (error) throw new Error(error.message); return data; },
+    async updatePassword(password) { const { data, error } = await sb.auth.updateUser({ password: String(password || '') }); if (error) throw new Error(/insufficient_aal|AAL2/i.test(`${error.code || ''} ${error.message || ''}`) ? 'Enter your Google Authenticator code first, then choose a new password. Reload this page to see the code screen.' : error.message); return data; },
     async provisionPortalUser(input) { return ok(await sb.rpc('provision_portal_user', { p_user: input.userId, p_role: input.role, p_first: input.firstName, p_last: input.lastName || '' })); },
     async submitPortalFeedback(body, page) { return ok(await sb.rpc('submit_portal_feedback', { p_body: body, p_page: page || '' })); },
     async listPortalFeedback() { return ok(await sb.rpc('list_portal_feedback')) || []; },
@@ -736,7 +742,7 @@ export async function createSupabaseAdapter(cfg) {
     // status tabs (Open / Closed / On Hold / Cancelled / All): filter server-side, same contract as the mock (status missing or 'All' = every order)
     // Matt, Nov 2: + partyNames (search by name) and overdueTasks (filter) from deal_list_extras() (migration 16; RLS-scoped like the rest)
     async listDeals({ status } = {}) {
-      let q = sb.from('deals').select('*'); if (status && status !== 'All') q = q.eq('status', status);
+      let q = sb.from('deals').select(DEAL_READ_COLS); if (status && status !== 'All') q = q.eq('status', status);
       const got = await gatherReads({
         roles: fileRoles,
         parties: parties,
@@ -744,11 +750,12 @@ export async function createSupabaseAdapter(cfg) {
         sales: () => salesMap(),
         titles: () => titles(),
         procs: () => processorNames(),
-        rows: async () => camel(ok(await q.order('open_date', { ascending: false }).order('file_number', { ascending: false }))) || [],
+        // MF-156b: then the scheduling columns for those files from deal_schedule_fields (chunks of 1000)
+        rows: async () => withScheduleFields(sb, camel, camel(ok(await q.order('open_date', { ascending: false }).order('file_number', { ascending: false }))) || []),
       });
       const ex = new Map(got.extras.map((r) => [r.deal_id, r]));
       const pn = await withProcessorNames(got.rows, new Map(got.procs));
-      return got.rows.map((d) => ({ ...withRole(d, got.roles.get(d.id), got.parties),
+      return got.rows.map((d) => maskOtherSide({ ...withRole(d, got.roles.get(d.id), got.parties),
         address: `${d.street}, ${d.city}, ${d.state} ${d.zip}`, displayName: propertyAddressOf(d), county: d.county || '', fileTitle: got.titles.get(d.id) || '', partyNames: (ex.get(d.id) || {}).party_names || [], overdueTasks: (ex.get(d.id) || {}).overdue_tasks || 0, ...salesFields(got.sales.get(d.id)), ...processorFields(d, pn) }));
     },
     async loadDashboard(opts = {}) {
@@ -849,7 +856,8 @@ export async function createSupabaseAdapter(cfg) {
       }
       if (input.parcelId !== undefined || input.parcelIds !== undefined) { const parcels = parcelInput(input); row.parcel_id = parcels.parcelId || ''; row.parcel_ids = parcels.parcelIds; }
       const earnest = earnestDealPatch(input, { refinance: refi }); if (Object.keys(earnest.financial).length) row.financial = earnest.financial;
-      let d; try { d = camel(ok(await sb.from('deals').insert(row).select().single())); } catch (e) { throw brokerageColumnMiss(e); }
+      let d; try { d = camel(ok(await sb.from('deals').insert(row).select(DEAL_READ_COLS).single())); } catch (e) { throw brokerageColumnMiss(e); }
+      await withScheduleFields(sb, camel, d);   // MF-156b
       if (String(input.sourceOfBusiness || '').trim()) ok(await sb.rpc('set_deal_source', { p_deal: d.id, p_source: input.sourceOfBusiness }));   // migration 31 (staff-only table)
       const ids = [].concat(input.salesIds || []).filter(Boolean); if (ids.length) ok(await sb.rpc('set_deal_sales_people', { p_deal: d.id, p_sales: ids }));
       return { ...d, address: `${d.street}, ${d.city}, ${d.state} ${d.zip}` }; },
@@ -1363,8 +1371,24 @@ export async function createSupabaseAdapter(cfg) {
       const withEmail = applyEmailSenders(listed, emails, { participants });
       if (!withEmail.some((d) => d && d.uploadedBy && !d.uploadedByName)) return withEmail;
       const ids = sendersToLookUp(withEmail, { user, participants }).slice(0, 200); let profiles = [];
-      if (ids.length) { try { const r = await sb.from('profiles').select('id, first_name, last_name, role').in('id', ids); profiles = r && !r.error ? camel(r.data || []) : []; } catch (e) { profiles = []; } }
+      // MF-153: buyers, sellers and agents cannot read staff profiles; file_doc_senders gives names only (no email or phone) of the CLA staff
+      // who uploaded the documents on this page, checked one document at a time. Staff keep the profiles read.
+      if (ids.length && !staff && user) { profiles = claTeamProfiles(await a.listFileDocSenders(dealId, docIdsFor(withEmail, ids))); }
+      else if (ids.length) { try { const r = await sb.from('profiles').select('id, first_name, last_name, role').in('id', ids); profiles = r && !r.error ? camel(r.data || []) : []; } catch (e) { profiles = []; } }
       return nameDocSenders(withEmail, { user, participants, profiles }); },
+    // MF-153 + MF-160: the file's CLA team (name, team role, work email and phone) for anyone who can open the file. Carried per file like
+    // the other file reads. Empty until the database file is applied (the call then fails and the page shows what it showed before).
+    // MF-153 (rule 27 review): names only of the CLA staff who uploaded the given documents (at most 200) on this file, for documents the
+    // caller can read. Only the Documents page calls it; Overview and the agent box use listFileClaTeam (the team, no document walk).
+    async listFileDocSenders(dealId, docIds) {
+      const ids = (docIds || []).filter((x) => DOC_UUID.test(String(x || ''))).slice(0, 200);
+      if (!DOC_UUID.test(String(dealId || '')) || !ids.length) return [];
+      try { const r = await sb.rpc('file_doc_senders', { p_deal: dealId, p_documents: ids }); return r && !r.error ? camel(r.data || []) : []; } catch (e) { return []; }
+    },
+    async listFileClaTeam(dealId) {
+      if (!DOC_UUID.test(String(dealId || ''))) return [];
+      return fileRead('clateam:' + dealId, async () => { try { const r = await sb.rpc('file_cla_team', { p_deal: dealId }); return r && !r.error ? camel(r.data || []) : []; } catch (e) { return []; } });
+    },
     // ---- Matt, Nov 2 (migration 16): cross-file task list + Processor / Admin task grid. task_board / task_grid are SECURITY INVOKER (RLS decides). ----
     async listAllTasks({ fileStatus = 'All' } = {}) {
       const who = ident.current();
@@ -1395,6 +1419,25 @@ export async function createSupabaseAdapter(cfg) {
         grid.columns.forEach((c) => { c.partyRoles = roles.get(c.id) || []; });
         return grid;
       }); },
+    // MF-158: names for the Task grid search box (processor, pre-processor, TC, salespeople, buyers, sellers, agents, lender), read once
+    // when someone first types in the box, for the files on screen. Admin and Super admin only, like the grid. Same tables and RLS as the file pages.
+    async getTaskGridSearch(dealIds = []) {
+      const u = await me(); if (!u || !u.isAdmin) throw new Error('Only an Admin or Super admin can open the task grid.');
+      const ids = [...new Set((dealIds || []).filter((id) => DOC_UUID.test(String(id || ''))))].slice(0, 1000); if (!ids.length) return {};
+      const soft = (p) => Promise.resolve(p).then((r) => (r && !r.error && Array.isArray(r.data) ? r.data : []), () => []);
+      const [deals, sales, parts] = await Promise.all([
+        soft(sb.from('deals').select('id, processor_id, preprocessor_user_id, tc_user_id').in('id', ids)),
+        soft(sb.from('deal_sales_people').select('deal_id, sales_id').in('deal_id', ids)),
+        soft(sb.from('deal_participants').select('deal_id, role, contact:contacts(first_name, last_name, company)').in('deal_id', ids))]);
+      const pids = [...new Set([...deals.flatMap((d) => [d.processor_id, d.preprocessor_user_id, d.tc_user_id]), ...sales.map((s) => s.sales_id)].filter(Boolean))];
+      const profs = pids.length ? await soft(sb.from('profiles').select('id, first_name, last_name').in('id', pids)) : [];
+      const nm = new Map(profs.map((p) => [p.id, `${p.first_name || ''} ${p.last_name || ''}`.trim()]));
+      const out = {}; const add = (id, role, name) => { const n = String(name || '').trim(); if (!n) return; (out[id] ||= []).push({ role, name: n }); };
+      for (const d of deals) { add(d.id, 'Processor', nm.get(d.processor_id)); add(d.id, 'Preprocessor', nm.get(d.preprocessor_user_id)); add(d.id, 'Transaction coordinator', nm.get(d.tc_user_id)); }
+      for (const s of sales) add(s.deal_id, 'Salesperson', nm.get(s.sales_id));
+      for (const p of parts) { const c = p.contact || {}; add(p.deal_id, p.role, `${c.first_name || ''} ${c.last_name || ''}`); if (c.company) add(p.deal_id, p.role, c.company); }
+      return out;
+    },
     // NOTE: there is intentionally no deleteDocument anywhere.
     // ---- Matt, Oct 31, priority 2 (migration 14) ----
     async listAgreements(dealId) {
@@ -1452,6 +1495,8 @@ export async function createSupabaseAdapter(cfg) {
   Object.assign(a, payoffsSupabase({ sb, ok, flags: a.features, api: a }));
   // E-SIGN (ESIGN-1, John Dec 9 2026): CLA's own signing. The public.esign_* functions decide who may send, see and sign.
   Object.assign(a, esignSupabase({ sb, ok }));
+  // TWO-STEP LOGIN (MFA-1, John Dec 14 2026): Google Authenticator codes; the database refuses staff without the code once an admin requires it.
+  Object.assign(a, twoStepSupabase({ sb, ok }));
   // AGENT FEES (AF-2, John Nov 12): per side commission / admin fee / other fees; the database functions decide who sees and changes what
   Object.assign(a, agentFeesSupabase({ sb }));
   // TITLE: existing title tables. Staff RLS. Nothing is sent and no SSN is stored.
@@ -1793,7 +1838,7 @@ export async function createSupabaseAdapter(cfg) {
   };
   // CARRY: every method that is not a read is treated as a write. It drops the carried order reads before it runs and again when it
   // settles, so the refresh after a save reads fresh. A read named like a write only costs a re-read; never the other way round.
-  const READ_ONLY = /^(list|get|read|preview|search|find)[A-Z]|^(demoViewStatus|notificationCount|unreadCount|authGeneration|beginNavigation|sessionUser|crmMe|crmMergeFields|crmRelatedEmails|crmReport|hrMe|closingLocationFlags|closingLocationPrompt|writeSerial|watchIdentity|loadRoleAccess|fileEmailUnreadCount|orderMailUnread|filePortalUnread|emailReadCursor|emailReadIds|tcOnlyStatus|tcOnlyLoginEmails|gmailSendProblem|subscribeNotifications|requestVoicePass)$/;
+  const READ_ONLY = /^(list|get|read|preview|search|find)[A-Z]|^(twoStepGate|twoStepStatus|demoViewStatus|notificationCount|unreadCount|authGeneration|beginNavigation|sessionUser|crmMe|crmMergeFields|crmRelatedEmails|crmReport|hrMe|closingLocationFlags|closingLocationPrompt|writeSerial|watchIdentity|loadRoleAccess|fileEmailUnreadCount|orderMailUnread|filePortalUnread|emailReadCursor|emailReadIds|tcOnlyStatus|tcOnlyLoginEmails|gmailSendProblem|subscribeNotifications|requestVoicePass)$/;
   // MF-150 (Matt, Dec 14 2026, seller on a phone): a save also drops the reads shared inside the current navigation (nav.drop). The task page's tab
   // badges read the task list before the save; the next-task check after the save was handed that old list, and it was carried to the task list page,
   // so a just-completed task still showed as due or overdue until the task was opened again.
@@ -1805,7 +1850,7 @@ export async function createSupabaseAdapter(cfg) {
   const PRESENCE_WRITE = new Set(['hrSessionHeartbeat']);
   const SOFT_WRITE = { autoFillFees: (r, err) => (err ? !ACCOUNTING_REFUSED.has(err && err.message) : !(r && r.applied === false)) };
   // These change who is signed in, their profile, demo view, role or module switches: the next navigation does the full check.
-  const IDENTITY_WRITE = /^(signIn|signInDev|signOut|updatePassword|provisionPortalUser|updateMyProfile|updateMyAgentProfile|saveMyWireDefault|clearMyWireDefault|startDemoView|stopDemoView|resetDemoData|admin(Create|Update|Delete)User|setModuleLive|setRoleAccess|accept\w*Invite|(create|update|archive)HrEmployee|setHrManager)$/;
+  const IDENTITY_WRITE = /^(twoStepVerify|twoStepTurnOff|resetTwoStep|setStaffTwoStepRequired|signIn|signInDev|signOut|updatePassword|provisionPortalUser|updateMyProfile|updateMyAgentProfile|saveMyWireDefault|clearMyWireDefault|startDemoView|stopDemoView|resetDemoData|admin(Create|Update|Delete)User|setModuleLive|setRoleAccess|accept\w*Invite|(create|update|archive)HrEmployee|setHrManager)$/;
   a.watchIdentity = (fn) => { if (typeof fn !== 'function') return () => {}; identityWatchers.add(fn); return () => identityWatchers.delete(fn); };
   Object.keys(a).forEach((name) => {
     const fn = a[name]; if (typeof fn !== 'function' || READ_ONLY.test(name)) return;
