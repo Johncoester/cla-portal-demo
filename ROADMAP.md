@@ -13,6 +13,12 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Sales people assigned to a file see the file's conversations (MF-163)
+- **Status:** Built (PR open, waits for the Leader's rule 27 review; database file not applied). Tracker row 652. Matt Landsberg, email Dec 14 2026 3:58 PM ET (Gmail 1a27659a51e4f60c), confirm-back 1a2766fc5d520705, Matt confirmed with a correction Dec 14 5:10 PM ET (Gmail 1a2769b722dc05be): 'all CLA users assigned to the file and messages or emails.'
+- **What's built:** a Sales Person or Sales Team login assigned to the file (Sales people on the file) now sees every conversation on that file, including messages to the processor, read-only (they still cannot post: view-only). Admins, Processors, Preprocessors and Transaction Coordinators already saw them; file emails were already readable by all CLA staff.
+- **Database:** `supabase/migrations/20261215090000_mf163_sales_see_file_messages.sql` (one clause in `private.thread_member`; no table, grant or policy change). Rollback: `supabase/rollbacks/20261215090000_mf163_sales_see_file_messages.sql`.
+- **Missing:** apply on TEST after review. Tests: `test/test-mf-163-sales-see-file-messages.js`, `test/test-mf-163-sales-see-file-messages-sql.sh`.
+
 ## File Overview: Call, Email and Message line up; small Edit button for Processor and Pre-processor (MF-159)
 - **Status:** Built (PR open). Tracker row 648. Matt Landsberg, email Dec 14 2026 3:58 PM ET (Gmail 1a27659a51e4f60c), confirm-back 1a2766fc5d520705, Matt confirmed Dec 14 5:10 PM ET (Gmail 1a2769b722dc05be): 'yes' (Edit opens the picker to change the person).
 - **What's built:** on the staff File Overview contact list, Call, Email and Message sit in the same columns on every row; an empty space keeps the column when one does not apply (for example no Message for a lender). Change processor / Choose pre-processor (and Change for an agent TC) are now a small Edit button in a fourth column that opens the same picker; screen readers still hear Change processor / Choose pre-processor.
