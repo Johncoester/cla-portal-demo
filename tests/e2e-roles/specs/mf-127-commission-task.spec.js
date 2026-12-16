@@ -81,8 +81,17 @@ test('MF-127: agent types the commission on the task; bad amounts show the exact
     await waitSettled(page);
     const buyerBox2 = await openCommissionTask(page);
     await expect(buyerBox2).toHaveValue(/1,234\.56|1234\.56/);
+    // MF-131 (Matt, Dec 14 2026, PR 643): agents no longer see the Agent fees box. The saved amount is checked on the agent's own
+    // Commission information task (the reload check above), the box is checked to be gone for the agent, and the Processor's box shows the amount.
+    await gotoHash(page, `#/deals/${dealId(page)}/tasks`);
+    await expect(page.locator('tr[data-task-row], [data-sidebox]').first()).toBeVisible();
+    await expect(page.locator('[data-agent-fees]')).toHaveCount(0);
+    await switchTo(page, 'processor');
+    await openMockFile(page);
     await gotoHash(page, `#/deals/${dealId(page)}/tasks`);
     await expect(side(page, 'buyer').locator('[data-af-commission]')).toContainText(shownMoney(1234.56));
+    await switchTo(page, 'buyerAgent');
+    await openMockFile(page);
 
     const errBox = await openCommissionTask(page);
     await errBox.fill('abc');
@@ -113,7 +122,8 @@ test('MF-127: agent types the commission on the task; bad amounts show the exact
     const listBox2 = await openCommissionTask(page);
     await expect(listBox2).toHaveValue(/2,345\.67|2345\.67/);
     await gotoHash(page, `#/deals/${dealId(page)}/tasks`);
-    await expect(side(page, 'listing').locator('[data-af-commission]')).toContainText(shownMoney(2345.67));
+    await expect(page.locator('tr[data-task-row], [data-sidebox]').first()).toBeVisible();
+    await expect(page.locator('[data-agent-fees]')).toHaveCount(0);   // MF-131: no Agent fees box for the Listing Agent either
 
     await switchTo(page, 'processor');
     await openMockFile(page);

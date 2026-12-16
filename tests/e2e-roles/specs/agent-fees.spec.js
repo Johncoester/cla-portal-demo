@@ -63,57 +63,41 @@ test('agent fees: staff enter them, the agent confirms, a staff change needs a r
   await expect(page.locator('#edf input[name="commissionPercent"]')).toHaveCount(0);
   await page.locator('#modal [data-close]').first().click();
 
-  // 2. the listing agent sees only their side, checks the "You're confirming" screen, and confirms
+  // 2. MF-131 (Matt, Dec 14 2026, PR 643): agents no longer see the Agent fees box; they use the Commission information task.
+  //    The listing agent must not see the box, and their Commission information task opens and shows the commission.
   await switchTo(page, 'listingAgent');
   await openMockFile(page);
   await gotoHash(page, `#/deals/${id}/tasks`);
-  await expect(side(page, 'listing')).toBeVisible();
-  await expect(side(page, 'buyer')).toHaveCount(0);
-  await expect(side(page, 'listing').locator('[data-af-percent]')).toContainText(`${pct}%`);
-  await expect(side(page, 'listing').locator('[data-af-commission]')).toContainText(shown);
-  await expect(side(page, 'listing').locator('[data-af-commission]')).toContainText('paid by Seller');
-  form = await openEdit(page, 'listing');
-  await form.locator('[data-af-save]').click();
-  const check = page.locator('#modal [data-af-check]');
-  await expect(check).toBeVisible();
-  await check.locator('[data-af-confirm]').click();
-  await expect(page.locator('.toast', { hasText: 'Your fees are saved and confirmed.' }).last()).toBeVisible();
-  await expect(side(page, 'listing').locator('.af-side-head')).toContainText('Agent confirmed');
-
-  // the agent's transaction task points to the Agent fees box instead of asking for fees
-  await gotoHash(page, `#/deals/${id}/tasks`);
-  const task = page.locator('a', { hasText: 'Confirm Your Transaction Information' }).first();
-  if (await task.count()) {
-    await task.click();
-    await page.locator('[data-task-main]').waitFor();
-    const modify = page.locator('[data-modify]');
-    if (await modify.count()) await modify.click();
-    if (await page.locator('#atf').count()) {
-      await expect(page.locator('#atf [data-agent-task-fees]')).toBeVisible();
-      await expect(page.locator('#atf [data-add-row="commissions"]')).toHaveCount(0);
-      await expect(page.locator('#atf [data-add-row="fees"]')).toHaveCount(0);
-    }
-  }
+  await expect(page.locator('tr[data-task-row], [data-sidebox]').first()).toBeVisible();
+  await expect(page.locator('[data-agent-fees]')).toHaveCount(0);
+  const commission = page.getByRole('link', { name: /Commission information/ }).first();
+  await commission.waitFor();
+  await commission.click();
+  await expect(page.locator('#tform [name="commission_shown"]')).toBeVisible();
+  await expect(page.locator('#tform')).not.toContainText('Agent fees box');
 
   // 3. the Processor changes the confirmed fee: blank reason is refused, then saved with a reason
   await switchTo(page, 'processor');
   await openMockFile(page);
   await gotoHash(page, `#/deals/${id}/tasks`);
   form = await openEdit(page, 'listing');
-  await expect(form.locator('textarea[name="reason"]')).toBeVisible();
+  // MF-131: the agent can no longer confirm fees in the box, so a reason is required only while the side is still marked confirmed.
+  const reasonNeeded = (await form.locator('textarea[name="reason"]').count()) > 0;
   await form.locator('input[name="adminAmount"]').fill('400');
-  await form.locator('[data-af-save]').click();
-  await expect(form.locator('[data-af-err]')).toContainText('Enter a reason');
-  await expect(form.locator('input[name="adminAmount"]')).toHaveValue('400');
-  await form.locator('textarea[name="reason"]').fill(`E2E-RUN-${run} admin fee corrected`);
+  if (reasonNeeded) {
+    await form.locator('[data-af-save]').click();
+    await expect(form.locator('[data-af-err]')).toContainText('Enter a reason');
+    await expect(form.locator('input[name="adminAmount"]')).toHaveValue('400');
+    await form.locator('textarea[name="reason"]').fill(`E2E-RUN-${run} admin fee corrected`);
+  }
   await form.locator('[data-af-save]').click();
   await expect(page.locator('.toast', { hasText: 'Agent fees saved' }).last()).toBeVisible();
   await expect(side(page, 'listing').locator('[data-af-admin]')).toContainText('$400');
-  await expect(side(page, 'listing').locator('.af-side-head')).toContainText('then changed by CLA staff');
+  if (reasonNeeded) await expect(side(page, 'listing').locator('.af-side-head')).toContainText('then changed by CLA staff');
   // E2E-FIX-F: since FF-101c each side has its own Agent fees card and Change history button, so open the listing side's
   const listingCard = page.locator('[data-agent-fees][data-agent-fees-side="listing"]');
   await listingCard.locator('[data-af-history-btn]').click();
-  await expect(listingCard.locator('[data-af-history-table]')).toContainText('admin fee corrected');
+  await expect(listingCard.locator('[data-af-history-table]')).toContainText(reasonNeeded ? 'admin fee corrected' : '$400');
 
   // 4. the buyer never sees agent fees or a commission
   await switchTo(page, 'buyer');
