@@ -5,10 +5,10 @@ import { STAGES, DOC_TYPES, MAX_UPLOAD_BYTES, ALLOWED_UPLOAD_EXT, moneyShow, mon
 import { assertUploadSize } from '../data/upload-limit.js?v=202611312900';
 import { settlementSectionHtml, mountSettlement } from './settlement-section.js?v=202612080470';
 import { composeModal } from './compose.js?v=202612080470';
-import { sameUploadId } from '../data/supabase-nov5.js?v=202612150710';
+import { sameUploadId } from '../data/supabase-nov5.js?v=202612151900';
 import { partyDisplayName } from '../data/party-name.js?v=202611102000';
 import { assignedPartyRole, staffCoordinatorTitle } from '../data/party-role.js?v=202612080470';
-import { agentFeesPointer } from './agent-fees-box.js?v=202612080820';
+import { agentFeesPointer } from './agent-fees-box.js?v=202612151040';
 import { emdHolderSelect, wireEmdHolderFields, applyNoEmdToForm, emdHolderDisplay } from '../data/emd-holder.js?v=202612080820';
 const OPEN = ['todo', 'in_progress', 'blocked'];
 const long = (d) => { if (!d) return '—'; const [y, m, dd] = String(d).slice(0, 10).split('-').map(Number); return new Date(y, m - 1, dd).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }); };

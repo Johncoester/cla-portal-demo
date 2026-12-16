@@ -1,9 +1,9 @@
 // app.js : hash router + role-aware layout (topbar, sidebar, welcome title, footer).
 import { openNotification } from './data/bell-open.js?v=202611162100';
-import { getAdapter } from './data/adapter.js?v=202612150810';
+import { getAdapter } from './data/adapter.js?v=202612151900';
 import { createNotificationLive, paintNotificationBadge, bellNum, keepBellCount, keptBellCount } from './data/notif-live.js?v=202612041430';
 import { importWithRetry } from './data/import-retry.js?v=202611242200';
-import { prefetchDealTab } from './pages/deal-tab.js?v=202612151050';
+import { prefetchDealTab } from './pages/deal-tab.js?v=202612151900';
 import { html, raw, toText, esc, $, $$, toast, closeModal, fmtDate, fmtMoney } from './ui.js?v=202611161500';
 import { fileDatesHtml, fileDateCanEdit, mountFileDates } from './pages/file-dates.js?v=202612080470';
 import { runsOrders, isProcessor, isStaff, isClient, isAgent, isOutside, roleLabel, fileRolesLabel, accountTypeLabel, isClientOnlyUser, phoneTyping, formatMoneyInput, localDate } from './data/constants.js?v=202612080470';
@@ -24,7 +24,7 @@ import { canInviteAgents } from './data/agent-profile.js?v=202612080470';
 import { yourAgentHtml, withContactPhone } from './pages/your-agent.js?v=202612080470';
 import { fwpCanRead } from './data/funding-wire-policy.js?v=202611070139';
 import { titleCanRead } from './data/title.js?v=202612080470';
-import { LOCK_KEY, lockForToken, readLock, safeLanding, sectionHash, routeAllowed, canViewAs, effectiveLockUser, canReachPayoffs, canOpenTaskSetup, legacyTemplatesHash } from './data/locked-links.js?v=202612111500';   // John, Nov 4: one locked login link per fake user
+import { LOCK_KEY, lockForToken, readLock, safeLanding, sectionHash, routeAllowed, canViewAs, effectiveLockUser, canReachPayoffs, canOpenTaskSetup, legacyTemplatesHash } from './data/locked-links.js?v=202612151830';   // John, Nov 4: one locked login link per fake user
 import { isFeedbackPilot } from './data/staff-feedback.js?v=202611312900';
 import { syncStaffFeedbackWidget, openStaffFeedbackPanel, hideStaffFeedbackPanel } from './pages/staff-feedback-widget.js?v=202611312900';
 import { botRegistry } from './data/bot-registry.js?v=202611080400';
@@ -32,7 +32,7 @@ import { canRequestVoice, voiceRouteOk } from './data/voice-demo.js?v=2026111021
 import { mountVoiceChrome, prepareVoiceShell, stopVoiceNow, voiceMenuHtml } from './pages/voice-panel.js?v=202611161500';
 import { orderPin, mainPin, homeSearch, moreWrap, noteRecent, wireSideSearch } from './sidebar-search.js?v=202612080760';   // John, Nov 4 call: sidebar search + pinned order nav
 import { staffDealNav, wireFileFolds } from './file-sidebar.js?v=202612141700';
-import { WORKSPACES, wsById, usesWorkspaces, currentWs, lastWs, setWs, clearSessionWs, routeWs, navInWs, hrVisible, hrOnly } from './workspace.js?v=202612080470';
+import { WORKSPACES, wsById, usesWorkspaces, currentWs, lastWs, setWs, clearSessionWs, routeWs, navInWs, hrVisible, hrOnly } from './workspace.js?v=202612151830';
 import { hrCanManage, hrIsSuper, HR_HEARTBEAT_MS } from './data/hr.js?v=202611314800';   // HR workspace (John + Francis, Nov 4)   // John, Nov 4: Workspace dropdown (Admin / Super admin)
 import { applyActing, writeActing, ACTING_LABEL } from './data/acting-role.js?v=202612111400';   // MF-114: View as Agent / Buyer or Seller
 // Speed (Dec 8 2026): pointing at, touching or focusing a Place Order button starts the people list Place Order opens with, so it is already
@@ -61,7 +61,7 @@ function warmPlaceOrderModules() {
   if (placeOrderModules) return;
   placeOrderModules = true;
   try { if (typeof window !== 'undefined' && window.claPreload) window.claPreload('orders/new'); } catch (e) { /* the import below loads them level by level */ }   // round six: every Place Order script file at once (index.html lists them)
-  try { import('./pages/ordernew.js?v=202612150710').then((m) => { placeOrderMod = m; warmLayoutSoon(); }).catch(() => { placeOrderModules = false; }); } catch (e) { placeOrderModules = false; }   // the plain import, not the route loader: a failed fetch here must not look like a page open
+  try { import('./pages/ordernew.js?v=202612151900').then((m) => { placeOrderMod = m; warmLayoutSoon(); }).catch(() => { placeOrderModules = false; }); } catch (e) { placeOrderModules = false; }   // the plain import, not the route loader: a failed fetch here must not look like a page open
 }
 // PHONE FORMAT (Matt, Oct 31): every phone input (data-phone, or a form field of type tel) formats itself as xxx-xxx-xxxx while typing
 document.addEventListener('input', (e) => { const el = e.target; if (!(el instanceof HTMLInputElement) || !(el.type === 'tel' || el.hasAttribute('data-phone'))) return;
@@ -78,13 +78,13 @@ export function useRouteLoader(next) {
 }
 const loadRoute = (load) => importWithRetry(() => fetchRoute(load));
 const pages = {
-  login: () => loadRoute(() => import('./pages/entry.js?v=202612111500')),
-  dashboard: () => loadRoute(() => import('./pages/dashboard.js?v=202612151050')),
+  login: () => loadRoute(() => import('./pages/entry.js?v=202612151830')),
+  dashboard: () => loadRoute(() => import('./pages/dashboard.js?v=202612151900')),
   orders: () => loadRoute(() => import('./pages/orders.js?v=202612111400')),
-  'orders/new': () => loadRoute(() => import('./pages/ordernew.js?v=202612150710')),
-  deal: () => loadRoute(() => import('./pages/deal.js?v=202612151050')),
+  'orders/new': () => loadRoute(() => import('./pages/ordernew.js?v=202612151900')),
+  deal: () => loadRoute(() => import('./pages/deal.js?v=202612151900')),
   users: () => loadRoute(() => import('./pages/users.js?v=202612080470')),
-  profile: () => loadRoute(() => import('./pages/profile.js?v=202612080540')),
+  profile: () => loadRoute(() => import('./pages/profile.js?v=202612151830')),
   'contact-us': () => loadRoute(() => import('./pages/contact.js?v=202611161500')),
   teams: () => loadRoute(() => import('./pages/teams.js?v=202611161500')),
   templates: () => loadRoute(() => import('./pages/templates.js?v=202612121610')),
@@ -92,9 +92,9 @@ const pages = {
   library: () => loadRoute(() => import('./pages/library.js?v=202612080470')),
   activity: () => loadRoute(() => import('./pages/activity.js?v=202611161500')),
   outbox: () => loadRoute(() => import('./pages/outbox.js?v=202612080470')),
-  tasks: () => loadRoute(() => import('./pages/tasks.js?v=202612151050')),            // Matt, Nov 2: all tasks across files (filters, sort, Buyer / Seller / Agent groups)
-  'task-grid': () => loadRoute(() => import('./pages/taskgrid.js?v=202612080470')),   // Matt, Nov 2: files down the side. MF-053: File No, Property, Closing Date, then the four party columns.
-  schedule: () => loadRoute(() => import('./pages/schedule.js?v=202612080470')),   // public closing-time link (no sign-in needed)
+  tasks: () => loadRoute(() => import('./pages/tasks.js?v=202612151900')),            // Matt, Nov 2: all tasks across files (filters, sort, Buyer / Seller / Agent groups)
+  'task-grid': () => loadRoute(() => import('./pages/taskgrid.js?v=202612151400')),   // Matt, Nov 2: files down the side. MF-053: File No, Property, Closing Date, then the four party columns.
+  schedule: () => loadRoute(() => import('./pages/schedule.js?v=202612151640')),   // public closing-time link (no sign-in needed)
   'schedule-party': () => loadRoute(() => import('./pages/schedule-party.js?v=202612080470')),   // MF-056 buyer / seller scheduling link (no sign-in)
   crm: () => loadRoute(() => import('./pages/crm.js?v=202612110600')),   // John, Nov 2: the CRM. Only reachable when the `crm` feature flag is on (features.js)
   modules: () => loadRoute(() => import('./pages/modules.js?v=202612080470')),
@@ -110,6 +110,7 @@ const pages = {
   offices: () => loadRoute(() => import('./pages/offices.js?v=202612080470')),   // John, Nov 4: Admin > Offices (the closing office picker reads them)
   'admin/email-templates': () => loadRoute(() => import('./pages/email-templates.js?v=202612080470')),   // John, Nov 9: Admin > Email Templates (file Email tab)
   'admin/gmail': () => loadRoute(() => import('./pages/gmail-status.js?v=202611314630')),   // GMAIL-ONLY-C: Admin > Gmail Status
+  'admin/two-step': () => loadRoute(() => import('./pages/two-step.js?v=202612151830')),   // MFA-1 (John, Dec 14 2026): Admin > Two-Step Login
   'admin/activity': () => loadRoute(() => import('./pages/activity-time.js?v=202612111500')),   // MF-135 (Matt, Dec 9 2026): Admin > Activity Time
   'task-builder': () => loadRoute(() => import('./pages/task-builder.js?v=202611310000')),   // John, Nov 13: Admin > Task Builder (Admin / Super admin; TB-1 list of flows)
   demo: () => loadRoute(() => import('./pages/demo-view.js?v=202612101830')),   // permanent Demo mode: Super admin views a seeded demo user
@@ -137,6 +138,7 @@ function parse() {
   if (seg[0] === 'admin' && seg[1] === 'templates') return { page: 'admin/templates', params: {} };
   if (seg[0] === 'admin' && seg[1] === 'email-templates') return { page: 'admin/email-templates', params: {} };
   if (seg[0] === 'admin' && seg[1] === 'gmail') return { page: 'admin/gmail', params: {} };
+  if (seg[0] === 'admin' && seg[1] === 'two-step') return { page: 'admin/two-step', params: {} };
   if (seg[0] === 'admin' && seg[1] === 'activity') return { page: 'admin/activity', params: {} };
   if (seg[0] === 'users') return { page: 'users', params: { mode: seg[1] || 'list', id: seg[2] } };
   if (seg[0] === 'crm') return { page: 'crm', params: { section: seg[1] || 'home', id: seg[2] || '', sub: seg[3] || '' } };
@@ -188,6 +190,7 @@ export function navFor(u, dealId, unread, features = {}, ws = 'everything', demo
   if (u.isAdmin) add('email-templates', 'Email Templates', '#/admin/email-templates', 'inbox');
   if (canSeeActivityTime(u)) add('activity-time', 'Activity Time', '#/admin/activity', 'orders');   // MF-135 (Matt, Dec 9 2026): Processor / Preprocessor active time
   if (canSeeGmailStatus(u)) add('gmail-status', 'Gmail Status', '#/admin/gmail', 'inbox');   // GMAIL-ONLY-C (John, Nov 29)   // John, Nov 9: Admins build; staff select on a file
+  if (u.isAdmin) add('two-step', 'Two-Step Login', '#/admin/two-step', 'documents');   // MFA-1 (John, Dec 14 2026): Admin > Two-Step Login
   if (canOpenTaskSetup(u, demo)) add('task-builder', 'Task Builder', '#/task-builder', 'task');   // John, Nov 13: its own admin item (Admin / Super admin)
   if (runsOrders(u) || u.isAdmin || u.role === 'Transaction Coordinator') add('outbox', 'Reminder Outbox', '#/outbox', 'inbox');
   if (isFeedbackPilot(u, { demoActive: !!(demo && demo.active) }) ) add('staff-feedback', 'Portal feedback', '#/staff-feedback', 'inbox');
@@ -242,7 +245,7 @@ async function layout(u, view, route, ws = 'everything', prep = {}) {
   if (token === layoutToken) shellDeal = deal;   // voice panel: the order header already on screen
   const cnt = (tab) => html`<span class="tab-count" data-tab-count="${tab}" hidden></span>`;
   const HR_CUR = { home: 'hr-home', employees: 'hr-employees', employee: 'hr-employees', add: 'hr-add', departments: 'hr-departments', designations: 'hr-designations', me: 'hr-me', team: 'hr-team', settings: 'hr-settings', documents: 'hr-documents' };
-  const navPage = route.page === 'admin/templates' ? 'templates' : route.page === 'admin/email-templates' ? 'email-templates' : route.page === 'admin/gmail' ? 'gmail-status' : route.page === 'admin/activity' ? 'activity-time' : route.page;
+  const navPage = route.page === 'admin/templates' ? 'templates' : route.page === 'admin/email-templates' ? 'email-templates' : route.page === 'admin/gmail' ? 'gmail-status' : route.page === 'admin/two-step' ? 'two-step' : route.page === 'admin/activity' ? 'activity-time' : route.page;
   const cur = navPage === 'hr' ? (HR_CUR[route.params.section] || '') : navPage === 'crm' && ws === 'crm' ? ({ home: 'crm-home', deals: 'crm-deals', contacts: 'crm-contacts', leads: 'crm-leads', calls: 'crm-calls', templates: 'crm-templates' }[route.params.section] || '') : (navPage === 'dashboard' && ws === null ? 'home' : navPage + (navPage === 'users' && route.params.mode === 'new' ? '/new' : ''));
   // card theme only: an inline SVG icon + the label in a span (shown as a tooltip in the icon-only sidebar); the link text stays the same
   const tc = themeOn(); const ICO = { 'hr-home': 'dashboard', 'hr-employees': 'users', 'hr-add': 'users/new', 'hr-departments': 'teams', 'hr-designations': 'templates', 'hr-me': 'contacts', 'hr-team': 'teams', 'hr-settings': 'modules', 'hr-documents': 'documents', home: 'dashboard', title: 'documents', 'crm-home': 'crm', 'crm-deals': 'orders', 'crm-contacts': 'contacts', 'crm-leads': 'users/new', 'crm-calls': 'closing', 'crm-templates': 'templates' };   // workspace menu items reuse the card-theme icons
@@ -316,6 +319,7 @@ async function layout(u, view, route, ws = 'everything', prep = {}) {
     <div class="left-bar">${deal ? orderPin() : sideSearchOn ? mainPin() : ''}<div class="logo">${sidebarHead}</div>${fileNav ? html`<button type="button" class="ghost file-nav-toggle" data-file-nav-toggle aria-expanded="false" aria-controls="global-nav">Show portal menu</button>` : ''}<div class="main-nav"><ul class="nav nav-pills"${fileNav ? raw(' data-order-only-nav') : ''}>${fileNav ? html`<li class="nav-global-wrap" id="global-nav" data-global-nav hidden><ul class="nav nav-pills">${core}${contact}</ul></li>${thisFileNav}` : sideSearchOn && !isStaff(u.role) ? moreWrap(u, html`${core}${contact}`) : html`${core}${contact}`}</ul></div>${fileNav ? html`<div class="this-file-backdrop" data-this-file-backdrop hidden></div>` : ''}</div>
     <div class="right-bar">
       <h1 class="welcome-title" data-site-name="CLA Portal Live Test">Welcome ${u.firstName} ${u.lastName} to CLA Portal Live Test</h1>
+      ${deal && isOutside(u.role) && route.page === 'deal' && (route.params.tab || 'overview') !== 'overview' ? html`<a class="file-home-btn" data-file-home href="#/deals/${deal.id}">&lsaquo; File overview</a>` : ''}
       ${view.crumbs ? html`<ol class="breadcrumb"><li><a href="#${homeFor(u)}"><img src="assets/img/bread-home.png" alt="">Home</a></li>${view.crumbs.map(([label, href], i) => html`<li class="${i === view.crumbs.length - 1 ? 'active' : ''}">${href ? html`<a href="${href}">${label}</a>` : label}</li>`)}</ol>` : ''}
       ${demoBanner()}${gmailAlertBanner(gmailProblem, route)}${openTasksBanner(openTasksSummary, route, deal, u)}
       ${deal && !view.noOrderHeader ? orderHeader(deal, u) : ''}${sideSearchOn && route.page === 'dashboard' ? homeSearch() : ''}
@@ -556,7 +560,11 @@ function rememberCounts(api, dealId, userId, token, { light = false } = {}) {
 if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('cla:thread-read', (e) => {
   const dealId = e && e.detail && e.detail.dealId; const root = $('#app');
   if (!dealId || !root || root.getAttribute('data-route-deal') !== dealId) return;
-  getAdapter().then((api) => { if (typeof api.dropFileReads === 'function') api.dropFileReads(); rememberCounts(api, dealId, root.getAttribute('data-route-user'), rendering); }).catch(() => {});
+  getAdapter().then((api) => { if (typeof api.dropFileReads === 'function') api.dropFileReads(); rememberCounts(api, dealId, root.getAttribute('data-route-user'), rendering);
+    // MF-155 (Matt, Dec 14 2026; confirmed "both"): opening the conversation cleared its bell notifications; repaint the bell number now
+    const who = root.getAttribute('data-route-user'); const w = typeof api.writeSerial === 'function' ? api.writeSerial() : null;
+    if (who && typeof api.notificationCount === 'function') api.notificationCount().then((n) => { const now = $('#app'); if (!now || now.getAttribute('data-route-user') !== who) return; bellKnown = keepBellCount(who, n, w); paintNotificationBadge(document, n); }).catch(() => {});
+  }).catch(() => {});
 });
 let bellKnown = keepBellCount('', 0, null); let liveCountW = null;   // the last bell count drawn for this person (tab speed: later pages draw with it, then repaint)
 let pageUnmount = null;
@@ -614,6 +622,22 @@ export async function render() {
   if (u && DEMO_VIEW && DEMO_VIEW.active) {
     if (api.beginNavigation) { const again = await api.beginNavigation(navHint); if (my !== rendering) return; u = again && again.user || null; navStart = Promise.resolve(again); }
     else { u = await api.getSession(); if (my !== rendering) return; }
+  }
+  // TWO-STEP LOGIN (MFA-1, John Dec 14 2026): a sign-in that owes its Google Authenticator code (or must set it up, once an admin requires it
+  // for staff) sees only this screen. The database refuses the same people anyway; this screen is how they get through.
+  // Password reset (Grok's rule 27 review, Dec 15): the reset link lands on the public login page, but someone with two-step login on
+  // must enter the code first. Supabase refuses a new password until the sign-in is at the code level (aal2).
+  const resetting = api.mode === 'supabase' && (() => { try { return sessionStorage.getItem('cla-portal-recovery') === '1'; } catch (e) { return false; } })();
+  if (api.twoStepGate && (!PUBLIC.has(route.page) || (resetting && route.page === 'login'))) {
+    let gate = null; try { gate = await api.twoStepGate(); } catch (e) { gate = null; }
+    if (my !== rendering) return;
+    if (gate) {
+      const tsp = await import('./pages/two-step.js?v=202612151830'); if (my !== rendering) return;
+      syncFeedback(null); stopVoiceNow(); stopNotificationLive();
+      root.innerHTML = toText(tsp.gateHtml(gate));
+      tsp.mountGate(root, api, gate, { done: () => { location.reload(); }, signOut: async () => { try { sessionStorage.removeItem('cla-portal-recovery'); } catch (e) { /* ignore */ } await api.signOut(); location.hash = '#/login'; location.reload(); } });
+      return;
+    }
   }
   // LOCKED LOGIN LINK (John, Nov 4): ?as=<token> signs in as that one fake user and locks this tab to them (data/locked-links.js)
   const asTok = new URLSearchParams(location.search).get('as');
@@ -759,6 +783,7 @@ export async function render() {
     else if (!failed && samePerson && gridReady) root.setAttribute('data-content-ready', 'task-grid');
     else if (!failed && samePerson && drew && (tab === 'tasks' || tab === 'documents')) root.setAttribute('data-content-ready', tab);
     if (u && u.id) root.setAttribute('data-route-user', u.id); else root.removeAttribute('data-route-user');
+    root.classList.toggle('outside-compact', !!(u && isOutside(u.role)));   // MF-165: agents (and other outside users) get the shorter phone header
     if (u && route.page === 'deal') {
       root.setAttribute('data-route-deal', route.params.id);
       // Round four: on one task page the file-wide tab counts (overview: tasks, documents, threads, emails, the full file) wait until the task form
@@ -779,7 +804,7 @@ export async function render() {
       const jokeId = String(u.authId || u.id); const jokeEmail = String((u.authId ? u.authEmail : u.email) || '').trim().toLowerCase();
       if (jokeId === 'd02722a1-582b-42c0-b3d1-28d25adb758d' || jokeEmail === 'mlandsberg@clatitle.com') {
         let jokeSeen = 'unavailable'; try { jokeSeen = localStorage.getItem('cla-portal:matt-joke-broken-screen:' + jokeId); } catch (e) { /* blocked storage: skip */ }
-        if (!jokeSeen && !mattJokeAsked) { mattJokeAsked = true; import('./matt-joke-screen.js?v=202612151050').then((m) => m.showMattJokeOverlay({ user: u })).catch(() => { /* a joke never breaks the page */ }); }
+        if (!jokeSeen && !mattJokeAsked) { mattJokeAsked = true; import('./matt-joke-screen.js?v=202612151900').then((m) => m.showMattJokeOverlay({ user: u })).catch(() => { /* a joke never breaks the page */ }); }
       }
     }
   };

@@ -4,6 +4,9 @@
 const FILE_ROLE = { 'Client-Buyer': 'Buyer', 'Client-Seller': 'Seller', 'Buyer Agent': "Buyer's agent", 'Listing Agent': 'Listing agent' };
 const roleText = (r) => (Object.prototype.hasOwnProperty.call(FILE_ROLE, String(r || '')) ? FILE_ROLE[r] : String(r || ''));
 const full = (a, b) => `${a || ''} ${b || ''}`.trim();
+// MF-153b (Matt, Dec 14; browser check Dec 15): CLA staff on the file (the processor, pre-processor, CLA coordinator and sales people are listed as file parties)
+// are never hidden from a buyer or seller. Only the other outside parties (agents, the other client) read as CLA Title & Escrow.
+const STAFF_PARTY_ROLES = new Set(['Processor', 'Preprocessor', 'Transaction Coordinator', 'Sales Person']);
 export const CLA_SENDER = 'CLA Title & Escrow';
 export const CLA_SHARED = 'Shared with you by CLA Title';
 
@@ -30,7 +33,7 @@ export function nameDocSenders(rows, { user = null, participants = [], profiles 
     const party = (participants || []).find((p) => p && !p.removed && ((p.contact && p.contact.profileId) || p.profileId) === id);
     const prof = byId.get(id);
     if (id === me) out = { name: full(user.firstName, user.lastName) || 'You', role: roles.length ? roles.map(roleText).join(', ') : roleText(user.role === 'Outside user' ? '' : user.role) };
-    else if (party && client) out = { name: CLA_SENDER, role: CLA_SHARED };
+    else if (party && client && !(roles.length && roles.every((r) => STAFF_PARTY_ROLES.has(r)))) out = { name: CLA_SENDER, role: CLA_SHARED };
     else if (party) out = { name: full((party.contact || {}).firstName || party.firstName, (party.contact || {}).lastName || party.lastName) || 'Unnamed contact', role: roles.map(roleText).join(', ') };
     else if (prof) out = { name: full(prof.firstName, prof.lastName) || roleText(prof.role) || CLA_SENDER, role: prof.role === 'Outside user' ? '' : roleText(prof.role) };
     else out = { name: CLA_SENDER, role: 'CLA Title' };   // a login this viewer cannot read (CLA staff, for an outside viewer)
