@@ -59,7 +59,9 @@
  *               listCrmEmailFolders() -> {canCreate, folders}, createCrmEmailFolder(name) / renameCrmEmailFolder(id, name) (Admin / Super admin),
  *               listCrmEmailTemplates / getCrmEmailTemplate / createCrmEmailTemplate({module, kind, name, subject, body|blocks, pageBg, status, folderId})
  *               / updateCrmEmailTemplate (creator or Admin; module + kind fixed) / duplicateCrmEmailTemplate(id, {name, folderId}) (Save As)
- *               / retireCrmEmailTemplate(id, retired) (no delete), setCrmTemplateFavorite(id, on), addCrmTemplateAttachment(id, file) (PDF / PNG / JPG)
+ *               / retireCrmEmailTemplate(id, retired) (hide, not delete) / moveCrmEmailTemplates(ids, folderId) / deleteCrmEmailTemplates(ids)
+ *               (JN-CRM-TEMPLATES-2: one move or one permanent delete for the selected templates; a template this person cannot edit is left and named),
+ *               setCrmTemplateFavorite(id, on), addCrmTemplateAttachment(id, file) (PDF / PNG / JPG)
  *               / detachCrmTemplateAttachment(id, fileId, detached) (file kept), getCrmSignature / saveCrmSignature(html), crmMergeFields(module),
  *               previewCrmEmail({templateId|draft, recordId}), listCrmTemplatesFor(entity), composeCrmEmail(templateId, entity, recordId),
  *               logCrmEmailDraft(templateId, entity, recordId) ("Email drafted (not sent)" activity), sendCrmTestEmail() (always refuses).
@@ -79,7 +81,7 @@ export function getAdapter() {
 }
 async function loadAdapter() {
   const cfg = (typeof window !== 'undefined' && window.CLA_PORTAL_CONFIG) || { mode: 'mock' };
-  if (cfg.mode === 'supabase') { const m = await importWithRetry(() => import('./supabase-adapter.js?v=202612152200')); return m.createSupabaseAdapter(cfg); }
-  const m = await importWithRetry(() => import('./mock-adapter.js?v=202612152200'));
+  if (cfg.mode === 'supabase') { const m = await importWithRetry(() => import('./supabase-adapter.js?v=202612152330')); return m.createSupabaseAdapter(cfg); }
+  const m = await importWithRetry(() => import('./mock-adapter.js?v=202612152330'));
   return m.createMockAdapter();
 }

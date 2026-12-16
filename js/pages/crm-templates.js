@@ -20,6 +20,49 @@ let PENDING = null;   // the unsaved new template (module + kind + starter) whil
 let templateSaveBusy = false;   // one Save at a time, even if the editor was mounted twice
 const LIST_TITLE = 'CRM Templates | CLA Portal Live Test';
 const savedList = (go, id) => { document.title = LIST_TITLE; go('/crm/templates?saved=' + encodeURIComponent(id)); };
+const countWord = (n) => (n === 1 ? '1 template' : `${n} templates`);
+function askChoice(title, body, { formId, cancel, ok }) {
+  return new Promise((resolve) => {
+    const m = modal(title, body);
+    let sent = false;
+    const finish = (value) => { if (sent) return; sent = true; closeModal(); resolve(value); };
+    $(cancel, m).addEventListener('click', () => finish(null));
+    m.addEventListener('click', (e) => { if (e.target === m || (e.target.closest && e.target.closest('[data-close]'))) finish(null); });
+    $(formId, m).addEventListener('submit', (e) => { e.preventDefault(); if (sent) return; ok(m, finish); });
+  });
+}
+function askMove(folders, count) {
+  return askChoice('Move to Folder', html`<form id="tpl-move-form" class="form-grid" novalidate>
+    <p class="span2" data-tpl-move-count>Move ${countWord(count)} into one folder.</p>
+    <label class="span2">Folder<select name="folderId" data-tpl-move-folder>${folders.map((f) => html`<option value="${f.id}">${f.name}${f.kind === 'personal' ? ' (only you)' : ''}</option>`)}</select></label>
+    <p class="muted small span2">Pick a folder that is already in the list. A template you are not allowed to change stays where it is.</p>
+    <p class="err-text span2" data-form-err></p>
+    <div class="span2"><button class="ghost" type="button" data-tpl-move-cancel>Cancel</button> <button class="m-btn" type="submit" data-tpl-move-ok>Move</button></div></form>`, {
+    formId: '#tpl-move-form', cancel: '[data-tpl-move-cancel]', ok(m, finish) {
+      const sel = $('[data-tpl-move-folder]', m); const folderId = sel ? sel.value : '';
+      if (!folderId) { $('[data-form-err]', m).textContent = 'Pick a folder from the list.'; return; }
+      finish(folderId);
+    } });
+}
+function askDelete(count) {
+  return askChoice('Delete templates', html`<form id="tpl-del-form" class="form-grid" novalidate>
+    <p class="span2" data-tpl-delete-warn>Delete ${countWord(count)} permanently? This can't be undone.</p>
+    <p class="muted small span2">A template you are not allowed to change stays in the list. Retire still only hides one template.</p>
+    <div class="span2"><button class="ghost" type="button" data-tpl-delete-cancel>Cancel</button> <button class="m-btn" type="submit" data-tpl-delete-confirm>Delete permanently</button></div></form>`, {
+    formId: '#tpl-del-form', cancel: '[data-tpl-delete-cancel]', ok(m, finish) { finish(true); } });
+}
+function reportBulk(title, done, failed, verb) {
+  const n = (done || []).length; const bad = failed || [];
+  const line = `${n} ${n === 1 ? 'template' : 'templates'} ${verb}.`;
+  if (!bad.length) { toast(line); return; }
+  const left = bad.length === 1 ? '1 template was not ' + verb : `${bad.length} templates were not ${verb}`;
+  const follow = verb === 'deleted'
+    ? (n ? 'The deleted templates are gone. The others are still in the list.' : 'Nothing was deleted.')
+    : (n ? 'The ones that moved are in the new folder. The others stayed where they were.' : 'Nothing was moved.');
+  modal(title, html`<div data-bulk-result><p data-bulk-counts>${line} ${left}.</p><ul>${bad.map((f) => html`<li data-bulk-fail="${f.id}">${f.name}: ${f.reason}</li>`)}</ul>
+    <p>${follow}</p>
+    <p><button type="button" class="m-btn" data-close>Close</button></p></div>`);
+}
 
 // ---------------- list ----------------
 async function listPage({ api, me, go, refresh }) {
@@ -27,6 +70,8 @@ async function listPage({ api, me, go, refresh }) {
   const [rows, fo] = await Promise.all([api.listCrmEmailTemplates(), api.listCrmEmailFolders()]);
   const viewName = (VIEW_FOLDERS.find(([k]) => k === view) || [])[1] || (fo.folders.find((f) => f.id === view) || {}).name || 'All Templates';
   const url = (o) => { const n = new URLSearchParams({ view, ...(showRetired ? { retired: '1' } : {}), ...o }); [...n.keys()].forEach((k) => { if (!n.get(k)) n.delete(k); }); return '#/crm/templates?' + n; };
+  const pick = !!me.canEdit;
+  const cols = pick ? 14 : 13;
   const side = html`<nav class="tpl-side" data-tpl-side>
     <ul>${VIEW_FOLDERS.map(([k, l]) => html`<li><a class="${view === k ? 'active-link' : ''}" href="${url({ view: k })}" data-view="${k}">${l}</a></li>`)}</ul>
     <h4>Folders ${fo.canCreate ? html`<button type="button" class="ghost small" data-new-folder title="Admins and Super admins create folders">+ New Folder</button>` : ''}</h4>
@@ -34,6 +79,12 @@ async function listPage({ api, me, go, refresh }) {
       ${fo.canCreate && f.kind === 'shared' ? html` <button type="button" class="ghost small" data-rename-folder="${f.id}" data-name="${f.name}" aria-label="Rename folder">Rename</button>` : ''}</li>`)}</ul>
     <p class="muted small">${fo.canCreate ? 'Shared folders are seen by everyone with the CRM; your own folder only by you.' : 'Only Admins and Super admins create folders. Your own folder is seen only by you.'}</p>
     <p><a href="#/crm/signature" data-my-signature>My email signature</a></p></nav>`;
+  const bar = pick ? html`<div class="table-tools" data-bulk-bar hidden style="flex-wrap: wrap; justify-content: flex-start">
+    <strong data-bulk-count>0 selected</strong>
+    <button type="button" class="ghost" data-tpl-move>Move to Folder</button>
+    <button type="button" class="ghost" data-tpl-delete>Delete</button>
+    <button type="button" class="ghost" data-bulk-clear>Clear</button>
+  </div>` : '';
   const body = html`${head('CRM: Email Templates', me)}${tabs('templates')}
     <p class="muted small">Templates are tied to one module (a Leads template is only offered on leads). Nothing is sent from the CRM: ${GMAIL_NOTE}</p>
     <div class="tpl-layout">${side}<div class="tpl-main">
@@ -41,26 +92,47 @@ async function listPage({ api, me, go, refresh }) {
         <label>Module<select data-tpl-module><option value="">All modules</option>${TEMPLATE_MODULES.map(([c, l]) => html`<option value="${c}">${l}</option>`)}</select></label>
         <label class="check"><input type="checkbox" data-tpl-retired ${showRetired ? raw('checked') : ''}> Show retired templates</label></div>
       <h3 data-view-name>${viewName}${showRetired ? ' (retired)' : ''}</h3>
-      <table class="tbl" data-tpl-table><thead><tr><th aria-label="Favorite"></th><th>Template Name</th><th>Module</th><th>Subject</th><th>Folder</th><th>Status</th><th>Created By</th><th>Modified By</th><th>Modified Time</th>
+      ${bar}
+      <table class="tbl" data-tpl-table><thead><tr>${pick ? html`<th><input type="checkbox" data-bulk-page aria-label="Select all templates"></th>` : ''}<th aria-label="Favorite"></th><th>Template Name</th><th>Module</th><th>Subject</th><th>Folder</th><th>Status</th><th>Created By</th><th>Modified By</th><th>Modified Time</th>
         <th title="${STATS_NOTE}">Opened</th><th title="${STATS_NOTE}">Bounced</th><th title="${STATS_NOTE}">Clicked</th><th></th></tr></thead><tbody></tbody></table>
       <p class="muted small" data-stats-note>Stats: &mdash; (${STATS_NOTE}).</p></div></div>`;
   return { title: 'CRM Templates', crumbs: crumbs(), body, mount(root) {
     document.title = LIST_TITLE;
     try { sessionStorage.setItem('cla-crm-templates-list', location.hash || '#/crm/templates'); } catch (e) { /* private mode */ }
     const savedId = p.get('saved') || '';
+    const selected = new Set();
     const tb = $('[data-tpl-table] tbody', root); const s = $('[data-tpl-search]', root); const mod = $('[data-tpl-module]', root);
+    const paintBar = () => { const barEl = $('[data-bulk-bar]', root); if (!barEl) return; const n = selected.size; barEl.hidden = n === 0; const label = $('[data-bulk-count]', barEl); if (label) label.textContent = n === 1 ? '1 selected' : `${n} selected`;
+      const headBox = $('[data-bulk-page]', root); const boxes = $$('[data-bulk-row]', tb); const on = boxes.filter((b) => b.checked).length;
+      if (headBox) { headBox.checked = boxes.length > 0 && on === boxes.length; headBox.indeterminate = on > 0 && on < boxes.length; } };
     const draw = () => { const list = templatesInView(rows, view, me.id, { q: s.value, retired: showRetired, module: mod.value });
+      const shown = new Set(list.map((t) => t.id)); [...selected].forEach((id) => { if (!shown.has(id)) selected.delete(id); });
       tb.innerHTML = String(list.length ? html`${list.map((t) => html`<tr data-tpl-row="${t.id}" ${t.id === savedId ? raw('data-just-saved="1"') : ''}>
+        ${pick ? html`<td><input type="checkbox" data-bulk-row value="${t.id}" aria-label="Select ${t.name}" ${selected.has(t.id) ? raw('checked') : ''}></td>` : ''}
         <td><button type="button" class="star ${t.favorite ? 'on' : ''}" data-fav="${t.id}" data-on="${t.favorite ? '0' : '1'}" aria-label="${t.favorite ? 'Remove from favorites' : 'Add to favorites'}" title="Favorite">${raw(t.favorite ? '&#9733;' : '&#9734;')}</button></td>
         <td><a href="#/crm/templates/${t.id}" data-open-tpl="${t.id}">${t.name}</a> ${t.attachments.length ? html`<span class="muted small" title="Attachments">&#128206;${t.attachments.length}</span>` : ''}</td>
         <td>${t.moduleLabel}</td><td>${t.subject}</td><td>${t.folderName}</td><td data-status>${t.retired ? pill('Retired') : t.status === 'draft' ? pill('Draft') : 'Active'}</td>
         <td>${t.createdByName}</td><td>${t.modifiedByName}</td><td>${fmtDateTime(t.modifiedAt)}</td><td>${dash}</td><td>${dash}</td><td>${dash}</td>
         <td>${t.canEdit ? html`<button type="button" class="ghost" data-retire-tpl="${t.id}" data-on="${t.retired ? '0' : '1'}">${t.retired ? 'Restore' : 'Retire'}</button>` : ''}</td></tr>`)}`
-        : html`<tr><td colspan="13" class="muted">No templates here.</td></tr>`);
+        : html`<tr><td colspan="${cols}" class="muted">No templates here.</td></tr>`);
       $$('[data-fav]', tb).forEach((b) => b.addEventListener('click', guard(async () => { await api.setCrmTemplateFavorite(b.dataset.fav, b.dataset.on === '1'); const r = rows.find((z) => z.id === b.dataset.fav); r.favorite = b.dataset.on === '1'; draw(); })));
       $$('[data-retire-tpl]', tb).forEach((b) => b.addEventListener('click', guard(async () => { const on = b.dataset.on === '1';
         if (on && !confirm('Retire this template? It is hidden from the lists and from Compose, never deleted; you can restore it.')) return;
-        await api.retireCrmEmailTemplate(b.dataset.retireTpl, on); toast(on ? 'Template retired' : 'Template restored'); refresh(); }))); };
+        await api.retireCrmEmailTemplate(b.dataset.retireTpl, on); toast(on ? 'Template retired' : 'Template restored'); refresh(); })));
+      paintBar(); };
+    if (pick) root.addEventListener('change', (e) => { const el = e.target; if (!el || !el.matches) return;
+      if (el.matches('[data-bulk-page]')) { $$('[data-bulk-row]', tb).forEach((b) => { b.checked = el.checked; if (el.checked) selected.add(b.value); else selected.delete(b.value); }); paintBar(); return; }
+      if (!el.matches('[data-bulk-row]')) return; if (el.checked) selected.add(el.value); else selected.delete(el.value); paintBar(); });
+    const chosen = () => { const ids = [...selected]; if (!ids.length) throw new Error('Select at least one template.'); return ids; };
+    const moveBtn = $('[data-tpl-move]', root); if (moveBtn) moveBtn.addEventListener('click', guard(async () => {
+      const ids = chosen(); const foNow = await api.listCrmEmailFolders();
+      if (!foNow.folders.length) throw new Error('There is no folder to move these into.');
+      const folderId = await askMove(foNow.folders, ids.length); if (!folderId) return;
+      const result = await api.moveCrmEmailTemplates(ids, folderId); selected.clear(); await refresh(); reportBulk('Move to Folder', result.moved, result.failed, 'moved'); }));
+    const delBtn = $('[data-tpl-delete]', root); if (delBtn) delBtn.addEventListener('click', guard(async () => {
+      const ids = chosen(); const yes = await askDelete(ids.length); if (!yes) return;
+      const result = await api.deleteCrmEmailTemplates(ids); selected.clear(); await refresh(); reportBulk('Delete templates', result.deleted, result.failed, 'deleted'); }));
+    const clearBtn = $('[data-bulk-clear]', root); if (clearBtn) clearBtn.addEventListener('click', () => { selected.clear(); $$('[data-bulk-row],[data-bulk-page]', root).forEach((el) => { el.checked = false; }); paintBar(); });
     s.addEventListener('input', draw); mod.addEventListener('change', draw); draw();
     const just = savedId && $(`[data-tpl-row="${savedId}"]`, root);
     if (just && just.scrollIntoView) just.scrollIntoView({ block: 'center' });
