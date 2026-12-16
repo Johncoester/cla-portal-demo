@@ -7,6 +7,7 @@ import { cleanPayoff, payoffCalc, payoffFeeInput, cleanCompany, companyMatches, 
   OTHER_CONTACT_TYPES, MANAGED_TYPES, otherTypeLabel, MAX_PAYOFFS, PAYOFF_TABS } from './payoffs.js?v=202611070139';
 import { acctCanRead, acctCanEdit, ACCOUNTING_OFF, ACCOUNTING_STAFF_ONLY, ACCOUNTING_READ_ONLY, closingDateOf } from './accounting.js?v=202611247900';
 import { SETTLEMENT_AGENT } from './qualia-charges.js?v=202611243300';
+import { dotFromRow } from './payoff-commitment-import.js?v=202612152200';
 export function ensurePayoffs(d) { for (const k of ['payoffs', 'otherCompanies', 'dealOtherContacts', 'payoffInfo', 'payoffNotes', 'payoffLog']) if (!Array.isArray(d[k])) d[k] = []; return d; }
 
 export function payoffsPart(x, flags, api) {
@@ -32,6 +33,9 @@ export function payoffsPart(x, flags, api) {
 
   return {
     // ---------- Mortgage Payoffs ----------
+    // FF-127: the file's Deed of Trust requirements (Title, Schedule B-I), read only when "Import From Commitment" is clicked. Editors only.
+    async listDotRequirements(dealId) { editor(dealId);
+      return (db().titleItems || []).filter((z) => z.dealId === dealId && z.kind === 'requirement' && z.templateKey === 'dot_release' && !z.deletedAt).sort((a, b) => a.position - b.position).map((z) => dotFromRow(clone(z))); },
     async listPayoffs(dealId) { const { deal, canEdit } = reader(dealId);
       const list = db().payoffs.filter((p) => p.dealId === dealId && !p.retired).sort((a, b) => a.position - b.position).map((p) => view(p, deal));
       return { dealId, canEdit, refi: refiOf(deal), closingDate: closingDateOf(deal), max: MAX_PAYOFFS, payoffs: list, totalDue: Math.round(list.reduce((t, p) => t + p.total, 0) * 100) / 100 }; },
