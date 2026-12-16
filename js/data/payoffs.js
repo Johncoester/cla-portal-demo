@@ -86,7 +86,9 @@ const BANKISH = /(routing|aba|account|acct|bank|wire|iban|swift|ssn|social)/i;
 const noUnknown = (o, keys, what) => { for (const k of Object.keys(o)) { if (BANKISH.test(k) && !keys.includes(k)) fail(`${what}: ${k} is never stored in the test portal (no wire instructions, bank details or SSNs).`); if (!keys.includes(k)) fail(`${what}: unknown field ${k}.`); } };
 
 // ---------- one payoff ----------
-export function cleanPayoff(input) {
+// FF-130 (Francis, Dec 16 2026): opts.forDisplay = the live Total Due on the page. It counts a charge that has an amount but no
+// description yet (so nothing is silently left out of the total); saving still refuses it (the description is required).
+export function cleanPayoff(input, opts = {}) {
   const v = input || {}; if (typeof v !== 'object' || Array.isArray(v)) fail('Payoff: bad fields.');
   noUnknown(v, PAYOFF_KEYS, 'Payoff');
   const out = {};
@@ -107,7 +109,7 @@ export function cleanPayoff(input) {
   out.calc = c;
   const items = v.items == null ? [] : Array.isArray(v.items) ? v.items : fail('Payoff line items must be a list.'); if (items.length > MAX_ITEMS) fail(`At most ${MAX_ITEMS} additional payoff line items.`);
   out.items = items.map((it, i) => { if (!it || typeof it !== 'object') fail('Payoff line item: bad entry.'); noUnknown(it, ['label', 'amount'], 'Payoff line item');
-    const label = str(it.label, 80); const a = amt(it.amount, `Line item ${i + 1} (${label || 'no label'})`, { neg: true }); if (a != null && !label) fail(`Line item ${i + 1}: add a label for the amount.`); return { label, amount: a }; })
+    const label = str(it.label, 80); const a = amt(it.amount, `Line item ${i + 1} (${label || 'no label'})`, { neg: true }); if (a != null && !label && !opts.forDisplay) fail(`Additional charge ${i + 1}: enter a description for the amount. The description is required so the charge is added to the total payoff.`); return { label, amount: a }; })
     .filter((it) => it.label || it.amount != null);
   out.goodThrough = date(v.goodThrough, 'Good through date'); out.note = str(v.note, 500);
   return out;

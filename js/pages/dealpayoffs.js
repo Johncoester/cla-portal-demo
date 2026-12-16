@@ -3,8 +3,8 @@
 // already refuses agents and clients). Processor / Admin / Super admin edit; Sales and TCs read. Nothing is sent. No wire instructions, bank
 // details or SSNs are stored. Spec: /workspace/francis-videos/payoff-hoa-ffb-gr/PAYOFF-HOA-FFB-GR-SPEC.md, docs/PAYOFFS-HOA-FFB-GR.md.
 import { html, raw, $, $$, guard, toast, toText, fmtDate, fmtDateTime } from '../ui.js?v=202611161500';
-import * as PO from '../data/payoffs.js?v=202612161030';
-import { MORTGAGE_CODE, sellerMortgages, payoffRows, freePositions, payoffInputFor } from '../data/seller-payoffs.js?v=202612161030';
+import * as PO from '../data/payoffs.js?v=202612161540';
+import { MORTGAGE_CODE, sellerMortgages, payoffRows, freePositions, payoffInputFor } from '../data/seller-payoffs.js?v=202612161540';
 import { QUALIA_TABS, PRORATION_CYCLES, computeProration } from '../data/prorations.js?v=202611070139';
 import { defaultProrationDraft, prorationBasis } from '../data/prorate-defaults.js?v=202611223100';
 import * as IMP from '../data/payoff-commitment-import.js?v=202612152200';   // FF-127: Import From Commitment fills Recording Info
@@ -118,7 +118,9 @@ function payoffForm(p, L, pos, P, can) {
       ${PO.RECORDING_FIELDS.map(([k, l]) => fld(l, k === 'dotDate' || k === 'dateRecorded' ? html`<input class="qc-input" type="date" name="rec_${k}" value="${(v.recording || {})[k] || ''}" ${raw(dis)}>` : inp('rec_' + k, k === 'originalAmount' ? money((v.recording || {})[k]) : (v.recording || {})[k], `maxlength="60" ${dis}`)))}</div></details>
     <div class="qc-card po-card" data-po-lines><div class="qc-card-head"><h4>Line Items</h4>${can ? html`<div class="qc-card-btns"><button type="button" class="ghost small qc-sq" data-po-item-minus title="Remove the last empty line item" aria-label="Remove a line item">&ndash;</button><button type="button" class="ghost small qc-sq" data-po-item-plus title="Add a line item" aria-label="Add a line item">+</button></div>` : ''}</div>
       <div class="po-lines-grid"><div class="po-lines-col">${PO.PAYOFF_LINES.map(line)}
-        <div data-po-items>${items.map((it, i) => html`<div class="po-li po-item" data-po-item="${i}"><input class="qc-input po-item-l" name="itemLabel" value="${it.label || ''}" placeholder="${it.hint || 'Label'}" maxlength="80" ${raw(dis)}><input class="qc-input num" name="itemAmount" value="${money(it.amount)}" inputmode="decimal" ${raw(dis)}></div>`)}</div>
+        <div class="po-li po-item small muted" data-po-item-head style="margin-top: 4px; font-weight: 600;"><span>Additional charge description${can ? html` <span class="req" title="Required when the charge has an amount">*</span>` : ''}</span><span>Amount</span></div>
+        <div data-po-items>${items.map((it, i) => html`<div class="po-li po-item" data-po-item="${i}"><input class="qc-input po-item-l" name="itemLabel" value="${it.label || ''}" placeholder="${it.hint || 'Description'}" maxlength="80" aria-label="Additional charge ${i + 1} description" ${raw(dis)}><input class="qc-input num" name="itemAmount" value="${money(it.amount)}" inputmode="decimal" aria-label="Additional charge ${i + 1} amount" ${raw(dis)}></div>`)}</div>
+        <p class="err-text small" data-po-item-msg role="alert" hidden></p>
         ${fld('GOOD THROUGH DATE', html`<input class="qc-input" type="date" name="goodThrough" value="${v.goodThrough || ''}" ${raw(dis)} data-po-calc-trigger>`, 'po-gt')}</div>${calcPanel}</div></div>
     <div class="po-total" data-po-total><span class="qc-label">TOTAL DUE</span><strong data-po-total-amount>${usd(c.total)}</strong><span class="small" data-po-total-text>${c.parts.length ? c.text : 'Enter the payoff amounts.'}</span></div>
     ${can ? html`<div class="acct-form-actions"><button class="m-btn" type="submit" data-po-save>${p ? 'Save payoff' : 'Add payoff'}</button><span class="muted small">Saving puts the Total Due on the fee ledger: ALTA Payoffs and the ${P.refi ? 'borrower side (refinance payoffs)' : 'seller side of the CD (N, Due from Seller)'}. Logged.</span></div>` : ''}
@@ -184,7 +186,14 @@ function mountPayoffs(root, api, deal, P, cur, lender, pos, base, refresh, user 
     const c = await api.createOtherCompany({ ...v, type: 'payoffLender' }); const oc = await api.addOtherContact(deal.id, c.id, 'payoffLender'); toast('Payoff lender added to this order.'); go(`${base}?v=payoffs&p=${pos}&lender=${oc.id}`); }));
   const f = $('[data-po-form]', root);
   if (f) {
-    const recalc = () => { let c; try { const v = PO.cleanPayoff(readPayoffForm(f, pos)); c = PO.payoffCalc(v, { closingDate: P.closingDate }); } catch (e) { $('[data-po-total-text]', f).textContent = e.message; return; }
+    // FF-130: mark each additional charge that has an amount but no description, and say what to do. Returns how many.
+    const checkItemDescriptions = () => { let bad = 0; const rows = $$('[data-po-item]', f);
+      rows.forEach((r, i) => { const lab = $('[name=itemLabel]', r); const am = $('[name=itemAmount]', r); const miss = !!am.value.trim() && !lab.value.trim();
+        lab.classList.toggle('is-invalid', miss); if (miss) { lab.setAttribute('aria-invalid', 'true'); bad++; } else lab.removeAttribute('aria-invalid'); r.dataset.poItemMissing = miss ? '1' : '';
+        let m = $('[data-po-item-rowmsg]', r); if (miss && !m) { r.insertAdjacentHTML('beforeend', toText(html`<span class="field-err po-item-msg" style="grid-column: 1 / -1; margin-top: -4px;" data-po-item-rowmsg>Enter a description for this additional charge.</span>`)); } else if (!miss && m) m.remove(); });
+      const box = $('[data-po-item-msg]', f); if (box) { box.hidden = !bad; box.textContent = bad ? `${bad === 1 ? 'An additional charge has' : bad + ' additional charges have'} an amount but no description. Enter a description (marked *) so the amount is added to the total payoff. The payoff can't be saved until then.` : ''; }
+      return bad; };
+    const recalc = () => { let c; checkItemDescriptions(); try { const v = PO.cleanPayoff(readPayoffForm(f, pos), { forDisplay: true }); c = PO.payoffCalc(v, { closingDate: P.closingDate }); } catch (e) { $('[data-po-total-text]', f).textContent = e.message; return; }
       $('[data-po-total-amount]', f).textContent = usd(c.total); $('[data-po-total-text]', f).textContent = c.parts.length ? c.text : 'Enter the payoff amounts.';
       const pd = $('[data-po-perdiem]', f); pd.placeholder = c.calcPerDiem != null ? c.calcPerDiem.toFixed(5) : ''; pd.classList.toggle('qc-over', pd.value !== ''); pd.classList.toggle('qc-pre', pd.value === '' && c.calcPerDiem != null);
       const ad = $('[data-po-addl]', f); ad.placeholder = c.calcAdditional != null ? c.calcAdditional.toFixed(2) : ''; ad.classList.toggle('qc-over', ad.value !== ''); ad.classList.toggle('qc-pre', ad.value === '' && c.calcAdditional != null);
@@ -213,7 +222,7 @@ function mountPayoffs(root, api, deal, P, cur, lender, pos, base, refresh, user 
     $$('[data-po-dpy-btn]', f).forEach((b) => b.addEventListener('click', () => { $$('[data-po-dpy-btn]', f).forEach((x) => x.classList.toggle('on', x === b)); recalc(); }));
     $$('[data-po-clear]', f).forEach((b) => b.addEventListener('click', () => { f.elements[b.dataset.poClear].value = ''; b.remove(); recalc(); }));
     const ip = $('[data-po-item-plus]', f); if (ip) ip.addEventListener('click', () => { const box = $('[data-po-items]', f); const n = $$('[data-po-item]', box).length; if (n >= PO.MAX_ITEMS) return toast(`At most ${PO.MAX_ITEMS} line items.`, 'err');
-      box.insertAdjacentHTML('beforeend', toText(html`<div class="po-li po-item" data-po-item="${n}"><input class="qc-input po-item-l" name="itemLabel" placeholder="Label" maxlength="80"><input class="qc-input num" name="itemAmount" inputmode="decimal"></div>`)); $$('input', box.lastElementChild).forEach((i) => i.addEventListener('input', recalc)); });
+      box.insertAdjacentHTML('beforeend', toText(html`<div class="po-li po-item" data-po-item="${n}"><input class="qc-input po-item-l" name="itemLabel" placeholder="Description" maxlength="80" aria-label="Additional charge ${n + 1} description"><input class="qc-input num" name="itemAmount" inputmode="decimal"></div>`)); $$('input', box.lastElementChild).forEach((i) => i.addEventListener('input', recalc)); });
     const im = $('[data-po-item-minus]', f); if (im) im.addEventListener('click', () => { const rows = $$('[data-po-item]', f); const last = rows.reverse().find((r) => !$$('input', r).some((i) => i.value)); if (last) last.remove(); });
     const sw = $('[data-po-switch]', root); if (sw) sw.addEventListener('click', () => go(`${base}?v=payoffs&p=${pos}&switch=1`));
     if (new URLSearchParams(location.hash.split('?')[1] || '').get('switch') === '1') { const card = $('[data-po-lender]', f); card.insertAdjacentHTML('beforeend', toText(html`<div class="po-switch" data-po-switch-box><input class="qc-input" data-po-switch-search placeholder="Search payoff lenders..."><div data-po-switch-results></div></div>`));
@@ -223,6 +232,7 @@ function mountPayoffs(root, api, deal, P, cur, lender, pos, base, refresh, user 
           const oc = ex || await api.addOtherContact(deal.id, b.dataset.poSwitchPick, 'payoffLender'); f.elements.otherContactId.value = oc.id; f.elements.lenderName.value = oc.name; f.elements.lenderPhone.value = oc.phone; f.elements.lenderAddress.value = oc.address;
           $('[data-po-lender-name]', f).textContent = oc.name; toast('Lender switched. Save the payoff to keep it.'); }))); })); }
     f.addEventListener('submit', guard(async (e) => { e.preventDefault(); const err = $('[data-po-err]', f); err.textContent = '';
+      if (checkItemDescriptions()) { const first = $('[data-po-item][data-po-item-missing="1"] [name=itemLabel]', f); if (first) first.focus(); throw new Error('Enter a description for each additional charge that has an amount (marked *), then save again.'); }
       try { const p = await api.savePayoff(deal.id, readPayoffForm(f, pos)); toast(`${PO.PAYOFF_TABS[pos - 1]} saved: total due ${usd(p.total)} (on the CD, logged).`); go(`${base}?v=payoffs&p=${pos}`); } catch (x) { err.textContent = x.message; throw x; } }));
     recalc();
   }
