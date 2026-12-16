@@ -13,6 +13,13 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## File Overview: Call, Email and Message line up; small Edit button for Processor and Pre-processor (MF-159)
+- **Status:** Built (PR open). Tracker row 648. Matt Landsberg, email Dec 14 2026 3:58 PM ET (Gmail 1a27659a51e4f60c), confirm-back 1a2766fc5d520705, Matt confirmed Dec 14 5:10 PM ET (Gmail 1a2769b722dc05be): 'yes' (Edit opens the picker to change the person).
+- **What's built:** on the staff File Overview contact list, Call, Email and Message sit in the same columns on every row; an empty space keeps the column when one does not apply (for example no Message for a lender). Change processor / Choose pre-processor (and Change for an agent TC) are now a small Edit button in a fourth column that opens the same picker; screen readers still hear Change processor / Choose pre-processor.
+- **Unchanged:** who can edit, the pickers and what they save; phones keep the stacked buttons.
+- **Database:** none.
+- **Missing:** nothing known. Test: `test/test-mf-159-overview-columns.js`.
+
 ## Reading a message clears its bell notification (MF-155)
 - **Status:** Built (PR open). Tracker row 644. Matt Landsberg, email of Dec 14 2026 3:58 PM ET (Gmail 1a27659a51e4f60c), confirm-back 1a2766fc5d520705, Matt confirmed Dec 14 5:10 PM ET (Gmail 1a2769b722dc05be): "both" (the bell and the number on the Messages tab).
 - **What's built:** when anyone opens a conversation, that person's unread "New message" bell notifications for it are marked read and the bell number updates at once. The Messages tab number already dropped when a conversation was read (FF-070); it still does.
