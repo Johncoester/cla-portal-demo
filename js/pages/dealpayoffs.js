@@ -7,7 +7,8 @@ import * as PO from '../data/payoffs.js?v=202612161030';
 import { MORTGAGE_CODE, sellerMortgages, payoffRows, freePositions, payoffInputFor } from '../data/seller-payoffs.js?v=202612161030';
 import { QUALIA_TABS, PRORATION_CYCLES, computeProration } from '../data/prorations.js?v=202611070139';
 import { defaultProrationDraft, prorationBasis } from '../data/prorate-defaults.js?v=202611223100';
-import * as IMP from '../data/payoff-commitment-import.js?v=202612152200';   // FF-127: Import From Commitment fills Recording Info
+import * as IMP from '../data/payoff-commitment-import.js?v=202612152200';
+import { createPayoffAutosave } from '../data/payoff-autosave.js?v=202612161550';   // FF-129: payoff auto-save
 const opt = (v, l, sel) => html`<option value="${v}" ${String(v) === String(sel ?? '') ? raw('selected') : ''}>${l}</option>`;
 const money = (n) => (n == null || n === '' ? '' : PO.usd(n));   // Qualia shows $301,485.00 in the inputs
 const usd = PO.usd;
@@ -121,7 +122,7 @@ function payoffForm(p, L, pos, P, can) {
         <div data-po-items>${items.map((it, i) => html`<div class="po-li po-item" data-po-item="${i}"><input class="qc-input po-item-l" name="itemLabel" value="${it.label || ''}" placeholder="${it.hint || 'Label'}" maxlength="80" ${raw(dis)}><input class="qc-input num" name="itemAmount" value="${money(it.amount)}" inputmode="decimal" ${raw(dis)}></div>`)}</div>
         ${fld('GOOD THROUGH DATE', html`<input class="qc-input" type="date" name="goodThrough" value="${v.goodThrough || ''}" ${raw(dis)} data-po-calc-trigger>`, 'po-gt')}</div>${calcPanel}</div></div>
     <div class="po-total" data-po-total><span class="qc-label">TOTAL DUE</span><strong data-po-total-amount>${usd(c.total)}</strong><span class="small" data-po-total-text>${c.parts.length ? c.text : 'Enter the payoff amounts.'}</span></div>
-    ${can ? html`<div class="acct-form-actions"><button class="m-btn" type="submit" data-po-save>${p ? 'Save payoff' : 'Add payoff'}</button><span class="muted small">Saving puts the Total Due on the fee ledger: ALTA Payoffs and the ${P.refi ? 'borrower side (refinance payoffs)' : 'seller side of the CD (N, Due from Seller)'}. Logged.</span></div>` : ''}
+    ${can ? html`<div class="acct-form-actions"><button class="m-btn" type="submit" data-po-save>${p ? 'Save payoff' : 'Add payoff'}</button><span class="small po-autosave" data-po-autosave role="status" aria-live="polite"></span><span class="muted small">Changes save by themselves and put the Total Due on the fee ledger: ALTA Payoffs and the ${P.refi ? 'borrower side (refinance payoffs)' : 'seller side of the CD (N, Due from Seller)'}. Logged.</span></div>` : ''}
     <p class="err-text small" data-po-err></p>
     <p class="muted small">Payments: the payoff line's payee is the lender. Choose Check / Wire / Net Funded … on Charges (Fee ledger line "Payoff of …"). Wire instructions and bank details are never stored in the test portal. Marketplace "Order Now" (Qualia's payoff service) is not part of the test portal.</p></form>`;
 }
@@ -221,9 +222,35 @@ function mountPayoffs(root, api, deal, P, cur, lender, pos, base, refresh, user 
         out.innerHTML = toText(list.map((c) => html`<button type="button" class="po-result" data-po-switch-pick="${c.id}"><strong>${c.name}</strong></button>`));
         $$('[data-po-switch-pick]', out).forEach((b) => b.addEventListener('click', guard(async () => { const others = await api.listOtherContacts(deal.id); const ex = others.find((o) => o.companyId === b.dataset.poSwitchPick && o.type === 'payoffLender');
           const oc = ex || await api.addOtherContact(deal.id, b.dataset.poSwitchPick, 'payoffLender'); f.elements.otherContactId.value = oc.id; f.elements.lenderName.value = oc.name; f.elements.lenderPhone.value = oc.phone; f.elements.lenderAddress.value = oc.address;
-          $('[data-po-lender-name]', f).textContent = oc.name; toast('Lender switched. Save the payoff to keep it.'); }))); })); }
-    f.addEventListener('submit', guard(async (e) => { e.preventDefault(); const err = $('[data-po-err]', f); err.textContent = '';
-      try { const p = await api.savePayoff(deal.id, readPayoffForm(f, pos)); toast(`${PO.PAYOFF_TABS[pos - 1]} saved: total due ${usd(p.total)} (on the CD, logged).`); go(`${base}?v=payoffs&p=${pos}`); } catch (x) { err.textContent = x.message; throw x; } }));
+          $('[data-po-lender-name]', f).textContent = oc.name; toast('Lender switched.'); if (auto) auto.changed(); }))); })); }
+    // FF-129 (Francis, Dec 16 2026): auto-save. Each change to a payoff field saves about 700 ms after the last change through the same
+    // api.savePayoff path as the Save payoff button, so the fee-ledger line (Settlement Statement / CD) follows. No page reload or re-read:
+    // the Total Due and the page total update in place. Leaving the page mid-debounce flushes the pending save. Invalid input is not saved.
+    const st = $('[data-po-autosave]', f);
+    const auto = P.canEdit && st ? createPayoffAutosave({ read: () => readPayoffForm(f, pos), save: (v) => api.savePayoff(deal.id, v),
+      onStatus: (state, text) => { st.textContent = text; st.dataset.poAutosave = state; st.className = 'small po-autosave' + (state === 'error' || state === 'invalid' ? ' err-text' : state === 'saved' ? ' ok-text' : ' muted');
+        if (state === 'invalid' || state === 'error') $('[data-po-err]', f).textContent = ''; },
+      onSaved: (saved) => { const i = P.payoffs.findIndex((x) => x.position === pos); if (i >= 0) P.payoffs[i] = saved; else P.payoffs.push(saved);
+        const all = $('[data-po-all-total]', root); if (all) all.textContent = usd(Math.round(P.payoffs.reduce((t, x) => t + (Number(x.total) || 0), 0) * 100) / 100);
+        const btn = $('[data-po-save]', f); if (btn) btn.textContent = 'Save payoff'; } }) : null;
+    if (auto) {
+      auto.setBaseline(readPayoffForm(f, pos));
+      const touched = (e) => { const t = e.target; if (!t || t.disabled || t.type === 'hidden' || t.closest('[data-po-import-pick],[data-po-switch-box]')) return; auto.changed(); };
+      f.addEventListener('input', touched); f.addEventListener('change', touched);
+      $$('[data-po-mode-btn],[data-po-dpy-btn],[data-po-clear]', f).forEach((b) => b.addEventListener('click', () => auto.changed()));
+      f.addEventListener('focusout', (e) => { if (e.target && e.target.matches && e.target.matches('input,select') && auto.pending() && auto.state() !== 'saving') auto.flush(); });
+      const swp = f;
+      // lender switched: the hidden lender fields change without an input event
+      const leave = () => { if (!f.isConnected) { detach(); if (auto.pending()) auto.flush().then(reportLeft); return; } if (auto.pending()) auto.flush(); };
+      const reportLeft = (state) => { if (state === 'error' || state === 'invalid') toast('The payoff changes were not saved. Open Payoffs to check them.', 'err'); };
+      const onHide = () => { if (document.visibilityState === 'hidden' && auto.pending()) auto.flush(); };
+      const detach = () => { window.removeEventListener('hashchange', leave); window.removeEventListener('pagehide', leave); document.removeEventListener('visibilitychange', onHide); };
+      window.addEventListener('hashchange', leave); window.addEventListener('pagehide', leave); document.addEventListener('visibilitychange', onHide);
+      const prevDirty = window.claDirty;
+      window.claDirty = () => (auto.state() === 'error' || auto.state() === 'invalid') || (typeof prevDirty === 'function' && prevDirty());
+    }
+    f.addEventListener('submit', guard(async (e) => { e.preventDefault(); const err = $('[data-po-err]', f); err.textContent = ''; if (auto) auto.cancel();
+      try { const p = await api.savePayoff(deal.id, readPayoffForm(f, pos)); if (auto) auto.markSaved(readPayoffForm(f, pos)); toast(`${PO.PAYOFF_TABS[pos - 1]} saved: total due ${usd(p.total)} (on the CD, logged).`); go(`${base}?v=payoffs&p=${pos}`); } catch (x) { err.textContent = x.message; throw x; } }));
     recalc();
   }
   const inf = $('[data-po-info]', root); if (inf && $('[data-po-info-save]', inf)) inf.addEventListener('submit', guard(async (e) => { e.preventDefault(); const err = $('[data-po-info-err]', inf); err.textContent = '';
