@@ -134,7 +134,10 @@ export const test = base.extend({
       }
     }
   },
-  issues: async ({ page }, use) => {
+  // Dec 16 2026: auto, so the sign-in lock is released after EVERY test. Only three tests leave out `issues`
+  // (email.spec.js and the two MF-130 fix 2 tests in mf-matt-agents.spec.js); for those the lock file stayed behind,
+  // owned by the live worker, and the next sign-in as that same account waited until the 90 s test timeout.
+  issues: [async ({ page }, use) => {
     if (targetMode() !== 'test') {
       await page.route('**/config.js*', (route) => route.fulfill({ status: 404, body: '' }));
       await page.addInitScript(() => { window.CLA_DEV_PICKER = true; });
@@ -157,7 +160,7 @@ export const test = base.extend({
       issues.push(line);
     });
     try { await use(issues); } finally { releaseAccount(page); }
-  },
+  }, { auto: true }],
 });
 
 export { expect };

@@ -407,7 +407,10 @@ test.describe('MF-130 fix 2: role checks for the saved wire default on the Commi
   const expectNoStaleSentence = async (page, label) => {
     const text = await page.locator('#tform').innerText();
     expect(text, `${label}: the stale sentence is on the Commission task`).not.toContain('not built yet');
-    expect(text, `${label}: the commission note is missing`).toContain('Agent fees box');
+    // MF-131 (Matt, Dec 14 2026, PR 643): agents no longer see the Agent fees box, so the Commission task note an agent reads no longer names it.
+    // The note is still required: it now tells the agent to type the commission in Commission ($), or that CLA Title enters it.
+    expect(text, `${label}: the commission note still points to the Agent fees box`).not.toContain('Agent fees box');
+    expect(text, `${label}: the commission note is missing`).toMatch(/Commission \(\$\)|CLA Title enters your commission/);
     note(`${label}: the Commission task does not say "not built yet"`);
   };
 

@@ -133,6 +133,16 @@ test('buyer can ask for an update on every listed topic', async ({ page, issues 
   expect(freshIssues(issues)).toEqual([]);
 });
 
+/* MF-144 (Matt, Portal Feedback Dec 11 2026, built in PR 631, Dec 12): completing a task opens the next open task on the file, and the message
+ * is then "Task complete. Here is your next task." "Task complete. Thank you!" is only shown when there is no next task (MF-152, PR 646, sends a
+ * buyer or seller who finished everything to the Overview). The seeded buyer still has other open tasks in these checks, so accept either message,
+ * then open the To-do list and check that the task that was completed is Done. */
+async function expectCompletedAndDone(page, id, taskName) {
+  await expect(page.locator('.toast', { hasText: /Task complete\. (Thank you!|Here is your next task\.)/ }).last()).toBeVisible();
+  await gotoHash(page, `#/deals/${id}/tasks`);
+  await expect(page.locator('tr[data-task-row]', { hasText: taskName }).first()).toContainText('Done');
+}
+
 test('buyer lender answers mark the task done', async ({ page, issues }) => {
   onTest('JN-44b');
   await signIn(page, 'buyer');
@@ -150,8 +160,7 @@ test('buyer lender answers mark the task done', async ({ page, issues }) => {
   await page.locator('#tform input[name="officer_email"]').fill('e2e-lender@example.test');
   await page.locator('#tform input[name="officer_phone"]').fill('2025550100');
   await page.locator('#tform button[data-mode="complete"]').click();
-  await expect(page.locator('.toast', { hasText: 'Task complete. Thank you!' })).toBeVisible();
-  await expect(page.locator('tr[data-task-row]', { hasText: 'Lender information' }).first()).toContainText('Done');
+  await expectCompletedAndDone(page, id, 'Lender information');
   expect(freshIssues(issues)).toEqual([]);
 });
 
@@ -170,7 +179,7 @@ test('buyer can upload an ID and complete the task', async ({ page, issues }) =>
   await page.locator('#tform input[name="id_expires"]').fill('2030-01-01');
   await page.locator('#tform input[type="file"]').setInputFiles({ name: 'e2e-id.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.1\n%%EOF') });
   await page.locator('#tform button[data-mode="complete"]').click();
-  await expect(page.locator('.toast', { hasText: 'Task complete. Thank you!' })).toBeVisible();
+  await expectCompletedAndDone(page, id, 'Upload identification');
   expect(freshIssues(issues)).toEqual([]);
 });
 
@@ -199,7 +208,7 @@ test('buyer personal information completes without an error', async ({ page, iss
   await page.locator('#tform [data-buyer-ssn]').fill('900-12-3456');
   await page.locator('#tform button[data-mode="complete"]').click();
   await expect(page.locator('.toast.err')).toHaveCount(0);
-  await expect(page.locator('.toast', { hasText: 'Task complete. Thank you!' })).toBeVisible();
+  await expectCompletedAndDone(page, id, 'Personal information');
   expect(freshIssues(issues)).toEqual([]);
 });
 
