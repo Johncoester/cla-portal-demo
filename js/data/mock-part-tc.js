@@ -1,7 +1,7 @@
 /* TC PORTAL (John, Nov 5): typed contract / EMD / ALTA fields + staff-coordinated all-parties thread.
  * Mirrors supabase/migrations/20261105000071_tc_contract_emd_alta.sql. FAKE DATA ONLY. */
 // Commissions are not contract figures any more: they are Agent fees (one place, John Nov 13 2026).
-import { emdTotal } from './emd-split.js?v=202612161230';
+import { emdTotal } from './emd-split.js?v=202612161610';
 export const TC_CONTRACT_FIELDS = ['purchasePrice', 'contractDate', 'sellerConcessions', 'emdAmount', 'emdAdditionalAmount', 'emdHolder', 'closingDate'];
 export function ensureTc(d) {
   (d.deals || []).forEach((q) => {

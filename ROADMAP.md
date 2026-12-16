@@ -62,6 +62,13 @@ This file lists the portal's major features: how each one should work, how far a
 - **Database:** supabase/migrations/20261216130000_ng1_emd_additional_deposit.sql (rollback supabase/rollbacks/20261216130000_ng1_emd_additional_deposit.sql). Tests: test/test-ng1-emd-split.js, test/test-ng1-emd-additional-sql.sh.
 - Spec: [docs/specs/ng-1-emd-initial-additional-deposit.md](docs/specs/ng-1-emd-initial-additional-deposit.md)
 
+## Place Order: money boxes show $ and cents (NG-2)
+- **Status:** In review (PR open, no database change). Nathaly Guerrero, video Dec 16 2026; confirmed "Yes, this is correct" (Gmail 1a27f96413c61b79).
+- **How it should work:** on the new order screen, money boxes (purchase price, loan amount, EMD, agent fee amounts) keep commas while typing and show $X,XXX.XX when the user leaves the box, the way Qualia does.
+- **What's built:** new helper js/data/money-dollars.js, used by app.js and the draft restore in ordernew.js. Display only; the stored number is unchanged. Test: test/test-ng-2-money-dollars.js.
+- **Missing:** not yet checked on TEST. NG-1's Initial / Additional Deposit boxes should use data-money inside #nof to get the same format.
+- Spec: [docs/specs/ng-2-order-money-format.md](docs/specs/ng-2-order-money-format.md)
+
 ## Payoffs: additional interest follows the From and To dates (FF-128)
 - **Status:** In review (PR open, no database change). Francis, email Dec 15 2026 4:08 PM ET (Gmail 1a27b89c15948d86); confirmed Dec 16 9:35 AM ET (Gmail 1a27f478a248fa38).
 - **How it should work:** on Accounting > Payoffs > Calculate Additional Interest, days = TO - FROM. TO earlier than FROM gives a negative adjustment that reduces the payoff; TO later gives a positive one. The adjusted Total Due carries to the Settlement Statement / CD payoff line on save.

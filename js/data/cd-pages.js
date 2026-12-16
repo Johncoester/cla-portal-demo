@@ -11,7 +11,7 @@
  *    page 2 Loan Costs / Other Costs (with Lender Credits in J), page 3 Calculating Cash to Close + Summaries of Transactions, page 4 Loan
  *    Disclosures + Escrow Account, page 5 Loan Calculations, Other Disclosures, Contact Information. */
 import { addMonths, isDate, mdy, PRORATION_CYCLES } from './prorations.js?v=202611070139';
-import { emdTotal } from './emd-split.js?v=202612161230';
+import { emdTotal } from './emd-split.js?v=202612161610';
 const fail = (m) => { throw new Error(m); };
 const c = (n) => Math.round((Number(n) || 0) * 100); const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 const usd = (n) => (Number(n) < 0 ? '-' : '') + '$' + Math.abs(Number(n || 0)).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
