@@ -42,6 +42,67 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Assigned sales logins see the names in the file's conversations (MF-163b)
+- **Status:** Built (SQL; for John's rule 27 review, not merged, not applied). Follow-up to MF-163 (PR 654, tracker row 652), asked by John Dec 15 2026 9:14 AM ET; source Matt Landsberg's email Dec 14 2026 3:58 PM ET (Gmail 1a27659a51e4f60c), confirmed Gmail 1a2769b722dc05be.
+- **What's built:** public.thread_people (names and roles of the people in conversations) uses the same rule as private.thread_member after MF-163: a Sales Person / Sales Team login assigned to the file (deal_sales_people) gets the names, so the Inbox no longer shows them blank.
+- **Database:** supabase/migrations/20261215110000_mf163b_thread_people_sales.sql (drift-checked against TEST's Dec 15 body; rollback restores it exactly). No client change. Test: test/test-mf-163b-thread-people-sales-sql.sh (25 checks).
+
+## Payoffs: Import From Commitment fills Recording Info (FF-127)
+- **Status:** Built (PR open, no database change). Francis, email Dec 15 2026 3:02 PM ET (Gmail 1a27b4c94f1deed0); confirmed Dec 15 3:59 PM ET (Gmail 1a27b80ab8c2ed9a): with several Deeds of Trust, show a dropdown of original mortgagee and amount, then fill Recording Info from the one picked.
+- **What's built:** the greyed-out Import From Commitment button on Payoffs > Recording Info now works for Processor, Preprocessor, Admin and Super admin. On click it reads the file's Deed of Trust requirements (Title, Schedule B-I): none gives a plain message, one fills straight away, several show a dropdown ("original mortgagee — $amount") and fill when one is picked. It fills only blank boxes (original mortgagee, trustee, amount, DOT date, date recorded, instrument #, book, page), never overwrites a typed value, leaves Cert of Title # and Doc # alone, and the user presses Save payoff. Nothing is read when the page opens.
+- **Missing:** the payoff is not linked back to the requirement (title_item_id); satisfied or waived Deeds of Trust are listed too; Francis has not answered the Cert of Title # / Doc # question.
+- Test: `test/test-ff-127-import-from-commitment.js`. Spec: [docs/specs/ff-127-import-from-commitment.md](docs/specs/ff-127-import-from-commitment.md)
+
+## Sales people assigned to a file see the file's conversations (MF-163)
+- **Status:** Built (PR open, waits for the Leader's rule 27 review; database file not applied). Tracker row 652. Matt Landsberg, email Dec 14 2026 3:58 PM ET (Gmail 1a27659a51e4f60c), confirm-back 1a2766fc5d520705, Matt confirmed with a correction Dec 14 5:10 PM ET (Gmail 1a2769b722dc05be): 'all CLA users assigned to the file and messages or emails.'
+- **What's built:** a Sales Person or Sales Team login assigned to the file (Sales people on the file) now sees every conversation on that file, including messages to the processor, read-only (they still cannot post: view-only). Admins, Processors, Preprocessors and Transaction Coordinators already saw them; file emails were already readable by all CLA staff.
+- **Database:** `supabase/migrations/20261215090000_mf163_sales_see_file_messages.sql` (one clause in `private.thread_member`; no table, grant or policy change). Rollback: `supabase/rollbacks/20261215090000_mf163_sales_see_file_messages.sql`.
+- **Missing:** apply on TEST after review. Tests: `test/test-mf-163-sales-see-file-messages.js`, `test/test-mf-163-sales-see-file-messages-sql.sh`.
+
+## File Overview: Call, Email and Message line up; small Edit button for Processor and Pre-processor (MF-159)
+- **Status:** Built (PR open). Tracker row 648. Matt Landsberg, email Dec 14 2026 3:58 PM ET (Gmail 1a27659a51e4f60c), confirm-back 1a2766fc5d520705, Matt confirmed Dec 14 5:10 PM ET (Gmail 1a2769b722dc05be): 'yes' (Edit opens the picker to change the person).
+- **What's built:** on the staff File Overview contact list, Call, Email and Message sit in the same columns on every row; an empty space keeps the column when one does not apply (for example no Message for a lender). Change processor / Choose pre-processor (and Change for an agent TC) are now a small Edit button in a fourth column that opens the same picker; screen readers still hear Change processor / Choose pre-processor.
+- **Unchanged:** who can edit, the pickers and what they save; phones keep the stacked buttons.
+- **Database:** none.
+- **Missing:** nothing known. Test: `test/test-mf-159-overview-columns.js`.
+
+## CLA e-sign site (ESIGN-SITE-1)
+
+**How it should work.** A separate signing site (esign.clatitle.com) on the portal's own e-sign:
+- Invited users (HR, for example) upload any PDF, drag the Sign here boxes onto it and email it to anyone for signature.
+- Signers need no account.
+- Documents are kept per user, and Admins see everyone's.
+
+Full spec: [docs/specs/esign-site.md](docs/specs/esign-site.md).
+
+**Status: In progress.** Asked by John Coester, Dec 15 2026 (chat with Claude). Built by Claude. Pull request: [PR 662](https://github.com/Johncoester/cla-portal-demo/pull/662).
+
+**What's built**
+
+- esign.html: sign in (portal logins work), Forgot password, the two-step code for those who turned it on, and the invite link to choose a password.
+- My documents: Send a document (PDF only, 50 MB), place fields and recipients by name and email, signing order, Download, Download signed copy, Certificate and Cancel request.
+- Admins: Everyone's documents; Users (invite by email, remove, cancel an invite).
+- Database: requests with no order; documents in each user's own folder, closed to everyone but the owner and Admins; the invite emails; the portal's own request functions refuse order-less requests.
+
+**What's still missing**
+
+- Apply the database file on TEST and redeploy accept-invite, esign-room and outbox-send. Add the reset URL in Supabase Auth.
+- John: the Cloudflare redirect for esign.clatitle.com.
+- CLA templates (ESIGN-SITE-2).
+
+**Decisions**
+
+- The same TEST project, logins, signing page and completed copy as the portal; no separate system.
+- E-sign administrators are their own list, starting with John ("Only me, plus anyone I add"). Portal admins and "View as" do not reach the site's documents.
+- People new to CLA get an outside login.
+
+---
+## Reading a message clears its bell notification (MF-155)
+- **Status:** Built (PR open). Tracker row 644. Matt Landsberg, email of Dec 14 2026 3:58 PM ET (Gmail 1a27659a51e4f60c), confirm-back 1a2766fc5d520705, Matt confirmed Dec 14 5:10 PM ET (Gmail 1a2769b722dc05be): "both" (the bell and the number on the Messages tab).
+- **What's built:** when anyone opens a conversation, that person's unread "New message" bell notifications for it are marked read and the bell number updates at once. The Messages tab number already dropped when a conversation was read (FF-070); it still does.
+- **How:** `markThreadRead` also updates `notifications` (own rows only, kind message, link ending in the conversation id); `app.js` recounts the bell on the existing `cla:thread-read` event. No database change: the existing notifications update rule already limits it to the person's own rows.
+- **Missing:** nothing. Test: `test/test-mf-155-read-clears-bell.js`.
+
 ## Two-step login with Google Authenticator (MFA-1)
 
 **How it should work.** After their password, CLA staff enter a 6-digit code from Google Authenticator on their phone, so a stolen password alone cannot get into the portal. Anyone sets it up under Profile Setting. Admin > Two-Step Login shows who has set it up, resets a lost phone, and has the switch "Require two-step login for all CLA staff". Once it is on, staff who have not set it up must do so at their next sign-in, and the database refuses them until they enter the code. Buyers, sellers and agents are never made to use it.
