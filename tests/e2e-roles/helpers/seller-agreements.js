@@ -112,8 +112,11 @@ async function patchStatusAsProcessor(taskId, status) {
 // Puts that task back the way a new order has it: To do, no answers, nobody saved it.
 export async function resetSellerTask(dealId, templateCode) {
   const t = await sellerTask(dealId, templateCode);
-  await rest('PATCH', `tasks?id=eq.${eq(t.id)}&select=id`, { form_data: {}, saved_at: null, saved_by: null, completed_at: null, completed_by: null });
+  // Status first (signed in as the E2E Processor), as PR 657 did for leaveOneOpenTask / restoreOneOpenTask: once the MF-152 seller check
+  // completes this task, it is Done, and the database refuses the service-role clearing of completed_at on a client's Done task
+  // ("You can only complete tasks assigned to you"). Reopening it as the Processor first lets the reset through.
   if (t.status !== 'todo') await patchStatusAsProcessor(t.id, 'todo');
+  await rest('PATCH', `tasks?id=eq.${eq(t.id)}&select=id`, { form_data: {}, saved_at: null, saved_by: null, completed_at: null, completed_by: null });
   return t.id;
 }
 
