@@ -1,4 +1,5 @@
 // app.js : hash router + role-aware layout (topbar, sidebar, welcome title, footer).
+import { showOrderMoney, showOrderMoneyAll } from './data/money-dollars.js?v=202612161230';   // NG-2
 import { openNotification } from './data/bell-open.js?v=202611162100';
 import { getAdapter } from './data/adapter.js?v=202612161030';
 import { createNotificationLive, paintNotificationBadge, bellNum, keepBellCount, keptBellCount } from './data/notif-live.js?v=202612041430';
@@ -61,7 +62,7 @@ function warmPlaceOrderModules() {
   if (placeOrderModules) return;
   placeOrderModules = true;
   try { if (typeof window !== 'undefined' && window.claPreload) window.claPreload('orders/new'); } catch (e) { /* the import below loads them level by level */ }   // round six: every Place Order script file at once (index.html lists them)
-  try { import('./pages/ordernew.js?v=202612151900').then((m) => { placeOrderMod = m; warmLayoutSoon(); }).catch(() => { placeOrderModules = false; }); } catch (e) { placeOrderModules = false; }   // the plain import, not the route loader: a failed fetch here must not look like a page open
+  try { import('./pages/ordernew.js?v=202612161230').then((m) => { placeOrderMod = m; warmLayoutSoon(); }).catch(() => { placeOrderModules = false; }); } catch (e) { placeOrderModules = false; }   // the plain import, not the route loader: a failed fetch here must not look like a page open
 }
 // PHONE FORMAT (Matt, Oct 31): every phone input (data-phone, or a form field of type tel) formats itself as xxx-xxx-xxxx while typing
 document.addEventListener('input', (e) => { const el = e.target; if (!(el instanceof HTMLInputElement) || !(el.type === 'tel' || el.hasAttribute('data-phone'))) return;
@@ -69,6 +70,10 @@ document.addEventListener('input', (e) => { const el = e.target; if (!(el instan
 // MONEY FORMAT (Matt, Nov 3 (b)): every <input data-money> shows commas while typing (485,000). The save does not depend on this display.
 document.addEventListener('input', (e) => { const el = e.target; if (el instanceof HTMLInputElement && el.hasAttribute('data-money')) formatMoneyInput(el); });
 document.addEventListener('focusout', (e) => { const el = e.target; if (el instanceof HTMLInputElement && el.hasAttribute('data-money')) { formatMoneyInput(el); el.value = el.value.replace(/\.$/, ''); } });
+// NG-2 (Nathaly, Dec 16 2026): on the new order screen only, a money box shows $X,XXX.XX when the user leaves it. Display only; saves read it through moneyAmount.
+document.addEventListener('focusout', (e) => { const el = e.target; if (el instanceof HTMLInputElement) showOrderMoney(el); });
+// NG-2: an amount the form filled in itself (commission $ from the %) gets the same $X,XXX.XX, unless the user is typing in that box.
+document.addEventListener('input', (e) => { const el = e.target; const form = el instanceof HTMLElement && typeof el.closest === 'function' ? el.closest('#nof') : null; if (form) showOrderMoneyAll(form, el); });
 
 let fetchRoute = (load) => load();
 export function useRouteLoader(next) {
@@ -81,7 +86,7 @@ const pages = {
   login: () => loadRoute(() => import('./pages/entry.js?v=202612151830')),
   dashboard: () => loadRoute(() => import('./pages/dashboard.js?v=202612161030')),
   orders: () => loadRoute(() => import('./pages/orders.js?v=202612111400')),
-  'orders/new': () => loadRoute(() => import('./pages/ordernew.js?v=202612151900')),
+  'orders/new': () => loadRoute(() => import('./pages/ordernew.js?v=202612161230')),
   deal: () => loadRoute(() => import('./pages/deal.js?v=202612161030')),
   users: () => loadRoute(() => import('./pages/users.js?v=202612080470')),
   profile: () => loadRoute(() => import('./pages/profile.js?v=202612151830')),

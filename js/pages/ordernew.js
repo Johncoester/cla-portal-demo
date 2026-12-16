@@ -10,6 +10,7 @@
 // refinance hides price / EMD / sellers / agents / both transaction coordinators (the Agents step is skipped), Buyer Agent / Listing Agent / Lender are optional,
 // two buyer rows and two seller rows to start ("+ Add another" adds the rest; an empty extra row is not saved), entity representative, commas in money fields, source of business (who referred the file),
 // wires never shown to agents.
+import { showOrderMoneyAll } from '../data/money-dollars.js?v=202612161230';   // NG-2
 import { html, raw, $, $$, guard, formData, options, toast, fmtSize, toText, fmtDate, fmtMoney, modal, closeModal } from '../ui.js?v=202611161500';
 import { occSelects, yesNo } from './occ-fields.js?v=202612080820';
 import { fmtPhone, TX_TYPES, runsOrders, US_STATE_NAMES, DOC_TYPES, MAX_UPLOAD_BYTES, ALLOWED_UPLOAD_EXT, visibilityChoices, visibilityLabel, CONTACT_TYPES, contactTypeForRole, isRefi, REFI_BLOCKED_ROLES, moneyAmount, AGENT_TC_TYPE_NOTE } from '../data/constants.js?v=202612080470';
@@ -815,6 +816,7 @@ export async function render({ api, user, go }) {
     if (prior) {
       Object.keys(prior.fields || {}).map((k) => /^lcFirst:(\d+)$/.exec(k)).filter(Boolean).map((m) => Number(m[1])).sort((a, b) => a - b).forEach((i) => addLc(i));
       const restored = applyOrderDraft(form, prior, procs);
+      showOrderMoneyAll(form);   // NG-2: a restored draft shows its amounts as $X,XXX.XX
       if (Array.isArray(prior.checks && prior.checks.salesIds)) salesUi.restore(prior.checks.salesIds);
       const countySel = $('select[name="county"]', form);
       if (countySel) paintCountyOptions(countySel, (prior.fields || {}).state, (prior.fields || {}).county);
