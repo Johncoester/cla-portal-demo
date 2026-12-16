@@ -13,6 +13,13 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Phone numbers with dashes (NG-3)
+- **Status:** In review (PR open, no database change). Nathaly Guerrero, 12/16/2026 video; confirmed Dec 16 11:01 AM ET (Gmail 1a27f96413c61b79).
+- **How it should work:** on the new order screen, a phone typed with dashes (305-555-1234) is accepted, and a number typed without dashes is shown as 305-555-1234.
+- **What's built:** typing already formatted every phone box. Now a pasted phone, a phone filled in by the browser, and a phone box the user leaves are also shown as xxx-xxx-xxxx, on every screen with a phone box. A pasted (305) 555-1234 is no longer cut short in boxes limited to 12 characters. Saved as xxx-xxx-xxxx, as before.
+- **Missing:** not yet checked on TEST. Extensions (x123) are still not accepted, as before.
+- Spec: [docs/specs/ng-3-phone-dashes.md](docs/specs/ng-3-phone-dashes.md)
+
 ## Move or delete several CRM email templates (JN-CRM-TEMPLATES-2)
 
 **Status: In progress.** Asked by Janine Santos. Tracker JN-CRM-TEMPLATES-2. Not Live. Nothing is on TEST. The database file is in the repo and has not been applied.
