@@ -11,7 +11,8 @@ export function tcSupabase({ sb, ok, camel, api }) {
     state: q.status === 'Closed' ? 'done' : i < (q.stage || 0) ? 'done' : i === (q.stage || 0) ? 'current' : 'upcoming',
     date: i === 0 ? q.openDate : i === 4 ? q.closingDate : i === 10 && q.status === 'Closed' ? q.closingDate : null }));
   const emdAlta = (q) => ({ received: !!q.emdReceived, receivedDate: q.emdReceivedDate || null,
-    receivedAmount: q.emdReceivedAmount == null ? emdTotal(q) : q.emdReceivedAmount,   // NG-1: Initial + Additional Deposit holder: q.emdHolder || '',
+    receivedAmount: q.emdReceivedAmount == null ? emdTotal(q) : q.emdReceivedAmount,   // NG-1: Initial + Additional Deposit
+    holder: q.emdHolder || '',
     altaReceived: !!q.altaReceived, altaReceivedDate: q.altaReceivedDate || null, altaDocumentId: q.altaDocumentId || null });
   return {
     async getContractInfo(id) {

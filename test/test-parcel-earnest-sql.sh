@@ -34,7 +34,7 @@ done < <(find "$ROOT/supabase/migrations" -name '*.sql' | sort)
 
 # Columns added to deals by migrations newer than the parcel file are set aside here, so the
 # count checks below still see the Nov 10 shape this test is about (FF-071c added disbursement_date).
-for col in disbursement_date; do
+for col in disbursement_date emd_additional_amount; do   # NG-1 (rule 5, PR 668): emd_additional_amount is added after the parcel migration too
   if "${PSQL[@]}" -tAc "select 1 from information_schema.columns where table_schema='public' and table_name='deals' and column_name='$col'" | grep -q 1; then
     echo "PARK deals.$col (added after the parcel migration)"
     "${PSQL[@]}" -c "alter table public.deals drop column $col;"
