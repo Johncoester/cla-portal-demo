@@ -13,6 +13,35 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Link a saved company to the CRM (DEAL-PARTIES-3)
+
+**Status: In progress.** Tech lead review, tracker row 551. Not Live. No pull request yet. The database file is in the repo and has not been applied on TEST.
+
+**How it should work.** Saving a file contact or another company (an HOA, a payoff lender, a utility, and the other company types) ties a Realtor or a Lender to the CRM company of the same name. If none exists, one is added with no owner and no state. An archived match is reused. A buyer, a seller, or a transaction coordinator contact is left alone. A Preprocessor or a Transaction Coordinator staff login still saves without a CRM company. A failed link does not block the save. Nothing on the screen changes. Existing rows are not rewritten.
+
+**What's built**
+
+- The link runs in the database when the contact or other company is saved. The screen code is unchanged.
+- A Processor still cannot type a CRM company id by hand.
+- A signed-in person cannot mark a company as created by this link. A blank state is allowed only on those new rows, and that exception is marked so it can be removed if the CRM user says no. The order's state is not copied.
+- Spec: [docs/specs/deal-parties-3.md](docs/specs/deal-parties-3.md).
+
+**What's still missing**
+
+- No pull request, and the database file is not on TEST. Do not mark Live before that, and not before the CRM user confirms a blank state is acceptable.
+- Ground-rent holders and "other company" are stored as CRM kind Other. A mortgage broker is stored as Lender, the same as the other lender roles.
+
+**Links**
+
+- Spec: [docs/specs/deal-parties-3.md](docs/specs/deal-parties-3.md)
+
+**Decisions**
+
+- Realtor becomes a brokerage. Lender, loan officer, lender TC, and mortgage broker become a lender. Payoff lender, HOA, HOA management, and utility use those CRM kinds. Ground rent and other company use Other.
+- The blank-state exception is pending the CRM user's confirmation.
+
+---
+
 ## Move or delete several CRM email templates (JN-CRM-TEMPLATES-2)
 
 **Status: In progress.** Asked by Janine Santos. Tracker JN-CRM-TEMPLATES-2. Not Live. Nothing is on TEST. The database file is in the repo and has not been applied.
