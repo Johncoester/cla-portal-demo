@@ -4,7 +4,7 @@
 // app.js draws this page in the light "client shell" (white top bar, no sidebar) because the view sets clientPage.
 import { html, raw, $, $$, guard, formData, modal, closeModal, options, fmtMoney, pill, toast } from '../ui.js?v=202611161500';
 import { STAGES, fmtPhone, isRefi } from '../data/constants.js?v=202612080470';
-import { visibleLinearProgress, visibleMilestoneIndexes, visibleStepNumber } from '../data/milestones.js?v=202612170630';
+import { visibleLinearProgress, visibleMilestoneIndexes, visibleStepNumber } from '../data/milestones.js?v=202612171715';
 import { composeModal } from './compose.js?v=202612080470';
 import { slotText } from './dealclosing.js?v=202612151640';
 import { timeLabel } from '../data/own-side-only.js?v=202612151530';

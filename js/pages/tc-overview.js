@@ -1,12 +1,12 @@
 // TC FILE OVERVIEW (John, Nov 5): light, mirrors buyer/seller overview. Order: progress, address/key info, outstanding tasks, contacts.
 // Quick jumps: Contract info, Milestones, EMD & ALTA, Documents/Upload, Messages (all parties). FAKE DATA ONLY.
 import { html, raw, $, $$, guard, formData, modal, closeModal, options, fmtDate, fmtMoney, pill, toast } from '../ui.js?v=202611161500';
-import { visibleLinearProgress, isVisibleMilestone, visibleStepNumber } from '../data/milestones.js?v=202612170630';
+import { visibleLinearProgress, isVisibleMilestone, visibleStepNumber } from '../data/milestones.js?v=202612171715';
 import { STAGES, DOC_TYPES, MAX_UPLOAD_BYTES, ALLOWED_UPLOAD_EXT, moneyShow, moneyAmount } from '../data/constants.js?v=202612080470';
 import { assertUploadSize } from '../data/upload-limit.js?v=202611312900';
 import { settlementSectionHtml, mountSettlement } from './settlement-section.js?v=202612080470';
 import { composeModal } from './compose.js?v=202612080470';
-import { sameUploadId } from '../data/supabase-nov5.js?v=202612151900';
+import { sameUploadId } from '../data/supabase-nov5.js?v=202612171215';
 import { partyDisplayName } from '../data/party-name.js?v=202611102000';
 import { assignedPartyRole, staffCoordinatorTitle } from '../data/party-role.js?v=202612080470';
 import { agentFeesPointer } from './agent-fees-box.js?v=202612151040';
