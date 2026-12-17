@@ -21,7 +21,7 @@ import { settlementSectionHtml, mountSettlement } from './settlement-section.js?
 import { sampleFacts, SAMPLE } from './theme-cards.js?v=202612161610';
 import { themeOn } from '../theme.js?v=202611070139';
 import { renderClientOverview, clientSide, isPureClient, clientTabChrome } from './client-overview.js?v=202612171325';
-import { renderTcOverview, tcTabChrome } from './tc-overview.js?v=202612161610';
+import { renderTcOverview, tcTabChrome } from './tc-overview.js?v=202612171215';
 import { gatherReads } from '../data/read-batch.js?v=202612150810';
 import { prefetchDealTab, warmDealTabs } from './deal-tab.js?v=202612171325';
 import { placeText } from '../data/cla-offices.js?v=202612080470';

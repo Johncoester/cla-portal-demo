@@ -13,6 +13,13 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## "Your Agent" card on the client home and Overview (NG-5)
+- **Status:** In review (PR open, no database change). Nathaly Guerrero, Dec 17 2026 9:51 AM ET seller video (Gmail 1a2847c7dea8a6af); confirmed Dec 17 12:26 PM ET (Gmail 1a2850aa6ce2d098). Tracker row 682.
+- **How it should work:** on a buyer's or seller's Open Orders page and on the file Overview, the agent card should not look like the client's own account. The "YOUR AGENT" label is bold, and the card is a compact box on the right, like the other file tabs.
+- **What's built:** Open Orders (client home) shows the agent card in a 260px column on the right instead of a wide bar above the orders. The file Overview keeps the client's greeting and tabs full width on top, then shows the Overview content on the left and the agent card on the right. The "YOUR AGENT" label is bold, slightly larger and underlined. On a phone or tablet the card goes under the client's own content, not above it. The other file tabs are unchanged.
+- **Missing:** not yet checked on TEST. NG-6 to NG-11 are separate items.
+- No extra page calls: the same agent data already loaded for the card.
+
 ## Phone numbers with dashes (NG-3)
 - **Status:** In review (PR open, no database change). Nathaly Guerrero, 12/16/2026 video; confirmed Dec 16 11:01 AM ET (Gmail 1a27f96413c61b79).
 - **How it should work:** on the new order screen, a phone typed with dashes (305-555-1234) is accepted, and a number typed without dashes is shown as 305-555-1234.
@@ -20,6 +27,34 @@ This file lists the portal's major features: how each one should work, how far a
 - **Missing:** not yet checked on TEST. Extensions (x123) are still not accepted, as before.
 - Spec: [docs/specs/ng-3-phone-dashes.md](docs/specs/ng-3-phone-dashes.md)
 
+## Link a saved company to the CRM (DEAL-PARTIES-3)
+
+**Status: In review.** Tech lead review, tracker row 551. Not Live. [Pull request 666](https://github.com/Johncoester/cla-portal-demo/pull/666) is updated for Janine's confirm-back (Gmail msg 1a27ffba86c2ac0f, Dec 16 2026). The database file has not been applied on TEST.
+
+**How it should work.** Saving a file contact or another company (an HOA, a payoff lender, a utility, and the other company types) ties a Realtor, a Lender, or a mortgage broker to the CRM company of the same name. If none exists, one is added with no owner and no state. An archived match is reused. A buyer, a seller, or a transaction coordinator contact is left alone. A Preprocessor or a Transaction Coordinator staff login still saves without a CRM company. A failed link does not block the save. CRM Companies gains a new type, Mortgage Company. Existing rows are not rewritten.
+
+**What's built**
+
+- The link runs in the database when the contact or other company is saved. A mortgage broker is linked as the new type Mortgage Company, which is added to the kind check, the Company Type list, the mass update type check, and the screen list in `js/data/crm.js`.
+- A Processor still cannot type a CRM company id by hand.
+- A signed-in person cannot mark a company as created by this link. A blank state is allowed only on those new rows. Janine confirmed that on Dec 16 2026. The order's state is not copied.
+- Spec: [docs/specs/deal-parties-3.md](docs/specs/deal-parties-3.md).
+
+**What's still missing**
+
+- Rule 27 review of the updated pull request, then merge and apply on TEST. Do not mark Live before that.
+- Item 5 is pending Janine's clarification. For now, ground-rent holders and "other company" do not link or create a CRM company.
+
+**Links**
+
+- Spec: [docs/specs/deal-parties-3.md](docs/specs/deal-parties-3.md)
+
+**Decisions**
+
+- Janine, Dec 16 2026 (Gmail msg 1a27ffba86c2ac0f): blank State is OK on link-created companies; buyer and seller entities are not CRM companies; archived matches link; mortgage broker companies are saved as a new type "Mortgage Company"; ground rent and other company are not saved as Other.
+- Realtor becomes a brokerage. Lender, loan officer and lender TC become a lender. Mortgage broker becomes Mortgage Company. Payoff lender, HOA, HOA management, and utility use those CRM kinds. Ground rent and other company do not link for now.
+
+---
 ## Move or delete several CRM email templates (JN-CRM-TEMPLATES-2)
 
 **Status: In progress.** Asked by Janine Santos. Tracker JN-CRM-TEMPLATES-2. Not Live. Nothing is on TEST. The database file is in the repo and has not been applied.
