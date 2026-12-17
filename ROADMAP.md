@@ -82,6 +82,14 @@ This file lists the portal's major features: how each one should work, how far a
 - **What's built:** public.thread_people (names and roles of the people in conversations) uses the same rule as private.thread_member after MF-163: a Sales Person / Sales Team login assigned to the file (deal_sales_people) gets the names, so the Inbox no longer shows them blank.
 - **Database:** supabase/migrations/20261215110000_mf163b_thread_people_sales.sql (drift-checked against TEST's Dec 15 body; rollback restores it exactly). No client change. Test: test/test-mf-163b-thread-people-sales-sql.sh (25 checks).
 
+## Payoffs: additional charge description is required (FF-130)
+- **Status:** In review (PR 673 open, no database change). Francis Santos, email Dec 16 2026 1:48 PM ET (Gmail 1a2802fd2d92a272); confirmed Dec 16 2:29 PM ET (Gmail 1a280548d4515d95): "Description should be required so the amount will be added on the total".
+- **How it should work:** on Accounting > Payoffs > Line Items, an additional charge that has an amount must have a description, so every charge is counted in the total payoff.
+- **What's built:** the "Additional charge description" heading has a red asterisk. A charge with an amount but no description shows a red box and "Enter a description for this additional charge.", plus a message under the list. Save payoff stops until the description is filled in. While typing, the live Total Due counts the charge right away instead of freezing at the old number. Once saved, every charge counts in the total payoff and on the Settlement Statement payoff line.
+- **Missing:** not yet checked on TEST or role by role. From the code, Payoffs is open only to staff who run orders, so agents and clients don't see this page.
+- **Decisions:** an existing saved charge with a blank description is still counted in the total; if someone edits that payoff, Save asks for the description before saving again. Nothing is dropped.
+- Test: `test/test-ff-130-charge-description.js`. Spec: [docs/specs/ff-130-charge-description-required.md](docs/specs/ff-130-charge-description-required.md)
+
 ## Payoffs: a blank To date gives $0.00 additional interest (FF-131)
 - **Status:** In review (PR 672 open, no database change). Francis, email Dec 16 2026 1:48 PM ET (Gmail 1a2802fd2d92a272); confirmed Dec 16 2:29 PM ET (Gmail 1a280548d4515d95).
 - **How it should work:** on Accounting > Payoffs > Calculate Additional Interest, a blank TO date means 0 days and $0.00 additional interest, so the Total Due and the Settlement Statement payoff line do not include interest.
