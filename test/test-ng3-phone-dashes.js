@@ -31,6 +31,6 @@ ok(/addEventListener\('paste'[\s\S]{0,300}e\.preventDefault\(\)/.test(app), 'the
 ok(/addEventListener\('focusout'[\s\S]{0,200}formatPhoneBox/.test(app), 'leaving a phone box formats it');
 ok(/addEventListener\('change'[\s\S]{0,200}formatPhoneBox/.test(app), 'a phone the browser fills in (change) is formatted');
 const idx = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-ok(idx.includes('js/app.js?v=202612171445'), 'index.html loads the new app.js stamp');
+ok(idx.includes('js/app.js?v=202612171610'), 'index.html loads the new app.js stamp');
 console.log(fail ? `FAIL ${fail}` : 'all NG-3 phone checks passed');
 if (fail) process.exit(1);

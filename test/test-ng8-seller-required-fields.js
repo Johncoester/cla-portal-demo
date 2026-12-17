@@ -16,7 +16,6 @@ globalThis.HTMLElement = window.HTMLElement;
 globalThis.Node = window.Node;
 globalThis.Event = window.Event;
 const store = new Map();
-globalThis.localStorage = { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
 globalThis.FormData = class DomFormData {
   constructor(form) {
     this.pairs = [];
@@ -193,6 +192,8 @@ for (const k of REQUIRED) {
   ({ form, calls } = await open('u-seller', t2.id));
   const gate2 = form.querySelector('[data-ng8-ssn-gate]');
   ok(!!gate2 && gate2.value === 'No', 'seller: No is remembered after Save progress and reopening');
+  ok((await api.getTask(t2.id)).formData.seller_has_tax_id === 'No', 'seller: No is saved with the answers (seller_has_tax_id), not only in this browser');
+  ok(form.querySelectorAll('[data-ng8-ssn-gate]').length === 1, 'seller: the SSN or Tax ID question is drawn once');
   type(form, { ...base, ...allReq });
   await submit(form, 'complete');
   ok(calls[0] === 'complete' && (await api.getTask(t2.id)).status === 'done', 'seller: No satisfies the SSN question and Mark complete goes through');

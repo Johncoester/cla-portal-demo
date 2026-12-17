@@ -13,9 +13,9 @@ Existing survey; Water service provider; Water meter location; Subject to ground
 - The required marks are applied when the seller's Personal information form is drawn (every saved version of the task), only for Client-Seller copies. Buyer copies are unchanged.
 - Mark complete (and Save and keep complete) on that form stops in the browser before any request when one of these is missing: the missing questions are highlighted and a message lists them. Save progress is never blocked.
 - The SSN box keeps its input, Save Social Security number button, separate encrypted storage and masking (MF-110). A seller who already saved an SSN sees Yes with the saved number shown as before.
-- No database change and no new queries.
+- Database file `supabase/migrations/20261217160000_ng8_seller_ssn_yes_no_template.sql` (rollback in `supabase/rollbacks/`) adds the seller-only Yes/No question `seller_has_tax_id` to every stored personal_info version, so the answer is saved. No new queries. Needs Rule 27 review; applied on TEST only after merge.
 
-## Known gap
-- The Yes/No answer to "Do you have an SSN or Tax ID?" is not a stored form answer: the database drops answers that are not on the template, and adding one needs a database change. It is remembered on the device that answered (browser storage). A saved SSN always counts as Yes. On another device, a seller who answered No is asked again before Mark complete.
+## Saved Yes/No answer
+- The Yes/No answer to "Do you have an SSN or Tax ID?" is saved with the other answers as `seller_has_tax_id`, so it follows the seller across devices once the database file is applied. The key does not contain "ssn" because the mock adapter drops any answer key containing "ssn". A saved SSN always counts as Yes. The form draws the question itself, right before the SSN box, so the stored question is not drawn twice.
 - The database still checks only the stored required flags, so the new required checks run in the browser.
 - Later: NG-9 adds the deceased owner's name and death certificate note when "Any vested owners deceased?" is Yes.
