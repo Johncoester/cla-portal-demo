@@ -18,12 +18,12 @@ import { closerChoices, closerInputValue, resolveCloser } from '../data/closer.j
 import { preprocessorChoices, paintPreprocessorSelect, preprocessorPickLabel, preprocessorPickError, NO_PREPROCESSOR_HINT, NO_PREPROCESSOR_HOWTO } from '../data/preprocessor-pick.js?v=202612080820';
 import { canManageClosingLocations } from '../data/closing-location.js?v=202612080470';
 import { settlementSectionHtml, mountSettlement } from './settlement-section.js?v=202612080470';
-import { sampleFacts, SAMPLE } from './theme-cards.js?v=202612121610';
+import { sampleFacts, SAMPLE } from './theme-cards.js?v=202612161610';
 import { themeOn } from '../theme.js?v=202611070139';
 import { renderClientOverview, clientSide, isPureClient, clientTabChrome } from './client-overview.js?v=202612151640';
-import { renderTcOverview, tcTabChrome } from './tc-overview.js?v=202612151900';
+import { renderTcOverview, tcTabChrome } from './tc-overview.js?v=202612171215';
 import { gatherReads } from '../data/read-batch.js?v=202612150810';
-import { prefetchDealTab, warmDealTabs } from './deal-tab.js?v=202612161530';
+import { prefetchDealTab, warmDealTabs } from './deal-tab.js?v=202612171340';
 import { placeText } from '../data/cla-offices.js?v=202612080470';
 import { CLA_REPRESENTATION, claRepresentationWritesEnabled } from '../data/cla-representation.js?v=202611090950';
 import { lenderRoleLabel } from '../data/lender-file.js?v=202612080470';
@@ -31,12 +31,13 @@ import { partyDisplayName } from '../data/party-name.js?v=202611102000';
 import { existingContactByEmail, reuseContactMessage } from '../data/contact-reuse.js?v=202611249950';
 import { myTasksHref } from '../data/task-board.js?v=202612080470';
 import { earnestView } from '../data/earnest-commission.js?v=202611246500';
-import { emdHolderSelect, wireEmdHolderFields, applyNoEmdToForm, emdDueDisplay, emdHolderDisplay } from '../data/emd-holder.js?v=202612080820';
+import { emdHolderSelect, wireEmdHolderFields, applyNoEmdToForm, emdDueDisplay, emdHolderDisplay } from '../data/emd-holder.js?v=202612161610';
+import { emdTotal, emdInitial, emdAdditional } from '../data/emd-split.js?v=202612161610';
 import { AGENT_TC_PICK, BUYER_AGENT_TC, LISTING_AGENT_TC, agentTcLabel, coordinatorContactType, fileAgents, isAgentTcPick, isAgentTcRole, isAlreadyTcMessage, linkedAgentIdsFor, selfTcOnOrderProblem, sideAgentName, tcAgentChoices, tcRolesFromLinks, tcRolesToSave, tcSideProblem } from '../data/agent-tc.js?v=202612080470';
 import { assignedPartyRole, retargetOverviewParty, staffCoordinatorTitle } from '../data/party-role.js?v=202612080470';
 import { parcelFieldsHtml, mountParcelFields, parcelsFromForm } from './parcel-fields.js?v=202612080820';
 import { bindAddressFill } from '../data/address-fill.js?v=202612080470';
-import { countyFieldHtml, mountCountySelect } from './county-field.js?v=202612080820';
+import { countyFieldHtml, mountCountySelect } from './county-field.js?v=202612161610';
 import { agentFeesPointer } from './agent-fees-box.js?v=202612151040';
 import { tcOnlyMap, tcOnlyPreviewNote, canReadTcOnly } from '../data/tc-only.js?v=202611301500';
 import { parseMilestones, milestonesDoneCount } from '../data/milestones.js?v=202612080470';
@@ -264,7 +265,7 @@ function overview({ api, user, refresh, demoLocked, settlement = null }, d, crum
   // REFINANCE (John, Nov 3): no purchase price, EMD, sellers or realtors; the borrower(s) are the Client-Buyer rows. An older refinance that still has a
   // seller / agent / price keeps showing it (nothing is hidden that is on the file), but nothing new can be added.
   const refi = isRefi(d); const B = refi ? 'Borrower' : 'Buyer';
-  const showSellers = !refi || all('Client-Seller').length; const showAgents = (r) => !refi || all(r).length; const showPrice = !refi || d.purchasePrice != null; const showEmd = !refi || d.emdAmount != null || d.emdDueDate;
+  const showSellers = !refi || all('Client-Seller').length; const showAgents = (r) => !refi || all(r).length; const showPrice = !refi || d.purchasePrice != null; const showEmd = !refi || d.emdAmount != null || d.emdAdditionalAmount != null || d.emdDueDate;
   const stageWord = (i) => (staffView ? staffTrackerLabel(i) : STAGES[i]);
   const milestoneDone = parseMilestones(d.milestonesDone, d.stage, d.status);
   const tracker = STAGES.map((s, i) => html`<li class="${milestoneDone[i] ? 'done' : ''}"><button type="button" class="step" ${edit ? '' : raw('disabled')} data-stage="${i}" title="${edit ? (milestoneDone[i] ? 'Uncheck this milestone' : 'Check this milestone') : s}" aria-pressed="${milestoneDone[i] ? 'true' : 'false'}"></button><span>${stageWord(i)}</span></li>`);
@@ -276,7 +277,7 @@ function overview({ api, user, refresh, demoLocked, settlement = null }, d, crum
   const emailN = (ov && ov.counts && Number(ov.counts.email)) || 0;
   const glance = html`<div class="op-glance" data-glance><span class="muted">At a glance:</span>
     ${showPrice ? html`<span data-purchase-price>Purchase <b>${fmtMoney(d.purchasePrice) || '\u2014'}</b></span>` : ''}<span data-loan-amount>Loan <b>${fmtMoney(d.loanAmount) || '\u2014'}</b></span>
-    ${showEmd ? html`<span data-emd-amount>EMD <b>${d.emdAmount == null || d.emdAmount === '' ? '\u2014' : fmtMoney(d.emdAmount)}</b></span><span data-emd-due>EMD due <b>${emdDueDisplay(d.emdDueDate, d.emdHolder, fmtDate) || '\u2014'}</b></span>` : ''}
+    ${showEmd ? html`<span data-emd-amount>Initial Deposit <b>${emdInitial(d) == null ? '\u2014' : fmtMoney(emdInitial(d))}</b></span><span data-emd-additional>Additional Deposit <b>${emdAdditional(d) == null ? '\u2014' : fmtMoney(emdAdditional(d))}</b></span><span data-emd-due>EMD due <b>${emdDueDisplay(d.emdDueDate, d.emdHolder, fmtDate) || '\u2014'}</b></span>` : ''}
     ${staffView ? '' : html`<span data-settlement>Settlement <b>${fmtDate(d.closingDate) || 'not set'}</b>${toGo != null && toGo >= 0 ? ` (${toGo === 0 ? 'today' : `${toGo} day${toGo === 1 ? '' : 's'}`})` : ''}</span>`}
     ${(() => { const db = disbursementFor(d); return html`<span data-disbursement="${db.source}">Disbursement <b>${fmtDate(db.date) || 'not set'}</b> <span class="muted small">(${db.note})</span></span>`; })()}
     ${openN != null ? html`<span data-open-tasks><a href="#/deals/${d.id}/tasks"><b>${openN}</b> ${staffView ? 'open task' : 'task'}${openN === 1 ? '' : 's'}${staffView ? '' : ' for you'}</a></span>` : ''}
@@ -368,7 +369,7 @@ async function editModal(api, d, refresh, meId) {
     <label>Open date<input type="date" name="openDate" required value="${v('openDate')}" max="${officeDate()}"></label>    <label>Closing date<input type="date" name="closingDate" value="${v('closingDate')}"></label><label>Disbursement date<input type="date" name="disbursementDate" value="${v('disbursementDate')}" data-disbursement-input><span class="field-hint">Leave blank for the automatic date (${disbursementFor({ ...d, disbursementDate: '' }).note}).${isRefi(d) ? '' : ' Changing the closing date resets this to the closing date.'}</span></label>
     ${refi ? html`<p class="span2 muted small" data-refi-edit>Refinance: no purchase price or EMD.${d.purchasePrice != null || d.emdAmount != null || d.emdDueDate ? ' This older order still has one; saving clears it.' : ''}</p><label>Loan amount<input name="loanAmount" inputmode="decimal" data-money autocomplete="off" value="${moneyShow(d.loanAmount)}"></label>`
       : html`<label>Purchase price<input name="purchasePrice" inputmode="decimal" data-money autocomplete="off" value="${moneyShow(d.purchasePrice)}"></label><label>Loan amount<input name="loanAmount" inputmode="decimal" data-money autocomplete="off" value="${moneyShow(d.loanAmount)}"></label>
-    <label>EMD amount<input name="emdAmount" inputmode="decimal" data-money autocomplete="off" value="${moneyShow(d.emdAmount)}"></label><label>EMD due date<input type="date" name="emdDueDate" value="${v('emdDueDate')}"></label>`}
+    <label>Initial Deposit<input name="emdAmount" inputmode="decimal" data-money autocomplete="off" value="${moneyShow(d.emdAmount)}"></label><label>Additional Deposit<input name="emdAdditionalAmount" inputmode="decimal" data-money autocomplete="off" value="${moneyShow(d.emdAdditionalAmount)}"></label><label>EMD due date<input type="date" name="emdDueDate" value="${v('emdDueDate')}"></label>`}
     ${refi ? '' : html`<div class="span2" data-md-occ ${d.state === 'MD' ? '' : raw('hidden')}>${occSelects(d)}</div>`}
     ${claRepresentationWritesEnabled(api) ? html`<h4 class="span2">Who CLA represents</h4><label class="span2">CLA's side of this file<select name="claRepresentation" aria-label="Who CLA represents"><option value="" ${d.claRepresentation ? '' : raw('selected')}>Not recorded</option>${CLA_REPRESENTATION.map((row) => html`<option value="${row.code}" ${row.code === d.claRepresentation ? raw('selected') : ''}>${row.label}</option>`)}</select><span class="field-hint">Not a portal role, not the buyer or listing agent, not the source of business, and not who can see the file. Not recorded stays blank until you choose.</span></label>` : ''}
     <h4 class="span2">CLA Title team</h4><label class="span2">Processor <button type="button" class="ghost" data-refresh-processors>Refresh list</button><select name="processorId" data-processor-select></select><span class="field-hint">Unassigned is allowed. Refreshing the list does not change the address or the other fields.</span></label>
@@ -397,9 +398,9 @@ async function editModal(api, d, refresh, meId) {
     if ($('[name=street]', m).value !== street) throw new Error('Refreshing the Preprocessor list must not clear the form.');
     toast(painted.dropped ? 'Preprocessor list updated. That person is no longer an active Preprocessor, so this is set to (none). The other fields were kept.' : 'Preprocessor list updated. The other fields were kept.'); }));
   wireEmdHolderFields($('#edf', m));
-    $('#edf', m).addEventListener('submit', guard(async (e) => { e.preventDefault(); const f = formData(e.target); ['purchasePrice', 'loanAmount', 'emdAmount'].forEach((k) => { if (f[k] !== undefined) f[k] = moneyAmount(f[k]); });
+    $('#edf', m).addEventListener('submit', guard(async (e) => { e.preventDefault(); const f = formData(e.target); ['purchasePrice', 'loanAmount', 'emdAmount', 'emdAdditionalAmount'].forEach((k) => { if (f[k] !== undefined) f[k] = moneyAmount(f[k]); });
     const closer = resolveCloser(f.closerName, closers, { closerName: d.closerName || '', closerProfileId: d.closerProfileId || null }); f.closerName = closer.closerName; f.closerProfileId = closer.closerProfileId;
-    if (refi) { f.purchasePrice = ''; f.emdAmount = ''; f.emdDueDate = ''; f.emdHeldBy = ''; }   // a refinance saves no purchase price / EMD (clears what an older order had)
+    if (refi) { f.purchasePrice = ''; f.emdAmount = ''; f.emdAdditionalAmount = ''; f.emdDueDate = ''; f.emdHeldBy = ''; }   // a refinance saves no purchase price / EMD (clears what an older order had)
     else applyNoEmdToForm(f);
     if (refi || String(f.state || '').toUpperCase() !== 'MD') { f.primaryResidence = ''; f.firstTimeBuyer = ''; }
     const parcels = parcelsFromForm(e.target); f.parcelId = parcels.parcelId; f.parcelIds = parcels.parcelIds;
@@ -520,7 +521,7 @@ async function addPartyModal(api, d, role, refresh, replaceId = '') {
 function moneyRow(d, { canWire, staffView, showEmd }) {
   const emdIn = Number(d.stage) >= 2 || d.status === 'Closed'; const s = canWire ? sampleFacts(d) : null;
   const emd = showEmd ? html`<section class="op-emd" data-emd-box aria-label="Earnest money deposit"><span class="op-box-label">EMD</span>
-      <b data-emd-box-amount>${d.emdAmount == null || d.emdAmount === '' ? '\u2014' : fmtMoney(d.emdAmount)}</b>
+      <b data-emd-box-amount>${emdTotal(d) == null ? '\u2014' : fmtMoney(emdTotal(d))}</b>${emdAdditional(d) ? html`<span class="muted small" data-emd-box-split>Initial Deposit ${fmtMoney(emdInitial(d) || 0)} + Additional Deposit ${fmtMoney(emdAdditional(d))}</span>` : ''}
       <span class="muted small" data-emd-box-due>due ${emdDueDisplay(d.emdDueDate, d.emdHolder, fmtDate) || '\u2014'}</span>${pill(emdIn ? 'received' : 'not received yet', emdIn ? 'ok' : 'warn')}</section>` : '';
   const wire = canWire ? html`<section class="op-wire" data-wire-box aria-label="Wire instructions"><div class="op-wire-head"><span class="op-box-label">Wire instructions</span><button class="m-btn" id="wirebtn">Wire instructions</button></div>
       <div class="op-wire-facts"><span data-wire-cash>Cash to Close <b>${fmtMoney(s.cash)}</b> ${SAMPLE}</span><span data-wire-status>Wire status <b>${s.wire}</b> ${SAMPLE}</span>${staffView ? html`<span data-wire-payoffs>Payoffs <b>${s.payoffs}</b> ${SAMPLE}</span>` : ''}</div>

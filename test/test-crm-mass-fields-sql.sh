@@ -265,6 +265,34 @@ create trigger crm_leads_zz_settings before insert or update on public.crm_leads
 create trigger crm_accounts_zz_settings before insert or update on public.crm_accounts for each row execute function private.crm_settings_row();
 create trigger crm_opportunities_zz_settings before insert or update on public.crm_opportunities for each row execute function private.crm_settings_row();
 SQL
+# DEAL-PARTIES-3 (20261216140000) adds company type mortgage_company. Bring the mass update
+# function and the crm_accounts kind check to the state that migration leaves, so every value
+# the screens offer is saved against the live rules. The fingerprint checks above are unchanged.
+DP3="$ROOT/supabase/migrations/20261216140000_deal_parties_3_crm_company_link.sql"
+chmod a+r "$DP3" || true
+python3 - "$DP3" << 'PY'
+import sys
+from pathlib import Path
+src = Path(sys.argv[1]).read_text()
+def block(tag):
+    start = src.index("do " + tag)
+    end = src.index(tag + ";", start) + len(tag) + 1
+    return src[start:end]
+Path("/tmp/crm-mass-dp3-kinds.sql").write_text(block("$kinds$") + "\n" + block("$mass$") + "\n")
+PY
+"${PSQL[@]}" -d "$DB" <<'SQL'
+alter table public.crm_accounts add constraint crm_accounts_kind_check
+  check (kind in ('brokerage', 'lender', 'payoff_lender', 'hoa', 'utility', 'other'));
+SQL
+"${PSQL[@]}" -d "$DB" -v ON_ERROR_STOP=1 -f /tmp/crm-mass-dp3-kinds.sql
+# The kinds block also adds mortgage_company to the accountKind list. Remove that row so the
+# seed below inserts the screen's own list, as it does today.
+"${PSQL[@]}" -d "$DB" -c "delete from public.crm_picklist_options where list_key = 'accountKind' and value = 'mortgage_company';"
+kindcheck=$("${PSQL[@]}" -d "$DB" -tAc "select pg_get_constraintdef(oid) from pg_constraint where conrelid = 'public.crm_accounts'::regclass and conname = 'crm_accounts_kind_check'")
+[[ "$kindcheck" == *mortgage_company* ]] || { echo "FAIL kind check did not gain mortgage_company ($kindcheck)"; exit 1; }
+masskind=$("${PSQL[@]}" -d "$DB" -tAc "select position(\$n\$(field = 'kind' and val in ('brokerage', 'lender', 'mortgage_company', 'payoff_lender', 'hoa', 'utility', 'other'))\$n\$ in pg_get_functiondef('public.crm_mass_update(text,jsonb,text,text,uuid[])'::regprocedure)) > 0")
+[[ "$masskind" == "t" ]] || { echo "FAIL mass update did not gain mortgage_company"; exit 1; }
+echo "deal-parties-3 company type applied"
 node --input-type=module -e "
 import { writeFileSync } from 'node:fs';
 import { bulkFieldsFor } from './js/data/crm-bulk.js';
@@ -302,7 +330,7 @@ for (const m of ['lead', 'contact', 'account', 'opportunity']) {
     }
   }
 }
-if (offered !== 223) throw new Error('offered ' + offered + ' values, expected 223');
+if (offered !== 224) throw new Error('offered ' + offered + ' values, expected 224');
 saves.push('end \$saves\$;');
 writeFileSync('/tmp/crm-picklist-seed.sql', seed.join('\n'));
 writeFileSync('/tmp/crm-picklist-saves.sql', saves.join('\n'));
