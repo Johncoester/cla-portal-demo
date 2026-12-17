@@ -4,6 +4,7 @@
 // SAMPLES derived from the fake order (sampleFacts below); every one of them carries a visible "sample" tag (SAMPLE) on the page.
 import { html, raw, fmtDate, fmtMoney } from '../ui.js?v=202611161500';
 import { STAGES, isRefi, localDate } from '../data/constants.js?v=202612080470';
+import { emdTotal } from '../data/emd-split.js?v=202612161610';
 import { phaseOf, PHASES } from '../data/agent-portal.js?v=202612121610';
 import { placeText } from '../data/cla-offices.js?v=202612080470';
 import { modAccess } from '../data/modules.js?v=202612080470';
@@ -45,7 +46,7 @@ const addDays = (iso, n) => (iso ? new Date(Date.parse(String(iso).slice(0, 10) 
 const days = (from, to) => Math.round((Date.parse(to + 'T12:00:00Z') - Date.parse(from + 'T12:00:00Z')) / 864e5);
 export function sampleFacts(d) {
   const h = hash(d.fileNumber); const stage = Number(d.stage) || 0; const closed = d.status === 'Closed' || stage >= 10;
-  const price = Number(d.purchasePrice) || 0; const loan = Number(d.loanAmount) || 0; const emd = Number(d.emdAmount) || 0;
+  const price = Number(d.purchasePrice) || 0; const loan = Number(d.loanAmount) || 0; const emd = Number(emdTotal(d)) || 0;   // NG-1
   // title: search after intake, a commitment once the closing is being scheduled, exceptions cleared during processing
   const searched = stage >= 1 || closed; const committed = stage >= 4 || closed; const final = stage >= 6 || closed;
   const exceptions = final ? 0 : committed ? 1 + (h % 2) : 0; const liens = 1 + (h % 2);
@@ -95,7 +96,7 @@ export function orderSummary({ d, user, ov, inv = [], tasks = [], canWire, staff
   const buyerSide = staffView || (user.roles || [user.role]).some((r) => r === 'Client-Buyer' || r === 'Buyer Agent');
   // 1. price
   const c1 = card('price', html`${head(refi ? fmtMoney(d.loanAmount) || '\u2014' : fmtMoney(d.purchasePrice) || '\u2014', refi ? 'Loan Amount · Refinance' : html`Purchase Price <span class="tc-slash">/</span> ${d.transactionType || 'Purchase'}`)}
-    ${cols(html`${f('Loan Amount', fmtMoney(d.loanAmount))}${refi ? '' : f('Earnest Money Deposit', d.emdAmount == null || d.emdAmount === '' ? '' : html`${fmtMoney(d.emdAmount)}${d.emdDueDate ? html` <span class="tc-note">due ${fmtDate(d.emdDueDate)}</span>` : ''}`)}`,
+    ${cols(html`${f('Loan Amount', fmtMoney(d.loanAmount))}${refi ? '' : f('Earnest Money Deposit', emdTotal(d) == null ? '' : html`${fmtMoney(emdTotal(d))}${d.emdDueDate ? html` <span class="tc-note">due ${fmtDate(d.emdDueDate)}</span>` : ''}`)}`,
       html`${refi ? '' : f('Sales Price', fmtMoney(d.purchasePrice))}${f('County', d.county ? `${d.county}, ${d.state}` : '')}`)}`);
   // 2. stage + phase progress
   const steps = html`<ol class="tc-phases" aria-label="Closing progress">${ph.steps.map((st) => html`<li class="${st.state}" title="${st.name}"><span></span>${st.name}</li>`)}</ol>`;

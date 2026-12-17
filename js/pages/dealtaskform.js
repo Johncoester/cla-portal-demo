@@ -10,7 +10,7 @@ import { ssnStaff } from '../data/buyer-ssn.js?v=202611120200';
 import { spouseSectionHtml, spouseSectionHidden, spousePayload, spousePhoneError, loadSpouseRows, applySpouse, bindSsnDash, showSsnMask } from './spouse.js?v=202612101830';
 import { MAX_UPLOAD_BYTES, ALLOWED_UPLOAD_EXT, isRefi } from '../data/constants.js?v=202612080470';
 import { formatUploadMax, assertUploadSize } from '../data/upload-limit.js?v=202611312900';
-import { CLS, LABEL } from './dealtasks.js?v=202612161540';
+import { CLS, LABEL } from './dealtasks.js?v=202612171430';
 import { bindAddressFill } from '../data/address-fill.js?v=202612080470';
 import { brokerMailPrompt, fillMailFromBroker, isFedExOvernightPayout } from '../data/broker-mail-address.js?v=202612080460';
 import { AGENT_ROLE_SIDE } from '../data/agent-fees.js?v=202611246500';
@@ -335,10 +335,10 @@ export function mountIntakeForm(root, { api, t, afterSave }) {
 
 // MF-107 (Matt, Dec 2): "Your agent filled this in for you" showed on tasks the seller filled in themselves. Hosted task rows carry ownerProfileId, not ownerId,
 // so savedBy !== ownerId was always true once anything was saved. A seller task now compares against the owner (falling back to the viewer, who owns their own copy):
-// the note shows only when someone else saved it. Buyer and agent tasks keep the old check until Matt says whether this covers them.
+// the note shows only when someone else saved it.
+// MF-107b (Matt, Dec 16): Matt said yes to the same fix for buyer and agent tasks, so every own task now compares against the real owner.
 export function agentFilledNote(t, viewerId) {
   if (!t || !t.mine || !t.savedBy) return false;
-  if (t.assignedRole !== 'Client-Seller') return t.savedBy !== t.ownerId;
   return t.savedBy !== (t.ownerId || t.ownerProfileId || viewerId || null);
 }
 
@@ -409,7 +409,7 @@ async function allClientTasksDone(api, deal, user) {
 }
 
 // Francis, Nov 3: agent tasks (kind 'agent') have their own page
-async function ctx0(c, taskP) { const t = await (taskP || c.api.getTask(c.params.sub)).catch(() => null); if (!t || t.kind !== 'agent') return null; const m = await import('./dealagenttask.js?v=202612161540'); return m.render(c); }
+async function ctx0(c, taskP) { const t = await (taskP || c.api.getTask(c.params.sub)).catch(() => null); if (!t || t.kind !== 'agent') return null; const m = await import('./dealagenttask.js?v=202612171430'); return m.render(c); }
 
 /* MF-129: when FedEx overnight is selected, offer the Broker address from the agent profile. */
 async function bindBrokerMailAddress(form, { api } = {}) {

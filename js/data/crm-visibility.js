@@ -3,7 +3,7 @@
  * Everyone else may change only a record they own. The same rule is enforced
  * in the database. This file only decides what the screen shows. */
 
-import { crmReadOnly } from './crm.js?v=202612022100';
+import { crmReadOnly } from './crm.js?v=202612171215';
 
 export const CRM_LOCK_NOTE = 'Only the owner or an admin can change this record.';
 export const CRM_READONLY_NOTE = 'You have read-only access to the CRM.';

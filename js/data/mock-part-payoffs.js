@@ -4,8 +4,8 @@
  * Payoffs flow into the fee ledger (ALTA Payoffs, CD seller side N / a refinance's payoffs) as ONE line per payoff, kept in step on every save.
  * Nothing is ever deleted (retire = soft delete, logged) and nothing is sent. No wire instructions, bank details or SSNs are stored. FAKE DATA. */
 import { cleanPayoff, payoffCalc, payoffFeeInput, cleanCompany, companyMatches, cleanOrderInfo, orderInfoLines, cleanNote, hoaGrFeeInput, HOA_GR_PRESETS, PAYOFF_TASKS, PAYOFF_FOLDERS,
-  OTHER_CONTACT_TYPES, MANAGED_TYPES, otherTypeLabel, MAX_PAYOFFS, PAYOFF_TABS } from './payoffs.js?v=202612161540';
-import { acctCanRead, acctCanEdit, ACCOUNTING_OFF, ACCOUNTING_STAFF_ONLY, ACCOUNTING_READ_ONLY, closingDateOf } from './accounting.js?v=202611247900';
+  OTHER_CONTACT_TYPES, MANAGED_TYPES, otherTypeLabel, MAX_PAYOFFS, PAYOFF_TABS } from './payoffs.js?v=202612171430';
+import { acctCanRead, acctCanEdit, ACCOUNTING_OFF, ACCOUNTING_STAFF_ONLY, ACCOUNTING_READ_ONLY, closingDateOf } from './accounting.js?v=202612161610';
 import { SETTLEMENT_AGENT } from './qualia-charges.js?v=202611243300';
 import { dotFromRow } from './payoff-commitment-import.js?v=202612152200';
 export function ensurePayoffs(d) { for (const k of ['payoffs', 'otherCompanies', 'dealOtherContacts', 'payoffInfo', 'payoffNotes', 'payoffLog']) if (!Array.isArray(d[k])) d[k] = []; return d; }
