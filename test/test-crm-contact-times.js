@@ -72,7 +72,7 @@ for (const file of files) {
     hits.get(target).push({ from: rel, stamp: m[3] });
   }
 }
-const want = new Map([['js/pages/crm.js', '202612171215'], ['js/app.js', '202612171340']]);
+const want = new Map([['js/pages/crm.js', '202612171215'], ['js/app.js', '202612171525']]);
 const issues = [];
 const dual = [];
 const missing = [];
@@ -89,7 +89,7 @@ ok(dual.length === 0, 'dual-stamp scan ' + dual.length + (dual.length ? ': ' + d
 ok(missing.length === 0, 'recursive import check missing ' + missing.length + (missing.length ? ': ' + missing.join('; ') : ''));
 ok(at1800.length === 0, 'the previous crm.js stamp 202611121800 is unused' + (at1800.length ? ': ' + at1800.join(',') : ''));
 const appImporters = (hits.get('js/app.js') || []).map((h) => h.from + '@' + h.stamp);
-ok(appImporters.length === 1 && appImporters[0] === 'index.html@202612171340', 'index.html loads app.js at 202612072400');
+ok(appImporters.length === 1 && appImporters[0] === 'index.html@202612171525', 'index.html loads app.js at 202612072400');
 const crmImporters = (hits.get('js/pages/crm.js') || []).map((h) => h.from + '@' + h.stamp);
 ok(crmImporters.length === 1 && crmImporters[0] === 'js/app.js@202612171215', 'app.js loads the CRM page at 202612072300');
 console.log('cache-stamp issues', issues.length);
@@ -149,7 +149,8 @@ const esignSite = new Set(['js/pages/esign-prepare.js']);   // ESIGN-SITE-1: the
 const ff128 = new Set(['js/data/payoffs.js']);   // FF-128: payoff per diem uses the signed TO - FROM days. Content change, not stamp-only.
 const ff127 = new Set(['js/data/payoff-commitment-import.js', 'js/data/supabase-payoffs.js', 'js/data/mock-part-payoffs.js', 'js/pages/dealpayoffs.js']);   // FF-127: Import From Commitment on Payoffs (a new module, a read in each adapter, and the button). Content change, not stamp-only.   // MF-156b: the TC deal read lists the readable deals columns instead of select('*')
 const ng1 = new Set(['js/data/emd-split.js', 'js/data/accounting.js', 'js/data/cd-pages.js', 'js/data/constants.js', 'js/data/dashboard-load.js', 'js/data/deal-columns.js', 'js/data/emd-holder.js', 'js/data/mock-part-deals.js', 'js/data/mock-part-tc.js', 'js/data/supabase-accounting.js', 'js/data/supabase-adapter.js', 'js/data/supabase-tc.js', 'js/pages/dashboard.js', 'js/pages/deal.js', 'js/pages/dealaccounting-contract.js', 'js/pages/ordernew.js', 'js/pages/tc-overview.js', 'js/pages/theme-cards.js']);   // NG-1: Initial and Additional Deposit. Content changes, not stamp-only.
-const unstamped = servedDirty.filter((f) => f.endsWith('.js') && !ng1.has(f) && !ff128.has(f) && !ff127.has(f) && !esignSite.has(f) && !mf156b.has(f) && !mf149.has(f) && !mf131.has(f) && !mf146.has(f) && !mf150.has(f) && !ff122.has(f) && !mf164.has(f) && !mf158.has(f) && f !== 'js/pages/crm.js' && f !== 'js/app.js' && !anyrole.has(f) && !tc4.has(f) && !ff113.has(f) && !e2eGreen1.has(f) && !connect6.has(f) && !connect7.has(f) && !connect8.has(f) && !ff117.has(f) && !ff118.has(f) && !mf099.has(f) && !mf098.has(f) && !jnCrmFields.has(f) && !mf112.has(f) && !mf111.has(f) && !jnDealShortcuts.has(f) && !ff037.has(f) && !jnCrmMassOwner.has(f) && !speed0820.has(f) && !stampOnly(f));
+const ff133 = new Set(['js/pages/dealmsgs.js']);   // FF-133: the Start a conversation window shows the Preprocessor CC line. Content change, not stamp-only.
+const unstamped = servedDirty.filter((f) => f.endsWith('.js') && !ff133.has(f) && !ng1.has(f) && !ff128.has(f) && !ff127.has(f) && !esignSite.has(f) && !mf156b.has(f) && !mf149.has(f) && !mf131.has(f) && !mf146.has(f) && !mf150.has(f) && !ff122.has(f) && !mf164.has(f) && !mf158.has(f) && f !== 'js/pages/crm.js' && f !== 'js/app.js' && !anyrole.has(f) && !tc4.has(f) && !ff113.has(f) && !e2eGreen1.has(f) && !connect6.has(f) && !connect7.has(f) && !connect8.has(f) && !ff117.has(f) && !ff118.has(f) && !mf099.has(f) && !mf098.has(f) && !jnCrmFields.has(f) && !mf112.has(f) && !mf111.has(f) && !jnDealShortcuts.has(f) && !ff037.has(f) && !jnCrmMassOwner.has(f) && !speed0820.has(f) && !stampOnly(f));
 ok(unstamped.length === 0, 'no other served module changed except a cache stamp' + (unstamped.length ? ': ' + unstamped.join(', ') : ''));
 
 console.log(fail ? fail + ' failed' : 'crm contact times passed');
