@@ -82,6 +82,13 @@ This file lists the portal's major features: how each one should work, how far a
 - **What's built:** public.thread_people (names and roles of the people in conversations) uses the same rule as private.thread_member after MF-163: a Sales Person / Sales Team login assigned to the file (deal_sales_people) gets the names, so the Inbox no longer shows them blank.
 - **Database:** supabase/migrations/20261215110000_mf163b_thread_people_sales.sql (drift-checked against TEST's Dec 15 body; rollback restores it exactly). No client change. Test: test/test-mf-163b-thread-people-sales-sql.sh (25 checks).
 
+## Closing Appointment: Signing address for a Mobile notary proposal (FF-132)
+- **Status:** In review (PR open; database change `supabase/migrations/20261217150000_ff132_mobile_notary_signing_address.sql`, needs a Rule 27 review). Francis Santos (Processor), email Dec 17 2026 12:52 PM ET (Gmail 1a2852264d1785d1, file VA-26-97492); confirmed with answers Dec 17 1:27 PM ET (Gmail 1a28542a12042a09).
+- **How it should work:** on Closing Appointment > "Propose a closing time", picking Where = Mobile notary shows a separate required Signing address field (red *), which starts blank and is not pre-filled with the property address. For any other place it is hidden and not needed. The processor sees the signing address on the proposal on the file and in the "proposed a closing time" notification; the buyer or seller sees it on their own proposal.
+- **What's built:** the field in the "Propose a closing time" window (Buyer, Seller, Buyer Agent and Listing Agent all use that window; staff cannot propose). Blank is blocked in the window and by the database function. New column `closing_proposals.signing_address`; `propose_closing` takes an optional `p_signing_address`. The processor's Schedule / Change the scheduled closing window (FF-063 #3) is unchanged.
+- **Missing:** not yet checked on TEST; the database file is not applied on TEST yet. Confirming a Mobile notary proposal does not copy the client's signing address into the processor's scheduled-closing notary address (the processor still types it there, as before).
+- Spec: [docs/specs/ff-132-mobile-notary-signing-address.md](docs/specs/ff-132-mobile-notary-signing-address.md)
+
 ## Payoffs: a blank To date gives $0.00 additional interest (FF-131)
 - **Status:** In review (PR 672 open, no database change). Francis, email Dec 16 2026 1:48 PM ET (Gmail 1a2802fd2d92a272); confirmed Dec 16 2:29 PM ET (Gmail 1a280548d4515d95).
 - **How it should work:** on Accounting > Payoffs > Calculate Additional Interest, a blank TO date means 0 days and $0.00 additional interest, so the Total Due and the Settlement Statement payoff line do not include interest.
