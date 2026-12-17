@@ -85,7 +85,25 @@ const diffLines = (file) => execFileSync('git', ['diff', '-U0', mainRef, 'HEAD',
 const MF123_TC_INDEX = [/i === 3 \? q\.closingDate : i === 9 &&/, /i === 4 \? q\.closingDate : i === 10 &&/];
 // MF-156b (rule 5, PR 655): the one TC line that moves from select('*') to the readable columns list. Exactly these two lines (old and new) and nothing else in supabase-tc.js.
 const MF156B_TC_DEALROW = [/^-  const dealRow = async \(id\) => camel\(ok\(await sb\.from\('deals'\)\.select\('\*'\)\.eq\('id', id\)\.single\(\)\)\);$/, /^\+  const dealRow = async \(id\) => camel\(ok\(await sb\.from\('deals'\)\.select\(DEAL_READ_COLS\)\.eq\('id', id\)\.single\(\)\)\);   \/\/ MF-156b: no scheduling columns needed here$/];
-const stampOnlyOrUnchanged = (file) => { const diff = diffLines(file); return diff.length === 0 || diff.every((l) => /\?v=20261\d+/.test(l) || (file === 'js/data/supabase-tc.js' && (MF123_TC_INDEX.some((re) => re.test(l)) || MF156B_TC_DEALROW.some((re) => re.test(l))))); };
+// NG-1 (rule 5, PR 668): the EMD split into Initial and Additional Deposit changes exactly these lines in supabase-tc.js
+// (the emd-split import, the received amount defaulting to the total, the Additional Deposit read in getContractInfo,
+// and its save in updateContractInfo). Each line is matched exactly; anything else in supabase-tc.js still fails.
+const NG1_TC_LINES = new Set([
+  "+import { emdTotal } from './emd-split.js?v=202612161610';",
+  "-    receivedAmount: q.emdReceivedAmount == null ? q.emdAmount : q.emdReceivedAmount, holder: q.emdHolder || '',",
+  "+    receivedAmount: q.emdReceivedAmount == null ? emdTotal(q) : q.emdReceivedAmount,   // NG-1: Initial + Additional Deposit",
+  "+    holder: q.emdHolder || '',",
+  "-        emdAmount: q.emdAmount ?? '', emdHolder: q.emdHolder || '', closingDate: q.closingDate || '',",
+  "+        emdAmount: q.emdAmount ?? '', emdAdditionalAmount: q.emdAdditionalAmount ?? '', emdHolder: q.emdHolder || '', closingDate: q.closingDate || '',",
+  "+      // NG-1: Additional Deposit is saved by its own function, with the same checks as update_tc_contract.",
+  "+      if (patch.emdAdditionalAmount !== undefined) {",
+  "+        const want = moneyAmount(patch.emdAdditionalAmount);",
+  "+        const cur = ok(await sb.from('deals').select('emd_additional_amount').eq('id', id).single()) || {};",
+  "+        const have = cur.emd_additional_amount == null ? null : Number(cur.emd_additional_amount);",
+  "+        if ((want == null ? null : Number(want)) !== have) ok(await sb.rpc('set_deal_emd_additional', { p_deal: id, p_amount: want }));",
+  "+      }"
+]);
+const stampOnlyOrUnchanged = (file) => { const diff = diffLines(file); return diff.length === 0 || diff.every((l) => /\?v=20261\d+/.test(l) || (file === 'js/data/supabase-tc.js' && (MF123_TC_INDEX.some((re) => re.test(l)) || MF156B_TC_DEALROW.some((re) => re.test(l)) || NG1_TC_LINES.has(l)))); };
 ok(stampOnlyOrUnchanged('js/data/supabase-tc.js') && stampOnlyOrUnchanged('js/data/nov5-rules.js') && stampOnlyOrUnchanged('js/data/county-auto.js'), 'supabase-tc, nov5-rules, and county-auto are unchanged or change only a cache stamp');
 const moneySlice = (src) => src.slice(src.indexOf('export const moneyClean'));
 ok(moneySlice(execFileSync('git', ['show', mainRef + ':js/data/constants.js'], { cwd: root, encoding: 'utf8' })) === moneySlice(read('js/data/constants.js')), 'money helpers in constants.js are unchanged');
@@ -122,7 +140,7 @@ for (const [target, hits] of stamps) {
 const janinePins = (stamps.get('js/data/crm-janine.js') || []).filter((h) => allowOld.has(h.from));
 if (janinePins.length !== allowOld.size || janinePins.some((h) => h.stamp !== '202612080470')) issues.push('crm-janine pin moved');
 ok(issues.length === 0, 'cache stamps agree' + (issues.length ? ': ' + issues.join('; ') : ''));
-ok(html.includes('js/app.js?v=202612161400') && html.includes('css/portal.css?v=202612152100'), 'index.html uses the current shell stamp');
+ok(html.includes('js/app.js?v=202612171215') && html.includes('css/portal.css?v=202612152100'), 'index.html uses the current shell stamp');
 const tList = performance.now();
 const api = createMockAdapter({ storage: mem(), sessionStorage: mem() });
 await api.signInDev('u-admin');

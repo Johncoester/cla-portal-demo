@@ -69,22 +69,28 @@ export function applyNoEmdToForm(f, heldKey = 'emdHeldBy') {
   if (!f || !isNoEmd(f[heldKey])) return f;
   f[heldKey] = 'No EMD';
   f.emdAmount = 0;
+  if ('emdAdditionalAmount' in f) f.emdAdditionalAmount = 0;   // NG-1: No EMD means no Additional Deposit either
   f.emdDueDate = '';
   f.emdDueOn = '';
   return f;
 }
 
-export function wireEmdHolderFields(root, { held = 'emdHeldBy', amount = 'emdAmount', due = 'emdDueDate' } = {}) {
+export function wireEmdHolderFields(root, { held = 'emdHeldBy', amount = 'emdAmount', due = 'emdDueDate', additional = 'emdAdditionalAmount' } = {}) {
   if (!root) return;
   const sel = root.querySelector(`[name="${held}"]`);
   const amt = root.querySelector(`[name="${amount}"]`);
   const dueEl = root.querySelector(`[name="${due}"]`);
+  const addEl = root.querySelector(`[name="${additional}"]`);   // NG-1
   if (!sel) return;
   const apply = () => {
     const off = isNoEmd(sel.value);
     if (amt) {
       if (off) { amt.value = '0'; amt.setAttribute('readonly', 'readonly'); }
       else amt.removeAttribute('readonly');
+    }
+    if (addEl) {
+      if (off) { addEl.value = '0'; addEl.setAttribute('readonly', 'readonly'); }
+      else addEl.removeAttribute('readonly');
     }
     if (dueEl) {
       if (off) {

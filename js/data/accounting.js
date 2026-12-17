@@ -56,6 +56,7 @@ const s = (v, max) => String(v == null ? '' : v).trim().slice(0, max);
 import { computeProration, cleanProration, prorationRange, PRORATION_ITEMS } from './prorations.js?v=202611070139';
 import { waterEscrowFeeInput, WATER_ESCROW_KEY } from './prorate-defaults.js?v=202611223100';
 import { excessDepositOf } from './earnest-commission.js?v=202611246500';
+import { emdTotal } from './emd-split.js?v=202612161610';
 const flag0 = (x) => !!x && x !== 'false' && x !== '0';
 // QUALIA layout (John, Nov 4 2026): per-line payments + section settings (meta), the CD text of a line, E.01 recording fees as one line
 import { cleanMeta, cdText, recTypeOf, recordingText } from './qualia-charges.js?v=202611243300';
@@ -157,7 +158,7 @@ export const withCalcFlags = (f) => (isCalculated(f) ? { ...f, overridden: isOve
 // Change them on File Overview. A typed fee that already uses the same name is left as the one copy, so the order figure is not added again.
 const orderRaw = (deal, key) => {
   if (key === 'excessDeposit') return excessDepositOf(deal);
-  const raw = key === 'salesPrice' ? (deal.purchasePrice ?? deal.purchase_price) : key === 'deposit' ? (deal.emdAmount ?? deal.emd_amount) : (deal.loanAmount ?? deal.loan_amount);
+  const raw = key === 'salesPrice' ? (deal.purchasePrice ?? deal.purchase_price) : key === 'deposit' ? emdTotal(deal) : (deal.loanAmount ?? deal.loan_amount);
   if (raw === '' || raw == null) return null;
   const n = Number(raw); return Number.isFinite(n) ? round2(n) : null;
 };
