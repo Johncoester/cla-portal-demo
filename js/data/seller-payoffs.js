@@ -3,7 +3,7 @@
  * the processor to order the payoff. The Payoffs page lists each mortgage the seller entered and whether it is already a payoff.
  * The processor adds one (or all) with one click; each becomes the next free payoff tab with the lender, phone, loan number and a note.
  * Amounts stay blank until the payoff statement comes in. Pure functions; the page does the reads and saves (the existing savePayoff). */
-import { MAX_PAYOFFS, PAYOFF_TABS } from './payoffs.js?v=202612171430';
+import { MAX_PAYOFFS, PAYOFF_TABS } from './payoffs.js?v=202612171610';
 
 export const MORTGAGE_CODE = 'mortgage_info';
 const s = (v) => (v == null ? '' : String(v)).trim();

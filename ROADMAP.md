@@ -82,6 +82,13 @@ This file lists the portal's major features: how each one should work, how far a
 - **What's built:** public.thread_people (names and roles of the people in conversations) uses the same rule as private.thread_member after MF-163: a Sales Person / Sales Team login assigned to the file (deal_sales_people) gets the names, so the Inbox no longer shows them blank.
 - **Database:** supabase/migrations/20261215110000_mf163b_thread_people_sales.sql (drift-checked against TEST's Dec 15 body; rollback restores it exactly). No client change. Test: test/test-mf-163b-thread-people-sales-sql.sh (25 checks).
 
+## Payoffs: auto-save updates the Settlement Statement (FF-129)
+- **Status:** In review (PR open, no database change). Francis, email Dec 16 2026 1:48 PM ET (Gmail 1a2802fd2d92a272); confirmed Dec 16 2:29 PM ET (Gmail 1a280548d4515d95).
+- **How it should work:** on Accounting > Payoffs, a change to a payoff field saves by itself, without clicking Save payoff, and the Settlement Statement payoff line updates.
+- **What's built:** debounced auto-save (700 ms after the last change, or when leaving the field) through the existing savePayoff path; Saving… / Saved / Not saved status; invalid input is not saved and shows its message; pending saves flush when leaving the page; Save payoff stays as a manual fallback.
+- **Missing:** not yet checked on TEST.
+- Test: `test/test-ff-129-payoff-autosave.js`. Spec: [docs/specs/ff-129-payoff-autosave.md](docs/specs/ff-129-payoff-autosave.md)
+
 ## Payoffs: additional charge description is required (FF-130)
 - **Status:** In review (PR 673 open, no database change). Francis Santos, email Dec 16 2026 1:48 PM ET (Gmail 1a2802fd2d92a272); confirmed Dec 16 2:29 PM ET (Gmail 1a280548d4515d95): "Description should be required so the amount will be added on the total".
 - **How it should work:** on Accounting > Payoffs > Line Items, an additional charge that has an amount must have a description, so every charge is counted in the total payoff.
