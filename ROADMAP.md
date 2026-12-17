@@ -82,6 +82,13 @@ This file lists the portal's major features: how each one should work, how far a
 - **What's built:** public.thread_people (names and roles of the people in conversations) uses the same rule as private.thread_member after MF-163: a Sales Person / Sales Team login assigned to the file (deal_sales_people) gets the names, so the Inbox no longer shows them blank.
 - **Database:** supabase/migrations/20261215110000_mf163b_thread_people_sales.sql (drift-checked against TEST's Dec 15 body; rollback restores it exactly). No client change. Test: test/test-mf-163b-thread-people-sales-sql.sh (25 checks).
 
+## Payoffs: a blank To date gives $0.00 additional interest (FF-131)
+- **Status:** In review (PR 672 open, no database change). Francis, email Dec 16 2026 1:48 PM ET (Gmail 1a2802fd2d92a272); confirmed Dec 16 2:29 PM ET (Gmail 1a280548d4515d95).
+- **How it should work:** on Accounting > Payoffs > Calculate Additional Interest, a blank TO date means 0 days and $0.00 additional interest, so the Total Due and the Settlement Statement payoff line do not include interest.
+- **What's built:** a blank TO no longer borrows the good-through date or the closing date. FF-128 (both dates entered, signed days) is unchanged; a blank FROM still defaults to the interest date.
+- **Missing:** not yet checked on TEST. A payoff saved earlier with a blank TO keeps its old Settlement Statement line until it is saved again.
+- Spec: [docs/specs/ff-131-blank-to-date.md](docs/specs/ff-131-blank-to-date.md)
+
 ## Orders: EMD split into Initial Deposit and Additional Deposit (NG-1)
 - **Status:** In review (PR open). Nathaly Guerrero, video 12/16/2026; confirmed by email "Yes, this is correct" Dec 16 2026 11:01 AM ET (Gmail 1a27f96413c61b79).
 - **How it should work:** the one EMD amount becomes two fields, Initial Deposit and Additional Deposit. The existing EMD amount is the Initial Deposit, so existing files keep their value. Wherever a total EMD is used (TC dashboard Outstanding / overdue EMDs, settlement / accounting Deposit, cash to close, the client / agent EMD box), the total is Initial + Additional.
