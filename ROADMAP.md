@@ -54,6 +54,14 @@ This file lists the portal's major features: how each one should work, how far a
 - **What's built:** public.thread_people (names and roles of the people in conversations) uses the same rule as private.thread_member after MF-163: a Sales Person / Sales Team login assigned to the file (deal_sales_people) gets the names, so the Inbox no longer shows them blank.
 - **Database:** supabase/migrations/20261215110000_mf163b_thread_people_sales.sql (drift-checked against TEST's Dec 15 body; rollback restores it exactly). No client change. Test: test/test-mf-163b-thread-people-sales-sql.sh (25 checks).
 
+## Orders: EMD split into Initial Deposit and Additional Deposit (NG-1)
+- **Status:** In review (PR open). Nathaly Guerrero, video 12/16/2026; confirmed by email "Yes, this is correct" Dec 16 2026 11:01 AM ET (Gmail 1a27f96413c61b79).
+- **How it should work:** the one EMD amount becomes two fields, Initial Deposit and Additional Deposit. The existing EMD amount is the Initial Deposit, so existing files keep their value. Wherever a total EMD is used (TC dashboard Outstanding / overdue EMDs, settlement / accounting Deposit, cash to close, the client / agent EMD box), the total is Initial + Additional.
+- **What's built:** both fields on Place Order (and its review), Edit order details, Accounting > Basic Info > Earnest money, and the TC Contract info window. New column deals.emd_additional_amount, readable like emd_amount (MF-156b column grants). "No EMD" sets both to 0. A refinance has neither.
+- **Missing:** the database file is not applied on TEST yet. The agent's own "Earnest deposit amount" task answer stays one amount. Money input formatting is NG-2.
+- **Database:** supabase/migrations/20261216130000_ng1_emd_additional_deposit.sql (rollback supabase/rollbacks/20261216130000_ng1_emd_additional_deposit.sql). Tests: test/test-ng1-emd-split.js, test/test-ng1-emd-additional-sql.sh.
+- Spec: [docs/specs/ng-1-emd-initial-additional-deposit.md](docs/specs/ng-1-emd-initial-additional-deposit.md)
+
 ## Place Order: money boxes show $ and cents (NG-2)
 - **Status:** In review (PR open, no database change). Nathaly Guerrero, video Dec 16 2026; confirmed "Yes, this is correct" (Gmail 1a27f96413c61b79).
 - **How it should work:** on the new order screen, money boxes (purchase price, loan amount, EMD, agent fee amounts) keep commas while typing and show $X,XXX.XX when the user leaves the box, the way Qualia does.
