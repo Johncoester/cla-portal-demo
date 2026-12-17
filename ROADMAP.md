@@ -13,6 +13,14 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Processor alert: client won't attend closing or picks online settlement (NG-11)
+- **Status:** In review (PR open). Tracker row 688. Nathaly Guerrero, SellerRegistration.mp4 (Gmail 1a2847c7dea8a6af); confirmed Dec 17 2026 12:26 PM ET (Gmail 1a2850aa6ce2d098): "alert the processor as soon as the client says they won't attend closing OR picks online settlement. Either answer should trigger it."
+- **How it should work:** as soon as a buyer or seller saves Personal information with "Attending the closing?" = No, or "In-person or online settlement?" = Online, the file's processor gets a bell alert naming the client, Buyer or Seller, the file, and what they chose, linking to that task.
+- **What's built:** the alert is sent when a save newly shows No or Online (progress save or complete). Saving the same answers again sends nothing; changing back to Yes / In person and later to No / Online sends a new alert. The file's preprocessor gets the same alert. The person who saved never gets their own alert. Demo mode does it in the browser data; TEST does it in the database with a trigger on saved task answers.
+- **Database:** `supabase/migrations/20261217142500_ng11_closing_attendance_alert.sql` adds the trigger `tasks_closing_attendance_alert` on `public.tasks` (after update of form_data). Undo: `supabase/rollbacks/20261217142500_ng11_closing_attendance_alert.sql`. Needs Rule 27 review. Not applied on TEST yet.
+- **Missing:** buyers are not asked "In-person or online settlement?" (seller-only question), so a buyer can only trigger it with No. A closing proposal of "Remote (online)" or a seller scheduling choice of remote online notarization already sends the processor the usual proposal notice, but not this alert. Not checked on TEST yet.
+- Test: `test/test-ng11-closing-attendance-alert.js`.
+
 ## Phone numbers with dashes (NG-3)
 - **Status:** In review (PR open, no database change). Nathaly Guerrero, 12/16/2026 video; confirmed Dec 16 11:01 AM ET (Gmail 1a27f96413c61b79).
 - **How it should work:** on the new order screen, a phone typed with dashes (305-555-1234) is accepted, and a number typed without dashes is shown as 305-555-1234.
