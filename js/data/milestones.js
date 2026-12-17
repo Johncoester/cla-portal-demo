@@ -52,3 +52,38 @@ export function toggleMilestone(done, index) {
 export function milestonesDoneCount(done) {
   return (Array.isArray(done) ? done : []).filter(Boolean).length;
 }
+
+/* MF-168 (Matt Landsberg, Portal Feedback Dec 16 2026, Gmail 1a27febd80ca6c04; confirmed Dec 16 3:49 PM ET, Gmail 1a2809e2634dba7c):
+ * the 'Wire/Cash to Close Awareness' step (index 5) is no longer shown on any Order Status / closing progress bar, for every user.
+ * The wire awareness checkbox on Agreements covers it now. Display only: STAGES, the stored milestones_done set and
+ * deals.stage keep all 11 steps and their indexes, so reports and the database are unchanged. */
+export const HIDDEN_MILESTONE_INDEX = 5;
+export const VISIBLE_MILESTONE_COUNT = MILESTONE_COUNT - 1;
+export const isVisibleMilestone = (i) => Number(i) !== HIDDEN_MILESTONE_INDEX;
+export const visibleMilestoneIndexes = () => Array.from({ length: MILESTONE_COUNT }, (_, i) => i).filter(isVisibleMilestone);
+
+/** How many of the SHOWN milestones are checked (the hidden wire step is not counted). */
+export function visibleMilestonesDoneCount(done) {
+  return (Array.isArray(done) ? done : []).filter((v, i) => v && isVisibleMilestone(i)).length;
+}
+
+/** 1-based position of a stored index among the shown steps (the hidden step gets the position of the next shown step). */
+export function visibleStepNumber(index) {
+  const i = Number(index) || 0;
+  return visibleMilestoneIndexes().filter((v) => v < i).length + 1;
+}
+
+/** Linear progress (client and TC overviews) counted over the shown steps only.
+ * done = shown steps before the current stage (all shown steps when Closed). If the current stage is the hidden step,
+ * the next shown step (Processing) is shown as the current one. */
+export function visibleLinearProgress(stage, status) {
+  const total = VISIBLE_MILESTONE_COUNT;
+  const vis = visibleMilestoneIndexes();
+  if (status === 'Closed') return { total, done: total, currentIndex: null, stepNo: total, closed: true };
+  const n = Number(stage);
+  const cur = Number.isInteger(n) ? Math.max(0, Math.min(MILESTONE_COUNT - 1, n)) : 0;
+  const done = vis.filter((i) => i < cur).length;
+  const currentIndex = vis.includes(cur) ? cur : (vis.find((i) => i > cur) ?? null);
+  const stepNo = currentIndex == null ? total : vis.indexOf(currentIndex) + 1;
+  return { total, done, currentIndex, stepNo, closed: false };
+}

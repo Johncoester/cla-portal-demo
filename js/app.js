@@ -94,7 +94,7 @@ const pages = {
   dashboard: () => loadRoute(() => import('./pages/dashboard.js?v=202612161610')),
   orders: () => loadRoute(() => import('./pages/orders.js?v=202612111400')),
   'orders/new': () => loadRoute(() => import('./pages/ordernew.js?v=202612161610')),
-  deal: () => loadRoute(() => import('./pages/deal.js?v=202612161610')),
+  deal: () => loadRoute(() => import('./pages/deal.js?v=202612170630')),
   users: () => loadRoute(() => import('./pages/users.js?v=202612080470')),
   profile: () => loadRoute(() => import('./pages/profile.js?v=202612151830')),
   'contact-us': () => loadRoute(() => import('./pages/contact.js?v=202611161500')),

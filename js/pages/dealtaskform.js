@@ -402,7 +402,7 @@ export async function render(c0) {
  * Returns the message, or '' (anyone else, something still to do, or a failed read: the old behaviour). Two reads, only after a Complete. */
 async function allClientTasksDone(api, deal, user) {
   try {
-    const co = await import('./client-overview.js?v=202612151640');
+    const co = await import('./client-overview.js?v=202612170630');
     if (!(user && user.accountRole && co.isPureClient(user))) return '';
     return (await co.clientTodoLeft(api, deal, user)) === 0 ? co.ALL_TASKS_DONE : '';
   } catch (e) { return ''; }

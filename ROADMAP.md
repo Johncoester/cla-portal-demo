@@ -49,6 +49,14 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Order Status: remove the Wire/Cash to Close Awareness milestone (MF-168)
+- **Status:** In review (PR open, no database change). Matt Landsberg, email "Portal Feedback Dec 16" (Gmail 1a27febd80ca6c04, Dec 16 2026 12:34 PM ET); confirmed "yes, staff included" Dec 16 2026 3:49 PM ET (Gmail 1a2809e2634dba7c). Tracker row 675.
+- **How it should work:** the "Wire/Cash to Close Awareness" step is gone from the Order Status bar for every user, CLA staff included. The wire awareness checkbox on Agreements covers it now. The "X of N complete" count adds up over the steps that are shown.
+- **What's built:** display only. The Order Status bar (staff, sales, agents) leaves out the wire step and reads "X of 10 complete", counting only the shown steps (a checked wire step is not counted). The buyer / seller and Transaction Coordinator closing-progress views leave it out too, and their rings, "step N of M" line and step numbers count the 10 shown steps. The bar uses 10 columns on a computer (5 on a phone, as before).
+- **Decision:** the stored list (STAGES), deals.stage and the saved milestones_done set keep all 11 steps and their indexes, so reports and the database are unchanged and nothing needs a migration.
+- **Missing:** nothing known. Not merged, not on TEST yet.
+- Spec: [docs/specs/mf-168-remove-wire-milestone.md](docs/specs/mf-168-remove-wire-milestone.md). Tests: test/test-mf-168-remove-wire-milestone.js; MF-123 ring / overview checks updated (rule 5, explained in the PR).
+
 ## Assigned sales logins see the names in the file's conversations (MF-163b)
 - **Status:** Built (SQL; for John's rule 27 review, not merged, not applied). Follow-up to MF-163 (PR 654, tracker row 652), asked by John Dec 15 2026 9:14 AM ET; source Matt Landsberg's email Dec 14 2026 3:58 PM ET (Gmail 1a27659a51e4f60c), confirmed Gmail 1a2769b722dc05be.
 - **What's built:** public.thread_people (names and roles of the people in conversations) uses the same rule as private.thread_member after MF-163: a Sales Person / Sales Team login assigned to the file (deal_sales_people) gets the names, so the Inbox no longer shows them blank.
