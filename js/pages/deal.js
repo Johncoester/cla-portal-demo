@@ -11,7 +11,7 @@ import { slotText } from './dealclosing.js?v=202612151640';
 import { pickerHtml, mountPicker } from './person-picker.js?v=202612080820';
 import { buyerSellerEntry, manualPartyEntry, directoryModel, directoryChoice, directoryGroups } from '../data/file-party.js?v=202612080820';
 import { cleanFileNumber } from '../data/file-number.js?v=202611222500';
-import { composeModal } from './compose.js?v=202612080470';
+import { composeModal } from './compose.js?v=202612171200';
 import { sourceChoices, processorChoices, fileReferralState, referralContacts, referralPartyByCode, encodeReferral, applyReferralChange } from '../data/place-order.js?v=202612080470';
 import { processorPickLabel, processorPickError } from '../data/processor-pick.js?v=202611222000';
 import { closerChoices, closerInputValue, resolveCloser } from '../data/closer.js?v=202612080470';
@@ -20,10 +20,10 @@ import { canManageClosingLocations } from '../data/closing-location.js?v=2026120
 import { settlementSectionHtml, mountSettlement } from './settlement-section.js?v=202612080470';
 import { sampleFacts, SAMPLE } from './theme-cards.js?v=202612161610';
 import { themeOn } from '../theme.js?v=202611070139';
-import { renderClientOverview, clientSide, isPureClient, clientTabChrome } from './client-overview.js?v=202612151640';
-import { renderTcOverview, tcTabChrome } from './tc-overview.js?v=202612161610';
+import { renderClientOverview, clientSide, isPureClient, clientTabChrome } from './client-overview.js?v=202612171200';
+import { renderTcOverview, tcTabChrome } from './tc-overview.js?v=202612171200';
 import { gatherReads } from '../data/read-batch.js?v=202612150810';
-import { prefetchDealTab, warmDealTabs } from './deal-tab.js?v=202612161610';
+import { prefetchDealTab, warmDealTabs } from './deal-tab.js?v=202612171200';
 import { placeText } from '../data/cla-offices.js?v=202612080470';
 import { CLA_REPRESENTATION, claRepresentationWritesEnabled } from '../data/cla-representation.js?v=202611090950';
 import { lenderRoleLabel } from '../data/lender-file.js?v=202612080470';
@@ -931,9 +931,9 @@ async function automationModal(api, d, user) {
 // listing agent's details or anything CLA keeps staff-only) and that nothing is sent.
 function shareModal({ api, refresh }, d, ov, { buyer = false, seller = false } = {}) {
   const m = modal('Share Access', html`<form id="saf" class="form-grid" novalidate>
-      <label>First Name<input name="firstName" required maxlength="80"></label><label>Last Name<input name="lastName" required maxlength="80"></label>
-      <label class="span2">Email<input name="email" type="email" required maxlength="200"></label>
-      <label class="span2">Organization Permissions<select name="permission" required><option value="">Choose&hellip;</option>${options(ov.permissions, '')}</select></label>
+      <label>First Name <span class="req" aria-hidden="true">*</span><input name="firstName" required maxlength="80"></label><label>Last Name <span class="req" aria-hidden="true">*</span><input name="lastName" required maxlength="80"></label>
+      <label class="span2">Email <span class="req" aria-hidden="true">*</span><input name="email" type="email" required maxlength="200"></label>
+      <label class="span2">Organization Permissions <span class="req" aria-hidden="true">*</span><select name="permission" required><option value="">Choose&hellip;</option>${options(ov.permissions, '')}</select></label>
       ${buyer ? html`<p class="small span2" data-buyer-share-note>They would see only what you see on this file as the buyer: never the listing agent's contact details and nothing CLA Title keeps staff-only.</p>` : ''}
       ${seller ? html`<p class="small span2" data-seller-share-note>They would see only what you see on this file as the seller: never the buyer's agent's contact details and nothing CLA Title keeps staff-only.</p>` : ''}
       <p class="muted small span2">Demo build: the share is recorded on this order and shown to CLA Title. No email is sent and no login is created.</p>

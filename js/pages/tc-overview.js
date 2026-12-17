@@ -4,7 +4,7 @@ import { html, raw, $, $$, guard, formData, modal, closeModal, options, fmtDate,
 import { STAGES, DOC_TYPES, MAX_UPLOAD_BYTES, ALLOWED_UPLOAD_EXT, moneyShow, moneyAmount } from '../data/constants.js?v=202612080470';
 import { assertUploadSize } from '../data/upload-limit.js?v=202611312900';
 import { settlementSectionHtml, mountSettlement } from './settlement-section.js?v=202612080470';
-import { composeModal } from './compose.js?v=202612080470';
+import { composeModal } from './compose.js?v=202612171200';
 import { sameUploadId } from '../data/supabase-nov5.js?v=202612151900';
 import { partyDisplayName } from '../data/party-name.js?v=202611102000';
 import { assignedPartyRole, staffCoordinatorTitle } from '../data/party-role.js?v=202612080470';
