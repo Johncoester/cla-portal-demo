@@ -4,7 +4,7 @@
 import { phaseOf, UPDATE_TOPICS, ORG_PERMISSIONS } from './agent-portal.js?v=202612121610';
 import { CLA_PHONE, isRefi, viewOnly, isAgent, sideOf } from './constants.js?v=202612080470';
 import { partyDisplayName } from './party-name.js?v=202611102000';
-import { staffTaskCounts } from './party-task-completion.js?v=202611314500';
+import { staffTaskCounts } from './party-task-completion.js?v=202612171040';
 
 const OPEN = ['todo', 'in_progress', 'blocked'];
 const EMD_RECEIPT = /earnest money deposit receipt/i;

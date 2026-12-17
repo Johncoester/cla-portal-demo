@@ -1,9 +1,10 @@
 // Cross-file task list with filters, sort and Buyer / Seller / Agent grouping (Matt, Nov 2). Used by the Tasks page and the Processor's Work Queue.
 // Filtering happens in the browser on what the adapter returned (listAllTasks already applies the person's access). Existing styles only.
-import { html, $, $$, toText, fmtDate, pill, options } from '../ui.js?v=202611161500';
-import { filterTasks, sortTasks, groupTasks, isOverdue, TASK_SORTS, TASK_GROUPS, roleShort } from '../data/task-board.js?v=202612080470';
-import { annotatePartyTaskProgress, partyTaskStillOpen } from '../data/party-task-completion.js?v=202611314500';
-import { CLS, LABEL } from './dealtasks.js?v=202612161610';
+import { html, raw, $, $$, toText, fmtDate, pill, options } from '../ui.js?v=202611161500';
+import { overdueBoxHtml } from '../data/task-urgency.js';
+import { filterTasks, sortTasks, groupTasks, isOverdue, TASK_SORTS, TASK_GROUPS, roleShort } from '../data/task-board.js?v=202612171040';
+import { annotatePartyTaskProgress, partyTaskStillOpen } from '../data/party-task-completion.js?v=202612171040';
+import { CLS, LABEL } from './dealtasks.js?v=202612171040';
 
 const STATUS_OPTS = [['open', 'Incomplete (to do, started, blocked)'], ['done', 'Completed'], ['blocked', 'Blocked'], ['cancelled', 'Cancelled'], ['all', 'All statuses']];
 const FILE_OPTS = [['Open', 'Open files'], ['On Hold', 'On-hold files'], ['Closed', 'Closed files'], ['Cancelled', 'Cancelled files'], ['All', 'All files']];
@@ -38,7 +39,7 @@ const row = (t, today) => { const od = isOverdue(t, today); const partial = part
   return html`<tr data-task="${t.id}" data-group="${t.group}" data-party-open="${partial ? '1' : '0'}" class="${!partial && (t.status === 'done' || t.status === 'cancelled') ? 'is-done' : ''}">
     <td><a href="${taskLink(t)}">${t.title}</a>${progressNote(t)}</td><td class="nowrap"><a href="#/deals/${t.dealId}" data-file>${t.deal.fileNumber}</a></td><td>${t.deal.address}</td>
     <td>${t.personName || roleShort(t.assignedRole)}${t.personName ? html`<br><span class="muted small">${roleShort(t.assignedRole)}</span>` : ''}</td>
-    <td class="nowrap ${od ? 'bad-text' : ''}">${fmtDate(t.dueDate)}${od ? html`<br>${pill('overdue', 'bad')}` : ''}</td><td class="nowrap">${fmtDate(t.deal.closingDate) || html`<span class="muted">TBD</span>`}</td>
+    <td class="nowrap ${od ? 'bad-text' : ''}">${fmtDate(t.dueDate)}${od ? html`<br>${raw(overdueBoxHtml('overdue'))}` : ''}</td><td class="nowrap">${fmtDate(t.deal.closingDate) || html`<span class="muted">TBD</span>`}</td>
     <td>${pill(statusText, statusCls)}${!partial && t.status === 'done' && t.completedAt ? html`<br><span class="muted small">${fmtDate(String(t.completedAt).slice(0, 10))}</span>` : ''}</td></tr>`; };
 const table = (list, today) => html`<table class="tbl striped"><thead><tr><th>Task</th><th>File No</th><th>Property Address</th><th>Who</th><th>Due</th><th>Closing</th><th>Status</th></tr></thead>
   <tbody>${list.map((t) => row(t, today))}</tbody></table>`;

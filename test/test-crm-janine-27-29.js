@@ -89,7 +89,7 @@ const MF156B_TC_DEALROW = [/^-  const dealRow = async \(id\) => camel\(ok\(await
 // (the emd-split import, the received amount defaulting to the total, the Additional Deposit read in getContractInfo,
 // and its save in updateContractInfo). Each line is matched exactly; anything else in supabase-tc.js still fails.
 const NG1_TC_LINES = new Set([
-  "+import { emdTotal } from './emd-split.js?v=202612161610';",
+  "+import { emdTotal } from './emd-split.js?v=202612171040';",
   "-    receivedAmount: q.emdReceivedAmount == null ? q.emdAmount : q.emdReceivedAmount, holder: q.emdHolder || '',",
   "+    receivedAmount: q.emdReceivedAmount == null ? emdTotal(q) : q.emdReceivedAmount,   // NG-1: Initial + Additional Deposit",
   "+    holder: q.emdHolder || '',",
@@ -140,7 +140,7 @@ for (const [target, hits] of stamps) {
 const janinePins = (stamps.get('js/data/crm-janine.js') || []).filter((h) => allowOld.has(h.from));
 if (janinePins.length !== allowOld.size || janinePins.some((h) => h.stamp !== '202612080470')) issues.push('crm-janine pin moved');
 ok(issues.length === 0, 'cache stamps agree' + (issues.length ? ': ' + issues.join('; ') : ''));
-ok(html.includes('js/app.js?v=202612161610') && html.includes('css/portal.css?v=202612152100'), 'index.html uses the current shell stamp');
+ok(html.includes('js/app.js?v=202612171040') && html.includes('css/portal.css?v=202612171040'), 'index.html uses the current shell stamp');
 const tList = performance.now();
 const api = createMockAdapter({ storage: mem(), sessionStorage: mem() });
 await api.signInDev('u-admin');

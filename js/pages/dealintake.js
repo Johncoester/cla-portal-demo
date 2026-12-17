@@ -4,11 +4,12 @@
 // their tasks are done / overdue, and EVERY one of their intake sections with its status and answers on one page (no need to open each form).
 // Same data and permissions as the task pages: listTasks + getTask / getAgentTask (answers only where the viewer may already read them, bank
 // numbers masked as before). Expand all / Collapse all; everything starts expanded.
-import { html, $, $$, fmtDate, fmtDateTime, pill } from '../ui.js?v=202611161500';
+import { html, raw, $, $$, fmtDate, fmtDateTime, pill } from '../ui.js?v=202611161500';
+import { overdueBoxHtml } from '../data/task-urgency.js';
 import { fieldActive, fieldsForRole, fieldsForFile, withAccountHolderAddress, mortgageSummaryLines } from '../data/templates.js?v=202612101830';
 import { localDate, fmtPhone, isRefi } from '../data/constants.js?v=202612080470';
-import { CLS, LABEL } from './dealtasks.js?v=202612161610';
-import { entityLine } from './deal.js?v=202612161610';
+import { CLS, LABEL } from './dealtasks.js?v=202612171040';
+import { entityLine } from './deal.js?v=202612171040';
 
 const ORDER = ['Client-Buyer', 'Client-Seller', 'Buyer Agent', 'Listing Agent'];
 const ROLE_NAME = { 'Client-Buyer': 'Buyer', 'Client-Seller': 'Seller', 'Buyer Agent': "Buyer's agent", 'Listing Agent': 'Listing agent' };
@@ -44,7 +45,7 @@ export async function render({ api, deal }) {
   const people = new Map(); tasks.forEach((t) => { const k = t.participantId; if (!people.has(k)) people.set(k, { pid: k, role: t.assignedRole, name: t.ownerName || roleName(t.assignedRole), tasks: [] }); people.get(k).tasks.push(t); });
   const list = [...people.values()].sort((a, b) => ORDER.indexOf(a.role) - ORDER.indexOf(b.role) || a.name.localeCompare(b.name));
   const section = (t) => { const f = full.get(t.id) || t; const late = open(t) && t.dueDate && t.dueDate < today;
-    return html`<div class="intake-form" data-intake-task="${t.id}"><strong>${t.title}</strong> ${pill(LABEL[t.status], CLS[t.status])}${late ? html` ${pill('overdue', 'bad')}` : ''}
+    return html`<div class="intake-form" data-intake-task="${t.id}"><strong>${t.title}</strong> ${pill(LABEL[t.status], CLS[t.status])}${late ? html` ${raw(overdueBoxHtml('overdue'))}` : ''}
       <span class="muted small">${t.dueDate ? `due ${fmtDate(t.dueDate)}` : ''}${t.status === 'done' && t.completedAt ? ` \u00b7 completed ${fmtDateTime(t.completedAt)}` : ''}</span>
       <a class="ghost small" href="#/deals/${deal.id}/tasks/${t.id}">Open</a>
       ${t.completedByLabel ? html`<br><span class="muted small done-by">${t.completedByLabel}</span>` : ''}
@@ -52,7 +53,7 @@ export async function render({ api, deal }) {
   const block = (p) => { const done = p.tasks.filter((t) => t.status === 'done').length; const late = p.tasks.filter((t) => open(t) && t.dueDate && t.dueDate < today).length;
     const part = parts.find((z) => z.id === p.pid);
     return html`<details class="intake-party" data-intake-party="${p.pid}" data-role="${p.role}" open><summary><strong>${p.name}</strong> &middot; ${roleName(p.role)}
-      &middot; <span data-progress>${done} of ${p.tasks.length} done</span>${late ? html` ${pill(late + ' overdue', 'bad')}` : ''}${part && part.entity ? html` &middot; <span class="muted">entity: ${part.entity.name}</span>` : ''}</summary>
+      &middot; <span data-progress>${done} of ${p.tasks.length} done</span>${late ? html` ${raw(overdueBoxHtml(late + ' overdue'))}` : ''}${part && part.entity ? html` &middot; <span class="muted">entity: ${part.entity.name}</span>` : ''}</summary>
       ${part && part.entity ? entityLine(part.entity) : ''}${p.tasks.map(section)}</details>`; };
   const body = html`<div class="box-title"><h2><span class="h-ico"></span>Intake by person</h2><a class="ghost right" href="#/deals/${deal.id}/tasks">Task list</a></div>
     <p class="muted">${refi ? html`<span data-refi-intake>Refinance: every borrower on this order (no sellers or agents)</span>` : 'Every buyer, seller and agent on this order'} with all of their intake sections and answers in one place. Click a name to collapse or expand it.</p>

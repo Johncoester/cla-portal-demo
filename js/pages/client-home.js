@@ -4,7 +4,8 @@
 // property address and file number (the tap target that opens the file), the stage and closing date, and the open tasks
 // that are the client's to do, each linking straight to its form. On a phone the eight-column table is hidden (css/client-home.css).
 // Staff, agents and coordinators do not get this; their Open Orders page is unchanged.
-import { html, fmtDate } from '../ui.js?v=202611161500';
+import { html, raw, fmtDate } from '../ui.js?v=202611161500';
+import { overdueBoxHtml } from '../data/task-urgency.js';
 import { STAGES } from '../data/constants.js?v=202612080470';
 
 const OPEN = ['todo', 'in_progress', 'blocked'];
@@ -35,7 +36,7 @@ export function clientHomeCards(files) {
     <article class="ch-card${f.tasks.length ? ' needs-you' : ''}" data-ch-file="${f.id}">
       <a class="ch-open" href="#/deals/${f.id}" data-ch-open><span class="ch-addr">${f.street || f.fileNumber}</span><span class="ch-city">${f.cityLine}</span>
         <span class="ch-meta">File ${f.fileNumber}${f.role ? ` · You are the ${f.role}` : ''}${f.stage ? ` · ${f.stage}` : ''}${f.closingDate ? ` · Closing ${fmtDate(f.closingDate)}` : ''}</span></a>
-      ${f.tasks.length ? html`<div class="ch-tasks" data-ch-tasks><h3>Needed from you (${f.tasks.length})</h3><ul>${f.tasks.map((t) => html`<li><a href="${taskHref(t)}" data-ch-task>${t.title}</a>${t.dueDate ? html` <span class="ch-due${t.overdue ? ' late' : ''}">${t.overdue ? 'Overdue, was due ' : 'Due '}${fmtDate(t.dueDate)}</span>` : ''}</li>`)}</ul></div>`
+      ${f.tasks.length ? html`<div class="ch-tasks" data-ch-tasks><h3>Needed from you (${f.tasks.length})</h3><ul>${f.tasks.map((t) => html`<li><a href="${taskHref(t)}" data-ch-task>${t.title}</a>${t.dueDate ? html` <span class="ch-due${t.overdue ? ' late' : ''}">${t.overdue ? html`${raw(overdueBoxHtml('overdue'))} was due ` : 'Due '}${fmtDate(t.dueDate)}</span>` : ''}</li>`)}</ul></div>`
         : html`<p class="ch-clear muted" data-ch-clear>Nothing needed from you right now.</p>`}
     </article>`)}</section>`;
 }
