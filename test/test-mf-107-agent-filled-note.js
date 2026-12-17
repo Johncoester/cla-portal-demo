@@ -22,7 +22,7 @@ ok(agentFilledNote({ ...hostedSeller, savedBy: 'u-agent' }, 'u-s') === true, 'se
 ok(agentFilledNote({ ...hostedSeller, ownerProfileId: null, savedBy: 'u-agent' }, 'u-s') === true, 'agent-saved seller copy with no owner yet: the note stays');
 ok(agentFilledNote({ ...hostedSeller, mine: false, savedBy: 'u-agent' }, 'u-s') === false, 'not the viewer\'s own task: no note');
 ok(agentFilledNote({ ...hostedSeller, savedBy: null }, 'u-s') === false, 'nothing saved yet: no note');
-ok(agentFilledNote({ mine: true, assignedRole: 'Client-Buyer', ownerProfileId: 'u-b', savedBy: 'u-b' }, 'u-b') === true, 'buyer task: old behaviour kept for now (open question for Matt)');
+ok(agentFilledNote({ mine: true, assignedRole: 'Client-Buyer', ownerProfileId: 'u-b', savedBy: 'u-b' }, 'u-b') === false, 'buyer task the buyer saved: no note (MF-107b: Matt said yes, Dec 16)');
 ok(agentFilledNote({ mine: true, assignedRole: 'Client-Buyer', ownerId: 'u-b', savedBy: 'u-b' }, 'u-b') === false, 'buyer task with ownerId (demo data): unchanged');
 
 // the whole task page, with the task shaped the way hosted rows are
@@ -43,6 +43,7 @@ async function page(userId, role, pick, shape) {
 const hosted = (by) => (t, user) => { const { ownerId, ...rest } = t; return { ...rest, ownerProfileId: ownerId, savedBy: by === 'self' ? user.id : by }; };
 ok((await page('u-seller', 'Client-Seller', () => true, hosted('self'))) === false, 'seller opens a task they saved themselves (hosted shape): no note');
 ok((await page('u-seller', 'Client-Seller', () => true, hosted('u-lagent'))) === true, 'seller opens a task an agent saved: the note shows');
-ok((await page('u-buyer', 'Client-Buyer', () => true, hosted('self'))) === true, 'buyer, hosted shape: unchanged (flagged for Matt)');
+ok((await page('u-buyer', 'Client-Buyer', () => true, hosted('self'))) === false, 'buyer opens a task they saved themselves (hosted shape): no note (MF-107b)');
+ok((await page('u-buyer', 'Client-Buyer', () => true, hosted('u-bagent'))) === true, 'buyer opens a task an agent saved (hosted shape): the note shows (MF-107b)');
 console.log(fail ? fail + ' failed' : 'mf-107 passed');
 if (fail) process.exit(1);
