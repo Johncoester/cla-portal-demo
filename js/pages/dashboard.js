@@ -2,13 +2,14 @@
 // Transaction Coordinator = Dashboard; Buyer/Listing Agent = Transactions; clients = My Closing.
 import { html, toText, fmtDate, fmtDateTime, fmtMoney, pill, raw, $, guard, toast } from '../ui.js?v=202611161500';
 import { runsOrders, STAGES, isProcessor, isClient, isAgent, isOutside, localDate } from '../data/constants.js?v=202612080470';
-import { boardForm, boardResults, mountBoard, BOARD_DEFAULTS } from './taskboard.js?v=202612161430';
+import { boardForm, boardResults, mountBoard, BOARD_DEFAULTS } from './taskboard.js?v=202612170610';
 import { themeOn } from '../theme.js?v=202611070139';
 import { pendingMine } from '../data/task-actions.js?v=202612101830';
 import { unassignedOpen } from '../data/processor-assign.js?v=202611091600';
-import { workQueueFrom, DASHBOARD_PAGE } from '../data/dashboard-load.js?v=202612080470';
+import { workQueueFrom, DASHBOARD_PAGE } from '../data/dashboard-load.js?v=202612161610';
 import { adminOverviewFrom } from '../data/admin-overview.js?v=202612080470';
-import { emdHolderDisplay } from '../data/emd-holder.js?v=202612080820';
+import { emdHolderDisplay } from '../data/emd-holder.js?v=202612161610';
+import { emdTotal } from '../data/emd-split.js?v=202612161610';
 import { dealsForActing, tasksForActing } from '../data/acting-role.js?v=202612111400';   // MF-114
 
 const dealLink = (d, tab = '') => html`<a href="#/deals/${d.id}/${tab}">${d.fileNumber}</a>${d.fileTitle ? html` <span class="muted small" data-file-title>${d.fileTitle}</span>` : ''}`;
@@ -50,7 +51,7 @@ export async function render(ctx) {
   const first = await paint();
   const bar = () => html`${state.openRows.length < state.openTotal ? html`<p data-dash-more><button type="button" data-show-more-open>Show more open files</button> <span class="muted">${state.openRows.length} of ${state.openTotal} open</span></p>` : ''}${state.otherTotal && !state.showOther ? html`<p data-dash-other><button type="button" data-show-other>Show closed, on hold, and cancelled</button> <span class="muted">${state.otherTotal} file(s)</span></p>` : ''}`;
   const tc = themeOn() && (user.isAdmin || runsOrders(user) || ['Sales Person', 'Sales Team', 'Transaction Coordinator'].includes(user.role));
-  const cards = tc ? (await import('./theme-cards.js?v=202612121610')).dashCards(state.showOther ? state.openRows.concat(state.otherRows) : state.openRows) : '';
+  const cards = tc ? (await import('./theme-cards.js?v=202612161610')).dashCards(state.showOther ? state.openRows.concat(state.otherRows) : state.openRows) : '';
   return { title: first.title, crumbs: [[first.title]], body: html`<div data-dash-root>${cards}${first.body}${bar()}</div>`, mount(root) {
     const wire = (viewMount) => {
       viewMount && viewMount(root);
@@ -67,7 +68,7 @@ export async function render(ctx) {
     const redraw = async () => {
       const again = await paint();
       const box = $('[data-dash-root]', root); if (!box) return;
-      const top = tc ? (await import('./theme-cards.js?v=202612121610')).dashCards(state.showOther ? state.openRows.concat(state.otherRows) : state.openRows) : '';
+      const top = tc ? (await import('./theme-cards.js?v=202612161610')).dashCards(state.showOther ? state.openRows.concat(state.otherRows) : state.openRows) : '';
       box.innerHTML = toText(html`${top}${again.body}${bar()}`);
       wire(again.mount);
     };
@@ -195,7 +196,7 @@ const commissionText = (side) => { const c = side && side.commission; if (!c || 
 // TC dashboard (John, Nov 22 2026): outstanding / overdue EMDs and ALTA review (files closing in the next 2 days).
 // EMD fields are the existing deal columns: emd_received, emd_amount, emd_due_date, emd_holder. Refinance has no EMD.
 export const ALTA_REVIEW_DAYS = 2;
-const hasEmdInfo = (d) => d && (d.emdAmount != null || d.emdDueDate || (d.emdHolder && String(d.emdHolder).trim()));
+const hasEmdInfo = (d) => d && (d.emdAmount != null || d.emdAdditionalAmount != null || d.emdDueDate || (d.emdHolder && String(d.emdHolder).trim()));
 export const emdReceivedLabel = (d) => (!d || d.transactionType === 'Refinance' ? '—' : d.emdReceived ? 'Yes' : 'No');
 export const outstandingEmds = (open, today) => (open || []).filter((d) => d.status !== 'Closed' && d.status !== 'On Hold' && d.status !== 'Cancelled' && d.transactionType !== 'Refinance' && !d.emdReceived && hasEmdInfo(d))
   .map((d) => ({ deal: d, overdue: !!(d.emdDueDate && d.emdDueDate < today) }))
@@ -240,7 +241,7 @@ async function outside({ api, deals, all, today }) {
     <div class="two-col" data-dash-alerts>
       <div class="card" data-emd-card><h3>Outstanding / overdue EMDs <span class="muted small">${emdRows.length} file(s)</span></h3>
         ${emdRows.length ? html`<table class="tbl striped" data-emd-table><thead><tr><th>File No</th><th>Property</th><th>EMD amount</th><th>Due date</th><th>Holder</th><th></th></tr></thead><tbody>${emdRows.map(({ deal: d, overdue }) => html`<tr data-emd-file="${d.id}" data-emd-overdue="${overdue ? 'yes' : 'no'}"><td><a href="#/deals/${d.id}">${d.fileNumber}</a></td>
-          <td>${d.street ? html`${d.street},<br>${d.city}, ${d.state}, ${d.zip}` : d.address || ''}</td><td class="nowrap">${d.emdAmount != null ? fmtMoney(d.emdAmount) : html`<span class="muted">—</span>`}</td>
+          <td>${d.street ? html`${d.street},<br>${d.city}, ${d.state}, ${d.zip}` : d.address || ''}</td><td class="nowrap" data-emd-total>${emdTotal(d) != null ? fmtMoney(emdTotal(d)) : html`<span class="muted">—</span>`}</td>
           <td class="nowrap ${overdue ? 'bad-text' : ''}">${d.emdDueDate ? fmtDate(d.emdDueDate) : html`<span class="muted">—</span>`}${overdue ? html` ${pill('Overdue', 'bad')}` : ''}</td>
           <td>${d.emdHolder ? emdHolderDisplay(d.emdHolder) : html`<span class="muted">—</span>`}</td></tr>`)}</tbody></table>`
           : html`<p class="muted" data-no-emd>No outstanding or overdue EMDs.</p>`}</div>

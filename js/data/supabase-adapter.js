@@ -13,23 +13,23 @@ import { assertRecipients, messageText } from './portal-message.js?v=20261212161
 import { planDocumentBatch } from './document-batch.js?v=202612080470';
 import { cleanAgentNote } from './agent-task-note.js?v=202612101830';
 import { featureFlags } from './features.js?v=202611070139';
-import { accountingSupabase } from './supabase-accounting.js?v=202612080470';
-import { ACCOUNTING_OFF, ACCOUNTING_STAFF_ONLY, ACCOUNTING_READ_ONLY } from './accounting.js?v=202611247900';
+import { accountingSupabase } from './supabase-accounting.js?v=202612161610';
+import { ACCOUNTING_OFF, ACCOUNTING_STAFF_ONLY, ACCOUNTING_READ_ONLY } from './accounting.js?v=202612161610';
 import { taxRatesSupabase } from './supabase-tax-rates.js?v=202612080470';
-import { payoffsSupabase } from './supabase-payoffs.js?v=202612161030';
+import { payoffsSupabase } from './supabase-payoffs.js?v=202612161610';
 import { esignSupabase } from './supabase-esign.js?v=202612141900';
 import { twoStepSupabase } from './supabase-two-step.js?v=202612151830';
 import { agentFeesSupabase } from './supabase-agent-fees.js?v=202611247900';
 import { titleSupabase } from './supabase-title.js?v=202612080470';
 import { tcOnlySupabase } from './supabase-tc-only.js?v=202611300545';
 import { policySupabase } from './supabase-policy.js?v=202611112100';
-import { fundingSupabase } from './supabase-funding.js?v=202611247900';
+import { fundingSupabase } from './supabase-funding.js?v=202612161610';
 import { postClosingSupabase } from './supabase-postclosing.js?v=202611111900';
 import { wiresSupabase } from './supabase-wires.js?v=202611111800';
 import { modulesSupabase } from './supabase-modules.js?v=202612080470';
 import { roleAccessSupabase } from './supabase-role-access.js?v=202612032300';   // John, Nov 9: Admin > Role access
 import { taskSwitchesSupabase } from './supabase-task-switches.js?v=202612121610';
-import { callItemsSupabase } from './supabase-callitems.js?v=202612080470';
+import { callItemsSupabase } from './supabase-callitems.js?v=202612161610';
 import { automationPart } from './automation.js?v=202612080470';
 import { runsOrders as runsOrdersCI, STAFF_ACCOUNT_ROLES } from './constants.js?v=202612080470';
 import { AGENT_ROLES } from './templates.js?v=202612101830';
@@ -39,7 +39,7 @@ import { feedbackNov4Supabase } from './supabase-feedback-nov4.js?v=202612080770
 import { officesSupabase } from './supabase-offices.js?v=202612080470';
 import { taskBuilderSupabase } from './supabase-task-builder.js?v=202611310000';   // John, Nov 13: Admin > Task Builder (TB-1)
 import { closingLocationSupabase } from './supabase-closing-location.js?v=202612080470';
-import { tcSupabase } from './supabase-tc.js?v=202612151530';
+import { tcSupabase } from './supabase-tc.js?v=202612161610';
 import { emailSendersSupabase } from './supabase-email-senders.js?v=202612080470';
 import { gmailSupabase } from './supabase-gmail.js?v=202612032300';
 import { nov5Supabase } from './supabase-nov5.js?v=202612151900';
@@ -55,7 +55,7 @@ import { coordinatorRoster, duplicateOrders } from './order-duplicates.js?v=2026
 import { processorFields, missingProcessorIds, nameOfProfile } from './processor-assign.js?v=202611091600';
 import { propertyAddressOf } from './nov5-rules.js?v=202612080470';
 import { HOSTED_TASK_COLUMNS, fetchHostedTask, fetchHostedTaskRows, mapHostedTaskList, viewerOnFile, readHostedTaskParts, dealContactsRead, dropDealContacts } from './task-actions.js?v=202612101830';
-import { fetchDashboard, indexDashboardExtras, decorateDashboardDeals, shapeDashboardTask, DASHBOARD_TASK_COLUMNS, ADMIN_DASHBOARD_OPTS } from './dashboard-load.js?v=202612080470';
+import { fetchDashboard, indexDashboardExtras, decorateDashboardDeals, shapeDashboardTask, DASHBOARD_TASK_COLUMNS, ADMIN_DASHBOARD_OPTS } from './dashboard-load.js?v=202612161610';
 import { fetchAdminOverview } from './admin-overview.js?v=202612080470';
 import { partyTaskCopiesStillOpen, PARTY_TASK_ROLES } from './party-task-completion.js?v=202611314500';
 import { readHostedAgentTask, submitHostedAgentTask, hostedAgentTaskView } from './agent-task-host.js?v=202611091050';
@@ -65,6 +65,7 @@ import { assertContactSaved, contactSaveMiss, duplicatePartyMessage, sameParty }
 import { lenderExtras, lenderColumnsTouched, lenderColumnWrite, lossPayeeSuggestions, cleanLenderRole, brokerageContact, brokerageContactError, brokerageWrite, brokerageColumnMiss } from './lender-file.js?v=202612080470';
 import { fileTitleOf } from './party-name.js?v=202611102000';
 import { parcelInput } from './parcels.js?v=202612080470';
+import { emdTotalOf } from './emd-split.js?v=202612161610';
 import { earnestDealPatch, earnestTouched } from './earnest-commission.js?v=202611246500';
 import { claRepresentationCode, claRepresentationLabel } from './cla-representation.js?v=202611090950';
 import { withMyAcknowledgements } from './agreement-link.js?v=202611091030';
@@ -76,7 +77,7 @@ import { ensureShareInvite, waitingParticipant } from './share-invite.js?v=20261
 import { activityFilters, actorList, applyActivityFilters, hasActivityFilter, matchesActivity, withActors } from './activity-filter.js?v=202611162000';
 import { resetRedirect } from './reset-redirect.js?v=202611161900';
 import { authEventAction, carriedReads, gatherReads, identitySlot, mapLimit, navigationReads, profileFlight, speculativeReads } from './read-batch.js?v=202612150810';
-import { DEAL_READ_COLS, withScheduleFields } from './deal-columns.js?v=202612151530';
+import { DEAL_READ_COLS, withScheduleFields } from './deal-columns.js?v=202612161610';
 const NOTIFICATION_COUNT_CAP = 100;   // the bell count reads at most this many unread rows; 100 shows as "99+"
 const SB = 'https://esm.sh/@supabase/supabase-js@2.45.4';   // pinned. Used only after John confirms the login switch on CLA Portal Live Test.
 const todo = (n) => async () => { throw new Error('Supabase adapter: ' + n + ' is not implemented yet.'); };
@@ -839,7 +840,7 @@ export async function createSupabaseAdapter(cfg) {
       const { data: { user } } = await sb.auth.getUser();
       const row = { street: input.street, city: input.city, state: String(input.state || '').toUpperCase(), zip: input.zip || '', county: String(input.county || '').trim(), transaction_type: input.transactionType || 'Purchase',
         open_date: input.openDate || officeDate(), closing_date: input.closingDate || null, ...(input.disbursementDate ? { disbursement_date: input.disbursementDate } : {}), purchase_price: refi ? null : moneyAmount(input.purchasePrice), loan_amount: moneyAmount(input.loanAmount),
-        emd_amount: refi ? null : moneyAmount(input.emdAmount), emd_due_date: refi ? null : input.emdDueDate || null, notes: input.notes || '', processor_id: input.processorId || null, preprocessor_user_id: input.preprocessorUserId || null, created_by: user.id,
+        emd_amount: refi ? null : moneyAmount(input.emdAmount), ...(!refi && input.emdAdditionalAmount !== undefined && input.emdAdditionalAmount !== '' && input.emdAdditionalAmount !== null ? { emd_additional_amount: moneyAmount(input.emdAdditionalAmount) } : {}), emd_due_date: refi ? null : input.emdDueDate || null, notes: input.notes || '', processor_id: input.processorId || null, preprocessor_user_id: input.preprocessorUserId || null, created_by: user.id,
         lender_name: input.lenderName || '', lender_contact: input.lenderContact || '', lender_phone: input.lenderPhone || '', lender_email: String(input.lenderEmail || '').trim().toLowerCase(), loss_payee_name: input.lossPayeeName || '',
         primary_residence: refi || String(input.state || '').toUpperCase() !== 'MD' ? '' : String(input.primaryResidence || ''), first_time_buyer: refi || String(input.state || '').toUpperCase() !== 'MD' ? '' : String(input.firstTimeBuyer || '') };   // Maryland purchases only (John, Nov 6)
       if (input.tcUserId) row.tc_user_id = input.tcUserId;   // John, Nov 9: blank = the database auto-assigns (a TC who opens it, else the agents' team TC)
@@ -863,9 +864,9 @@ export async function createSupabaseAdapter(cfg) {
       return { ...d, address: `${d.street}, ${d.city}, ${d.state} ${d.zip}` }; },
     async updateDeal(id, patch) {
       const map = { street: 'street', city: 'city', state: 'state', zip: 'zip', county: 'county', openDate: 'open_date', closingDate: 'closing_date', disbursementDate: 'disbursement_date', purchasePrice: 'purchase_price', loanAmount: 'loan_amount',
-        emdAmount: 'emd_amount', emdDueDate: 'emd_due_date', lenderName: 'lender_name', lenderContact: 'lender_contact', lenderEmail: 'lender_email', lenderPhone: 'lender_phone', lossPayeeName: 'loss_payee_name', notes: 'notes', processorId: 'processor_id', preprocessorUserId: 'preprocessor_user_id', tcUserId: 'tc_user_id', primaryResidence: 'primary_residence', firstTimeBuyer: 'first_time_buyer', closerName: 'closer_name', closerProfileId: 'closer_profile_id', closingTime: 'closing_time',
+        emdAmount: 'emd_amount', emdAdditionalAmount: 'emd_additional_amount', emdDueDate: 'emd_due_date', lenderName: 'lender_name', lenderContact: 'lender_contact', lenderEmail: 'lender_email', lenderPhone: 'lender_phone', lossPayeeName: 'loss_payee_name', notes: 'notes', processorId: 'processor_id', preprocessorUserId: 'preprocessor_user_id', tcUserId: 'tc_user_id', primaryResidence: 'primary_residence', firstTimeBuyer: 'first_time_buyer', closerName: 'closer_name', closerProfileId: 'closer_profile_id', closingTime: 'closing_time',
         buyerSignStatus: 'buyer_sign_status', sellerSignStatus: 'seller_sign_status', buyerSignedOn: 'buyer_signed_on', sellerSignedOn: 'seller_signed_on', buyerPlaceKind: 'buyer_place_kind', sellerPlaceKind: 'seller_place_kind', buyerOfficeId: 'buyer_office_id', sellerOfficeId: 'seller_office_id', buyerSigningDate: 'buyer_signing_date', sellerSigningDate: 'seller_signing_date', buyerSigningTime: 'buyer_signing_time', sellerSigningTime: 'seller_signing_time', buyerManualStreet: 'buyer_manual_street', buyerManualCity: 'buyer_manual_city', buyerManualState: 'buyer_manual_state', buyerManualZip: 'buyer_manual_zip', sellerManualStreet: 'seller_manual_street', sellerManualCity: 'seller_manual_city', sellerManualState: 'seller_manual_state', sellerManualZip: 'seller_manual_zip', closingManualStreet: 'closing_manual_street', closingManualCity: 'closing_manual_city', closingManualState: 'closing_manual_state', closingManualZip: 'closing_manual_zip' };
-      const money = new Set(['purchase_price', 'loan_amount', 'emd_amount']); const dates = new Set(['open_date', 'closing_date', 'disbursement_date', 'emd_due_date']); const row = {};
+      const money = new Set(['purchase_price', 'loan_amount', 'emd_amount', 'emd_additional_amount']); const dates = new Set(['open_date', 'closing_date', 'disbursement_date', 'emd_due_date']); const row = {};
       for (const [k, col] of Object.entries(map)) if (patch[k] !== undefined) { const v = patch[k];
         row[col] = money.has(col) ? moneyAmount(v) : dates.has(col) || col === 'processor_id' || col === 'preprocessor_user_id' || col === 'tc_user_id' || col === 'closer_profile_id' ? (v || null) : v; }
       if (row.open_date === null) delete row.open_date;
@@ -873,8 +874,8 @@ export async function createSupabaseAdapter(cfg) {
       if (patch.claRepresentation !== undefined) row.cla_representation = claRepresentationCode(patch.claRepresentation);   // '' = not recorded (null)
       if (patch.parcelId !== undefined || patch.parcelIds !== undefined) { const parcels = parcelInput(patch); row.parcel_id = parcels.parcelId || ''; row.parcel_ids = parcels.parcelIds; }
       if (earnestTouched(patch)) {   // the deposit already paid to the seller stays unless this save changes it, and can never be more than the deposit
-        const cur = ok(await sb.from('deals').select('emd_amount,financial').eq('id', id).maybeSingle()) || {}; const kept = cur.financial && typeof cur.financial === 'object' ? cur.financial : {};
-        const earnest = earnestDealPatch({ emdToSeller: kept.emdToSeller, ...patch }, { refinance: false, emdAmount: patch.emdAmount !== undefined ? moneyAmount(patch.emdAmount) : cur.emd_amount }); row.financial = earnest.financial; }
+        const cur = ok(await sb.from('deals').select('emd_amount,emd_additional_amount,financial').eq('id', id).maybeSingle()) || {}; const kept = cur.financial && typeof cur.financial === 'object' ? cur.financial : {};
+        const earnest = earnestDealPatch({ emdToSeller: kept.emdToSeller, ...patch }, { refinance: false, emdAmount: emdTotalOf(patch.emdAmount !== undefined ? moneyAmount(patch.emdAmount) : cur.emd_amount, patch.emdAdditionalAmount !== undefined ? moneyAmount(patch.emdAdditionalAmount) : cur.emd_additional_amount) }); row.financial = earnest.financial; }
       if (lenderColumnsTouched(patch)) { const x = lenderExtras(patch);
         if (patch.lenderAddress !== undefined) row.lender_address = x.lenderAddress;
         if (patch.cplAddress !== undefined || patch.cplSameAsLender !== undefined) row.cpl_address = x.cplAddress;

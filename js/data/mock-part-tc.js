@@ -1,7 +1,8 @@
 /* TC PORTAL (John, Nov 5): typed contract / EMD / ALTA fields + staff-coordinated all-parties thread.
  * Mirrors supabase/migrations/20261105000071_tc_contract_emd_alta.sql. FAKE DATA ONLY. */
 // Commissions are not contract figures any more: they are Agent fees (one place, John Nov 13 2026).
-export const TC_CONTRACT_FIELDS = ['purchasePrice', 'contractDate', 'sellerConcessions', 'emdAmount', 'emdHolder', 'closingDate'];
+import { emdTotal } from './emd-split.js?v=202612161610';
+export const TC_CONTRACT_FIELDS = ['purchasePrice', 'contractDate', 'sellerConcessions', 'emdAmount', 'emdAdditionalAmount', 'emdHolder', 'closingDate'];
 export function ensureTc(d) {
   (d.deals || []).forEach((q) => {
     const defaults = { contractDate: q.openDate || null, emdHolder: '', emdReceived: false, emdReceivedDate: null, emdReceivedAmount: null,
@@ -18,14 +19,14 @@ export function tcPortal(x, api) {
   const dt = (v, label) => (v == null || v === '' ? null : dateOrNull(v, label));
   const milestones = (q) => C.STAGES.map((name, i) => ({ index: i, name, state: q.status === 'Closed' ? 'done' : i < q.stage ? 'done' : i === q.stage ? 'current' : 'upcoming',
     date: (q.stageDates || {})[i] || (i === 0 ? q.openDate : i === 4 ? q.closingDate : i === 10 && q.status === 'Closed' ? q.closingDate : null) }));
-  const emdAlta = (q) => ({ received: !!q.emdReceived, receivedDate: q.emdReceivedDate || null, receivedAmount: q.emdReceivedAmount == null ? q.emdAmount : q.emdReceivedAmount,
+  const emdAlta = (q) => ({ received: !!q.emdReceived, receivedDate: q.emdReceivedDate || null, receivedAmount: q.emdReceivedAmount == null ? emdTotal(q) : q.emdReceivedAmount,
     holder: q.emdHolder || '', altaReceived: !!q.altaReceived, altaReceivedDate: q.altaReceivedDate || null, altaDocumentId: q.altaDocumentId || null });
   const part = {
     async getContractInfo(id) { const u = needUser(); dealOr404(u, id); const q = load().deals.find((z) => z.id === id); const deal = await api.getDeal(id);
       return clone({ ...Object.fromEntries(TC_CONTRACT_FIELDS.map((k) => [k, q[k] == null ? '' : q[k]])),
         clients: deal.participants.filter((p) => ['Client-Buyer', 'Client-Seller'].includes(p.role)).map((p) => ({ participantId: p.id, contactId: p.contactId, role: p.role, firstName: p.contact.firstName, lastName: p.contact.lastName, email: p.contact.email || '', phone: p.contact.phone || '' })) }); },
     async updateContractInfo(id, patch = {}) { const u = canEdit(id); const q = load().deals.find((z) => z.id === id);
-      const nums = { purchasePrice: 'Purchase price', sellerConcessions: 'Seller concessions', emdAmount: 'EMD amount' };
+      const nums = { purchasePrice: 'Purchase price', sellerConcessions: 'Seller concessions', emdAmount: 'EMD amount', emdAdditionalAmount: 'Additional Deposit' };
       for (const [k, label] of Object.entries(nums)) if (patch[k] !== undefined) q[k] = num(patch[k], label);
       if (patch.contractDate !== undefined) q.contractDate = dt(patch.contractDate, 'Contract date');
       if (patch.closingDate !== undefined) q.closingDate = dt(patch.closingDate, 'Settlement date');
