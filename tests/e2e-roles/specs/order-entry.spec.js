@@ -44,7 +44,7 @@ test('Place Order, edit details, parties, referral source, and the file-number p
   // Agent fees at file opening (Nov 13): the listing agent's commission is typed as a %, the $ fills in from the purchase price
   await page.locator('[data-wiz-step="loan"] input[name="purchasePrice"]').fill('400,000');
   await page.locator('[data-wiz-step="loan"] input[name="af.listing.percent"]').fill('3');
-  await expect(page.locator('[data-wiz-step="loan"] input[name="af.listing.amount"]')).toHaveValue('12000.00');
+  await expect(page.locator('[data-wiz-step="loan"] input[name="af.listing.amount"]')).toHaveValue('$12,000.00');
   await page.locator('[data-wiz-step="loan"] input[name="af.buyer.admin"]').fill('395');
   await advance(page, 'agents');
   // MF-121 (Dec 8): a Transaction coordinator box under each agent card. The box under the buyer agent is the
