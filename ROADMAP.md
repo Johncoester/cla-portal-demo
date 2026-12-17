@@ -13,6 +13,13 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Seller questionnaire: "If applicable" on ground rent and front foot benefit (NG-7)
+- **Status:** In review (PR open, no database change). Nathaly Guerrero, SellerRegistration.mp4 (Gmail 1a2847c7dea8a6af); confirmed Dec 17 12:26 PM ET (Gmail 1a2850aa6ce2d098). Tracker row NG-7 (row 684).
+- **How it should work:** on My Tasks > Personal information, the seller's "Subject to ground rent?" and "Subject to front foot benefit?" show "If applicable" in small text next to the label, so sellers outside Maryland are not confused. Both stay optional.
+- **What's built:** the small "If applicable" note beside both labels on the seller's form (also when staff edit the section on the Tasks tab), on the read-only answers of a completed task, and on Tasks > Intake by person. Display only; stored labels, answers and validation unchanged.
+- **Missing:** not yet checked on TEST.
+- Spec: [docs/specs/ng-7-if-applicable.md](docs/specs/ng-7-if-applicable.md)
+
 ## Phone numbers with dashes (NG-3)
 - **Status:** In review (PR open, no database change). Nathaly Guerrero, 12/16/2026 video; confirmed Dec 16 11:01 AM ET (Gmail 1a27f96413c61b79).
 - **How it should work:** on the new order screen, a phone typed with dashes (305-555-1234) is accepted, and a number typed without dashes is shown as 305-555-1234.
