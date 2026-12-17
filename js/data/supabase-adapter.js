@@ -631,6 +631,22 @@ export async function createSupabaseAdapter(cfg) {
     if (ident.current() && ident.current().role === 'Outside user') { d.claRepresentation = null; d.claRepresentationLabel = ''; d.closerName = ''; d.closerProfileId = null; } else { d.claRepresentation = d.claRepresentation || null; d.claRepresentationLabel = claRepresentationLabel(d.claRepresentation); d.closerName = d.closerName || ''; d.closerProfileId = d.closerProfileId || null; }
     return maskOtherSide(withRole(d, got.roles.get(d.id), got.parties));   // MF-156: a buyer or seller gets only their own side's scheduling
   }
+  // MF-152 flake (Dec 17 2026): the file header read often STARTS while the sign-in check of this navigation is still running. A navigation that
+  // does the full check (first page after sign-in, or after any save, which drops the held person) forgets the remembered person first, so
+  // ident.current() is null until the profile is back. The header then skipped the person's role on the file (myRole null: "null on this file"),
+  // and that header is kept for 30 s, so the task page did not know a buyer or seller was a client and MF-152 sent them to the task list.
+  // When nobody is remembered yet, wait for the same profile read the sign-in check uses (shared, no extra request) instead of guessing.
+  async function shellViewer() {
+    const cur = ident.current();
+    if (cur) return cur;
+    const id = nav.userId() || pendingAuthId || (lastHeld && authIdOf(lastHeld)) || '';
+    if (!id) return null;
+    try {
+      const raw = await meFrom({ id });
+      if (!raw) return null;
+      return raw.id === id ? raw : await asSessionPerson({ id }, raw);
+    } catch (e) { return null; }
+  }
   async function fetchFileShell(id) {
     // Nov 11 (e2e-roles): the pinned staff file header shows the buyer / seller title. The shell used to leave it blank, so the
     // header lost the names on every tab but Overview and Contacts. One deal_file_titles read runs alongside; a failed read leaves it blank.
@@ -649,7 +665,8 @@ export async function createSupabaseAdapter(cfg) {
     row.fileTitle = tt.get(row.id) || '';
     row.sourceOfBusiness = '';
     row.sourceOfBusinessLabel = '';
-    if (ident.current() && ident.current().role === 'Outside user') {
+    const who = await shellViewer();
+    if (who && who.role === 'Outside user') {
       row.closerName = ''; row.closerProfileId = null;
       const roles = await fileRoles();
       return maskOtherSide(withRole(row, roles.get(row.id), new Map()));   // MF-156
