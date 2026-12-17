@@ -49,6 +49,13 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Email: attachments shown as clear chips (MF-172)
+- **Status:** In review (PR open, no database change). Matt Landsberg, email "Portal Feedback Dec 16" (Gmail 1a27febd80ca6c04, Dec 16 2026 12:34 PM ET); confirmed "yes" Dec 16 2026 3:49 PM ET (Gmail 1a2809e2634dba7c). Tracker row 679.
+- **How it should work:** attachments on an email are easy to see, for all users. The old "Attachments: ..." line was small and lost among the text.
+- **What's built:** on the file Email tab and in the Gmail thread view in Messages, each email with attachments shows a bold "Attachments (n)" label and one bordered chip per file, then the existing "Documents (CLA staff only)" note. Each chip opens the file's Documents tab, the same place the old line's Documents link went. Matt picked no design, so chips were chosen.
+- **Missing:** a chip does not open the file directly, because the email list only carries attachment names. Open question from the ticket: whether portal messages (not emails) need the same. Not merged, not on TEST yet.
+- Tests: test/test-mf-172-email-attachments-visible.js.
+
 ## Assigned sales logins see the names in the file's conversations (MF-163b)
 - **Status:** Built (SQL; for John's rule 27 review, not merged, not applied). Follow-up to MF-163 (PR 654, tracker row 652), asked by John Dec 15 2026 9:14 AM ET; source Matt Landsberg's email Dec 14 2026 3:58 PM ET (Gmail 1a27659a51e4f60c), confirmed Gmail 1a2769b722dc05be.
 - **What's built:** public.thread_people (names and roles of the people in conversations) uses the same rule as private.thread_member after MF-163: a Sales Person / Sales Team login assigned to the file (deal_sales_people) gets the names, so the Inbox no longer shows them blank.

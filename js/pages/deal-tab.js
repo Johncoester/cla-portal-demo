@@ -2,8 +2,8 @@
 import { importWithRetry } from '../data/import-retry.js?v=202611242200';
 const TABS = Object.assign(Object.create(null), {
   tasks: './dealtasks.js?v=202612161610',
-  inbox: './dealmsgs.js?v=202612150910',
-  email: './dealemail.js?v=202612080470',   // John, Nov 9: Gmail phase 1 (staff only; the tab module refuses everyone else)
+  inbox: './dealmsgs.js?v=202612170650',
+  email: './dealemail.js?v=202612170650',   // John, Nov 9: Gmail phase 1 (staff only; the tab module refuses everyone else)
   documents: './dealdocs.js?v=202612152030',
   contacts: './dealcontacts.js?v=202612161610',
   activity: './dealactivity.js?v=202611161500',

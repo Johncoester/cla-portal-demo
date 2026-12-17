@@ -48,7 +48,7 @@ export async function render({ api, deal, user, refresh: reload }) {
       <div class="small">${e.direction === 'in' ? pill('Received', 'info') : pill('Sent', 'ok')} <strong>${e.fromName || e.fromEmail}</strong> &lt;${e.fromEmail}&gt; to ${(e.toEmails || []).join(', ')}${(e.ccEmails || []).length ? html`, cc ${(e.ccEmails || []).join(', ')}` : ''}
         <span class="muted">${fmtDateTime(e.sentAt)}</span>${fresh ? html` <span data-mail-unread-tag>${pill('Unread', 'warn')}</span>` : ''}${e.templateKey === 'intro' ? html` ${pill('Introduction', '')}` : e.templateKey ? html` ${pill('Template', '')}` : ''}</div>
       <div class="small muted">${e.snippet}</div>
-      ${(e.attachmentNames || []).length ? html`<div class="small" data-mail-attachments>Attachments: ${(e.attachmentNames || []).join(', ')} <a href="#/deals/${deal.id}/documents">Documents</a> (CLA staff only)</div>` : ''}
+      ${(e.attachmentNames || []).length ? html`<div class="mail-atts" data-mail-attachments><span class="mail-atts-label">&#128206; Attachments (${(e.attachmentNames || []).length})</span>${(e.attachmentNames || []).map((n) => html`<a class="mail-att-chip" href="#/deals/${deal.id}/documents" title="Open Documents to find this file">${n}</a>`)}<span class="muted small"><a href="#/deals/${deal.id}/documents">Documents</a> (CLA staff only)</span></div>` : ''}
       <button type="button" class="linkish small" data-mail-show="${e.id}">Show message</button> ${g.connected ? html`<button type="button" class="linkish small" data-mail-reply="${e.id}">Reply</button>` : ''}
       <div data-mail-body="${e.id}" hidden></div></li>`;
   };
