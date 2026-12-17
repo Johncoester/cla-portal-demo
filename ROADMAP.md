@@ -49,6 +49,14 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Agreements: wire awareness checkbox only for buyers and sellers (MF-169)
+- **Status:** In review (PR open, no database change). Matt Landsberg, email "Portal Feedback Dec 16" (Gmail 1a27febd80ca6c04, Dec 16 2026 12:34 PM ET); confirmed "yes" Dec 16 2026 3:49 PM ET (Gmail 1a2809e2634dba7c). Tracker row 676.
+- **How it should work:** agents no longer get the wire awareness checkbox (the "I have read and understand the Wire Fraud Warning" box on Agreements). Buyers and sellers keep it.
+- **What's built:** on the Agreements tab, a Buyer Agent or Listing Agent still sees the Wire Fraud Warning text, but not the "Please read and acknowledge" pill, the checkbox or the Acknowledge button for it. Privacy Notice and e-consent are unchanged for agents. The wire warning no longer counts in the agent's pending agreements (Agreements tab count and the overview notice). Buyers and sellers, and anyone who is a buyer or seller on the file, are unchanged. CLA staff keep the "Who has acknowledged" table.
+- **Decision to confirm:** Matt did not say whether transaction coordinators count as agents. For now a TC is treated like an agent. In practice a CLA Transaction Coordinator is staff and was never asked to acknowledge, so nothing changes for them on screen.
+- **Missing:** the database still accepts an acknowledgement from an agent if one is sent directly; only the screen changed. Not merged, not on TEST yet.
+- Tests: test/test-mf-169-wire-checkbox-clients-only.js.
+
 ## Assigned sales logins see the names in the file's conversations (MF-163b)
 - **Status:** Built (SQL; for John's rule 27 review, not merged, not applied). Follow-up to MF-163 (PR 654, tracker row 652), asked by John Dec 15 2026 9:14 AM ET; source Matt Landsberg's email Dec 14 2026 3:58 PM ET (Gmail 1a27659a51e4f60c), confirmed Gmail 1a2769b722dc05be.
 - **What's built:** public.thread_people (names and roles of the people in conversations) uses the same rule as private.thread_member after MF-163: a Sales Person / Sales Team login assigned to the file (deal_sales_people) gets the names, so the Inbox no longer shows them blank.

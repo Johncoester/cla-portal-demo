@@ -1,7 +1,7 @@
 // Agreements tab (Matt, Oct 31): agents and clients acknowledge the Wire Fraud Warning, privacy notice and e-consent, each for themselves.
 // CLA staff see who acknowledged what, and when. The wording is SAMPLE text until CLA supplies the final versions.
 import { html, $$, guard, fmtDateTime, pill, toast } from '../ui.js?v=202611161500';
-import { BUYER_WIRE_FRAUD as W, agreementsForViewer } from '../data/wire-fraud-buyer.js?v=202612022300';
+import { BUYER_WIRE_FRAUD as W, agreementsForViewer } from '../data/wire-fraud-buyer.js?v=202612170640';
 
 // FF-037 / FF-057: Francis's buyer wording for the Wire Fraud Prevention Buyer Acknowledgment, laid out in the portal's look.
 const buyerWireFraud = () => html`<div class="wf-buyer" data-wire-fraud-buyer>
@@ -18,10 +18,11 @@ const buyerWireFraud = () => html`<div class="wf-buyer" data-wire-fraud-buyer>
 
 export async function render({ api, deal, refresh, go, user }) {
   const r = agreementsForViewer(user, await api.listAgreements(deal.id));
-  const card = (a) => html`<div class="card" data-agreement="${a.code}"><div class="deal-card-head"><h3>${a.title}</h3>${a.myAck ? pill('Acknowledged.', 'ok') : r.needed ? pill('Please read and acknowledge.', 'warn') : ''}</div>
+  const askFor = (a) => r.needed && !(r.wireAwarenessHidden && a.code === 'wire_fraud');   // MF-169: no wire awareness checkbox for agents / TCs
+  const card = (a) => html`<div class="card" data-agreement="${a.code}"><div class="deal-card-head"><h3>${a.title}</h3>${a.myAck ? pill('Acknowledged.', 'ok') : askFor(a) ? pill('Please read and acknowledge.', 'warn') : ''}</div>
     ${a.buyerWording ? buyerWireFraud() : html`<p>${a.body}</p>`}
     ${a.myAck ? html`<p class="muted small done-by">You acknowledged this on ${fmtDateTime(a.myAck.at)} (as ${a.myAck.roleLabel}).</p>`
-      : r.needed ? html`<form class="ackf" data-code="${a.code}"><label class="check"><input type="checkbox" name="read" required> I have read and understand the ${a.title}.</label>
+      : askFor(a) ? html`<form class="ackf" data-code="${a.code}"><label class="check"><input type="checkbox" name="read" required> I have read and understand the ${a.title}.</label>
         <button class="m-btn" type="submit">Acknowledge</button></form>` : ''}</div>`;
   const staffTable = r.people ? html`<div class="box-title"><h2><span class="h-ico"></span>Who has acknowledged</h2></div>
     ${r.people.length ? html`<table class="tbl striped" id="ack-status"><thead><tr><th>Person</th><th>Role on this file</th>${r.agreements.map((a) => html`<th>${a.title}</th>`)}</tr></thead><tbody>
