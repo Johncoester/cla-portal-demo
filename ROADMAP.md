@@ -1,3 +1,11 @@
+
+## Seller questionnaire: deceased owner's full legal name (NG-9)
+- **Status:** In review (PR open, database file not applied). Nathaly Guerrero, SellerRegistration.mp4 (Gmail 1a2847c7dea8a6af); confirmed Dec 17 2026 12:26 PM ET (Gmail 1a2850aa6ce2d098).
+- **How it should work:** on the seller's Personal information, answering Yes to "Any vested owners deceased?" shows a required "Deceased owner's full legal name" box (red asterisk) and a note asking for the death certificate. No or blank hides both.
+- **What's built:** the two questions are added right after "Any vested owners deceased?" and show only on Yes. Mark complete is blocked while Yes is chosen and the name is blank; Save progress still saves partial answers. A database file adds the same questions to the stored templates so the name is saved (the database drops answers not on the template). The name shows for the processor on the Tasks tab, the completed read-only view and Intake by person.
+- **Missing:** not yet checked on TEST. The database file needs Rule 27 review and must be applied on TEST after merge.
+- Spec: [docs/specs/ng-9-deceased-owner-name.md](docs/specs/ng-9-deceased-owner-name.md)
+
 # CLA Title Portal roadmap
 
 This file lists the portal's major features: how each one should work, how far along it is, and what is left to do. It is written for the whole team, not only developers.
