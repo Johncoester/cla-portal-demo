@@ -13,6 +13,13 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Seller questionnaire: required fields (NG-8)
+- **Status:** In review (PR open, no database change). Nathaly Guerrero, SellerRegistration.mp4 (Gmail 1a2847c7dea8a6af); confirmed Dec 17 12:26 PM ET (Gmail 1a2850aa6ce2d098). Tracker row NG-8 (row 685).
+- **How it should work:** on My Tasks > Personal information, the seller's Citizenship, Date of birth, "Do you have an SSN or Tax ID?" (Yes reveals a required SSN / Tax ID), Currently getting divorced?, primary residence, homestead, tenants at/after closing, any vested owners deceased, in-state resident, name changed since purchase and ever declared bankruptcy show a red asterisk, and Mark complete is blocked with a clear message until each is answered. Survey, water service provider, water meter location, ground rent and front foot benefit stay optional. Save progress still saves partial answers.
+- **What's built:** red asterisks on those questions for the seller (also when staff edit the seller's section on Tasks), the Yes/No SSN or Tax ID question in front of the existing SSN box (MF-110 save and masking unchanged; a saved SSN shows Yes), and the Mark complete check with highlighted fields and a message naming what is missing. Buyer Personal information unchanged.
+- **Missing:** not yet checked on TEST. The Yes/No answer is remembered on the device that answered, not in the database (see spec). The deceased owner follow-up is NG-9.
+- Spec: [docs/specs/ng-8-seller-required-fields.md](docs/specs/ng-8-seller-required-fields.md)
+
 ## Phone numbers with dashes (NG-3)
 - **Status:** In review (PR open, no database change). Nathaly Guerrero, 12/16/2026 video; confirmed Dec 16 11:01 AM ET (Gmail 1a27f96413c61b79).
 - **How it should work:** on the new order screen, a phone typed with dashes (305-555-1234) is accepted, and a number typed without dashes is shown as 305-555-1234.

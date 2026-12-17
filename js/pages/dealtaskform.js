@@ -10,7 +10,7 @@ import { ssnStaff } from '../data/buyer-ssn.js?v=202611120200';
 import { spouseSectionHtml, spouseSectionHidden, spousePayload, spousePhoneError, loadSpouseRows, applySpouse, bindSsnDash, showSsnMask } from './spouse.js?v=202612101830';
 import { MAX_UPLOAD_BYTES, ALLOWED_UPLOAD_EXT, isRefi } from '../data/constants.js?v=202612080470';
 import { formatUploadMax, assertUploadSize } from '../data/upload-limit.js?v=202611312900';
-import { CLS, LABEL } from './dealtasks.js?v=202612171215';
+import { CLS, LABEL } from './dealtasks.js?v=202612171445';
 import { bindAddressFill } from '../data/address-fill.js?v=202612080470';
 import { brokerMailPrompt, fillMailFromBroker, isFedExOvernightPayout } from '../data/broker-mail-address.js?v=202612080460';
 import { AGENT_ROLE_SIDE } from '../data/agent-fees.js?v=202611246500';
@@ -79,11 +79,31 @@ export function hideOwnEmail(t, user) {
   if (email) t.ownEmailHidden = email;   // no email known: the question stays, so the form can still be completed
   return t;
 }
+/* NG-8 (Nathaly Guerrero, Processor; SellerRegistration.mp4, Gmail 1a2847c7dea8a6af; confirmed Dec 17 2026 12:26 PM ET, Gmail 1a2850aa6ce2d098).
+ * On the seller's Personal information (seller questionnaire) these questions become required: red asterisk on the label, and Mark complete
+ * is blocked until each one is answered. Survey, water service provider, water meter location, ground rent and front foot benefit stay optional.
+ * Applied when the form is drawn or checked, for every version of the task, so copies already started behave the same. Buyer copies are not touched.
+ * The database still checks only the stored required flags (no database change), so this check runs in the browser before Mark complete. */
+export const NG8_SELLER_REQUIRED = ['citizenship', 'date_of_birth', 'divorce', 'primary_residence', 'homestead', 'tenants_after', 'deceased_owners', 'in_state', 'name_changed', 'bankruptcy'];
+export const NG8_SELLER_OPTIONAL = ['existing_survey', 'survey', 'water_provider', 'water_meter', 'ground_rent', 'front_foot'];
+export const NG8_SSN_QUESTION = 'Do you have an SSN or Tax ID?';
+export const NG8_SSN_LABEL = 'SSN / Tax ID';
+const isSellerPersonal = (t) => !!t && t.templateCode === 'personal_info' && t.assignedRole === 'Client-Seller';
+export function withSellerRequired(fields, t) {
+  if (!isSellerPersonal(t)) return fields;
+  return (fields || []).map((f) => (NG8_SELLER_REQUIRED.includes(f.k) && !NG8_SELLER_OPTIONAL.includes(f.k) && !f.req ? { ...f, req: true } : f));
+}
+/* The Yes/No answer to "Do you have an SSN or Tax ID?" is kept on this device only (no database change). A saved SSN always means Yes. */
+const ng8GateKey = (id) => 'cla-portal:ng8-seller-has-ssn:' + id;
+export function ng8ReadGate(id) { try { const v = localStorage.getItem(ng8GateKey(id)); return v === 'Yes' || v === 'No' ? v : ''; } catch (e) { return ''; } }
+function ng8WriteGate(id, v) { try { if (v === 'Yes' || v === 'No') localStorage.setItem(ng8GateKey(id), v); } catch (e) { /* storage blocked: the answer lasts for this page only */ } }
+
 export function intakeFormHtml(t, { page = false, state = '', doneReadOnly = false, backHref = '' } = {}) {
-  const fields = withCommissionNotesUnderAmounts(withWireSettlementLine(fieldsForFile(fieldsForRole(t.fields || [], t.assignedRole), { state }), t.templateCode));   // Matt, Nov 3: role-only fields (settlement type = sellers only); Maryland questions use the file state already on the page
+  let fields = withCommissionNotesUnderAmounts(withWireSettlementLine(fieldsForFile(fieldsForRole(t.fields || [], t.assignedRole), { state }), t.templateCode));   // Matt, Nov 3: role-only fields (settlement type = sellers only); Maryland questions use the file state already on the page
   // MF-130 fix 2: the hosted commissions v3 template still carries the old sentence 'that profile default is not built yet'. The saved
   // wire default now exists on My Agent Profile (MF-130), so drop that sentence when the form is drawn. Display only; no database change.
   for (const f of fields) if (f && f.k === 'agent_fees_note' && typeof f.text === 'string' && f.text.includes(STALE_WIRE_DEFAULT_SENTENCE)) f.text = f.text.replace(STALE_WIRE_DEFAULT_SENTENCE, '').trimEnd();
+  fields = withSellerRequired(fields, t);   // NG-8
   t.fields = fields;
   const v = t.formData || {};
   const docName = (id) => ((t.documents || []).find((z) => z.id === id) || {}).name || '';
@@ -137,7 +157,7 @@ export function intakeFormHtml(t, { page = false, state = '', doneReadOnly = fal
   if (doneReadOnly && t.status === 'done') return html`<p class="muted small" data-task-done-read-only>This task is complete. The answers are below.</p>${answers}${t.agentNote && t.agentNote.note ? html`<div class="note-box" data-agent-note="read"><strong>${t.agentNote.canWrite ? AGENT_NOTE_LABEL : AGENT_NOTE_STAFF_LABEL}</strong><p class="small" style="white-space:pre-wrap">${t.agentNote.note}</p></div>` : ''}<p><a class="back-btn" href="${backHref || '#/dashboard'}" data-task-done-back>Back to tasks</a></p>`;
   const completeBtn = t.canComplete === false ? '' : html`<button class="m-btn" type="submit" data-mode="complete">${t.status === 'done' ? 'Save and keep complete' : 'Mark complete'}</button>`;
   const askSsn = t.templateCode === 'personal_info' && (t.assignedRole === 'Client-Buyer' || t.assignedRole === 'Client-Seller') && !t.formHidden;
-  const ssn = askSsn ? buyerSsnHtml(t.ssnShown || '', !!t.ssnStaff) : '';
+  const ssn = askSsn ? (isSellerPersonal(t) ? sellerSsnHtml(t.ssnShown || '', !!t.ssnStaff, t.id) : buyerSsnHtml(t.ssnShown || '', !!t.ssnStaff)) : '';
   // Buyer and seller share this form. Single hides Spouse information for both (MF-098).
   const spouse = askSsn ? spouseSectionHtml(t.spouseRow, !!t.spouseStaff, { hidden: spouseSectionHidden(v.marital_status) }) : '';
   return html`<form ${page ? raw('id="tform"') : ''} class="form-grid" data-intake-form="${t.id}" novalidate>${!(fields || []).length ? html`<p class="notice warn span2" data-task-no-fields>This task has no form fields yet (template ${tplLabel}). Tell CLA Title — nothing was marked complete.</p>` : ''}${fields.flatMap((f) => (f.k === 'payout_method' ? [input(f), ...(t.lastPayout ? [sameRecipientBox(t.lastPayout)] : []), ...(t.wireDefault ? [wireDefaultPrompt(t.wireDefault)] : [])] : [input(f)]))}
@@ -160,6 +180,51 @@ export function buyerSsnHtml(shown, staff) {
     <input data-buyer-ssn type="text" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="11" data-ssn-dash aria-label="Social Security number" placeholder="***-**-****">
     <button type="button" class="ghost" data-ssn-save>Save Social Security number</button>
     <p class="muted small">CLA Title staff use this to clear judgments. After you save, you see only the last 4 digits.</p></div>`;
+}
+
+/* NG-8: the seller is asked "Do you have an SSN or Tax ID?" first (required). Yes shows the same Social Security number box as before
+ * (same input, same Save button, same masking: MF-110 unchanged), now labelled "SSN / Tax ID" and marked required. No hides the box.
+ * A seller who already saved an SSN sees Yes, with the saved number shown exactly as before. */
+export function sellerSsnHtml(shown, staff, taskId) {
+  const known = String(shown || '');
+  const masked = known.startsWith('***-**-');
+  const saved = !!known && (staff || masked || /\d/.test(known));
+  const choice = saved ? 'Yes' : ng8ReadGate(taskId);
+  const entry = staff
+    ? html`<output data-ssn-staff>${known || 'Not entered'}</output>`
+    : masked
+      ? html`<span data-ssn-mask>${known}</span>`
+      : '';
+  const opt = (v) => html`<option value="${v}" ${choice === v ? raw('selected') : ''}>${v}</option>`;
+  return html`<div class="span2 fld" data-k="ng8_has_ssn" data-ng8-ssn-gate-box><label>${NG8_SSN_QUESTION} <span class="req">*</span><select data-ng8-ssn-gate aria-label="${NG8_SSN_QUESTION}"><option value="">Choose&hellip;</option>${opt('Yes')}${opt('No')}</select></label><span class="ferr"></span></div>
+  <div class="span2 fld" data-k="ng8_ssn" data-buyer-ssn-box data-ng8-ssn-number ${choice === 'Yes' ? '' : raw('hidden')}><span>${NG8_SSN_LABEL} <span class="req">*</span></span>
+    ${entry}
+    <input data-buyer-ssn type="text" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="11" data-ssn-dash aria-label="${NG8_SSN_LABEL}" placeholder="***-**-****">
+    <button type="button" class="ghost" data-ssn-save>Save Social Security number</button>
+    <p class="muted small">CLA Title staff use this to clear judgments. After you save, you see only the last 4 digits.</p><span class="ferr"></span></div>`;
+}
+
+/* NG-8: which newly required seller answers are still missing on Mark complete. Reads the form on screen. */
+export function ng8MissingRequired(form, t) {
+  if (!isSellerPersonal(t) || !form) return [];
+  const out = [];
+  for (const f of t.fields || []) {
+    if (!NG8_SELLER_REQUIRED.includes(f.k) || !f.req) continue;
+    const box = form.querySelector(`.fld[data-k="${f.k}"]`);
+    const el = form.querySelector(`[name="${f.k}"]`);
+    if (!box || box.hidden || !el) continue;
+    if (!String(el.value || '').trim()) out.push({ k: f.k, msg: `${f.label} is required.` });
+  }
+  const gate = form.querySelector('[data-ng8-ssn-gate]');
+  if (gate) {
+    if (!gate.value) out.push({ k: 'ng8_has_ssn', msg: `${NG8_SSN_QUESTION} is required.` });
+    else if (gate.value === 'Yes') {
+      const typed = form.querySelector('[data-buyer-ssn]');
+      const savedShown = String(t.ssnShown || '').trim();
+      if (!(typed && typed.value.trim()) && !savedShown) out.push({ k: 'ng8_ssn', msg: `${NG8_SSN_LABEL} is required. Enter it, or answer No to "${NG8_SSN_QUESTION}"` });
+    }
+  }
+  return out;
 }
 
 // Saving a finished lender form closes the task. A half-filled form stays open.
@@ -232,11 +297,15 @@ export function mountIntakeForm(root, { api, t, afterSave }) {
     form.addEventListener('input', (e) => { if (srBox.checked && e.target && ALL_PAYOUT_DETAIL_KEYS.includes(e.target.name) && !formMatchesPayout(get, lp)) srBox.checked = false; });
   }
   let mode = 'save'; $$('button[data-mode]', form).forEach((b) => b.addEventListener('click', () => { mode = b.dataset.mode; }));
+  // NG-8: Yes shows the SSN / Tax ID box, No hides it. The answer is remembered on this device when the form is saved.
+  const ng8Gate = $('[data-ng8-ssn-gate]', form);
+  const ng8Number = $('[data-ng8-ssn-number]', form);
+  if (ng8Gate && ng8Number) ng8Gate.addEventListener('change', () => { ng8Number.hidden = ng8Gate.value !== 'Yes'; });
   bindSsnDash(form);   // FF-068 #9: visible SSN with automatic dashes
   const ssnBtn = $('[data-ssn-save]', form);
   const showError = (err) => {
     (err.fieldErrors || []).forEach((fe) => { const el = $(`.fld[data-k="${fe.k}"]`, form); if (el) { el.classList.add('has-err'); $('.ferr', el).textContent = accountHolderMessage(fe.msg); } });
-    toast(err.fieldErrors ? `Please fix ${err.fieldErrors.length} field(s).` : accountHolderMessage(err.message), 'err');
+    toast(err.ng8 ? err.message : err.fieldErrors ? `Please fix ${err.fieldErrors.length} field(s).` : accountHolderMessage(err.message), 'err');
   };
   const clearErrors = () => { $$('.ferr', form).forEach((x) => { x.textContent = ''; }); $$('.fld', form).forEach((x) => x.classList.remove('has-err')); };
   /* One save for every button: the answers, the spouse section and the Social Security number go together, in that order of risk.
@@ -244,6 +313,16 @@ export function mountIntakeForm(root, { api, t, afterSave }) {
    * every answer typed since the last save. It now runs this same save, so nothing on the screen is lost. */
   const saveAll = async (saveMode) => {
     let m = saveMode;
+    // NG-8: Mark complete (or Save and keep complete) on the seller questionnaire stops here, before any request, while a newly required answer is missing.
+    // Save progress is never blocked.
+    if (ng8Gate && t.status !== 'done' && intakeCompletes(t, {}, m)) {   // an already finished task (for example MF-110 saving the SSN on it) is not re-checked
+      const missing = ng8MissingRequired(form, t);
+      if (missing.length) {
+        const e = new Error(`Cannot mark complete yet. Please fill in the required field(s): ${missing.map((z) => z.msg.replace(/ is required\..*$/, '')).join(', ')}.`);
+        e.fieldErrors = missing; e.ng8 = true; throw e;
+      }
+    }
+    if (ng8Gate) ng8WriteGate(t.id, ng8Gate.value);
     // MF-127: a bad Commission ($) is refused here, on Save, before any request (Demo view blocks writes with a 403; that must not hide this message).
     if (t.commissionEdit) {
       const box = form.querySelector('[name="commission_shown"]');
@@ -409,7 +488,7 @@ async function allClientTasksDone(api, deal, user) {
 }
 
 // Francis, Nov 3: agent tasks (kind 'agent') have their own page
-async function ctx0(c, taskP) { const t = await (taskP || c.api.getTask(c.params.sub)).catch(() => null); if (!t || t.kind !== 'agent') return null; const m = await import('./dealagenttask.js?v=202612171215'); return m.render(c); }
+async function ctx0(c, taskP) { const t = await (taskP || c.api.getTask(c.params.sub)).catch(() => null); if (!t || t.kind !== 'agent') return null; const m = await import('./dealagenttask.js?v=202612171445'); return m.render(c); }
 
 /* MF-129: when FedEx overnight is selected, offer the Broker address from the agent profile. */
 async function bindBrokerMailAddress(form, { api } = {}) {

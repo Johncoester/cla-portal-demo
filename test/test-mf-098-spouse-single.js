@@ -100,6 +100,9 @@ form.querySelector('[name="spouseCellPhone"]').value = '555';
 form.querySelectorAll('input[type="file"]').forEach((fi) => { if (!fi.files) Object.defineProperty(fi, 'files', { configurable: true, value: [] }); });
 const fill = { full_name: 'Sara Seller', email: 'sara.seller@example.test', cell_phone: '3015550100', current_address: '22 Seller Lane, Rockville, MD 20850', attending_closing: 'Yes', settlement_type: 'In person' };
 for (const [name, value] of Object.entries(fill)) setControl(form.querySelector(`[name="${name}"]`), value);
+// NG-8 (Nathaly, Dec 17 2026): the seller questionnaire now needs these answers, and No to "Do you have an SSN or Tax ID?", before Mark complete.
+for (const [name, value] of Object.entries({ citizenship: 'U.S. Citizen', date_of_birth: '1980-01-02', divorce: 'No', primary_residence: 'Yes', homestead: 'Yes', tenants_after: 'No', deceased_owners: 'No', in_state: 'Yes', name_changed: 'No', bankruptcy: 'No' })) setControl(form.querySelector(`[name="${name}"]`), value);
+const ng8Gate = form.querySelector('[data-ng8-ssn-gate]'); if (ng8Gate) setControl(ng8Gate, 'No');
 form.querySelector('button[data-mode="complete"]').dispatchEvent(new window.Event('click', { bubbles: true }));
 form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
 await new Promise((r) => setTimeout(r, 30));
