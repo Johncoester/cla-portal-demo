@@ -997,10 +997,14 @@ body.theme-cards .ss-pin { background: var(--tc-side); }
 .file-tasks .tbl.striped tbody tr.is-open td { background: var(--navy-50); }
 .file-tasks .tbl.striped tbody tr.is-open td:first-child { box-shadow: inset 3px 0 0 var(--navy-600); }
 .file-tasks .tbl.striped tbody tr.is-open:hover td { background: var(--navy-100); }
-.file-tasks .tbl.striped tbody tr.is-due-soon td { background: var(--bad-bg); }
-.file-tasks .tbl.striped tbody tr.is-due-soon td:first-child { box-shadow: inset 3px 0 0 var(--bad); }
-.file-tasks .tbl.striped tbody tr.is-past-due td { background: #fff4e5; }
-.file-tasks .tbl.striped tbody tr.is-past-due td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
+/* MF-166 (Matt, Dec 17 2026): overdue (past its own due date) is red; due soon (own due date coming up) is orange. */
+.file-tasks .tbl.striped tbody tr.is-due-soon td { background: #fff4e5; }
+.file-tasks .tbl.striped tbody tr.is-due-soon td:first-child { box-shadow: inset 3px 0 0 var(--orange); }
+.file-tasks .tbl.striped tbody tr.is-past-due td { background: var(--bad-bg); }
+.file-tasks .tbl.striped tbody tr.is-past-due td:first-child { box-shadow: inset 3px 0 0 var(--bad); }
+/* MF-166: filled red box for an overdue task, on every list where tasks are overdue. */
+.overdue-box { display: inline-flex; align-items: center; border-radius: 2px; padding: 1px 8px; font-size: 12px; font-weight: 700; line-height: 1.5; background: var(--bad); color: #fff; border: 1px solid var(--bad); white-space: nowrap; }
+.overdue-square { display: inline-block; width: 14px; height: 14px; background: var(--bad); border-radius: 2px; vertical-align: middle; }
 .file-tasks .tbl.striped tbody tr.is-overdue:hover td { background: #fbd9d6; }
 .file-tasks .tbl.striped tbody tr.is-cancelled td { background: var(--surface-2); color: var(--ink-4); }
 .file-tasks .tbl.striped tbody tr.is-cancelled strong { text-decoration: line-through; color: var(--ink-4); }

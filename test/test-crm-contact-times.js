@@ -72,7 +72,7 @@ for (const file of files) {
     hits.get(target).push({ from: rel, stamp: m[3] });
   }
 }
-const want = new Map([['js/pages/crm.js', '202612171215'], ['js/app.js', '202612172345']]);
+const want = new Map([['js/pages/crm.js', '202612171215'], ['js/app.js', '202612180215']]);
 const issues = [];
 const dual = [];
 const missing = [];
@@ -89,7 +89,7 @@ ok(dual.length === 0, 'dual-stamp scan ' + dual.length + (dual.length ? ': ' + d
 ok(missing.length === 0, 'recursive import check missing ' + missing.length + (missing.length ? ': ' + missing.join('; ') : ''));
 ok(at1800.length === 0, 'the previous crm.js stamp 202611121800 is unused' + (at1800.length ? ': ' + at1800.join(',') : ''));
 const appImporters = (hits.get('js/app.js') || []).map((h) => h.from + '@' + h.stamp);
-ok(appImporters.length === 1 && appImporters[0] === 'index.html@202612172345', 'index.html loads app.js at 202612072400');
+ok(appImporters.length === 1 && appImporters[0] === 'index.html@202612180215', 'index.html loads app.js at 202612072400');
 const crmImporters = (hits.get('js/pages/crm.js') || []).map((h) => h.from + '@' + h.stamp);
 ok(crmImporters.length === 1 && crmImporters[0] === 'js/app.js@202612171215', 'app.js loads the CRM page at 202612072300');
 console.log('cache-stamp issues', issues.length);
@@ -153,6 +153,8 @@ const ff128 = new Set(['js/data/payoffs.js']);   // FF-128: payoff per diem uses
 const ff127 = new Set(['js/data/payoff-commitment-import.js', 'js/data/supabase-payoffs.js', 'js/data/mock-part-payoffs.js', 'js/pages/dealpayoffs.js']);   // FF-127: Import From Commitment on Payoffs (a new module, a read in each adapter, and the button). Content change, not stamp-only.   // MF-156b: the TC deal read lists the readable deals columns instead of select('*')
 const mf172 = new Set(['js/pages/dealmsgs.js', 'js/pages/dealemail.js']);   // MF-172: email attachments shown as chips. Content change, not stamp-only.
 const ng1 = new Set(['js/data/emd-split.js', 'js/data/accounting.js', 'js/data/cd-pages.js', 'js/data/constants.js', 'js/data/dashboard-load.js', 'js/data/deal-columns.js', 'js/data/emd-holder.js', 'js/data/mock-part-deals.js', 'js/data/mock-part-tc.js', 'js/data/supabase-accounting.js', 'js/data/supabase-adapter.js', 'js/data/supabase-tc.js', 'js/pages/dashboard.js', 'js/pages/deal.js', 'js/pages/dealaccounting-contract.js', 'js/pages/ordernew.js', 'js/pages/tc-overview.js', 'js/pages/theme-cards.js']);   // NG-1: Initial and Additional Deposit. Content changes, not stamp-only.
+// MF-166: Task Grid / Tasks tab colors and the filled red overdue box on the task lists. Content changes, not stamp-only.
+const mf166 = new Set(['js/data/party-task-completion.js', 'js/data/task-board.js', 'js/data/task-grid-parties.js', 'js/data/task-grid-sort.js', 'js/data/task-urgency.js', 'js/pages/client-home.js', 'js/pages/dashboard.js', 'js/pages/dealintake.js', 'js/pages/dealtasks.js', 'js/pages/open-tasks.js', 'js/pages/orders.js', 'js/pages/taskboard.js', 'js/pages/taskgrid.js']);
 // NG-4: red asterisks on required fields (display only) change these page files. Content changes, not stamp-only.
 const ng4 = new Set(['js/pages/agent-signup.js', 'js/pages/client-overview.js', 'js/pages/compose.js', 'js/pages/deal.js', 'js/pages/dealdocs.js', 'js/pages/dealmsgs.js', 'js/pages/dealtaskform.js', 'js/pages/entry.js', 'js/pages/esign-sign.js', 'js/pages/profile.js', 'js/pages/schedule-party.js', 'js/pages/schedule.js']);
 const unstamped = servedDirty.filter((f) => f.endsWith('.js') && !ng4.has(f) && !mf172.has(f) && !mf169.has(f) && !mf168.has(f) && !ff130.has(f) && !ng1.has(f) && !ff128.has(f) && !ff127.has(f) && !esignSite.has(f) && !mf156b.has(f) && !mf149.has(f) && !mf131.has(f) && !mf146.has(f) && !mf150.has(f) && !ff122.has(f) && !mf164.has(f) && !mf158.has(f) && f !== 'js/pages/crm.js' && f !== 'js/app.js' && !anyrole.has(f) && !tc4.has(f) && !ff113.has(f) && !e2eGreen1.has(f) && !connect6.has(f) && !connect7.has(f) && !connect8.has(f) && !ff117.has(f) && !ff118.has(f) && !mf099.has(f) && !mf098.has(f) && !jnCrmFields.has(f) && !mf112.has(f) && !mf111.has(f) && !jnDealShortcuts.has(f) && !ff037.has(f) && !jnCrmMassOwner.has(f) && !speed0820.has(f) && !stampOnly(f));

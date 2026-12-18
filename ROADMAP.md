@@ -13,6 +13,14 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Task Grid colors: red box for overdue, orange X for due soon (MF-166)
+- **Status:** In review (PR open, no database change). Matt Landsberg, "Portal Feedback Dec 16" (Dec 16 2026 12:34 PM ET, Gmail 1a27febd80ca6c04); confirmed Dec 16 3:49 PM ET (Gmail 1a2809e2634dba7c); color questions answered Dec 17 9:40 AM ET (Gmail 1a28472bc7513e01). Tracker row MF-166.
+- **How it should work:** an overdue task (past its own due date) shows as a filled red box, replacing the MF-078 colors. A due-soon task (its own due date is coming up, not settlement) shows as an orange X. The red box is used on every list where tasks are overdue.
+- **What's built:** Task Grid party cells show a filled red square for overdue and an orange X for due soon; the file's Tasks tab rows are red for overdue and orange for due soon, with the red box or orange X beside the due date. The Open Tasks list, All tasks list, Work queue, dashboards' task lists, Open Orders "N overdue" label, Intake by person and the buyer / seller home cards show overdue with a filled red box.
+- **Decisions pending Matt's confirmation:** due soon = due today or within the next 3 days (`DUE_SOON_DAYS`); overdue starts the day after the due date (`OVERDUE_AFTER_DAYS`), dropping the old 7-days-past rule.
+- **Missing:** not merged, not on TEST; Matt to confirm the two defaults.
+- Spec: [docs/specs/mf-166-task-colors.md](docs/specs/mf-166-task-colors.md)
+
 ## Red asterisks on required fields (NG-4)
 - **Status:** In review (PR open, no database change). Nathaly Guerrero, Dec 16 2026 buyer video (Gmail 1a27fcde5cfd85ad); confirmed "Yes, confirmed" Dec 16 12:33 PM ET (Gmail 1a27feaf9bd7d706).
 - **How it should work:** "Set up your portal login" and every other buyer and seller form show a red asterisk next to every field that is required.
@@ -1870,6 +1878,8 @@ Rollback: `supabase/rollbacks/20261131310000_mf076_permanent_logs.sql` (it delet
 **What changed.** No database file. The old rule that turned a row red as soon as it passed its own due date is removed. The Tasks tab uses `is-due-soon` (red) and `is-past-due` (orange). The Task Grid uses a red X for due soon and an orange X for 7+ days past due. Shared helpers live in `js/data/task-urgency.js`.
 
 **Status: In review.** Frontend only; no CRM Bot rule 27 review. Merge when the four checks are green and the branch is up to date with main, then verify stamp `202611314500` on TEST and mark Live.
+
+**Replaced by MF-166** (Matt, Dec 17 2026): overdue is now a filled red box based on the task's own due date, and due soon is an orange X based on the task's own due date. See MF-166 above.
 
 ## Rename a document (MF-077)
 

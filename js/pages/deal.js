@@ -24,13 +24,13 @@ import { renderClientOverview, clientSide, isPureClient, clientTabChrome } from 
 import { agreementsForViewer } from '../data/wire-fraud-buyer.js?v=202612172135';
 import { renderTcOverview, tcTabChrome } from './tc-overview.js?v=202612172345';
 import { gatherReads } from '../data/read-batch.js?v=202612150810';
-import { prefetchDealTab, warmDealTabs } from './deal-tab.js?v=202612172345';
+import { prefetchDealTab, warmDealTabs } from './deal-tab.js?v=202612180215';
 import { placeText } from '../data/cla-offices.js?v=202612080470';
 import { CLA_REPRESENTATION, claRepresentationWritesEnabled } from '../data/cla-representation.js?v=202611090950';
 import { lenderRoleLabel } from '../data/lender-file.js?v=202612080470';
 import { partyDisplayName } from '../data/party-name.js?v=202611102000';
 import { existingContactByEmail, reuseContactMessage } from '../data/contact-reuse.js?v=202611249950';
-import { myTasksHref } from '../data/task-board.js?v=202612080470';
+import { myTasksHref } from '../data/task-board.js?v=202612180215';
 import { earnestView } from '../data/earnest-commission.js?v=202611246500';
 import { emdHolderSelect, wireEmdHolderFields, applyNoEmdToForm, emdDueDisplay, emdHolderDisplay } from '../data/emd-holder.js?v=202612161610';
 import { emdTotal, emdInitial, emdAdditional } from '../data/emd-split.js?v=202612161610';

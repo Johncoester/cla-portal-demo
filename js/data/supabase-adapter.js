@@ -1,7 +1,7 @@
 /* [SUPABASE] Skeleton of the real adapter. NOT connected to any project and NOT tested against one.
  * Implemented: sign-in/out/session and a few reads/writes to show the pattern (RLS in supabase/migrations does the access control).
  * Everything else throws "not implemented yet" and is the next piece of work (see docs/PLAN.md). Method names match mock-adapter.js. */
-import { buildTaskGrid, groupOfRole, GRID_ROLES } from './task-board.js?v=202612080470';
+import { buildTaskGrid, groupOfRole, GRID_ROLES } from './task-board.js?v=202612180215';
 import { localDate, fileRoleLabel, moneyAmount, viewOnly } from './constants.js?v=202612080470';
 import { maskOtherSide } from './own-side-only.js?v=202612151530';
 import { textToHtml } from './gmail-email.js?v=202611191000';
@@ -43,7 +43,7 @@ import { tcSupabase } from './supabase-tc.js?v=202612161610';
 import { emailSendersSupabase } from './supabase-email-senders.js?v=202612080470';
 import { gmailSupabase } from './supabase-gmail.js?v=202612032300';
 import { nov5Supabase } from './supabase-nov5.js?v=202612171215';
-import { orderOverviewSupabase, profileReadAllowed } from './supabase-order-overview.js?v=202612121610';
+import { orderOverviewSupabase, profileReadAllowed } from './supabase-order-overview.js?v=202612180215';
 import { agentInviteSupabase } from './supabase-agent-invite.js?v=202612121630';
 import { activityTimeSupabase } from './activity-time-part.js?v=202612111500';   // MF-135
 import { staffSupabase } from './supabase-staff.js?v=202612171715';
@@ -57,7 +57,7 @@ import { propertyAddressOf } from './nov5-rules.js?v=202612171215';
 import { HOSTED_TASK_COLUMNS, fetchHostedTask, fetchHostedTaskRows, mapHostedTaskList, viewerOnFile, readHostedTaskParts, dealContactsRead, dropDealContacts } from './task-actions.js?v=202612101830';
 import { fetchDashboard, indexDashboardExtras, decorateDashboardDeals, shapeDashboardTask, DASHBOARD_TASK_COLUMNS, ADMIN_DASHBOARD_OPTS } from './dashboard-load.js?v=202612161610';
 import { fetchAdminOverview } from './admin-overview.js?v=202612080470';
-import { partyTaskCopiesStillOpen, PARTY_TASK_ROLES } from './party-task-completion.js?v=202611314500';
+import { partyTaskCopiesStillOpen, PARTY_TASK_ROLES } from './party-task-completion.js?v=202612180215';
 import { readHostedAgentTask, submitHostedAgentTask, hostedAgentTaskView } from './agent-task-host.js?v=202611091050';
 import { contactInsertRow, contactTypeSaveError } from './contact-insert.js?v=202612080470';
 import { existingContactByEmail, isUniqueEmailError, normContactEmail } from './contact-reuse.js?v=202611249950';

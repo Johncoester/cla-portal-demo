@@ -1,8 +1,9 @@
 // Role dashboards: Processor = Work Queue; Sales Person / Sales Team = Team Dashboard (view-only);
 // Transaction Coordinator = Dashboard; Buyer/Listing Agent = Transactions; clients = My Closing.
 import { html, toText, fmtDate, fmtDateTime, fmtMoney, pill, raw, $, guard, toast } from '../ui.js?v=202611161500';
+import { overdueBoxHtml } from '../data/task-urgency.js';
 import { runsOrders, STAGES, isProcessor, isClient, isAgent, isOutside, localDate } from '../data/constants.js?v=202612080470';
-import { boardForm, boardResults, mountBoard, BOARD_DEFAULTS } from './taskboard.js?v=202612172345';
+import { boardForm, boardResults, mountBoard, BOARD_DEFAULTS } from './taskboard.js?v=202612180215';
 import { themeOn } from '../theme.js?v=202611070139';
 import { pendingMine } from '../data/task-actions.js?v=202612101830';
 import { unassignedOpen } from '../data/processor-assign.js?v=202611091600';
@@ -80,7 +81,7 @@ async function processor({ api, open, all, today, unread, openTotal, otherTotal 
   const wq = workQueueFrom({ open, openTotal, otherTotal, tasks: all, unread, today, soon: localDate(21) });
   const tasks = all;
   const rows = wq.needsAttention.map((r) => html`<tr><td>${dealLink(r.deal)} &middot; ${r.deal.stageName}</td><td>${r.deal.address}</td>
-    <td>${r.overdue ? pill(r.overdue + ' overdue', 'bad') : ''} ${r.blocked ? pill(r.blocked + ' blocked', 'warn') : ''} ${r.waitingOnClients ? pill(r.waitingOnClients + ' waiting on clients', 'info') : ''}</td>
+    <td>${r.overdue ? raw(overdueBoxHtml(r.overdue + ' overdue')) : ''} ${r.blocked ? pill(r.blocked + ' blocked', 'warn') : ''} ${r.waitingOnClients ? pill(r.waitingOnClients + ' waiting on clients', 'info') : ''}</td>
     <td><a class="ghost" href="#/deals/${r.deal.id}/tasks">Tasks</a></td></tr>`);
   const soon = wq.closingSoon.map((d) => html`<li>${dealLink(d)} <span class="muted">${d.address}</span><br><strong>${fmtDate(d.closingDate)}</strong></li>`);
   return { title: 'Work queue', body: html`
@@ -179,7 +180,7 @@ export const myTaskList = (tasks) => { const open = tasks.filter((t) => ['todo',
     ${open.length ? html`<table class="table"><thead><tr><th>Task</th><th>File</th><th>My role on this file</th><th>Due</th></tr></thead><tbody>${open.map((t) => html`<tr data-my-task="${t.id}" data-my-task-deal="${t.deal.id}">
       <td><a href="${taskHref(t)}" data-my-task-link>${t.title}</a> ${t.status === 'in_progress' ? pill('started', 'info') : ''}</td>
       <td><a href="#/deals/${t.deal.id}">${t.deal.fileNumber}</a><br><span class="muted small">${t.deal.address}</span></td>
-      <td data-my-task-role>${t.myRoleLabel || (t.deal && t.deal.myRoleLabel) || ''}</td><td class="nowrap ${t.overdue ? 'warn' : ''}">${t.dueDate ? fmtDate(t.dueDate) : html`<span class="muted">-</span>`}</td></tr>`)}</tbody></table>`
+      <td data-my-task-role>${t.myRoleLabel || (t.deal && t.deal.myRoleLabel) || ''}</td><td class="nowrap">${t.dueDate ? fmtDate(t.dueDate) : html`<span class="muted">-</span>`}${t.overdue ? html` ${raw(overdueBoxHtml('overdue'))}` : ''}</td></tr>`)}</tbody></table>`
       : html`<p class="muted">Nothing needed from you right now.</p>`}</div>`; };
 // TC-DASHBOARD-1 (John, Nov 21 2026: "this layout looks horrible"): the outside user's home (named Dashboard since John, Nov 22 2026: "my files should be called Dashboard") is a dashboard in the Open Orders table look.
 // Outstanding tasks are grouped by file (File No, Property Address and Your Role each in their own column, once per file), then a file
@@ -221,7 +222,7 @@ const taskRows = (groups, today) => groups.flatMap((g) => g.tasks.map((t, i) => 
   return html`<tr data-my-task="${t.id}" data-my-task-deal="${g.deal.id}">${i === 0 ? html`<td rowspan="${g.tasks.length}" data-task-file><a href="#/deals/${g.deal.id}">${g.deal.fileNumber}</a></td>
     <td rowspan="${g.tasks.length}" data-task-address>${g.deal.street ? html`${g.deal.street},<br>${g.deal.city}, ${g.deal.state}, ${g.deal.zip}` : g.deal.address || ''}</td><td rowspan="${g.tasks.length}" data-my-task-role>${roleText(g.deal)}</td>` : ''}
     <td><a href="${taskHref(t)}" data-my-task-link>${t.title}</a> ${t.status === 'in_progress' ? pill('started', 'info') : ''}</td>
-    <td class="nowrap">${t.dueDate ? fmtDate(t.dueDate) : html`<span class="muted">-</span>`}${late ? html` ${pill('overdue', 'bad')}` : ''}</td></tr>`; }));
+    <td class="nowrap">${t.dueDate ? fmtDate(t.dueDate) : html`<span class="muted">-</span>`}${late ? html` ${raw(overdueBoxHtml('overdue'))}` : ''}</td></tr>`; }));
 async function outside({ api, deals, all, today }) {
   const open = deals.filter((d) => d.status === 'Open');
   const groups = outsideTaskGroups(deals, all); const taskCount = groups.reduce((n, g) => n + g.tasks.length, 0);
