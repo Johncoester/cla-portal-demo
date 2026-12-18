@@ -177,11 +177,12 @@ export async function renderClientOverview(ctx, d, here) {
   const own = d.ownSideOnly ? d.ownClosing : null;   // MF-156: a buyer or seller sees their own side's settlement date, not the file's agreed closing
   const settleFact = own && own.date ? fact('Settlement date', longDate(own.date), 'settlement') : sc && sc.at ? fact('Settlement date', longDate(String(sc.at).slice(0, 10)), 'settlement') : d.closingDate ? fact('Settlement date (proposed)', longDate(d.closingDate), 'settlement') : fact('Settlement date', 'Not set yet', 'settlement');
   const cnt = ov.counts || {}; const msgCount = d.unread || cnt.inbox || 0;
+  const hasAgent = !!(myAgents && myAgents.length);   // NG-5: the agent card sits in a side column, not as a wide bar above the client's info
   const body = html`<div class="co-page" data-client-overview="${side}">
     <h1 class="co-greet" data-co-greet>Hi ${user.firstName}, here\u2019s your ${what}</h1><p class="co-sub">${d.street}, ${d.city}, ${d.state} ${d.zip} \u00b7 Order ${d.fileNumber}</p>
     ${clientNav(d, user, 'overview', { todo: todo.length, tasks: cnt.tasks, msg: msgCount, docs: cnt.documents, ag: ag && ag.pending })}
     ${allDoneShown() && !todo.length ? html`<div class="notice ok" role="status" data-all-tasks-done>${ALL_TASKS_DONE}</div>` : ''}
-    ${myAgents && myAgents.length ? html`<div class="agent-inline co-your-agent" data-co-your-agent>${yourAgentHtml(withContactPhone(myAgents, d))}</div>` : ''}
+    ${hasAgent ? html`<div class="with-agent co-with-agent co-overview-agent" data-co-overview-agent><div class="co-overview-main">` : ''}
     ${d.selfRep ? html`<div class="notice info" data-self-rep>You are the <strong>${d.myRoleLabel}</strong> on this file. Your tasks as the client and as the agent are in one list; the history records which capacity you acted in.</div>` : ''}
     ${own ? html`<div class="notice info" data-scheduled-closing data-own-side-closing><strong>Your settlement:</strong> ${[own.date ? longDate(own.date) : '', own.time ? timeLabel(own.time) : ''].filter(Boolean).join(' at ')} <a href="#/deals/${d.id}/closing">details</a></div>` : ''}${sc ? html`<div class="notice info" data-scheduled-closing><strong>Closing scheduled:</strong> ${slotText(sc.at)} &middot; ${sc.location}${sc.note ? html` &middot; ${sc.note}` : ''} <a href="#/deals/${d.id}/closing">details</a></div>` : ''}
     ${!pure && ag && ag.pending ? html`<div class="notice warn" data-agreements-pending>You have <strong>${ag.pending}</strong> agreement(s) to read and acknowledge (including the Wire Fraud Warning). <a href="#/deals/${d.id}/agreements">Open Agreements</a></div>` : ''}
@@ -204,6 +205,7 @@ export async function renderClientOverview(ctx, d, here) {
         : html`<div class="t" data-co-caught-up>You\u2019re all caught up</div><div class="d">We will let you know when there is something to do.</div>`}</div></section>
     <section class="co-card" data-co-team><div class="co-ch">Your closing team${ov.canShareAccess ? html`<span class="r"><button type="button" class="co-btn g" id="shareaccess">Share access</button></span>` : ''}</div><div class="co-cb">${team}
         ${ov.canShareAccess && shares.length ? html`<div class="co-sec">You shared access with</div><ul class="co-ur" data-co-shared>${shares.map((z) => html`<li data-co-share="${z.email}">${z.firstName} ${z.lastName} <span class="muted small">${z.email} \u00b7 ${z.permission} \u00b7 recorded in the portal, nothing sent</span></li>`)}</ul>` : ''}</div></section>
+    ${hasAgent ? html`</div><div class="co-your-agent co-your-agent-side" data-co-your-agent>${yourAgentHtml(withContactPhone(myAgents, d))}</div></div>` : ''}
     </div>`;
   return { title: d.fileNumber, clientPage: { deal: d, side }, crumbs: [...here, ['Overview']], body, mount(root) {
     $$('[data-co-message]', root).forEach((b) => b.addEventListener('click', guard(() => composeModal({ api, deal: d, go: ctx.go, user }, { title: 'New Conversation', to: b.dataset.coMessage, withFiles: true }))));

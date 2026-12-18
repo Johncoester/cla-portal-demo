@@ -13,6 +13,13 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## "Your Agent" card on the client home and Overview (NG-5)
+- **Status:** In review (PR open, no database change). Nathaly Guerrero, Dec 17 2026 9:51 AM ET seller video (Gmail 1a2847c7dea8a6af); confirmed Dec 17 12:26 PM ET (Gmail 1a2850aa6ce2d098). Tracker row 682.
+- **How it should work:** on a buyer's or seller's Open Orders page and on the file Overview, the agent card should not look like the client's own account. The "YOUR AGENT" label is bold, and the card is a compact box on the right, like the other file tabs.
+- **What's built:** Open Orders (client home) shows the agent card in a 260px column on the right instead of a wide bar above the orders. The file Overview keeps the client's greeting and tabs full width on top, then shows the Overview content on the left and the agent card on the right. The "YOUR AGENT" label is bold, slightly larger and underlined. On a phone or tablet the card goes under the client's own content, not above it. The other file tabs are unchanged.
+- **Missing:** not yet checked on TEST. NG-6 to NG-11 are separate items.
+- No extra page calls: the same agent data already loaded for the card.
+
 ## Task Grid colors: red box for overdue, orange X for due soon (MF-166)
 - **Status:** In review (PR open, no database change). Matt Landsberg, "Portal Feedback Dec 16" (Dec 16 2026 12:34 PM ET, Gmail 1a27febd80ca6c04); confirmed Dec 16 3:49 PM ET (Gmail 1a2809e2634dba7c); color questions answered Dec 17 9:40 AM ET (Gmail 1a28472bc7513e01). Tracker row MF-166.
 - **How it should work:** an overdue task (past its own due date) shows as a filled red box, replacing the MF-078 colors. A due-soon task (its own due date is coming up, not settlement) shows as an orange X. The red box is used on every list where tasks are overdue.
