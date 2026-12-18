@@ -43,6 +43,20 @@ export function conversationCcPreprocessor(deal) {
   if (!id || !deal.processorId || id === deal.processorId) return null;
   return { id, name: String(deal.preprocessorName || '').trim() || 'Preprocessor' };
 }
+/* FF-133 follow-up (Dec 18 2026, found on TEST as Demo Buyer on DEMO-100: "CC Preprocessor (Preprocessor)" instead of "CC Riley Demo").
+ * Buyers, sellers and agents cannot read CLA staff profile rows (profiles RLS only shows staff who are also a contact on the file), so the file read
+ * leaves deal.preprocessorName blank for them. The CC line then fell back to the word "Preprocessor". The name is filled from reads the portal
+ * already has for these roles: the agent's recipient list (message_recipients, already loaded for the To picker) or, for a buyer or seller
+ * (whose recipient list leaves the Preprocessor out), the file's CLA team (file_cla_team, the same read their Overview uses for "Your closing team").
+ * Returns the name, or '' when neither read has it (the CC line keeps "Preprocessor"). */
+export function preprocessorNameFrom(deal, people = [], team = []) {
+  const id = deal && deal.preprocessorUserId;
+  if (!id) return '';
+  const full = (r) => `${(r && r.firstName) || ''} ${(r && r.lastName) || ''}`.trim();
+  const fromPeople = (people || []).find((p) => p && p.id === id);
+  const fromTeam = (team || []).find((r) => r && r.profileId === id && r.teamRole === 'preprocessor');
+  return full(fromPeople) || full(fromTeam);
+}
 // CLA staff (not a client or agent login) can open and answer a file inbox conversation without being listed on it.
 const isStaffUser = (u) => !!u && !u.accountRole && u.role !== 'Outside user';
 
@@ -96,7 +110,15 @@ export async function render(ctx) {
       const canType = toField.mode === 'picker' && !!(runsOrders(user) || user.isAdmin);
       const processorTo = toField.mode === 'processor' ? html`<div class="span2" data-conversation-to-processor>${toField.fileInbox ? html`<p><span class="muted">To</span> <strong data-to-inbox>CLA Title</strong> <span class="muted">(file inbox)</span></p><p class="notice info" data-no-processor data-file-inbox-note>No Processor is assigned to this file yet. Your message goes to the CLA Title inbox for this file, and the Processor will see it as soon as one is assigned.</p>` : html`<p><span class="muted">To</span> <strong data-to-processor-name>${toField.name}</strong> <span class="muted">(Processor)</span></p>`}</div>` : '';
       // FF-133: say that the file's Preprocessor is CC'd (only when one is assigned and differs from the Processor).
-      const ccPre = conversationCcPreprocessor(deal);
+      let ccPre = conversationCcPreprocessor(deal);
+      if (ccPre && ccPre.name === 'Preprocessor' && !String(deal.preprocessorName || '').trim()) {
+        // Only when the name is missing, and only when the window opens. Agents reuse the recipient list already read above (no extra call).
+        let team = [];
+        const known = preprocessorNameFrom(deal, people, team);
+        if (!known && api.listFileClaTeam) { try { team = await api.listFileClaTeam(deal.id); } catch (err) { team = []; } }
+        const name = known || preprocessorNameFrom(deal, people, team);
+        if (name) ccPre = { ...ccPre, name };
+      }
       const ccLine = ccPre ? html`<p class="span2" data-conversation-cc-preprocessor><span class="muted">CC</span> <strong data-cc-preprocessor-name>${ccPre.name}</strong> <span class="muted">(Preprocessor)</span></p>` : '';
       const inboxPick = toField.mode === 'picker' && toField.fileInbox ? html`<fieldset class="span2 checks" data-file-inbox-option><legend>CLA Title</legend><label><input type="checkbox" name="fileInbox" value="1"> CLA Title inbox for this file <span class="muted small">(no Processor is assigned yet; the Processor will see it once assigned)</span></label></fieldset>` : '';
       const picker = toField.mode === 'picker' ? html`<fieldset class="span2 checks"><legend>To</legend>${people.length ? people.map((p) => html`<label><input type="checkbox" name="to" value="${p.id}" ${noLogin(p) ? raw('disabled data-no-login') : ''}> ${p.firstName} ${p.lastName} <span class="muted">(${p.role})</span>${noLogin(p) ? html` <span class="muted small">No portal login yet. Use Share Files to invite them.</span>` : ''}</label>`) : html`<p class="muted">No one else on this file can be messaged yet.</p>`}</fieldset>` : '';
