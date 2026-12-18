@@ -17,7 +17,7 @@ This file lists the portal's major features: how each one should work, how far a
 
 **How it should work.** On CRM Clients, each row shows the client's company. Opening an agent, such as Marcus or Priya, shows that same company. A company that is already a CRM company is a link to it. A company that was only typed shows as text. A buyer with no company stays blank.
 
-**Status: In progress.** Janine Santos confirmed this on Dec 2 2026 (Gmail 1a238fe14b72bd88). Tracker Requests row 550. No database file. Not Live until someone checks an agent's client page on TEST.
+**Status: In progress.** Janine Santos confirmed this on Dec 2 2026 (Gmail 1a238fe14b72bd88). Tracker Requests row 550. No database file. Not Live until someone checks an agent's client page on TEST. Pull request: [PR 688](https://github.com/Johncoester/cla-portal-demo/pull/688).
 
 **What's built**
 
@@ -32,6 +32,7 @@ This file lists the portal's major features: how each one should work, how far a
 **Links**
 
 - Spec: [docs/specs/jn-crm-deal-parties-2.md](docs/specs/jn-crm-deal-parties-2.md)
+- Pull request: [PR 688](https://github.com/Johncoester/cla-portal-demo/pull/688)
 
 **Decisions**
 

@@ -2,7 +2,7 @@
 
 **Requested by:** Janine Santos. Confirmed Dec 2 2026 (Gmail 1a238fe14b72bd88, "Yes, that's it. Yes to all 3"). Tracker: JN-CRM-DEAL-PARTIES-2 (Requests row 550).
 
-**Status:** In progress. No database file. Not Live until someone checks an agent's client page on TEST.
+**Status:** In progress. Pull request [688](https://github.com/Johncoester/cla-portal-demo/pull/688). No database file. Not Live until someone checks an agent's client page on TEST.
 
 ## What the user sees
 
