@@ -11,6 +11,19 @@ export function messagesActivity(x) {
   // the seller side ...). Staff start a conversation with the buyer alone instead. Mirrored by the messages_wire_guard trigger (migration 29).
   x.wireTextGuard = (ids, dealId, text) => { if (!x.looksLikeWireDetails(text)) return; const no = [...new Set(ids)].filter((id) => !x.wireAllowed(id, dealId));
     if (no.length) fail(`${x.WIRE_BUYER_ONLY} This conversation includes ${no.map((id) => `${nameOf(id)} (${x.fileRoleText(id, dealId)})`).join(', ')}. Start a conversation with the buyer alone to send wire details.`); };
+  // FF-133 (Francis, Dec 17 2026): when a buyer, seller or agent (or an agent's TC) starts a conversation, the file's Preprocessor is
+  // added to it automatically (CC), unless none is assigned, it is the same person as the Processor, or they are already on it.
+  // Being on the conversation is what lets them see it as a participant, reply, and get the new-message notifications. Same rule as the hosted trigger.
+  const FF133_STARTERS = ['Client-Buyer', 'Client-Seller', 'Buyer Agent', 'Listing Agent', 'Buyer Agent TC', 'Listing Agent TC'];
+  x.ff133AddPreprocessor = (t, u) => {
+    if (!t || !u) return;
+    const d = load(); const deal = d.deals.find((z) => z.id === t.dealId); const pre = deal && deal.preprocessorUserId;
+    if (!pre || pre === deal.processorId || pre === u.id || t.participantIds.includes(pre)) return;
+    const prof = d.profiles.find((z) => z.id === pre); if (!prof || prof.status !== 'active') return;
+    if (x.isStaffView(u)) return;
+    if (!x.fileRoles(u.id, t.dealId).some((r) => FF133_STARTERS.includes(r))) return;
+    t.participantIds.push(pre);
+  };
   const api = {
     // { wire: true }: only the people who may receive WIRE INSTRUCTIONS (CLA staff + the buyer clients on this file; never an agent). Every row says wireOk.
     async listMessageRecipients(dealId, { wire = false } = {}) {
@@ -73,6 +86,7 @@ export function messagesActivity(x) {
       if (externals.length) { for (const id of externals) { const c = d.contacts.find((z) => z.id === id.slice(8)); if (!c) fail('That contact is not on this order.');
         d.outbox.push({ id: nid('ob'), channel: 'email', status: 'queued', toEmail: c.email || '', toName: `${c.firstName} ${c.lastName}`.trim(), subject: str(subject, 150) || 'New conversation', body: str(body, 4000), dealId, createdBy: u.id, createdAt: now(), sentAt: null }); } }
       const t = { id: nid('th'), dealId, subject: str(subject, 150) || 'New conversation', createdBy: u.id, createdAt: now(), participantIds: [u.id, ...profiles] };
+      x.ff133AddPreprocessor(t, u);   // FF-133
       d.threads.push(t); d.messages.push({ id: nid('m'), threadId: t.id, authorId: u.id, body: str(body, 4000), createdAt: now() }); d.reads.push({ threadId: t.id, profileId: u.id, at: now() });
       log(dealId, u.id, 'message.thread', 'thread', t.id, `Started conversation: ${t.subject}`);
       notify(t.participantIds, { kind: 'message', dealId, title: `New conversation from ${nameOf(u.id)}: ${t.subject}`, link: `#/deals/${dealId}/inbox/${t.id}` }, u.id); save(); return clone(t);

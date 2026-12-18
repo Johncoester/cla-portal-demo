@@ -30,6 +30,19 @@ export function startConversationTo(deal) {
   if (!deal.processorId) return { mode: 'processor', missing: true, fileInbox: true, id: '', name };
   return { mode: 'processor', missing: false, fileInbox: false, id: deal.processorId, name };
 }
+/* FF-133 (Francis, Dec 17 2026; Gmail 1a2851a79cc9e12d, confirmed 1a28542a12042a09): when a buyer, seller or agent starts a conversation,
+ * the file's Preprocessor is CC'd automatically (no CC picker). The database adds them to the conversation; this only says so in the window.
+ * Returns { id, name } when a Preprocessor is assigned and is not the same person as the Processor, else null (no CC line). */
+const FF133_STARTERS = ['Client-Buyer', 'Client-Seller', 'Buyer Agent', 'Listing Agent', 'Buyer Agent TC', 'Listing Agent TC'];
+export function conversationCcPreprocessor(deal) {
+  if (!deal) return null;
+  const roles = [deal.myRole, ...(deal.myRoles || [])].filter(Boolean);
+  if (!roles.some((r) => FF133_STARTERS.includes(r))) return null;
+  const id = deal.preprocessorUserId || '';
+  // A file with no Processor yet goes to the CLA Title inbox (MF-111), which CLA staff, the Preprocessor included, already read.
+  if (!id || !deal.processorId || id === deal.processorId) return null;
+  return { id, name: String(deal.preprocessorName || '').trim() || 'Preprocessor' };
+}
 // CLA staff (not a client or agent login) can open and answer a file inbox conversation without being listed on it.
 const isStaffUser = (u) => !!u && !u.accountRole && u.role !== 'Outside user';
 
@@ -82,11 +95,14 @@ export async function render(ctx) {
       const noLogin = (p) => !!noLoginContactId(p, parts);
       const canType = toField.mode === 'picker' && !!(runsOrders(user) || user.isAdmin);
       const processorTo = toField.mode === 'processor' ? html`<div class="span2" data-conversation-to-processor>${toField.fileInbox ? html`<p><span class="muted">To</span> <strong data-to-inbox>CLA Title</strong> <span class="muted">(file inbox)</span></p><p class="notice info" data-no-processor data-file-inbox-note>No Processor is assigned to this file yet. Your message goes to the CLA Title inbox for this file, and the Processor will see it as soon as one is assigned.</p>` : html`<p><span class="muted">To</span> <strong data-to-processor-name>${toField.name}</strong> <span class="muted">(Processor)</span></p>`}</div>` : '';
+      // FF-133: say that the file's Preprocessor is CC'd (only when one is assigned and differs from the Processor).
+      const ccPre = conversationCcPreprocessor(deal);
+      const ccLine = ccPre ? html`<p class="span2" data-conversation-cc-preprocessor><span class="muted">CC</span> <strong data-cc-preprocessor-name>${ccPre.name}</strong> <span class="muted">(Preprocessor)</span></p>` : '';
       const inboxPick = toField.mode === 'picker' && toField.fileInbox ? html`<fieldset class="span2 checks" data-file-inbox-option><legend>CLA Title</legend><label><input type="checkbox" name="fileInbox" value="1"> CLA Title inbox for this file <span class="muted small">(no Processor is assigned yet; the Processor will see it once assigned)</span></label></fieldset>` : '';
       const picker = toField.mode === 'picker' ? html`<fieldset class="span2 checks"><legend>To</legend>${people.length ? people.map((p) => html`<label><input type="checkbox" name="to" value="${p.id}" ${noLogin(p) ? raw('disabled data-no-login') : ''}> ${p.firstName} ${p.lastName} <span class="muted">(${p.role})</span>${noLogin(p) ? html` <span class="muted small">No portal login yet. Use Share Files to invite them.</span>` : ''}</label>`) : html`<p class="muted">No one else on this file can be messaged yet.</p>`}</fieldset>` : '';
       const m = modal('Start a conversation', html`<form id="ntf" class="form-grid"><label class="span2">Subject <span class="req" aria-hidden="true">*</span><input name="subject" maxlength="150" required></label>
         <p class="span2 muted small">${toField.mode === 'processor' ? (toField.fileInbox ? 'This conversation is sent to the CLA Title inbox for this file.' : 'This conversation is sent to the Processor on this file.') : (runsOrders(user) || user.isAdmin || user.role === 'Transaction Coordinator' || user.role === 'Sales Person' || user.role === 'Sales Team' ? 'A conversation can include CLA Title staff and one side of the order (buyer side or seller side), not both.' : 'You can message CLA Title staff and people on your own side of this order.')}</p>
-        ${processorTo}${inboxPick}${picker}
+        ${processorTo}${ccLine}${inboxPick}${picker}
         ${canType ? html`<fieldset class="span2" data-typed-recipient><legend>Or type a recipient</legend>
           <p class="muted small">Use this for someone who is not in the list. If they are not already on this file, choose buyer, seller, buyer's agent, or listing agent. The portal adds them to this file, emails an invite, and holds this message until they sign in.</p>
           <label>First name<input name="typedFirst" maxlength="80" autocomplete="off"></label>
