@@ -13,6 +13,13 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Seller questionnaire: deceased owner's full legal name (NG-9)
+- **Status:** In review (PR open, database file not applied). Nathaly Guerrero, SellerRegistration.mp4 (Gmail 1a2847c7dea8a6af); confirmed Dec 17 2026 12:26 PM ET (Gmail 1a2850aa6ce2d098).
+- **How it should work:** on the seller's Personal information, answering Yes to "Any vested owners deceased?" shows a required "Deceased owner's full legal name" box (red asterisk) and a note asking for the death certificate. No or blank hides both.
+- **What's built:** the two questions are added right after "Any vested owners deceased?" and show only on Yes. Mark complete is blocked while Yes is chosen and the name is blank; Save progress still saves partial answers. A database file adds the same questions to the stored templates so the name is saved (the database drops answers not on the template). The name shows for the processor on the Tasks tab, the completed read-only view and Intake by person.
+- **Missing:** not yet merged or checked on TEST. The database file passed Rule 27 review and must be applied on TEST after merge.
+- Spec: [docs/specs/ng-9-deceased-owner-name.md](docs/specs/ng-9-deceased-owner-name.md)
+
 ## Messages: the file's Preprocessor is CC'd on buyer, seller and agent conversations (FF-133)
 - **Status:** In review ([PR 685](https://github.com/Johncoester/cla-portal-demo/pull/685) open; database change `supabase/migrations/20261217152000_ff133_messages_autocc_preprocessor.sql`, Rule 27 approved Dec 17 2026). Francis Santos (Processor), email Dec 17 2026 12:43 PM ET (Gmail 1a2851a79cc9e12d, buyer on VA-26-97492); confirmed with all answers Dec 17 1:27 PM ET (Gmail 1a28542a12042a09).
 - **How it should work:** when a buyer, seller or agent starts a conversation in Messages, the file's Preprocessor is CC'd automatically. There is no CC picker. The Start a conversation window shows "CC <Preprocessor> (Preprocessor)" under the To line.

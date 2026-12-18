@@ -4,12 +4,12 @@
 // section for editing on this page, and a green / navy / red / orange cue for done / open / overdue (past its due date, red) / due soon (orange) (MF-166, replaces MF-078). Buyer, seller and agent lists stay the same shape.
 import { html, raw, $, $$, guard, formData, modal, closeModal, options, fmtDate, pill, toast, toText } from '../ui.js?v=202611161500';
 import { runsOrders, DEAL_ROLES as ROLES, isProcessor, isAgent, localDate, isRefi } from '../data/constants.js?v=202612080470';
-import { mortgageSummaryLines } from '../data/templates.js?v=202612101830';
+import { mortgageSummaryLines } from '../data/templates.js?v=202612181220';
 import { boxTasks, boxOfRole, tasksForViewer } from '../data/task-board.js?v=202612180215';
 import { annotatePartyTaskProgress, partyTaskStillOpen } from '../data/party-task-completion.js?v=202612180215';
 import { nameTasks, taskRoleLabel } from '../data/task-party-names.js?v=202611300600';
 import { isPortalTask, taskLaneOf } from '../data/nov5-rules.js?v=202612171215';
-import { taskOpenHref } from '../data/task-actions.js?v=202612101830';
+import { taskOpenHref } from '../data/task-actions.js?v=202612181220';
 import { ssnStaff } from '../data/buyer-ssn.js?v=202611120200';
 import { agentFeesPanel, FEE_SIDE_TASK_BOX } from './agent-fees-box.js?v=202612151040';
 import { taskUrgency, urgencyTone, overdueBoxHtml } from '../data/task-urgency.js?v=202612180215';
@@ -138,9 +138,9 @@ export async function render(ctx) {
     const showIntake = async (ids) => {
       if (!ids.length) return;
       const { intakeFormHtml, mountIntakeForm, prepareWireDefault, hideOwnEmail } = await import('./dealtaskform.js?v=202612181220');
-      const { loadSpouseRows, applySpouse } = await import('./spouse.js?v=202612101830');
-      const { prepareCommissionEdit, agentCommissionWords } = await import('../data/commission-task-edit.js?v=202612151040');
-      const { prepareAgentNote } = await import('../data/agent-task-note.js?v=202612101830');
+      const { loadSpouseRows, applySpouse } = await import('./spouse.js?v=202612181220');
+      const { prepareCommissionEdit, agentCommissionWords } = await import('../data/commission-task-edit.js?v=202612181220');
+      const { prepareAgentNote } = await import('../data/agent-task-note.js?v=202612181220');
       const wantsSpouse = ids.some((id) => { const t = tasks.find((z) => z.id === id); return t && t.templateCode === 'personal_info' && (t.assignedRole === 'Client-Buyer' || t.assignedRole === 'Client-Seller'); });
       const spouseRows = wantsSpouse ? await loadSpouseRows(api, deal.id) : [];
       await Promise.all(ids.map(async (id) => {
