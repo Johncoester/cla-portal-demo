@@ -4,7 +4,7 @@
  *   filterDeals / sortDeals              : the order list (Open Orders) filters + sort
  *   buildTaskGrid                        : Processor / Admin grid, file numbers across (columns), tasks down (rows) */
 import { isAgent } from './constants.js?v=202612080470';
-import { partyTaskGridCell, partyTaskStillOpen } from './party-task-completion.js?v=202611314500';
+import { partyTaskGridCell, partyTaskStillOpen } from './party-task-completion.js?v=202612180215';
 
 export const OPEN_STATUSES = ['todo', 'in_progress', 'blocked'];
 export const isOpenTask = (t) => OPEN_STATUSES.includes(t.status);
@@ -119,8 +119,8 @@ export function sortDeals(deals, key = 'openDate', dir) {
 }
 
 /* PROCESSOR TASK GRID: columns = files, rows = the agent / buyer / seller tasks (one row per template + role, or per role + title for a one-off task).
- * Cell state per file: 'done' (every live copy complete; date = last completion), 'due-soon' (MF-078: an open copy and settlement is 7 days away or less),
- * 'past-due' (MF-078: an open copy is 7 or more days past its due date), 'pending' (open, neither color), 'na' (not on that file, or only cancelled copies). CLA staff tasks are left out.
+ * Cell state per file: 'done' (every live copy complete; date = last completion), 'past-due' (MF-166: an open copy is overdue, past its own due date),
+ * 'due-soon' (MF-166: an open copy's own due date is coming up), 'pending' (open, neither color), 'na' (not on that file, or only cancelled copies). CLA staff tasks are left out.
  * MF-057: two or more buyers, or two or more sellers, keep the cell open until each person has finished, and the cell says "N of M done". */
 export const GRID_ROLES = ['Client-Buyer', 'Client-Seller', 'Buyer Agent', 'Listing Agent'];
 const rowKey = (t) => `${t.assignedRole}|${t.templateCode ? 'tpl:' + t.templateCode : 'task:' + lc(t.title).trim()}`;

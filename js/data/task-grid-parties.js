@@ -2,8 +2,8 @@
  * One status per party. Task cells come from the grid rows already loaded.
  * partyRoles, when the screen has them, is the list of roles actually on that file (one read for the whole grid, not one per row).
  *   done     = every live task for that party on the file is complete (green check)
- *   due-soon = any live open task is red (settlement 7 days away or less). This wins over past-due and done.
- *   past-due = any live open task is orange (7+ days past its own due date) and none are due-soon.
+ *   past-due = any live open task is overdue (past its own due date, MF-166). This wins over due-soon and done.
+ *   due-soon = any live open task is due soon (its own due date is coming up) and none are overdue.
  *   open     = the party is on the file and tasks are not all done and none are due-soon or past-due (the cell stays empty).
  *              That includes a party who is on the file but has no tasks yet.
  *   blank    = that party is not on the file. Cancelled tasks do not count as the party being on the file.
@@ -19,16 +19,17 @@ export const PARTY_COLUMNS = [
 
 /* Live task cells for one party on one file. Cancelled and not-on-file cells are left out by the caller filter inside.
  *   'done'     every live task is complete
- *   'due-soon' any live open task is red (settlement within 7 days). This wins
- *   'past-due' any live open task is orange (7+ days past due) and none are due-soon
+ *   'past-due' any live open task is overdue (past its own due date). This wins
+ *   'due-soon' any live open task is due soon and none are overdue
  *   'open'     a live task is still open and neither color applies
  *   null       no live task (the caller shows a blank cell, or an empty cell when the party is on the file)
  * MF-057 changes taskCopiesDone, which is the line that waits for every buyer or every seller. */
 export function partyTaskMark(cells) {
   const live = liveCells(cells);
   if (!live.length) return null;
-  if (live.some((c) => c.state === 'due-soon')) return 'due-soon';
+  // MF-166: overdue (filled red box) wins over due soon (orange X).
   if (live.some((c) => c.state === 'past-due')) return 'past-due';
+  if (live.some((c) => c.state === 'due-soon')) return 'due-soon';
   if (live.every(taskCopiesDone)) return 'done';
   return 'open';
 }

@@ -20,6 +20,21 @@ This file lists the portal's major features: how each one should work, how far a
 - **Missing:** not yet checked on TEST. NG-6 to NG-11 are separate items.
 - No extra page calls: the same agent data already loaded for the card.
 
+## Task Grid colors: red box for overdue, orange X for due soon (MF-166)
+- **Status:** In review (PR open, no database change). Matt Landsberg, "Portal Feedback Dec 16" (Dec 16 2026 12:34 PM ET, Gmail 1a27febd80ca6c04); confirmed Dec 16 3:49 PM ET (Gmail 1a2809e2634dba7c); color questions answered Dec 17 9:40 AM ET (Gmail 1a28472bc7513e01). Tracker row MF-166.
+- **How it should work:** an overdue task (past its own due date) shows as a filled red box, replacing the MF-078 colors. A due-soon task (its own due date is coming up, not settlement) shows as an orange X. The red box is used on every list where tasks are overdue.
+- **What's built:** Task Grid party cells show a filled red square for overdue and an orange X for due soon; the file's Tasks tab rows are red for overdue and orange for due soon, with the red box or orange X beside the due date. The Open Tasks list, All tasks list, Work queue, dashboards' task lists, Open Orders "N overdue" label, Intake by person and the buyer / seller home cards show overdue with a filled red box.
+- **Decisions pending Matt's confirmation:** due soon = due today or within the next 3 days (`DUE_SOON_DAYS`); overdue starts the day after the due date (`OVERDUE_AFTER_DAYS`), dropping the old 7-days-past rule.
+- **Missing:** not merged, not on TEST; Matt to confirm the two defaults.
+- Spec: [docs/specs/mf-166-task-colors.md](docs/specs/mf-166-task-colors.md)
+
+## Red asterisks on required fields (NG-4)
+- **Status:** In review (PR open, no database change). Nathaly Guerrero, Dec 16 2026 buyer video (Gmail 1a27fcde5cfd85ad); confirmed "Yes, confirmed" Dec 16 12:33 PM ET (Gmail 1a27feaf9bd7d706).
+- **How it should work:** "Set up your portal login" and every other buyer and seller form show a red asterisk next to every field that is required.
+- **What's built:** red asterisks on the six login setup fields, on the seller mortgage list, and on required fields of Share Access, Ask for an update, Profile Setting, New Conversation, Start a conversation, Reply, Upload documents (document type), Document details (name) and the sign-in / password pages. Plain black asterisks on the public closing-time links and the e-sign page are now red. Display only; no validation changed.
+- **Missing:** not yet checked on TEST. The Social Security number on Personal information is NG-8 (waiting on Nathaly).
+- Spec: [docs/specs/ng-4-required-asterisks.md](docs/specs/ng-4-required-asterisks.md)
+
 ## Phone numbers with dashes (NG-3)
 - **Status:** In review (PR open, no database change). Nathaly Guerrero, 12/16/2026 video; confirmed Dec 16 11:01 AM ET (Gmail 1a27f96413c61b79).
 - **How it should work:** on the new order screen, a phone typed with dashes (305-555-1234) is accepted, and a number typed without dashes is shown as 305-555-1234.
@@ -84,10 +99,55 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Email: attachments shown as clear chips (MF-172)
+- **Status:** In review (PR open, no database change). Matt Landsberg, email "Portal Feedback Dec 16" (Gmail 1a27febd80ca6c04, Dec 16 2026 12:34 PM ET); confirmed "yes" Dec 16 2026 3:49 PM ET (Gmail 1a2809e2634dba7c). Tracker row 679.
+- **How it should work:** attachments on an email are easy to see, for all users. The old "Attachments: ..." line was small and lost among the text.
+- **What's built:** on the file Email tab and in the Gmail thread view in Messages, each email with attachments shows a bold "Attachments (n)" label and one bordered chip per file, then the existing "Documents (CLA staff only)" note. Each chip opens the file's Documents tab, the same place the old line's Documents link went. Matt picked no design, so chips were chosen.
+- **Missing:** a chip does not open the file directly, because the email list only carries attachment names. Open question from the ticket: whether portal messages (not emails) need the same. Not merged, not on TEST yet.
+- Tests: test/test-mf-172-email-attachments-visible.js.
+
+## Agreements: wire awareness checkbox only for buyers and sellers (MF-169)
+- **Status:** In review (PR open, no database change). Matt Landsberg, email "Portal Feedback Dec 16" (Gmail 1a27febd80ca6c04, Dec 16 2026 12:34 PM ET); confirmed "yes" Dec 16 2026 3:49 PM ET (Gmail 1a2809e2634dba7c). Tracker row 676.
+- **How it should work:** agents no longer get the wire awareness checkbox (the "I have read and understand the Wire Fraud Warning" box on Agreements). Buyers and sellers keep it.
+- **What's built:** on the Agreements tab, a Buyer Agent or Listing Agent still sees the Wire Fraud Warning text, but not the "Please read and acknowledge" pill, the checkbox or the Acknowledge button for it. Privacy Notice and e-consent are unchanged for agents. The wire warning no longer counts in the agent's pending agreements (Agreements tab count and the overview notice). Buyers and sellers, and anyone who is a buyer or seller on the file, are unchanged. CLA staff keep the "Who has acknowledged" table.
+- **Decision to confirm:** Matt did not say whether transaction coordinators count as agents. For now a TC is treated like an agent. In practice a CLA Transaction Coordinator is staff and was never asked to acknowledge, so nothing changes for them on screen.
+- **Missing:** the database still accepts an acknowledgement from an agent if one is sent directly; only the screen changed. Not merged, not on TEST yet.
+- Tests: test/test-mf-169-wire-checkbox-clients-only.js.
+
+## Order Status: remove the Wire/Cash to Close Awareness milestone (MF-168)
+- **Status:** In review (PR open, no database change). Matt Landsberg, email "Portal Feedback Dec 16" (Gmail 1a27febd80ca6c04, Dec 16 2026 12:34 PM ET); confirmed "yes, staff included" Dec 16 2026 3:49 PM ET (Gmail 1a2809e2634dba7c). Tracker row 675.
+- **How it should work:** the "Wire/Cash to Close Awareness" step is gone from the Order Status bar for every user, CLA staff included. The wire awareness checkbox on Agreements covers it now. The "X of N complete" count adds up over the steps that are shown.
+- **What's built:** display only. The Order Status bar (staff, sales, agents) leaves out the wire step and reads "X of 10 complete", counting only the shown steps (a checked wire step is not counted). The buyer / seller and Transaction Coordinator closing-progress views leave it out too, and their rings, "step N of M" line and step numbers count the 10 shown steps. The bar uses 10 columns on a computer (5 on a phone, as before).
+- **Decision:** the stored list (STAGES), deals.stage and the saved milestones_done set keep all 11 steps and their indexes, so reports and the database are unchanged and nothing needs a migration.
+- **Missing:** nothing known. Not merged, not on TEST yet.
+- Spec: [docs/specs/mf-168-remove-wire-milestone.md](docs/specs/mf-168-remove-wire-milestone.md). Tests: test/test-mf-168-remove-wire-milestone.js; MF-123 ring / overview checks updated (rule 5, explained in the PR).
+
 ## Assigned sales logins see the names in the file's conversations (MF-163b)
 - **Status:** Built (SQL; for John's rule 27 review, not merged, not applied). Follow-up to MF-163 (PR 654, tracker row 652), asked by John Dec 15 2026 9:14 AM ET; source Matt Landsberg's email Dec 14 2026 3:58 PM ET (Gmail 1a27659a51e4f60c), confirmed Gmail 1a2769b722dc05be.
 - **What's built:** public.thread_people (names and roles of the people in conversations) uses the same rule as private.thread_member after MF-163: a Sales Person / Sales Team login assigned to the file (deal_sales_people) gets the names, so the Inbox no longer shows them blank.
 - **Database:** supabase/migrations/20261215110000_mf163b_thread_people_sales.sql (drift-checked against TEST's Dec 15 body; rollback restores it exactly). No client change. Test: test/test-mf-163b-thread-people-sales-sql.sh (25 checks).
+
+## Payoffs: auto-save updates the Settlement Statement (FF-129)
+- **Status:** In review (PR open, no database change). Francis, email Dec 16 2026 1:48 PM ET (Gmail 1a2802fd2d92a272); confirmed Dec 16 2:29 PM ET (Gmail 1a280548d4515d95).
+- **How it should work:** on Accounting > Payoffs, a change to a payoff field saves by itself, without clicking Save payoff, and the Settlement Statement payoff line updates.
+- **What's built:** debounced auto-save (700 ms after the last change, or when leaving the field) through the existing savePayoff path; Saving… / Saved / Not saved status; invalid input is not saved and shows its message; pending saves flush when leaving the page; Save payoff stays as a manual fallback.
+- **Missing:** not yet checked on TEST.
+- Test: `test/test-ff-129-payoff-autosave.js`. Spec: [docs/specs/ff-129-payoff-autosave.md](docs/specs/ff-129-payoff-autosave.md)
+
+## Payoffs: additional charge description is required (FF-130)
+- **Status:** In review (PR 673 open, no database change). Francis Santos, email Dec 16 2026 1:48 PM ET (Gmail 1a2802fd2d92a272); confirmed Dec 16 2:29 PM ET (Gmail 1a280548d4515d95): "Description should be required so the amount will be added on the total".
+- **How it should work:** on Accounting > Payoffs > Line Items, an additional charge that has an amount must have a description, so every charge is counted in the total payoff.
+- **What's built:** the "Additional charge description" heading has a red asterisk. A charge with an amount but no description shows a red box and "Enter a description for this additional charge.", plus a message under the list. Save payoff stops until the description is filled in. While typing, the live Total Due counts the charge right away instead of freezing at the old number. Once saved, every charge counts in the total payoff and on the Settlement Statement payoff line.
+- **Missing:** not yet checked on TEST or role by role. From the code, Payoffs is open only to staff who run orders, so agents and clients don't see this page.
+- **Decisions:** an existing saved charge with a blank description is still counted in the total; if someone edits that payoff, Save asks for the description before saving again. Nothing is dropped.
+- Test: `test/test-ff-130-charge-description.js`. Spec: [docs/specs/ff-130-charge-description-required.md](docs/specs/ff-130-charge-description-required.md)
+
+## Payoffs: a blank To date gives $0.00 additional interest (FF-131)
+- **Status:** In review (PR 672 open, no database change). Francis, email Dec 16 2026 1:48 PM ET (Gmail 1a2802fd2d92a272); confirmed Dec 16 2:29 PM ET (Gmail 1a280548d4515d95).
+- **How it should work:** on Accounting > Payoffs > Calculate Additional Interest, a blank TO date means 0 days and $0.00 additional interest, so the Total Due and the Settlement Statement payoff line do not include interest.
+- **What's built:** a blank TO no longer borrows the good-through date or the closing date. FF-128 (both dates entered, signed days) is unchanged; a blank FROM still defaults to the interest date.
+- **Missing:** not yet checked on TEST. A payoff saved earlier with a blank TO keeps its old Settlement Statement line until it is saved again.
+- Spec: [docs/specs/ff-131-blank-to-date.md](docs/specs/ff-131-blank-to-date.md)
 
 ## Orders: EMD split into Initial Deposit and Additional Deposit (NG-1)
 - **Status:** In review (PR open). Nathaly Guerrero, video 12/16/2026; confirmed by email "Yes, this is correct" Dec 16 2026 11:01 AM ET (Gmail 1a27f96413c61b79).
@@ -1825,6 +1885,8 @@ Rollback: `supabase/rollbacks/20261131310000_mf076_permanent_logs.sql` (it delet
 **What changed.** No database file. The old rule that turned a row red as soon as it passed its own due date is removed. The Tasks tab uses `is-due-soon` (red) and `is-past-due` (orange). The Task Grid uses a red X for due soon and an orange X for 7+ days past due. Shared helpers live in `js/data/task-urgency.js`.
 
 **Status: In review.** Frontend only; no CRM Bot rule 27 review. Merge when the four checks are green and the branch is up to date with main, then verify stamp `202611314500` on TEST and mark Live.
+
+**Replaced by MF-166** (Matt, Dec 17 2026): overdue is now a filled red box based on the task's own due date, and due soon is an orange X based on the task's own due date. See MF-166 above.
 
 ## Rename a document (MF-077)
 
