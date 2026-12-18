@@ -8,7 +8,7 @@ import { taskEnabled, taskSwitchedOff } from './task-switches.js?v=202612121610'
 import { templateGenerates, audienceAllowsRole, TASK_AUDIENCES } from './nov5-rules.js?v=202612171215';
 import { maskAccount } from './constants.js?v=202612080470';
 import { cleanAgentNote } from './agent-task-note.js?v=202612101830';
-import { closingAlertChange, closingAlertTitle } from './closing-attendance-alert.js?v=202612171425';   // NG-11
+import { closingAlertChange, closingAlertTitle } from './closing-attendance-alert.js?v=202612180705';   // NG-11
 import { taskDueDate } from './due-date.js?v=202611110300';
 import { COMMISSION_TASK_REFUSED, AGENT_ROLE_SIDE } from './agent-fees.js?v=202611246500';
 export function tasksAndForms(x) {

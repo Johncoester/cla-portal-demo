@@ -47,7 +47,8 @@ ok(staff.includes('s >= MILESTONE_COUNT') && staff.includes('MILESTONE_COUNT - 1
 
 const ov = read('js/pages/client-overview.js');
 const tc = read('js/pages/tc-overview.js');
-ok(ov.includes('of ${STAGES.length}') && tc.includes('of ${STAGES.length}') && !ov.includes('of 10:') && !tc.includes('of 10:'), 'overview copy uses the live step count, not a hardcoded 10');
+// MF-168 (rule 5): the overview copy now counts the shown steps (visibleLinearProgress), so the old STAGES.length text is gone on purpose.
+ok(ov.includes('of ${total}:') && tc.includes('of ${total}:') && ov.includes('const total = vp.total') && tc.includes('const total = vp.total') && !ov.includes('of 10:') && !tc.includes('of 10:'), 'overview copy uses the shown step count from visibleLinearProgress, not a hardcoded 10');
 
 const theme = read('js/pages/theme-cards.js');
 ok(theme.includes("'Seller Info Received'") && (theme.match(/STAGE_LABEL = \[([^\]]+)\]/)[1].split(',').length === 11), 'the staff theme-card labels include Seller Info and stay in step order');
