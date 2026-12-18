@@ -1,8 +1,9 @@
 // Open Tasks (TC-NEW-TASKS-PAGE-1; John, Nov 21 2026): every open task this person has, across all their open files, in one list that
 // looks and sorts like Open Orders. For outside users (agents, clients and coordinators on per-file roles) and agent logins. One my_task_list
 // read and the order list (for each file's role label and stage) run at the same time. What shows still follows each file's rules.
-import { html, fmtDate, pill, $, $$ } from '../ui.js?v=202611161500';
+import { html, raw, fmtDate, pill, $, $$ } from '../ui.js?v=202611161500';
 import { STAGES, localDate } from '../data/constants.js?v=202612080470';
+import { overdueBoxHtml } from '../data/task-urgency.js';
 
 const OPEN = ['todo', 'in_progress', 'blocked'];
 const TC_LABEL = 'Transaction Coordinator';
@@ -38,7 +39,7 @@ export async function render({ api }) {
       <label>Overdue<select name="overdue"><option value="">Any</option><option value="on">Overdue only</option></select></label></form>
     <table class="tbl striped" id="ttable" data-open-tasks><thead><tr>${COLS.map(([k, label]) => html`<th data-sort="${k}"><button type="button" class="th-sort" title="Sort by ${label}">${label} <span class="sort-arrows" aria-hidden="true"><span class="up ${k === 'due' ? 'on' : ''}">&#9650;</span><span class="dn">&#9660;</span></span></button></th>`)}<th></th></tr></thead>
     <tbody>${rows.length ? [...rows.map((r) => html`<tr data-open-task="${r.id}" data-search="${(r.fileNumber + ' ' + r.address + ' ' + r.title).toLowerCase()}" data-overdue="${r.overdue ? '1' : ''}">
-      <td class="nowrap">${r.dueDate ? fmtDate(r.dueDate) : html`<span class="muted">-</span>`}${r.overdue ? html`<br>${pill('overdue', 'bad')}` : ''}</td>
+      <td class="nowrap">${r.dueDate ? fmtDate(r.dueDate) : html`<span class="muted">-</span>`}${r.overdue ? html`<br>${raw(overdueBoxHtml('overdue'))}` : ''}</td>
       <td><a href="#/deals/${r.dealId}">${r.fileNumber}</a></td><td>${r.street ? html`${r.street},<br>${r.city}, ${r.state}, ${r.zip}` : r.address}</td>
       <td data-open-task-role>${r.role}</td><td><a href="${href(r)}" data-open-task-link>${r.title}</a>${r.status === 'in_progress' ? html` ${pill('started', 'info')}` : ''}</td>
       <td>${r.stage}</td><td><a class="view-btn" href="${href(r)}">Open Task</a></td></tr>`), html`<tr data-nomatch hidden><td colspan="7" class="muted center">No open tasks match your search.</td></tr>`]

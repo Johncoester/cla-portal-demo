@@ -1,7 +1,7 @@
 /* [SUPABASE] Skeleton of the real adapter. NOT connected to any project and NOT tested against one.
  * Implemented: sign-in/out/session and a few reads/writes to show the pattern (RLS in supabase/migrations does the access control).
  * Everything else throws "not implemented yet" and is the next piece of work (see docs/PLAN.md). Method names match mock-adapter.js. */
-import { buildTaskGrid, groupOfRole, GRID_ROLES } from './task-board.js?v=202612080470';
+import { buildTaskGrid, groupOfRole, GRID_ROLES } from './task-board.js?v=202612180215';
 import { localDate, fileRoleLabel, moneyAmount, viewOnly } from './constants.js?v=202612080470';
 import { maskOtherSide } from './own-side-only.js?v=202612151530';
 import { textToHtml } from './gmail-email.js?v=202611191000';
@@ -11,12 +11,12 @@ import { officeDate } from './office-date.js?v=202611102100';
 import { clientActivityFrom } from './client-activity.js?v=202611102100';
 import { assertRecipients, messageText } from './portal-message.js?v=202612121610';
 import { planDocumentBatch } from './document-batch.js?v=202612080470';
-import { cleanAgentNote } from './agent-task-note.js?v=202612171610';
+import { cleanAgentNote } from './agent-task-note.js?v=202612181225';
 import { featureFlags } from './features.js?v=202611070139';
 import { accountingSupabase } from './supabase-accounting.js?v=202612161610';
 import { ACCOUNTING_OFF, ACCOUNTING_STAFF_ONLY, ACCOUNTING_READ_ONLY } from './accounting.js?v=202612161610';
 import { taxRatesSupabase } from './supabase-tax-rates.js?v=202612080470';
-import { payoffsSupabase } from './supabase-payoffs.js?v=202612161610';
+import { payoffsSupabase } from './supabase-payoffs.js?v=202612171610';
 import { esignSupabase } from './supabase-esign.js?v=202612141900';
 import { twoStepSupabase } from './supabase-two-step.js?v=202612151830';
 import { agentFeesSupabase } from './supabase-agent-fees.js?v=202611247900';
@@ -28,11 +28,11 @@ import { postClosingSupabase } from './supabase-postclosing.js?v=202611111900';
 import { wiresSupabase } from './supabase-wires.js?v=202611111800';
 import { modulesSupabase } from './supabase-modules.js?v=202612080470';
 import { roleAccessSupabase } from './supabase-role-access.js?v=202612032300';   // John, Nov 9: Admin > Role access
-import { taskSwitchesSupabase } from './supabase-task-switches.js?v=202612171610';
+import { taskSwitchesSupabase } from './supabase-task-switches.js?v=202612181225';
 import { callItemsSupabase } from './supabase-callitems.js?v=202612161610';
 import { automationPart } from './automation.js?v=202612080470';
 import { runsOrders as runsOrdersCI, STAFF_ACCOUNT_ROLES } from './constants.js?v=202612080470';
-import { AGENT_ROLES } from './templates.js?v=202612171610';
+import { AGENT_ROLES } from './templates.js?v=202612181225';
 import { crmSupabase } from './supabase-crm.js?v=202612171215';
 import { hrSupabase } from './supabase-hr.js?v=202612080470';
 import { feedbackNov4Supabase } from './supabase-feedback-nov4.js?v=202612171215';
@@ -43,10 +43,10 @@ import { tcSupabase } from './supabase-tc.js?v=202612161610';
 import { emailSendersSupabase } from './supabase-email-senders.js?v=202612080470';
 import { gmailSupabase } from './supabase-gmail.js?v=202612032300';
 import { nov5Supabase } from './supabase-nov5.js?v=202612171215';
-import { orderOverviewSupabase, profileReadAllowed } from './supabase-order-overview.js?v=202612121610';
+import { orderOverviewSupabase, profileReadAllowed } from './supabase-order-overview.js?v=202612180215';
 import { agentInviteSupabase } from './supabase-agent-invite.js?v=202612121630';
 import { activityTimeSupabase } from './activity-time-part.js?v=202612111500';   // MF-135
-import { staffSupabase } from './supabase-staff.js?v=202612151120';
+import { staffSupabase } from './supabase-staff.js?v=202612171715';
 import { staffFeedbackSupabase } from './supabase-staff-feedback.js?v=202611312900';
 import { subscribeNotificationsChannel } from './notif-live.js?v=202612041430';
 import { withoutHiddenProfiles, PROCESSOR_PICK_ROLES, tidyPersonName } from './place-order.js?v=202612080470';
@@ -54,10 +54,10 @@ import { CLOSER_STAFF_ROLES } from './closer.js?v=202612080470';
 import { coordinatorRoster, duplicateOrders } from './order-duplicates.js?v=202612151300';
 import { processorFields, missingProcessorIds, nameOfProfile } from './processor-assign.js?v=202611091600';
 import { propertyAddressOf } from './nov5-rules.js?v=202612171215';
-import { HOSTED_TASK_COLUMNS, fetchHostedTask, fetchHostedTaskRows, mapHostedTaskList, viewerOnFile, readHostedTaskParts, dealContactsRead, dropDealContacts } from './task-actions.js?v=202612171610';
+import { HOSTED_TASK_COLUMNS, fetchHostedTask, fetchHostedTaskRows, mapHostedTaskList, viewerOnFile, readHostedTaskParts, dealContactsRead, dropDealContacts } from './task-actions.js?v=202612181225';
 import { fetchDashboard, indexDashboardExtras, decorateDashboardDeals, shapeDashboardTask, DASHBOARD_TASK_COLUMNS, ADMIN_DASHBOARD_OPTS } from './dashboard-load.js?v=202612161610';
 import { fetchAdminOverview } from './admin-overview.js?v=202612080470';
-import { partyTaskCopiesStillOpen, PARTY_TASK_ROLES } from './party-task-completion.js?v=202611314500';
+import { partyTaskCopiesStillOpen, PARTY_TASK_ROLES } from './party-task-completion.js?v=202612180215';
 import { readHostedAgentTask, submitHostedAgentTask, hostedAgentTaskView } from './agent-task-host.js?v=202611091050';
 import { contactInsertRow, contactTypeSaveError } from './contact-insert.js?v=202612080470';
 import { existingContactByEmail, isUniqueEmailError, normContactEmail } from './contact-reuse.js?v=202611249950';
@@ -1482,7 +1482,7 @@ export async function createSupabaseAdapter(cfg) {
     async acknowledgeAgreement(dealId, code) { return { id: ok(await sb.rpc('acknowledge_agreement', { p_deal: dealId, p_code: code })) }; },
     async getWireInstructions(dealId) { const w = camel(ok(await sb.rpc('wire_instructions', { p_deal: dealId }))); return { ...w, amountNote: 'Your exact amount comes from your Closing Disclosure / settlement statement.' }; },
     async listClosingProposals(dealId) { return camel(ok(await sb.from('closing_proposals').select('*').eq('deal_id', dealId).order('created_at', { ascending: false }))).map((p) => ({ ...p, at: String(p.proposedAt).slice(0, 16) })); },
-    async proposeClosing(dealId, { at, location, note, officeId }) { return { id: ok(await sb.rpc('propose_closing', { p_deal: dealId, p_at: at, p_location: location, p_note: note || '', p_office: officeId || null })) }; },
+    async proposeClosing(dealId, { at, location, note, officeId, signingAddress }) { return { id: ok(await sb.rpc('propose_closing', { p_deal: dealId, p_at: at, p_location: location, p_note: note || '', p_office: officeId || null, p_signing_address: signingAddress || '' })) }; },   // FF-132: the mobile notary signing address
     async confirmClosing(dealId, { at, location, note, proposalId, officeId, closingManualStreet, closingManualCity, closingManualState, closingManualZip } = {}) {
       const typed = (location === 'Typed address' || location === 'Mobile notary') && closingManualStreet;   // FF-063 #3: a mobile notary's signing address is kept the same way
       ok(await sb.from('deals').update({

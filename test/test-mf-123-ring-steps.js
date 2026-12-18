@@ -6,7 +6,7 @@ const { renderTcOverview } = await import('../js/pages/tc-overview.js');
 
 let fail = 0;
 const ok = (c, m) => { if (c) console.log('ok', m); else { fail += 1; console.log('FAIL', m); } };
-ok(STAGES.length === 11, 'the milestone bar has 11 steps');
+ok(STAGES.length === 11, 'the stored milestone list still has 11 steps (MF-168 hides one on screen only)');
 
 const mk = (deal) => ({
   async listTasks() { return []; }, async getDeal() { return { participants: [] }; },
@@ -20,17 +20,18 @@ const ringOf = async (deal) => {
 };
 
 const first = await ringOf({ stage: 0, status: 'Open' });
-ok(first.text[1] === '0/11', `a file on the first step reads 0/11 (got ${first.text[1]})`);
+// MF-168 (Matt, Dec 16 2026): the wire step is hidden, so the rings count the 10 shown steps. Rule 5: these four ring checks now expect /10.
+ok(first.text[1] === '0/10', `a file on the first step reads 0/10 (got ${first.text[1]})`);
 const mid = await ringOf({ stage: 4, status: 'Open' });
-ok(mid.text[0] === '4' && mid.text[1] === '4/11' && mid.conic === '36', `stage 4 reads 4/11 and fills 36% (got ${mid.text[1]}, ${mid.conic}%)`);
+ok(mid.text[0] === '4' && mid.text[1] === '4/10' && mid.conic === '40', `stage 4 reads 4/10 and fills 40% (got ${mid.text[1]}, ${mid.conic}%)`);
 const last = await ringOf({ stage: 10, status: 'Open' });
-ok(last.text[1] === '10/11', `Disbursed Funds but not Closed yet reads 10/11 (got ${last.text[1]})`);
+ok(last.text[1] === '9/10', `Disbursed Funds but not Closed yet reads 9/10 (got ${last.text[1]})`);
 const closed = await ringOf({ stage: 10, status: 'Closed' });
-ok(closed.text[1] === '11/11' && closed.conic === '100', `a Closed file reads 11/11 and fills the ring (got ${closed.text[1]}, ${closed.conic}%)`);
+ok(closed.text[1] === '10/10' && closed.conic === '100', `a Closed file reads 10/10 and fills the ring (got ${closed.text[1]}, ${closed.conic}%)`);
 
 const { readFileSync } = await import('node:fs');
 const src = readFileSync('js/pages/client-overview.js', 'utf8');
-ok(!/\/10<\/b>steps done/.test(src) && src.includes('${done}/${total}</b>steps done') && src.includes('const total = STAGES.length'), 'the client ring also counts out of the real step count');
+ok(!/\/10<\/b>steps done/.test(src) && src.includes('${shownDone}/${total}</b>steps done') && src.includes('const total = vp.total'), 'the client ring also counts out of the shown step count (MF-168: 10)');
 const tcSrc = readFileSync('js/pages/tc-overview.js', 'utf8');
 ok(!/\/10<\/b>steps done/.test(tcSrc) && !/Math\.min\(9,/.test(tcSrc + src), 'no fixed 10 or 9 is left in either ring');
 

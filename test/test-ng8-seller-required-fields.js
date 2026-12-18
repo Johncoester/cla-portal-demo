@@ -200,6 +200,31 @@ for (const k of REQUIRED) {
   ok(!(await api.readBuyerSsn(t2.id)), 'seller: No saves no number');
 }
 
+// ---- Yes, type an SSN / Tax ID, switch to No: the hidden box is cleared, so the typed number is not saved ----
+{
+  await api.signInDev('u-admin');
+  const d3 = await api.createDeal({ street: '9 Switch Back Rd', city: 'Rockville', state: 'MD', zip: '20850', processorId: 'u-proc' });
+  await api.addParticipant(d3.id, 'c-seller', 'Client-Seller');
+  await api.signInDev('u-seller');
+  const t3 = (await api.listTasks(d3.id)).find((t) => t.templateCode === 'personal_info' && t.assignedRole === 'Client-Seller');
+  let { form } = await open('u-seller', t3.id);
+  type(form, { ...base, ...allReq });
+  const gate = form.querySelector('[data-ng8-ssn-gate]');
+  const num = form.querySelector('[data-ng8-ssn-number]');
+  const ssn = form.querySelector('[data-buyer-ssn]');
+  setControl(gate, 'Yes'); gate.dispatchEvent(new window.Event('change', { bubbles: true }));
+  ok(!num.hidden, 'seller: Yes shows the SSN / Tax ID box before switching');
+  ssn.value = '900-55-7777';
+  setControl(gate, 'No'); gate.dispatchEvent(new window.Event('change', { bubbles: true }));
+  ok(num.hidden, 'seller: switching Yes to No hides the SSN / Tax ID box');
+  ok(ssn.value === '', 'seller: switching Yes to No clears the SSN / Tax ID typed in the hidden box');
+  await submit(form, 'save');
+  ok(!(await api.readBuyerSsn(t3.id)), 'seller: Save progress after switching Yes to No saves no number');
+  ok((await api.getTask(t3.id)).formData.seller_has_tax_id === 'No', 'seller: switching Yes to No saves No as the answer');
+  ({ form } = await open('u-seller', t3.id));
+  ok(form.querySelector('[data-ng8-ssn-gate]').value === 'No' && form.querySelector('[data-ng8-ssn-number]').hidden, 'seller: after switching Yes to No and reopening, No stays and the box stays hidden');
+}
+
 // ---- buyer Personal information is unchanged ----
 {
   const buyer = await taskOf('u-buyer', 'Client-Buyer');

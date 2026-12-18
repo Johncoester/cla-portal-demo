@@ -11,7 +11,7 @@ const deal = await api.createDeal({ street: '63 Proposal Way', city: 'Alexandria
 await api.addParticipant(deal.id, 'c-seller', 'Client-Seller');
 await api.signInDev('u-seller');
 await api.proposeClosing(deal.id, { at: '2026-12-31T15:00', location: 'CLA Title office' });
-await api.proposeClosing(deal.id, { at: '2026-12-31T18:00', location: 'Mobile notary', note: 'At home' });
+await api.proposeClosing(deal.id, { at: '2026-12-31T18:00', location: 'Mobile notary', note: 'At home', signingAddress: '63 Proposal Way, Alexandria, VA 22312' });   // FF-132: a Mobile notary proposal now needs the signing address
 let mine = await api.listClosingProposals(deal.id);
 ok(mine.length === 2 && mine.every((p) => p.status === 'proposed'), 'the seller proposed two times');
 await api.signInDev('u-proc');
