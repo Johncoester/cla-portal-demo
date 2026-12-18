@@ -48,6 +48,19 @@ export const sawBuyerWireFraud = (user) => {
 
 // The listAgreements result as THIS viewer should see it: a buyer gets the buyer wire-fraud title and wording; everyone else gets it unchanged.
 export function agreementsForViewer(user, result) {
+  if (result && Array.isArray(result.agreements) && result.needed && !keepsWireAwareness(user)) {
+    // MF-169: agents (and TCs, treated as agents) see the Wire Fraud Warning text but no checkbox; it no longer counts as pending for them.
+    result = { ...result, wireAwarenessHidden: true, pending: result.agreements.filter((a) => a && !a.myAck && a.code !== 'wire_fraud').length };
+  }
   if (!result || !Array.isArray(result.agreements) || !sawBuyerWireFraud(user)) return result;
   return { ...result, agreements: result.agreements.map((a) => (a && a.code === 'wire_fraud' ? { ...a, title: BUYER_WIRE_FRAUD_TITLE, buyerWording: true } : a)) };
 }
+
+/* MF-169 (Matt Landsberg, Portal Feedback Dec 16 2026, Gmail 1a27febd80ca6c04; confirmed Dec 16 3:49 PM ET, Gmail 1a2809e2634dba7c):
+ * the wire awareness checkbox (the "I have read and understand the Wire Fraud Warning" box on Agreements) is kept only for buyers and sellers.
+ * Agents no longer get it. Matt did not say whether transaction coordinators count as agents; for now a TC is treated like an agent.
+ * A person who is a buyer or seller on this file keeps the box even if they are also an agent here. */
+export const keepsWireAwareness = (user) => {
+  const r = (user && (user.roles || [user.role])) || [];
+  return r.includes('Client-Buyer') || r.includes('Client-Seller');
+};

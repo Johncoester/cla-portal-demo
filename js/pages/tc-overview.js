@@ -1,11 +1,12 @@
 // TC FILE OVERVIEW (John, Nov 5): light, mirrors buyer/seller overview. Order: progress, address/key info, outstanding tasks, contacts.
 // Quick jumps: Contract info, Milestones, EMD & ALTA, Documents/Upload, Messages (all parties). FAKE DATA ONLY.
 import { html, raw, $, $$, guard, formData, modal, closeModal, options, fmtDate, fmtMoney, pill, toast } from '../ui.js?v=202611161500';
+import { visibleLinearProgress, isVisibleMilestone, visibleStepNumber } from '../data/milestones.js?v=202612171715';
 import { STAGES, DOC_TYPES, MAX_UPLOAD_BYTES, ALLOWED_UPLOAD_EXT, moneyShow, moneyAmount } from '../data/constants.js?v=202612080470';
 import { assertUploadSize } from '../data/upload-limit.js?v=202611312900';
 import { settlementSectionHtml, mountSettlement } from './settlement-section.js?v=202612080470';
-import { composeModal } from './compose.js?v=202612171230';
-import { sameUploadId } from '../data/supabase-nov5.js?v=202612151900';
+import { composeModal } from './compose.js?v=202612172345';
+import { sameUploadId } from '../data/supabase-nov5.js?v=202612171215';
 import { partyDisplayName } from '../data/party-name.js?v=202611102000';
 import { assignedPartyRole, staffCoordinatorTitle } from '../data/party-role.js?v=202612080470';
 import { agentFeesPointer } from './agent-fees-box.js?v=202612151040';
@@ -24,7 +25,7 @@ export async function renderTcOverview(ctx, d) {
     api.listClosingLocations ? api.listClosingLocations(d.id).catch(() => []) : [],
   ]);
   const open = tasks.filter((t) => OPEN.includes(t.status)).sort((a, b) => (a.dueDate || '9999').localeCompare(b.dueDate || '9999'));
-  const total = STAGES.length; const cur = d.status === 'Closed' ? total : Math.max(0, Math.min(total - 1, Number(d.stage) || 0)); const pct = Math.round(cur * 100 / total);   // MF-123: the ring counts the real steps (11 with Seller Info Received), not a fixed 10
+  const vp = visibleLinearProgress(d.stage, d.status); const total = vp.total; const cur = vp.done; const pct = Math.round(cur * 100 / total);   // MF-123: the ring counts the real steps; MF-168: the wire step is hidden, so 10 shown steps
   const chips = html`${emd.received ? pill('EMD received ' + long(emd.receivedDate), 'ok') : pill('EMD not received', 'warn')} ${emd.altaReceived ? pill('Signed ALTA received ' + long(emd.altaReceivedDate), 'ok') : pill('Signed ALTA pending', 'warn')}`;
   const body = html`<div class="co-page tc-page" data-tc-overview>
     <h1 class="co-greet" data-co-greet>Hi ${user.firstName}, here’s your coordination file</h1><p class="co-sub">${d.street}, ${d.city}, ${d.state} ${d.zip} · Order ${d.fileNumber}</p>
@@ -36,8 +37,8 @@ export async function renderTcOverview(ctx, d) {
       <button type="button" class="co-btn g" data-tc-action="upload">Documents / Upload</button><button type="button" class="co-btn p" data-tc-action="messages">Messages (all parties)</button></div>
     <section class="co-card" data-co-progress data-tc-section="milestones"><div class="co-ch">Closing progress<span class="r"><span class="co-chip cla">TC view</span></span></div><div class="co-cb">
       <div class="co-status"><div class="co-ring" style="background:conic-gradient(var(--co-bi) 0 ${pct}%, var(--co-bs) ${pct}% 100%)" data-co-ring="${cur}"><div><span><b>${cur}/${total}</b>steps done</span></div></div>
-        <div><div class="co-l1" data-co-step>${d.status === 'Closed' ? `All ${STAGES.length} steps are done: file closed` : `You’re on step ${cur + 1} of ${STAGES.length}: ${STAGES[cur]}`}</div><div class="co-l2">Milestone dates are visible here for you and your clients.</div>
-          <div class="co-pills" data-co-pills>${ms.map((m) => html`<span class="co-pill ${m.state === 'done' ? 'done' : m.state === 'current' ? 'now' : ''}" data-tc-stage="${m.index}" data-co-state="${m.state}"><i>${m.state === 'done' ? raw('&#10003;') : m.index + 1}</i>${m.name}<small>${m.date ? long(m.date) : 'Not dated'}</small></span>`)}</div></div></div>
+        <div><div class="co-l1" data-co-step>${d.status === 'Closed' ? `All ${total} steps are done: file closed` : `You’re on step ${vp.stepNo} of ${total}: ${STAGES[vp.currentIndex ?? 0]}`}</div><div class="co-l2">Milestone dates are visible here for you and your clients.</div>
+          <div class="co-pills" data-co-pills>${ms.filter((m) => isVisibleMilestone(m.index)).map((m) => { const state = (vp.currentIndex === m.index && m.state === 'upcoming' && d.status !== 'Closed') ? 'current' : m.state; return html`<span class="co-pill ${state === 'done' ? 'done' : state === 'current' ? 'now' : ''}" data-tc-stage="${m.index}" data-co-state="${state}"><i>${state === 'done' ? raw('&#10003;') : visibleStepNumber(m.index)}</i>${m.name}<small>${m.date ? long(m.date) : 'Not dated'}</small></span>`; })}</div></div></div>
     </div></section>
     <section class="co-card" data-co-property><div class="co-ch">${d.street}<span class="r"><button type="button" class="co-btn g" data-tc-action="contract">Edit contract info</button></span></div><div class="co-cb">
       <div class="co-city">${d.city}, ${d.state} ${d.zip} · Order # ${d.fileNumber}</div>

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createMockAdapter } from '../js/data/mock-adapter.js';
-import { companyLookupFlags } from '../js/data/mock-part-crm.js?v=202612152330';
+import { companyLookupFlags } from '../js/data/mock-part-crm.js?v=202612171215';
 import { ACCOUNT_KINDS, companyKey } from '../js/data/crm.js';
 import { ensureSettings } from '../js/data/crm-config.js';
 import { companyDuplicateFromLookup } from '../js/pages/crm-janine.js';
@@ -45,7 +45,7 @@ const previewBody = preview.replace(/--[^\n]*/g, '');
 ok(preview.includes('begin read only') && preview.includes('step_a_would_link') && preview.includes('ambiguous_matches') && preview.includes('unmatched_keys') && preview.includes('unmatched_keys_empty_state') && preview.includes('contacts_with_company_text') && preview.includes('distinct_keys'), 'the preview prints the backfill counts');
 ok(!/\b(insert|update|delete|truncate|alter|create|drop|grant|copy)\b/i.test(previewBody), 'the preview query writes nothing');
 
-ok(ACCOUNT_KINDS.map(([c]) => c).join(',') === 'brokerage,lender,payoff_lender,hoa,utility,other', 'the company form list is brokerage, lender, payoff lender, HOA, utility, other');
+ok(ACCOUNT_KINDS.map(([c]) => c).join(',') === 'brokerage,lender,mortgage_company,payoff_lender,hoa,utility,other', 'the company form list is brokerage, lender, payoff lender, HOA, utility, other');
 const grown = ensureSettings({ picklists: { accountKind: [{ value: 'brokerage', label: 'Brokerage', retired: false }] } });
 ok(grown.picklists.accountKind[0].value === 'brokerage' && ['payoff_lender', 'hoa', 'utility'].every((c) => grown.picklists.accountKind.some((o) => o.value === c)), 'an older company-type list gains the three kinds without dropping Brokerage');
 ok(page.includes('api.lookupCompanies(name.value, 25)') && form.includes('wireCompanyDup(f, api') && form.includes('l.state || \'\''), 'the company form warning uses company_lookup, and a new company state starts from the lead, not a property');

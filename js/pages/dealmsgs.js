@@ -6,7 +6,7 @@ import { viewOnly, isViewOnly, runsOrders, WIRE_FRAUD_NOTE, isClient } from '../
 import { raw } from '../ui.js?v=202611161500';
 import { loadFileOutbox, notSentPanel } from './outbox-not-sent.js?v=202611314640';
 import { sanitizeMessageHtml } from '../data/agent-portal.js?v=202612121610';
-import { editorHtml, mountEditor, filesHtml, mountFiles, composeModal } from './compose.js?v=202612171230';
+import { editorHtml, mountEditor, filesHtml, mountFiles, composeModal } from './compose.js?v=202612172345';
 import { presentThread } from '../data/portal-threads.js?v=202612022000';
 import { noLoginContactId, canShareInvite, shareInviteToast } from '../data/share-invite.js?v=202611249900';
 import { autoSendInvite } from '../data/invite-send.js?v=202612080470';
@@ -14,7 +14,7 @@ import { TYPED_ROLES, cleanTypedRecipient, personByEmail, heldContactId, plainMe
 import { canUseGmail } from '../data/gmail-email.js?v=202611191000';
 import { isUnreadFileEmail } from '../data/file-email-unread.js?v=202611314520';
 import { shapeGmailThreads, mergeConversationLists, parseGmailThreadParam, isGmailThread } from '../data/gmail-in-messages.js?v=202611314520';
-import { composeEmailModal } from './dealemail.js?v=202612171230';
+import { composeEmailModal } from './dealemail.js?v=202612172345';
 
 const reSubject = (s) => (/^re:/i.test(String(s || '').trim()) ? String(s).trim() : `Re: ${String(s || '').trim()}`);
 const tabTitle = (deal) => (deal && isClient(deal.myRole) ? 'Messages' : 'Inbox');
@@ -220,7 +220,7 @@ async function gmailThread({ api, user, deal, refresh, params, go: ctxGo }, ref)
     return html`<div class="bubble ${e.direction === 'out' ? 'mine' : ''}" data-mail-msg="${e.id}" data-mail-dir="${e.direction}"${fresh ? raw(' data-mail-unread="1"') : ''}><div class="who"><strong>${e.fromName || e.fromEmail}</strong> <span class="muted small">&lt;${e.fromEmail}&gt; · ${fmtDateTime(e.sentAt)}</span>${e.direction === 'in' ? html` ${pill('Received', 'info')}` : html` ${pill('Sent', 'ok')}`}${fresh ? html` ${pill('New', 'info')}` : ''}</div>
       <div class="text muted small">To: ${(e.toEmails || []).join(', ') || '—'}${(e.ccEmails || []).length ? html` · Cc: ${(e.ccEmails || []).join(', ')}` : ''}${(e.bccEmails || []).length ? html` · Bcc: ${(e.bccEmails || []).join(', ')}` : ''}</div>
       <div class="text">${e.snippet || ''}</div>
-      ${names.length ? html`<p class="small" data-mail-attachments>Attachments: ${names.join(', ')} <a href="#/deals/${deal.id}/documents">Documents</a> (CLA staff only)</p>` : ''}
+      ${names.length ? html`<div class="mail-atts" data-mail-attachments><span class="mail-atts-label">&#128206; Attachments (${names.length})</span>${names.map((n) => html`<a class="mail-att-chip" href="#/deals/${deal.id}/documents" title="Open Documents to find this file">${n}</a>`)}<span class="muted small"><a href="#/deals/${deal.id}/documents">Documents</a> (CLA staff only)</span></div>` : ''}
       <button type="button" class="linkish small" data-mail-show="${e.id}">Show message</button>
       ${canReply ? html` <button type="button" class="linkish small" data-mail-reply="${e.id}">Reply</button>` : partyReply ? html` <button type="button" class="linkish small" data-portal-reply="${e.id}">Reply</button>` : ''}</div>
       <div data-mail-body="${e.id}" hidden></div>`;

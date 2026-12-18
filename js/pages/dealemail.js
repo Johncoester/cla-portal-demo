@@ -3,7 +3,7 @@
 // mail sent from Gmail, and files added from the computer while composing are saved to Documents for CLA staff only, once. A file picked
 // from Documents is not saved again. The server never emails wire details. Any address can be emailed (John, Nov 13: no test-address list on TEST).
 import { html, raw, esc, toText, $, $$, guard, modal, closeModal, toast, fmtDateTime, fmtSize, pill } from '../ui.js?v=202611161500';
-import { editorHtml, mountEditor } from './compose.js?v=202612171230';
+import { editorHtml, mountEditor } from './compose.js?v=202612172345';
 import { MAX_UPLOAD_BYTES } from '../data/constants.js?v=202612080470';
 import { assertUploadSize, mapUploadError } from '../data/upload-limit.js?v=202611312900';
 import { canUseGmail, introRecipients, introTemplate, hasSignature, fileTag } from '../data/gmail-email.js?v=202611191000';
@@ -48,7 +48,7 @@ export async function render({ api, deal, user, refresh: reload }) {
       <div class="small">${e.direction === 'in' ? pill('Received', 'info') : pill('Sent', 'ok')} <strong>${e.fromName || e.fromEmail}</strong> &lt;${e.fromEmail}&gt; to ${(e.toEmails || []).join(', ')}${(e.ccEmails || []).length ? html`, cc ${(e.ccEmails || []).join(', ')}` : ''}
         <span class="muted">${fmtDateTime(e.sentAt)}</span>${fresh ? html` <span data-mail-unread-tag>${pill('Unread', 'warn')}</span>` : ''}${e.templateKey === 'intro' ? html` ${pill('Introduction', '')}` : e.templateKey ? html` ${pill('Template', '')}` : ''}</div>
       <div class="small muted">${e.snippet}</div>
-      ${(e.attachmentNames || []).length ? html`<div class="small" data-mail-attachments>Attachments: ${(e.attachmentNames || []).join(', ')} <a href="#/deals/${deal.id}/documents">Documents</a> (CLA staff only)</div>` : ''}
+      ${(e.attachmentNames || []).length ? html`<div class="mail-atts" data-mail-attachments><span class="mail-atts-label">&#128206; Attachments (${(e.attachmentNames || []).length})</span>${(e.attachmentNames || []).map((n) => html`<a class="mail-att-chip" href="#/deals/${deal.id}/documents" title="Open Documents to find this file">${n}</a>`)}<span class="muted small"><a href="#/deals/${deal.id}/documents">Documents</a> (CLA staff only)</span></div>` : ''}
       <button type="button" class="linkish small" data-mail-show="${e.id}">Show message</button> ${g.connected ? html`<button type="button" class="linkish small" data-mail-reply="${e.id}">Reply</button>` : ''}
       <div data-mail-body="${e.id}" hidden></div></li>`;
   };
