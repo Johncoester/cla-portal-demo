@@ -8,12 +8,12 @@ import { mortgageSummaryLines } from '../data/templates.js?v=202612101830';
 import { boxTasks, boxOfRole, tasksForViewer } from '../data/task-board.js?v=202612080470';
 import { annotatePartyTaskProgress, partyTaskStillOpen } from '../data/party-task-completion.js?v=202611314500';
 import { nameTasks, taskRoleLabel } from '../data/task-party-names.js?v=202611300600';
-import { isPortalTask, taskLaneOf } from '../data/nov5-rules.js?v=202612080470';
+import { isPortalTask, taskLaneOf } from '../data/nov5-rules.js?v=202612171215';
 import { taskOpenHref } from '../data/task-actions.js?v=202612101830';
 import { ssnStaff } from '../data/buyer-ssn.js?v=202611120200';
 import { agentFeesPanel, FEE_SIDE_TASK_BOX } from './agent-fees-box.js?v=202612151040';
 import { taskUrgency, urgencyTone } from '../data/task-urgency.js?v=202611314500';
-import { agreementsForViewer } from '../data/wire-fraud-buyer.js?v=202612170640';
+import { agreementsForViewer } from '../data/wire-fraud-buyer.js?v=202612171935';
 
 export const CLS = { todo: 'todo', in_progress: 'info', done: 'ok', blocked: 'warn', cancelled: '' };
 export const LABEL = { todo: 'to do', in_progress: 'started', done: 'Done', blocked: 'blocked', cancelled: 'cancelled' };
@@ -25,8 +25,8 @@ export async function render(ctx) {
   const { api, user, deal, refresh } = ctx;
   if (intakeDeal !== deal.id) { intakeDeal = deal.id; intakeOpen.clear(); }
   // Matt, Nov 3 (b): "Intake by person" = every buyer / seller / agent with all their intake sections and answers on one page (dealintake.js)
-  if (new URLSearchParams(location.hash.split('?')[1] || '').get('view') === 'people') return (await import('./dealintake.js?v=202612161610')).render(ctx);
-  const { isPureClient, isPureSeller, agreementTasks, sellerAgreementLink, tasksWithLenderOnFile } = await import('./client-overview.js?v=202612151640');
+  if (new URLSearchParams(location.hash.split('?')[1] || '').get('view') === 'people') return (await import('./dealintake.js?v=202612171935')).render(ctx);
+  const { isPureClient, isPureSeller, agreementTasks, sellerAgreementLink, tasksWithLenderOnFile } = await import('./client-overview.js?v=202612171935');
   // MF-061 (Matt, Nov 22): name the buyer / seller on each task. The tab opens on the file shell, so the parties are read on their own.
   const partiesP = (deal.participants && deal.participants.length) || !api.listTaskParties ? Promise.resolve(deal.participants || []) : api.listTaskParties(deal.id).catch(() => []);
   // Tab speed (Dec 3 2026): the agent fee boxes (agent_fee_sides + agent_fees) are read with the task list, not after it. Same rule: none for a pure client.
@@ -129,7 +129,7 @@ export async function render(ctx) {
     const slotOf = (id) => $(`[data-intake-slot="${(globalThis.CSS && CSS.escape ? CSS.escape(String(id)) : String(id).replace(/(["\\])/g, '\\$1'))}"]`, root);
     const showIntake = async (ids) => {
       if (!ids.length) return;
-      const { intakeFormHtml, mountIntakeForm, prepareWireDefault, hideOwnEmail } = await import('./dealtaskform.js?v=202612161610');
+      const { intakeFormHtml, mountIntakeForm, prepareWireDefault, hideOwnEmail } = await import('./dealtaskform.js?v=202612171935');
       const { loadSpouseRows, applySpouse } = await import('./spouse.js?v=202612101830');
       const { prepareCommissionEdit, agentCommissionWords } = await import('../data/commission-task-edit.js?v=202612151040');
       const { prepareAgentNote } = await import('../data/agent-task-note.js?v=202612101830');

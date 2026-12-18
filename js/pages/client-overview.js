@@ -4,6 +4,7 @@
 // app.js draws this page in the light "client shell" (white top bar, no sidebar) because the view sets clientPage.
 import { html, raw, $, $$, guard, formData, modal, closeModal, options, fmtMoney, pill, toast } from '../ui.js?v=202611161500';
 import { STAGES, fmtPhone, isRefi } from '../data/constants.js?v=202612080470';
+import { visibleLinearProgress, visibleMilestoneIndexes, visibleStepNumber } from '../data/milestones.js?v=202612171715';
 import { composeModal } from './compose.js?v=202612080470';
 import { slotText } from './dealclosing.js?v=202612151640';
 import { timeLabel } from '../data/own-side-only.js?v=202612151530';
@@ -11,7 +12,7 @@ import { yourAgentHtml, withContactPhone } from './your-agent.js?v=202612080470'
 import { partyDisplayName } from '../data/party-name.js?v=202611102000';
 import { shownAsOwnAgent, shownAsSideCoordinator } from '../data/party-role.js?v=202612080470';
 import { UPDATE_TOPICS } from '../data/agent-portal.js?v=202612121610';
-import { agreementsForViewer } from '../data/wire-fraud-buyer.js?v=202612170640';
+import { agreementsForViewer } from '../data/wire-fraud-buyer.js?v=202612171935';
 import { claTeamParties } from '../data/cla-team.js?v=202612151430';
 
 // The signed-in buyer or seller is not part of their own closing team. Match the
@@ -118,7 +119,9 @@ export async function renderClientOverview(ctx, d, here) {
     api.listMessageRecipients(d.id).catch(() => []), api.listMyAgents ? api.listMyAgents({ dealId: d.id }).catch(() => []) : [], api.listAgreements(d.id).then((a) => agreementsForViewer(user, a)).catch(() => ({ pending: 0 })), api.listSharedAccess ? api.listSharedAccess(d.id).catch(() => []) : [],
     api.listFileClaTeam ? api.listFileClaTeam(d.id).catch(() => []) : []]);   // MF-160: the processor and pre-processor with contact details
   const canMsg = new Set(recips.map((r) => r.id)); const canWire = side === 'buyer';   // SAME rule as before: the buyer (and staff) only
-  const closed = d.status === 'Closed'; const total = STAGES.length; const cur = Math.max(0, Math.min(total - 1, Number(d.stage) || 0)); const done = closed ? total : cur; const pct = Math.round(done * 100 / total);   // MF-123: real step count (11), not a fixed 10
+  const closed = d.status === 'Closed'; const cur = Math.max(0, Math.min(STAGES.length - 1, Number(d.stage) || 0)); const done = closed ? STAGES.length : cur;
+  // MF-168: the wire step is hidden, so the ring and the step line count the 10 shown steps.
+  const vp = visibleLinearProgress(d.stage, d.status); const total = vp.total; const shownDone = vp.done; const pct = Math.round(shownDone * 100 / total);
   const what = refi ? 'refinance' : side === 'buyer' ? 'home purchase' : 'home sale';
   // NEXT STEP: the earliest-due open task that is the viewer's own
   const shownTasks = tasksWithLenderOnFile(tasks, d);
@@ -166,9 +169,9 @@ export async function renderClientOverview(ctx, d, here) {
     ${mySide.length ? html`<div class="co-sec">Your side</div>${mySide.map(([p, c]) => row(p, c))}` : ''}
     ${other.length ? html`<div class="co-sec">Other side of the deal</div>${other}` : ''}`;
   // ---------- progress ----------
-  const pills = STAGES.map((s, i) => { const st = i < done ? 'done' : i === cur && !closed ? 'now' : ''; return html`<span class="co-pill ${st}" data-co-stage="${i}" data-co-state="${st || 'upcoming'}"><i>${st === 'done' ? raw('&#10003;') : i + 1}</i>${clientStageName(i, side)}</span>`; });
+  const pills = visibleMilestoneIndexes().map((i) => { const st = closed || i < cur ? 'done' : i === vp.currentIndex ? 'now' : ''; return html`<span class="co-pill ${st}" data-co-stage="${i}" data-co-state="${st || 'upcoming'}"><i>${st === 'done' ? raw('&#10003;') : visibleStepNumber(i)}</i>${clientStageName(i, side)}</span>`; });
   const groups = STAGE_GROUPS.map(([label, a, b]) => { const st = done > b ? ['Done', ''] : done >= a ? ['In progress', 'w'] : ['Coming up', 'w'];
-    return html`<div data-co-group="${label}"><span class="co-gl">${label} (steps ${a + 1}\u2013${b + 1})</span><span class="co-badge ${st[1]}">${st[0]}</span></div>`; });
+    return html`<div data-co-group="${label}"><span class="co-gl">${label} (steps ${visibleStepNumber(a)}\u2013${visibleStepNumber(b)})</span><span class="co-badge ${st[1]}">${st[0]}</span></div>`; });
   const sc = d.scheduledClosing;
   // live40 (John, Nov 5 meeting): Settlement date = the scheduled closing once there is one; until then the proposed date from order entry (closingDate), labeled "(proposed)"
   const own = d.ownSideOnly ? d.ownClosing : null;   // MF-156: a buyer or seller sees their own side's settlement date, not the file's agreed closing
@@ -184,8 +187,8 @@ export async function renderClientOverview(ctx, d, here) {
     ${!pure && ag && ag.pending ? html`<div class="notice warn" data-agreements-pending>You have <strong>${ag.pending}</strong> agreement(s) to read and acknowledge (including the Wire Fraud Warning). <a href="#/deals/${d.id}/agreements">Open Agreements</a></div>` : ''}
     ${pure && side === 'buyer' && ov.emdPending ? html`<div class="co-emd" role="status" data-co-emd><span class="co-emd-ic" aria-hidden="true">&#36;</span><span><strong>CLA Title hasn\u2019t received your earnest money deposit yet.</strong>${!refi && d.emdDueDate ? html` It was due ${longDate(d.emdDueDate)}.` : ''} Once it arrives, CLA Title sends you the receipt and this note goes away.</span></div>` : ''}
     <section class="co-card" data-co-progress><div class="co-ch">Your closing progress<span class="r">${ov.canRequestUpdate ? html`<button type="button" class="co-btn g" data-co-ask>Ask for an update</button>` : ''}</span></div><div class="co-cb">
-      <div class="co-status"><div class="co-ring" style="background:conic-gradient(var(--co-bi) 0 ${pct}%, var(--co-bs) ${pct}% 100%)" data-co-ring="${done}"><div><span><b>${done}/${total}</b>steps done</span></div></div>
-        <div><div class="co-l1" data-co-step>${closed ? `All ${STAGES.length} steps are done: your file is closed` : `You\u2019re on step ${cur + 1} of ${STAGES.length}: ${clientStageName(cur, side)}`}</div><div class="co-l2">${d.status !== 'Open' && !closed ? `File status: ${d.status}. ` : ''}CLA Title &amp; Escrow keeps this up to date as your file moves along.</div>
+      <div class="co-status"><div class="co-ring" style="background:conic-gradient(var(--co-bi) 0 ${pct}%, var(--co-bs) ${pct}% 100%)" data-co-ring="${shownDone}"><div><span><b>${shownDone}/${total}</b>steps done</span></div></div>
+        <div><div class="co-l1" data-co-step>${closed ? `All ${total} steps are done: your file is closed` : `You\u2019re on step ${vp.stepNo} of ${total}: ${clientStageName(vp.currentIndex ?? cur, side)}`}</div><div class="co-l2">${d.status !== 'Open' && !closed ? `File status: ${d.status}. ` : ''}CLA Title &amp; Escrow keeps this up to date as your file moves along.</div>
           <div class="co-pills" data-co-pills>${pills}</div></div></div>
       <div class="co-acc">${groups}</div>
       ${ur.length ? html`<div class="co-sec">Your update requests</div><ul class="co-ur" id="update-requests">${ur.map((r) => html`<li data-ur="${r.id}" data-ur-status="${r.status}"><strong>${r.topic}</strong>${r.note ? html` <span class="muted small">${r.note}</span>` : ''} ${r.status === 'answered' ? html`${pill('answered', 'ok')}<br>${r.response}` : pill('waiting for CLA Title', 'warn')}</li>`)}</ul>` : ''}
