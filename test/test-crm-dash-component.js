@@ -260,8 +260,8 @@ const want = new Map([
   ['js/data/supabase-adapter.js', '202612180215'],
   ['js/data/adapter.js', '202612180705'],
   ['js/pages/crm-dashboards.js', '202612171215'],
-  ['js/pages/crm.js', '202612171215'],
-  ['js/app.js', '202612180705'],
+  ['js/pages/crm.js', '202612181200'],
+  ['js/app.js', '202612181200'],
 ]);
 function walkDir(dir, out = []) {
   for (const name of readdirSync(dir)) {

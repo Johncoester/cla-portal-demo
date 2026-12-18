@@ -13,6 +13,33 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Company on an agent's client page (JN-CRM-DEAL-PARTIES-2)
+
+**How it should work.** On CRM Clients, each row shows the client's company. Opening an agent, such as Marcus or Priya, shows that same company. A company that is already a CRM company is a link to it. A company that was only typed shows as text. A buyer with no company stays blank.
+
+**Status: In progress.** Janine Santos confirmed this on Dec 2 2026 (Gmail 1a238fe14b72bd88). Tracker Requests row 550. No database file. Not Live until someone checks an agent's client page on TEST. Pull request: [PR 688](https://github.com/Johncoester/cla-portal-demo/pull/688).
+
+**What's built**
+
+- The Clients list and the client page use the company already on the client read: the linked CRM company name, then the typed company.
+- A link is shown only when there is a company to open. A blank stays blank on the list and a dash on the page. It does not say null or undefined.
+- Spec: [docs/specs/jn-crm-deal-parties-2.md](docs/specs/jn-crm-deal-parties-2.md).
+
+**What's still missing**
+
+- Not checked on TEST yet. Do not mark Live before that.
+
+**Links**
+
+- Spec: [docs/specs/jn-crm-deal-parties-2.md](docs/specs/jn-crm-deal-parties-2.md)
+- Pull request: [PR 688](https://github.com/Johncoester/cla-portal-demo/pull/688)
+
+**Decisions**
+
+- No new read. The client list and the client page already return the company.
+- The linked company name is the one shown when both a link and a typed name are present.
+- Part 3 still does the saving of that link. This change only shows it.
+
 ## Processor alert: client won't attend closing or picks online settlement (NG-11)
 - **Status:** In review (PR open). Tracker row 688. Nathaly Guerrero, SellerRegistration.mp4 (Gmail 1a2847c7dea8a6af); confirmed Dec 17 2026 12:26 PM ET (Gmail 1a2850aa6ce2d098): "alert the processor as soon as the client says they won't attend closing OR picks online settlement. Either answer should trigger it."
 - **How it should work:** as soon as a buyer or seller saves Personal information with "Attending the closing?" = No, or "In-person or online settlement?" = Online, the file's processor gets a bell alert naming the client, Buyer or Seller, the file, and what they chose, linking to that task.
