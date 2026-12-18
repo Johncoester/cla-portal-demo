@@ -1,20 +1,20 @@
 //# allFunctionsCalledOnLoad
 // One intake task (form). Save partial work, validate, mark complete. ID-type fields upload a file into the order's "IDs & personal" folder.
 import { html, raw, $, $$, toast, fmtDate, fmtDateTime, pill } from '../ui.js?v=202611161500';
-import { STALE_WIRE_DEFAULT_SENTENCE, fieldActive, fieldsForRole, fieldsForFile, withWireSettlementLine, accountHolderMessage, mortgageSummaryLines, totalCommissionAmount, formatCommissionMoney, moneyAmountOrZero, CITIZENSHIP_OPTS } from '../data/templates.js?v=202612171545';
-import { AGENT_NOTE_LABEL, AGENT_NOTE_STAFF_LABEL, AGENT_NOTE_HINT, AGENT_NOTE_MAX, AGENT_NOTE_FIELD, prepareAgentNote, cleanAgentNote } from '../data/agent-task-note.js?v=202612171545';
+import { STALE_WIRE_DEFAULT_SENTENCE, fieldActive, fieldsForRole, fieldsForFile, withWireSettlementLine, accountHolderMessage, mortgageSummaryLines, totalCommissionAmount, formatCommissionMoney, moneyAmountOrZero, CITIZENSHIP_OPTS } from '../data/templates.js?v=202612101830';
+import { AGENT_NOTE_LABEL, AGENT_NOTE_STAFF_LABEL, AGENT_NOTE_HINT, AGENT_NOTE_MAX, AGENT_NOTE_FIELD, prepareAgentNote, cleanAgentNote } from '../data/agent-task-note.js?v=202612101830';
 import { WIRE_DEFAULT_QUESTION, WIRE_DEFAULT_YES, WIRE_DEFAULT_NO, WIRE_DEFAULT_FIELDS, wireDefaultSummary, wireDefaultAnswers } from '../data/wire-default.js?v=202612080540';
 import { SAME_RECIPIENT_LABEL, SAME_RECIPIENT_ROLES, PAYOUT_DETAIL_KEYS, ALL_PAYOUT_DETAIL_KEYS, cleanLastPayout, lastPayoutSummary, formMatchesPayout } from '../data/same-recipient.js?v=202612121630';
 import { withCommissionNotesUnderAmounts } from '../data/commission-notes-order.js?v=202612080430';
 import { ssnStaff } from '../data/buyer-ssn.js?v=202611120200';
-import { spouseSectionHtml, spouseSectionHidden, spousePayload, spousePhoneError, loadSpouseRows, applySpouse, bindSsnDash, showSsnMask } from './spouse.js?v=202612171545';
+import { spouseSectionHtml, spouseSectionHidden, spousePayload, spousePhoneError, loadSpouseRows, applySpouse, bindSsnDash, showSsnMask } from './spouse.js?v=202612101830';
 import { MAX_UPLOAD_BYTES, ALLOWED_UPLOAD_EXT, isRefi } from '../data/constants.js?v=202612080470';
 import { formatUploadMax, assertUploadSize } from '../data/upload-limit.js?v=202611312900';
-import { CLS, LABEL } from './dealtasks.js?v=202612171545';
+import { CLS, LABEL } from './dealtasks.js?v=202612181210';
 import { bindAddressFill } from '../data/address-fill.js?v=202612080470';
 import { brokerMailPrompt, fillMailFromBroker, isFedExOvernightPayout } from '../data/broker-mail-address.js?v=202612080460';
 import { AGENT_ROLE_SIDE } from '../data/agent-fees.js?v=202611246500';
-import { prepareCommissionEdit, saveCommissionFromTask, parseCommissionTyped, parseBrokerFeeTyped, COMMISSION_EDIT_HINT, COMMISSION_READONLY_HINT, AGENT_COMMISSION_READONLY_HINT, agentCommissionWords } from '../data/commission-task-edit.js?v=202612171545';
+import { prepareCommissionEdit, saveCommissionFromTask, parseCommissionTyped, parseBrokerFeeTyped, COMMISSION_EDIT_HINT, COMMISSION_READONLY_HINT, AGENT_COMMISSION_READONLY_HINT, agentCommissionWords } from '../data/commission-task-edit.js?v=202612151040';
 import { nameTasks, taskRoleLabel } from '../data/task-party-names.js?v=202611300600';
 import { nextTaskHref } from '../data/next-task.js?v=202612121540';   // MF-144
 const readFile = (f) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(new Error('Could not read the file.')); r.readAsDataURL(f); });
@@ -87,6 +87,10 @@ export function intakeFormHtml(t, { page = false, state = '', doneReadOnly = fal
   t.fields = fields;
   const v = t.formData || {};
   const docName = (id) => ((t.documents || []).find((z) => z.id === id) || {}).name || '';
+  // NG-7 (Nathaly Guerrero, SellerRegistration.mp4, Gmail 1a2847c7dea8a6af; confirmed Dec 17 2026 12:26 PM ET, Gmail 1a2850aa6ce2d098):
+  // the seller's "Subject to ground rent?" and "Subject to front foot benefit?" show a small "If applicable" note beside the label, so sellers outside
+  // Maryland are not confused. Display only: both stay optional, the stored label and the saved answer are unchanged, no database change.
+  const ifApplicable = (f) => (['ground_rent', 'front_foot'].includes(f.k) ? html` <span class="muted small" data-if-applicable>If applicable</span>` : '');
   const input = (f) => {
     const val = v[f.k] == null ? '' : v[f.k]; const req = f.req ? html`<span class="req">*</span>` : '';
     if (f.k === 'email' && t.ownEmailHidden) return html`<input type="hidden" name="email" value="${t.ownEmailHidden}" data-own-email>`;   // MF-151
@@ -103,10 +107,10 @@ export function intakeFormHtml(t, { page = false, state = '', doneReadOnly = fal
       if (current && !opts.includes(current)) opts.push(current);
       return opts;
     };
-    if (f.type === 'select' && f.help) return html`<div class="span2 fld" data-k="${f.k}"><label>${f.label} ${req}<select name="${f.k}"><option value="">Choose&hellip;</option>${choices(f, val).map((o) => html`<option ${o === val ? raw('selected') : ''}>${o}</option>`)}</select></label>${help}<span class="ferr"></span></div>`;
-    if (f.type === 'checkbox') return html`<label class="check span2 fld" data-k="${f.k}"><input type="checkbox" name="${f.k}" ${val ? html`checked` : ''}> ${f.label} ${req}<span class="ferr"></span></label>`;
-    if (f.type === 'select') return html`<label class="fld" data-k="${f.k}">${f.label} ${req}<select name="${f.k}"><option value="">Choose&hellip;</option>${choices(f, val).map((o) => html`<option ${o === val ? raw('selected') : ''}>${o}</option>`)}</select><span class="ferr"></span></label>`;
-    if (f.type === 'textarea') return html`<label class="span2 fld" data-k="${f.k}">${f.label} ${req}<textarea name="${f.k}" rows="3" maxlength="2000">${val}</textarea><span class="ferr"></span></label>`;
+    if (f.type === 'select' && f.help) return html`<div class="span2 fld" data-k="${f.k}"><label>${f.label}${ifApplicable(f)} ${req}<select name="${f.k}"><option value="">Choose&hellip;</option>${choices(f, val).map((o) => html`<option ${o === val ? raw('selected') : ''}>${o}</option>`)}</select></label>${help}<span class="ferr"></span></div>`;
+    if (f.type === 'checkbox') return html`<label class="check span2 fld" data-k="${f.k}"><input type="checkbox" name="${f.k}" ${val ? html`checked` : ''}> ${f.label}${ifApplicable(f)} ${req}<span class="ferr"></span></label>`;
+    if (f.type === 'select') return html`<label class="fld" data-k="${f.k}">${f.label}${ifApplicable(f)} ${req}<select name="${f.k}"><option value="">Choose&hellip;</option>${choices(f, val).map((o) => html`<option ${o === val ? raw('selected') : ''}>${o}</option>`)}</select><span class="ferr"></span></label>`;
+    if (f.type === 'textarea') return html`<label class="span2 fld" data-k="${f.k}">${f.label}${ifApplicable(f)} ${req}<textarea name="${f.k}" rows="3" maxlength="2000">${val}</textarea><span class="ferr"></span></label>`;
     if (f.type === 'mortgages') {
       let list = [];
       if (Array.isArray(val)) list = val;
@@ -114,9 +118,9 @@ export function intakeFormHtml(t, { page = false, state = '', doneReadOnly = fal
       if (!list.length) list = [{ lender: '', servicer: '', loan_number: '', loan_type: '' }];
       // MF-104: no lender phone question. An older answer's phone is carried along untouched (hidden), so saving again never drops it.
       const row = (m, i) => html`<div class="form-grid" data-mortgage-row="${i}"><label>Lender<input data-mlender value="${m.lender || ''}"></label><label>Current servicer name (optional)<input data-mservicer maxlength="120" autocomplete="off" value="${m.servicer || ''}"></label><label>Loan number<input data-mloan maxlength="30" autocomplete="off" value="${m.loan_number || m.last4 || ''}"></label><label>Type<input data-mtype value="${m.loan_type || ''}"></label>${m.phone ? html`<input type="hidden" data-mphone-keep value="${m.phone}">` : ''}</div>`;
-      return html`<div class="span2 fld" data-k="${f.k}" data-mortgages><input type="hidden" name="${f.k}" value="[]"><div data-mortgage-rows>${list.map(row)}</div><button type="button" class="ghost" data-add-mortgage>Add another mortgage</button></div>`;
+      return html`<div class="span2 fld" data-k="${f.k}" data-mortgages><div class="small" data-mortgages-label>${f.label} <span class="req" aria-hidden="true">*</span></div><input type="hidden" name="${f.k}" value="[]"><div data-mortgage-rows>${list.map(row)}</div><button type="button" class="ghost" data-add-mortgage>Add another mortgage</button></div>`;
     }
-    if (f.type === 'doc') return html`<label class="span2 fld" data-k="${f.k}">${f.label} ${req} <span class="muted small">(${ALLOWED_UPLOAD_EXT.join(', ')}; max ${formatUploadMax(MAX_UPLOAD_BYTES)})</span>
+    if (f.type === 'doc') return html`<label class="span2 fld" data-k="${f.k}">${f.label}${ifApplicable(f)} ${req} <span class="muted small">(${ALLOWED_UPLOAD_EXT.join(', ')}; max ${formatUploadMax(MAX_UPLOAD_BYTES)})</span>
       ${val ? html`<span class="doc-have">On file: <strong>${docName(val)}</strong> (choose a new file to replace it; the old file is kept)</span>` : ''}<input type="file" data-file="${f.k}" accept="image/*,.pdf,.heic,.heif"><input type="hidden" name="${f.k}" value="${val}"><span class="ferr"></span></label>`;
     const type = { email: 'email', date: 'date', phone: 'tel' }[f.type] || 'text';
     const extra = { money: 'inputmode="decimal"', digits4: 'maxlength="4" inputmode="numeric"', phone: 'inputmode="tel" placeholder="xxx-xxx-xxxx" data-phone', routing: 'maxlength="9" inputmode="numeric" autocomplete="off"',
@@ -127,10 +131,10 @@ export function intakeFormHtml(t, { page = false, state = '', doneReadOnly = fal
     const ro = f.readonly && !typeHere ? raw('readonly aria-readonly="true"') : '';
     const hint = f.k === 'commission_shown' ? (typeHere ? html`<span class="muted small" data-commission-hint="edit">${COMMISSION_EDIT_HINT}</span>`
       : html`<span class="muted small" data-commission-hint="readonly">${t.agentNoFeesBox ? html`${t.commissionFromFees == null ? 'Not entered yet. ' : ''}${AGENT_COMMISSION_READONLY_HINT}` : html`${t.commissionFromFees == null ? 'Not entered in Agent fees yet. ' : ''}${COMMISSION_READONLY_HINT}`}</span>`) : '';
-    return html`<label class="fld${ro ? ' fld-readonly' : ''}" data-k="${f.k}">${f.label} ${req}<input type="${type}" name="${f.k}" value="${val}" ${extra ? raw(extra) : ''} ${ro}>${hint}<span class="ferr"></span></label>`;
+    return html`<label class="fld${ro ? ' fld-readonly' : ''}" data-k="${f.k}">${f.label}${ifApplicable(f)} ${req}<input type="${type}" name="${f.k}" value="${val}" ${extra ? raw(extra) : ''} ${ro}>${hint}<span class="ferr"></span></label>`;
   };
   const tplLabel = t.template ? html`${t.template.code} v${t.template.version}` : (t.templateCode ? html`${t.templateCode} v${t.templateVersion}` : 'n/a');
-  const answers = html`${t.maskedAnswers ? html`<p class="muted small" data-masked>Bank account numbers show the last 4 digits only. The client and the processor see them in full.</p>` : ''}<dl class="answers">${fields.filter((f) => f.type !== 'info' && fieldActive(f, v) && v[f.k] !== undefined).map((f) => html`<dt>${f.label}</dt><dd>${f.type === 'checkbox' ? 'Yes' : f.type === 'doc' ? docName(v[f.k]) : f.type === 'mortgages' ? html`${mortgageSummaryLines(v[f.k]).map((l) => html`<div>${l}</div>`)}` : v[f.k]}</dd>`)}</dl>`;
+  const answers = html`${t.maskedAnswers ? html`<p class="muted small" data-masked>Bank account numbers show the last 4 digits only. The client and the processor see them in full.</p>` : ''}<dl class="answers">${fields.filter((f) => f.type !== 'info' && fieldActive(f, v) && v[f.k] !== undefined).map((f) => html`<dt>${f.label}${ifApplicable(f)}</dt><dd>${f.type === 'checkbox' ? 'Yes' : f.type === 'doc' ? docName(v[f.k]) : f.type === 'mortgages' ? html`${mortgageSummaryLines(v[f.k]).map((l) => html`<div>${l}</div>`)}` : v[f.k]}</dd>`)}</dl>`;
   if (t.formError) return html`<p class="notice warn" data-task-form-state="error">This form could not be loaded. Nothing was marked complete.</p>`;
   if (t.formHidden) return html`<p class="muted" data-task-form-state="hidden">Only the assigned person, the processor, and the coordinator can see these answers.</p>`;
   if (!t.canFill) return answers;
@@ -351,7 +355,7 @@ export async function render(c0) {
   const partiesP = (deal.participants && deal.participants.length) || !api.listTaskParties ? Promise.resolve(deal.participants || []) : api.listTaskParties(deal.id).catch(() => []);
   const [got, parties] = await Promise.all([taskP, partiesP]);
   const t = Object.assign(got, nameTasks([got], parties)[0]);
-  if (t.kind === 'sign') return (await import('./esign-sign.js?v=202612152030')).signPage({ api, deal, t, refresh, go });   // ESIGN-1: CLA's own e-signing
+  if (t.kind === 'sign') return (await import('./esign-sign.js?v=202612172345')).signPage({ api, deal, t, refresh, go });   // ESIGN-1: CLA's own e-signing
   if (t.templateCode === 'personal_info' && (t.assignedRole === 'Client-Buyer' || t.assignedRole === 'Client-Seller') && !t.formHidden && api.readBuyerSsn) {
     try { t.ssnShown = await api.readBuyerSsn(t.id) || ''; } catch (e) { t.ssnShown = ''; }
     t.ssnStaff = ssnStaff(c0.user);
@@ -402,14 +406,14 @@ export async function render(c0) {
  * Returns the message, or '' (anyone else, something still to do, or a failed read: the old behaviour). Two reads, only after a Complete. */
 async function allClientTasksDone(api, deal, user) {
   try {
-    const co = await import('./client-overview.js?v=202612151640');
+    const co = await import('./client-overview.js?v=202612181210');
     if (!(user && user.accountRole && co.isPureClient(user))) return '';
     return (await co.clientTodoLeft(api, deal, user)) === 0 ? co.ALL_TASKS_DONE : '';
   } catch (e) { return ''; }
 }
 
 // Francis, Nov 3: agent tasks (kind 'agent') have their own page
-async function ctx0(c, taskP) { const t = await (taskP || c.api.getTask(c.params.sub)).catch(() => null); if (!t || t.kind !== 'agent') return null; const m = await import('./dealagenttask.js?v=202612171545'); return m.render(c); }
+async function ctx0(c, taskP) { const t = await (taskP || c.api.getTask(c.params.sub)).catch(() => null); if (!t || t.kind !== 'agent') return null; const m = await import('./dealagenttask.js?v=202612181210'); return m.render(c); }
 
 /* MF-129: when FedEx overnight is selected, offer the Broker address from the agent profile. */
 async function bindBrokerMailAddress(form, { api } = {}) {

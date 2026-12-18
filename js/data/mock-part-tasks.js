@@ -1,13 +1,14 @@
 /* mock adapter: tasks. Templates (versioned definitions) are separate from each participant's task COPY; a copy records templateId + templateVersion.
  * Intake forms: save partial work, validate, mark complete. Reminders are QUEUED in an outbox only and never sent. Tasks are cancelled, never deleted. */
-import { validateForm, fieldActive, delegationLocked, AGENT_ROLES, maskedFields, fieldsForRole, fieldsForFile, withAccountHolderAddress, ENTITY_DOCS, entityPrefill, totalCommissionAmount, formatCommissionMoney, moneyAmountOrZero } from './templates.js?v=202612171545';
+import { validateForm, fieldActive, delegationLocked, AGENT_ROLES, maskedFields, fieldsForRole, fieldsForFile, withAccountHolderAddress, ENTITY_DOCS, entityPrefill, totalCommissionAmount, formatCommissionMoney, moneyAmountOrZero } from './templates.js?v=202612101830';
 import { idUploadStoredName } from './id-upload-name.js?v=202612151120';
 import { ssnDigits, ssnGrouped, ssnMask, ssnStaff, withoutSsn } from './buyer-ssn.js?v=202611120200';
 import { senderFor } from './email-senders.js?v=202612080470';
-import { taskEnabled, taskSwitchedOff } from './task-switches.js?v=202612171545';   // Task switch OFF: no new copy (existing copies kept)
+import { taskEnabled, taskSwitchedOff } from './task-switches.js?v=202612121610';   // Task switch OFF: no new copy (existing copies kept)
 import { templateGenerates, audienceAllowsRole, TASK_AUDIENCES } from './nov5-rules.js?v=202612171215';
 import { maskAccount } from './constants.js?v=202612080470';
-import { cleanAgentNote } from './agent-task-note.js?v=202612171545';
+import { cleanAgentNote } from './agent-task-note.js?v=202612101830';
+import { closingAlertChange, closingAlertTitle } from './closing-attendance-alert.js?v=202612180705';   // NG-11
 import { taskDueDate } from './due-date.js?v=202611110300';
 import { COMMISSION_TASK_REFUSED, AGENT_ROLE_SIDE } from './agent-fees.js?v=202611246500';
 export function tasksAndForms(x) {
@@ -163,6 +164,7 @@ export function tasksAndForms(x) {
         r.data.commission_shown = formatCommissionMoney(moneyAmountOrZero(commission));
         r.data.total_commission = totalCommissionAmount(commission, r.data.broker_fee);
       }
+      const prevForm = t.formData || {};   // NG-11: answers before this save
       t.formData = r.data; t.savedAt = now(); t.savedBy = u.id;
       // who did it: agent on behalf of the client, or the client correcting answers an agent entered
       const selfRep = fileRoles(u.id, t.dealId).length > 1;   // self-represented: always record the capacity, even on their own copy
@@ -174,6 +176,16 @@ export function tasksAndForms(x) {
         const deal = load().deals.find((z) => z.id === t.dealId); notify([deal.processorId], { kind: 'task', dealId: t.dealId, title: `${nameOf(u.id)} completed ${t.title}${forClient ? ` for ${nameOf(owner)}` : ''}`, link }, u.id); }
       else { if (t.status !== 'blocked') t.status = 'in_progress'; t.completedAt = null; t.completedBy = null; log(t.dealId, u.id, 'task.saved', 'task', t.id, `${t.title}: progress saved${note}`); }
       if (forClient) notify([owner], { kind: 'task', dealId: t.dealId, title: `${nameOf(u.id)} ${complete ? 'completed' : 'started'} ${t.title} for you - please check the answers`, link }, u.id);
+      // NG-11: the buyer or seller answered "Attending the closing?" No, or picked Online settlement: tell the file's processor (and preprocessor).
+      const closingAlert = closingAlertChange(t.templateCode, t.assignedRole, prevForm, t.formData);
+      if (closingAlert) {
+        const deal = load().deals.find((z) => z.id === t.dealId) || {};
+        const part = t.participantId ? load().participants.find((z) => z.id === t.participantId) : null;
+        const contact = part ? load().contacts.find((c) => c.id === part.contactId) : null;
+        const clientName = (owner && nameOf(owner) !== 'Unknown' ? nameOf(owner) : '') || (contact ? `${contact.firstName || ''} ${contact.lastName || ''}`.trim() : '') || String(t.formData.full_name || '');
+        notify([deal.processorId, deal.preprocessorUserId].filter(Boolean), { kind: 'task', dealId: t.dealId,
+          title: closingAlertTitle({ name: clientName, role: t.assignedRole, fileNumber: deal.fileNumber, ...closingAlert }), link }, u.id);
+      }
       save(); return clone(out(u, t));
     },
     // MF-122: a private note on an agent task. The task's agent writes it; they and CLA staff on the file read it. Mirrors public.get_agent_task_note / save_agent_task_note (migration 20261208060000).

@@ -27,7 +27,7 @@ export async function render({ api, user, deal, refresh }) {
       : html`<p class="muted">Not scheduled yet.${canPropose ? ' Propose a date, time and place below; CLA Title confirms it.' : ''}</p>`}
     ${manager ? html`<p><button class="ghost" id="confirmnew">${sc ? 'Change the scheduled closing' : 'Schedule the closing'}</button></p>` : ''}</div>`;
   const propTable = proposals.length || canPropose ? html`<div class="card" id="proposals"><div class="deal-card-head"><h3>Proposed closing times</h3>${canPropose ? html`<button class="m-btn" id="propose">+ Propose a closing time</button>` : ''}</div>
-    ${proposals.length ? html`<table class="tbl"><thead><tr><th>When</th><th>Where</th>${staffView ? html`<th>Side</th>` : ''}<th>Proposed by</th><th>Note</th><th></th></tr></thead><tbody>${proposals.map((p) => html`<tr data-proposal="${p.id}"><td><strong>${slotText(p.at)}</strong></td><td data-proposal-place>${placeText(p.location, p.officeId, p.officeName)}${p.officeRetired ? html` <span class="muted small" data-office-retired>(retired office)</span>` : ''}</td>${staffView ? html`<td>${sideName(p.side)}</td>` : ''}<td>${p.proposedByName}<br><span class="muted small">${p.roleLabel}</span></td><td>${p.note}</td>
+    ${proposals.length ? html`<table class="tbl"><thead><tr><th>When</th><th>Where</th>${staffView ? html`<th>Side</th>` : ''}<th>Proposed by</th><th>Note</th><th></th></tr></thead><tbody>${proposals.map((p) => html`<tr data-proposal="${p.id}"><td><strong>${slotText(p.at)}</strong></td><td data-proposal-place>${placeText(p.location, p.officeId, p.officeName)}${p.officeRetired ? html` <span class="muted small" data-office-retired>(retired office)</span>` : ''}${p.signingAddress ? html`<br><span class="small" data-proposal-signing-address>Signing address: ${p.signingAddress}</span>` : ''}</td>${staffView ? html`<td>${sideName(p.side)}</td>` : ''}<td>${p.proposedByName}<br><span class="muted small">${p.roleLabel}</span></td><td>${p.note}</td>
       <td>${p.status === 'confirmed' ? pill('confirmed', 'ok') : p.status === 'declined' ? html`<span data-proposal-declined>${pill('declined', '')}</span>` : manager ? html`<button class="m-btn" data-accept="${p.id}">Confirm this</button>` : pill('waiting for CLA', 'info')}</td></tr>`)}</tbody></table>` : html`<p class="muted">No proposals yet.</p>`}
     ${!staffView ? html`<p class="muted small">Only CLA Title and your own side see your proposals.</p>` : ''}</div>` : '';
   const linkUrl = (tok) => `${globalThis.location.origin}${globalThis.location.pathname}#/schedule/${tok}`;
@@ -80,7 +80,7 @@ export async function render({ api, user, deal, refresh }) {
     wireSchedulingPanel(root, { api, deal, refresh, choices });
     const nb = $('#newreq', root); if (nb) nb.addEventListener('click', guard(() => slotsModal('New closing date request', async (f) => { await api.createSettlementRequest(deal.id, f); toast('Request created. Copy the links to send them.'); }, true)));
     $$('[data-confirm]', root).forEach((b) => b.addEventListener('click', guard(async () => { if (!confirm('Confirm this closing time? It becomes the settlement date.')) return; await api.confirmSettlement(b.dataset.confirm, Number(b.dataset.slot)); toast('Closing time confirmed'); refresh(); })));
-    const pb = $('#propose', root); if (pb) pb.addEventListener('click', guard(() => whenModal('Propose a closing time', async (f) => { await api.proposeClosing(deal.id, f); toast('Proposal sent to CLA Title'); })));
+    const pb = $('#propose', root); if (pb) pb.addEventListener('click', guard(() => whenModal('Propose a closing time', async (f) => { await api.proposeClosing(deal.id, f); toast('Proposal sent to CLA Title'); }, { signingAddress: true })));
     const cn = $('#confirmnew', root); if (cn) cn.addEventListener('click', guard(() => whenModal(sc ? 'Change the scheduled closing' : 'Schedule the closing', async (f) => { await api.confirmClosing(deal.id, f); toast('Closing scheduled. Everyone on the file can see it.'); }, { notaryAddress: true })));
     $$('[data-accept]', root).forEach((b) => b.addEventListener('click', guard(async () => { if (!confirm('Confirm this closing time and place? Everyone on the file will see it.')) return; await api.confirmClosing(deal.id, { proposalId: b.dataset.accept }); toast('Closing scheduled'); refresh(); })));
     $$('[data-side-form]', root).forEach((form) => { const sync = () => { const kind = (form.placeKind && form.placeKind.value) || ''; const office = $('[data-side-office]', form); const manual = $('[data-side-manual]', form); if (office) office.hidden = kind !== 'office'; if (manual) manual.hidden = kind !== 'mobile_notary' && kind !== 'manual'; }; form.addEventListener('change', sync);
@@ -90,7 +90,7 @@ export async function render({ api, user, deal, refresh }) {
 
   // Matt: "Where" defaults to a CLA Title office, the one closest to the property (straight-line distance). The offices are the ACTIVE ones
   // from Admin > Offices (retired offices are not offered). Staff can change the office before sending.
-  async function whenModal(title, save, { notaryAddress = false } = {}) {
+  async function whenModal(title, save, { notaryAddress = false, signingAddress = false } = {}) {
     const od = await api.getClosingOfficeDefault(deal.id); const offices = od.offices;
     const m = modal(title, html`<form id="wf" class="form-grid"><label>Date and time *<input type="datetime-local" name="at" required></label>
       <label>Where *<select name="location" required data-closing-where><option value="">Choose&hellip;</option>${CLOSING_LOCATIONS.map((l) => html`<option ${l === OFFICE_LOCATION ? raw('selected') : ''}>${l}</option>`)}</select></label>
@@ -98,12 +98,16 @@ export async function render({ api, user, deal, refresh }) {
         <span class="muted small" data-office-hint>${od.officeId ? html`Closest to the property: ${od.text}. You can change it.` : od.text} <span data-office-address>${(offices.find((o) => o.id === od.officeId) || {}).address || ''}</span></span></label>
       <div class="span2 form-grid" data-manual-place hidden><label>Street<input name="mstreet" maxlength="120" data-manual-street></label><label>City<input name="mcity" maxlength="80"></label><label>State<input name="mstate" maxlength="2" placeholder="FL"></label><label>ZIP<input name="mzip" maxlength="10"></label></div>
       ${notaryAddress ? html`<div class="span2 form-grid" data-notary-place hidden><p class="span2 muted small">Mobile notary: where the signing takes place.</p><label>Street *<input name="nstreet" maxlength="120" value="${(sc && sc.location === MOBILE_NOTARY ? deal : {}).closingManualStreet || ''}"></label><label>City *<input name="ncity" maxlength="80" value="${(sc && sc.location === MOBILE_NOTARY ? deal : {}).closingManualCity || ''}"></label><label>State *<input name="nstate" maxlength="2" placeholder="MD" value="${(sc && sc.location === MOBILE_NOTARY ? deal : {}).closingManualState || ''}"></label><label>ZIP *<input name="nzip" maxlength="10" inputmode="numeric" value="${(sc && sc.location === MOBILE_NOTARY ? deal : {}).closingManualZip || ''}"></label></div>` : ''}
+      ${signingAddress ? html`<label class="span2" data-signing-address-wrap hidden>Signing address *<input name="signingAddress" maxlength="150" data-signing-address autocomplete="off" placeholder="Street, city, state, ZIP where you want to sign"><span class="muted small">Where the mobile notary should meet you to sign.</span></label>` : ''}
       <label class="span2">Note<input name="note" maxlength="500" placeholder="e.g. mornings only"></label>
       <div class="span2"><button class="m-btn" type="submit">Save</button> <button type="button" class="ghost" data-close>Cancel</button></div></form>`);
     const f = $('#wf', m); const wrap = $('[data-office-wrap]', f); const offSel = $('[data-closing-office]', f);
     const manual = $('[data-manual-place]', f);
     const notary = $('[data-notary-place]', f);   // FF-063 #3: the processor types the mobile notary's signing address
-    const sync = () => { const on = f.location.value === OFFICE_LOCATION; wrap.hidden = !on; const typing = on && offSel.value === MANUAL_OFFICE; offSel.required = on && !typing; if (manual) manual.hidden = !typing; if (notary) notary.hidden = f.location.value !== MOBILE_NOTARY; };
+    const signWrap = $('[data-signing-address-wrap]', f);   // FF-132: the buyer / seller / agent gives the mobile notary's signing address (starts blank, required)
+    const signInp = signWrap && $('[data-signing-address]', f);
+    const sync = () => { const on = f.location.value === OFFICE_LOCATION; wrap.hidden = !on; const typing = on && offSel.value === MANUAL_OFFICE; offSel.required = on && !typing; if (manual) manual.hidden = !typing; if (notary) notary.hidden = f.location.value !== MOBILE_NOTARY;
+      if (signWrap) { const mob = f.location.value === MOBILE_NOTARY; signWrap.hidden = !mob; signInp.required = mob; signInp.disabled = !mob; } };
     f.location.addEventListener('change', sync); offSel.addEventListener('change', sync); sync();
     offSel.addEventListener('change', () => { $('[data-office-address]', f).textContent = offSel.value === MANUAL_OFFICE ? '' : ((offices.find((o) => o.id === offSel.value) || {}).address || ''); });
     f.addEventListener('submit', guard(async (e) => { e.preventDefault(); const v = formData(e.target);
@@ -115,6 +119,8 @@ export async function render({ api, user, deal, refresh }) {
       if (manualPatch.closingManualStreet) { Object.assign(v, manualPatch); v.location = TYPED_ADDRESS; delete v.officeId; }
       if (notary && v.location === MOBILE_NOTARY) { const addr = cleanManualAddress({ street: v.nstreet, city: v.ncity, state: v.nstate, zip: v.nzip }, { required: true }); Object.assign(v, { closingManualStreet: addr.street, closingManualCity: addr.city, closingManualState: addr.state, closingManualZip: addr.zip }); delete v.officeId; }
       ['nstreet', 'ncity', 'nstate', 'nzip'].forEach((k) => delete v[k]);
+      if (signWrap) { const addr = String(v.signingAddress || '').trim(); delete v.signingAddress;
+        if (v.location === MOBILE_NOTARY) { if (!addr) throw new Error('Enter the signing address: where the mobile notary should meet you to sign.'); v.signingAddress = addr; } }
       await save(v); closeModal(); refresh(); }));
   }
   async function slotsModal(title, save, needSlots) {
