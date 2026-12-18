@@ -77,6 +77,14 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Agreements: wire awareness checkbox only for buyers and sellers (MF-169)
+- **Status:** In review (PR open, no database change). Matt Landsberg, email "Portal Feedback Dec 16" (Gmail 1a27febd80ca6c04, Dec 16 2026 12:34 PM ET); confirmed "yes" Dec 16 2026 3:49 PM ET (Gmail 1a2809e2634dba7c). Tracker row 676.
+- **How it should work:** agents no longer get the wire awareness checkbox (the "I have read and understand the Wire Fraud Warning" box on Agreements). Buyers and sellers keep it.
+- **What's built:** on the Agreements tab, a Buyer Agent or Listing Agent still sees the Wire Fraud Warning text, but not the "Please read and acknowledge" pill, the checkbox or the Acknowledge button for it. Privacy Notice and e-consent are unchanged for agents. The wire warning no longer counts in the agent's pending agreements (Agreements tab count and the overview notice). Buyers and sellers, and anyone who is a buyer or seller on the file, are unchanged. CLA staff keep the "Who has acknowledged" table.
+- **Decision to confirm:** Matt did not say whether transaction coordinators count as agents. For now a TC is treated like an agent. In practice a CLA Transaction Coordinator is staff and was never asked to acknowledge, so nothing changes for them on screen.
+- **Missing:** the database still accepts an acknowledgement from an agent if one is sent directly; only the screen changed. Not merged, not on TEST yet.
+- Tests: test/test-mf-169-wire-checkbox-clients-only.js.
+
 ## Order Status: remove the Wire/Cash to Close Awareness milestone (MF-168)
 - **Status:** In review (PR open, no database change). Matt Landsberg, email "Portal Feedback Dec 16" (Gmail 1a27febd80ca6c04, Dec 16 2026 12:34 PM ET); confirmed "yes, staff included" Dec 16 2026 3:49 PM ET (Gmail 1a2809e2634dba7c). Tracker row 675.
 - **How it should work:** the "Wire/Cash to Close Awareness" step is gone from the Order Status bar for every user, CLA staff included. The wire awareness checkbox on Agreements covers it now. The "X of N complete" count adds up over the steps that are shown.
