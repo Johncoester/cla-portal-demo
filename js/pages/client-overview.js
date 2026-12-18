@@ -4,8 +4,8 @@
 // app.js draws this page in the light "client shell" (white top bar, no sidebar) because the view sets clientPage.
 import { html, raw, $, $$, guard, formData, modal, closeModal, options, fmtMoney, pill, toast } from '../ui.js?v=202611161500';
 import { STAGES, fmtPhone, isRefi } from '../data/constants.js?v=202612080470';
+import { composeModal } from './compose.js?v=202612172345';
 import { visibleLinearProgress, visibleMilestoneIndexes, visibleStepNumber } from '../data/milestones.js?v=202612171715';
-import { composeModal } from './compose.js?v=202612080470';
 import { slotText } from './dealclosing.js?v=202612151640';
 import { timeLabel } from '../data/own-side-only.js?v=202612151530';
 import { yourAgentHtml, withContactPhone } from './your-agent.js?v=202612080470';
@@ -207,7 +207,7 @@ export async function renderClientOverview(ctx, d, here) {
     </div>`;
   return { title: d.fileNumber, clientPage: { deal: d, side }, crumbs: [...here, ['Overview']], body, mount(root) {
     $$('[data-co-message]', root).forEach((b) => b.addEventListener('click', guard(() => composeModal({ api, deal: d, go: ctx.go, user }, { title: 'New Conversation', to: b.dataset.coMessage, withFiles: true }))));
-    const ask = $('[data-co-ask]', root); if (ask) ask.addEventListener('click', guard(() => { const topics = Array.isArray(ov.updateTopics) && ov.updateTopics.length ? ov.updateTopics : UPDATE_TOPICS; const m = modal('Ask for an update', html`<form id="requpdate" class="form-grid" data-request-update><label class="span2">What would you like an update on?<select name="topic" required><option value="">Choose&hellip;</option>${options(topics, '')}</select></label>
+    const ask = $('[data-co-ask]', root); if (ask) ask.addEventListener('click', guard(() => { const topics = Array.isArray(ov.updateTopics) && ov.updateTopics.length ? ov.updateTopics : UPDATE_TOPICS; const m = modal('Ask for an update', html`<form id="requpdate" class="form-grid" data-request-update><label class="span2">What would you like an update on? <span class="req" aria-hidden="true">*</span><select name="topic" required><option value="">Choose&hellip;</option>${options(topics, '')}</select></label>
       <label class="span2">Note (optional)<input name="note" maxlength="1000"></label><p class="muted small span2">CLA Title &amp; Escrow answers here in the portal.</p><div class="span2"><button class="m-btn" type="submit">Submit Request</button> <button type="button" class="ghost" data-close>Cancel</button></div></form>`);
       $('#requpdate', m).addEventListener('submit', guard(async (e) => { e.preventDefault(); const f = formData(e.target); if (!UPDATE_TOPICS.includes(f.topic)) throw new Error('Pick what you want an update on.'); await api.requestUpdate(d.id, f); closeModal(); toast('Update requested. CLA Title will answer here.'); ctx.refresh(); })); }));
     const wb = $('#wirebtn', root); if (wb) wb.addEventListener('click', guard(() => ctx.wireModal(api, d)));

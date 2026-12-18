@@ -13,6 +13,13 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Red asterisks on required fields (NG-4)
+- **Status:** In review (PR open, no database change). Nathaly Guerrero, Dec 16 2026 buyer video (Gmail 1a27fcde5cfd85ad); confirmed "Yes, confirmed" Dec 16 12:33 PM ET (Gmail 1a27feaf9bd7d706).
+- **How it should work:** "Set up your portal login" and every other buyer and seller form show a red asterisk next to every field that is required.
+- **What's built:** red asterisks on the six login setup fields, on the seller mortgage list, and on required fields of Share Access, Ask for an update, Profile Setting, New Conversation, Start a conversation, Reply, Upload documents (document type), Document details (name) and the sign-in / password pages. Plain black asterisks on the public closing-time links and the e-sign page are now red. Display only; no validation changed.
+- **Missing:** not yet checked on TEST. The Social Security number on Personal information is NG-8 (waiting on Nathaly).
+- Spec: [docs/specs/ng-4-required-asterisks.md](docs/specs/ng-4-required-asterisks.md)
+
 ## Phone numbers with dashes (NG-3)
 - **Status:** In review (PR open, no database change). Nathaly Guerrero, 12/16/2026 video; confirmed Dec 16 11:01 AM ET (Gmail 1a27f96413c61b79).
 - **How it should work:** on the new order screen, a phone typed with dashes (305-555-1234) is accepted, and a number typed without dashes is shown as 305-555-1234.
