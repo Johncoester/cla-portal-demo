@@ -5,7 +5,7 @@
    Mock data only. The database half is supabase/migrations/20261217152000_ff133_messages_autocc_preprocessor.sql. */
 import { readFileSync } from 'node:fs';
 import { createMockAdapter, STORAGE_KEY } from '../js/data/mock-adapter.js';
-import { conversationCcPreprocessor } from '../js/pages/dealmsgs.js';
+import { conversationCcPreprocessor, preprocessorNameFrom } from '../js/pages/dealmsgs.js';
 
 let fail = 0;
 const ok = (c, m) => { if (c) console.log('ok', m); else { fail++; console.log('FAIL', m); } };
@@ -86,6 +86,28 @@ await as('u-selfrep');
 ok(conversationCcPreprocessor(await api.getDeal('deal-4')) === null, 'buyer on a file with no Preprocessor: no CC line');
 const tNone = await api.createThread('deal-4', { subject: 'No preprocessor', participantIds: [(await api.getDeal('deal-4')).processorId], body: 'Hi' });
 ok(!tNone.participantIds.includes('u-preproc') && tNone.participantIds.length === 2, 'buyer on a file with no Preprocessor: only the sender and the Processor (' + tNone.participantIds.join(',') + ')');
+
+// ---- FF-133 follow-up (Dec 18 2026): the CC line showed "CC Preprocessor (Preprocessor)" for Demo Buyer (Casey Buyer) on DEMO-100 ----
+// Root cause: buyers, sellers and agents cannot read CLA staff profile rows unless that staff member is also a contact on the file
+// (profiles_select -> private.shares_deal_with). On hosted TEST the Preprocessor is never a contact on the file, so the file read leaves
+// deal.preprocessorName blank for these roles and the CC line fell back to the word "Preprocessor". The Overview still shows the name because
+// it reads public.file_cla_team. The window now fills the missing name from the agent recipient list or the file's CLA team.
+const blank = { processorId: 'u-proc', preprocessorUserId: 'u-preproc', preprocessorName: '' };
+for (const role of ['Client-Buyer', 'Client-Seller', 'Buyer Agent', 'Listing Agent', 'Buyer Agent TC', 'Listing Agent TC']) {
+  ok(conversationCcPreprocessor({ ...blank, myRole: role })?.name === 'Preprocessor', role + ': with the name hidden by profiles RLS, the file alone only gives the fallback word');
+}
+const team = [{ profileId: 'u-proc', firstName: 'Pat', lastName: 'Processor', teamRole: 'processor' }, { profileId: 'u-preproc', firstName: 'Riley', lastName: 'Demo', teamRole: 'preprocessor' }];
+ok(preprocessorNameFrom({ ...blank, myRole: 'Client-Buyer' }, [], team) === 'Riley Demo', 'buyer: the name comes from the file CLA team (file_cla_team)');
+ok(preprocessorNameFrom({ ...blank, myRole: 'Client-Seller' }, [{ id: 'u-proc', firstName: 'Pat', lastName: 'Processor' }], team) === 'Riley Demo', 'seller: recipient list without the Preprocessor, the CLA team still names them');
+const agentPeople = [{ id: 'u-proc', firstName: 'Pat', lastName: 'Processor', role: 'Pat Processor (Processor)' }, { id: 'u-preproc', firstName: 'Ellen', lastName: 'Ahern', role: 'Ellen Ahern (Preprocessor)' }];
+ok(preprocessorNameFrom({ ...blank, myRole: 'Buyer Agent' }, agentPeople, []) === 'Ellen Ahern', 'agent: the name comes from the recipient list already read for the To picker');
+ok(preprocessorNameFrom({ ...blank, myRole: 'Listing Agent' }, agentPeople, team) === 'Ellen Ahern', 'agent: recipient list first');
+ok(preprocessorNameFrom({ ...blank, myRole: 'Client-Buyer' }, [], [{ profileId: 'u-other', firstName: 'Someone', lastName: 'Else', teamRole: 'preprocessor' }]) === '', 'a different person on the team is not used');
+ok(preprocessorNameFrom({ ...blank, myRole: 'Client-Buyer' }, [], []) === '', 'no name available: stays blank (the CC line keeps "Preprocessor")');
+ok(preprocessorNameFrom({ ...blank, preprocessorUserId: null }, agentPeople, team) === '', 'no Preprocessor assigned: no name');
+ok(/let ccPre = conversationCcPreprocessor\(deal\);/.test(page) && /if \(ccPre && ccPre\.name === 'Preprocessor' && !String\(deal\.preprocessorName \|\| ''\)\.trim\(\)\)/.test(page)
+  && /api\.listFileClaTeam\(deal\.id\)/.test(page) && /if \(name\) ccPre = \{ \.\.\.ccPre, name \};/.test(page), 'the Start a conversation window fills a missing Preprocessor name only when it is missing');
+ok(page.indexOf('const people = toField.mode') < page.indexOf('preprocessorNameFrom(deal, people, team)'), 'the recipient list is read before the name lookup, so agents need no extra call');
 
 const mig = read('supabase/migrations/20261217152000_ff133_messages_autocc_preprocessor.sql');
 ok(/before insert on public\.messages/.test(mig) && /insert into public\.thread_participants/.test(mig) && /security definer/.test(mig), 'the migration adds the Preprocessor to the conversation in the database');
