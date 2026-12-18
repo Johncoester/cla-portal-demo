@@ -1,3 +1,5 @@
+/* MF-168 (Matt, Dec 16 2026): rule 5 - the MF-123 walkthrough checks below now expect 10 shown steps, not 11, because the
+ * Wire/Cash to Close Awareness step is hidden for every user. The stored list still has 11 steps. */
 /* Matt Landsberg's Dec 6 2026 items that show on the staff side, checked on TEST as the real roles:
  * MF-132 (staff and the coordinator keep the Type and Closing to filters), MF-123 (Seller Info Received on the 11-step
  * bar, the step count and the phase label, no connector lines), MF-121 (a Transaction coordinator box under the Listing
@@ -31,13 +33,14 @@ test.describe('MF-123: Seller Info Received on the milestone bar', () => {
     await openMockFile(page);
     await page.locator('[data-tc-overview]').waitFor();
     const pills = page.locator('[data-co-pills] [data-tc-stage]');
-    await expect(pills).toHaveCount(11);
+    await expect(pills).toHaveCount(10);   // MF-168: the wire step is hidden
     const names = await pills.evaluateAll((els) => els.map((el) => el.textContent.replace(/\s+/g, ' ').trim()));
     note(`Transaction Coordinator: steps are ${names.join(' | ')}`);
     await expect(pills.nth(2)).toContainText('Buyer Info Received');
     await expect(pills.nth(3)).toContainText('Seller Info Received');
     await expect(pills.nth(4)).toContainText('Schedule Closing');
-    await expect(page.locator('[data-co-step]')).toContainText(/(step \d+ of 11:|All 11 steps)/);
+    await expect(page.locator('[data-co-pills]')).not.toContainText('Wire/Cash to Close Awareness');   // MF-168
+    await expect(page.locator('[data-co-step]')).toContainText(/(step \d+ of 10:|All 10 steps)/);
     note(`Transaction Coordinator: the phase line reads "${(await page.locator('[data-co-step]').innerText()).trim()}"`);
     await shot(page, 'mf-123-coordinator-11-steps');
   });
@@ -49,7 +52,7 @@ test.describe('MF-123: Seller Info Received on the milestone bar', () => {
     await page.locator('[data-tc-overview]').waitFor();
     const ring = (await page.locator('[data-co-ring]').first().innerText()).replace(/\s+/g, ' ');
     note(`Transaction Coordinator: the progress ring reads "${ring}"`);
-    expect(ring, 'the ring still counts out of 10 while the bar has 11 steps').toMatch(/\/11\b/);
+    expect(ring, 'the ring still counts out of 10 while the bar has 11 steps').toMatch(/\/10\b/);
     await shot(page, 'mf-123-coordinator-ring');
   });
 
@@ -58,8 +61,9 @@ test.describe('MF-123: Seller Info Received on the milestone bar', () => {
     await openMockFile(page);
     await page.locator('[data-status-bar]').waitFor();
     const steps = page.locator('[data-milestones] li');
-    await expect(steps).toHaveCount(11);
-    await expect(page.locator('[data-status-step]')).toHaveText(/^\d+ of 11 complete$/);
+    await expect(steps).toHaveCount(10);   // MF-168: the wire step is hidden
+    await expect(page.locator('[data-milestones]')).not.toContainText('Wire/Cash to Close');
+    await expect(page.locator('[data-status-step]')).toHaveText(/^\d+ of 10 complete$/);
     await expect(steps.nth(2)).toContainText('Buyer Info Received');
     await expect(steps.nth(3)).toContainText('Seller Info Received');
     await expect(steps.nth(4)).toContainText('Schedule Closing');
@@ -74,8 +78,9 @@ test.describe('MF-123: Seller Info Received on the milestone bar', () => {
       await signIn(page, key);
       await openMockFile(page);
       await page.locator('[data-status-bar]').waitFor();
-      await expect(page.locator('[data-milestones] li')).toHaveCount(11);
-      await expect(page.locator('[data-status-step]')).toHaveText(/^\d+ of 11 complete$/);
+      await expect(page.locator('[data-milestones] li')).toHaveCount(10);   // MF-168: the wire step is hidden
+      await expect(page.locator('[data-milestones]')).not.toContainText('Wire/Cash to Close');
+      await expect(page.locator('[data-status-step]')).toHaveText(/^\d+ of 10 complete$/);
       await expect(page.locator('[data-milestones] li').nth(3)).toContainText('Seller Info Received');
       const phase = (await page.locator('[data-progress-step]').first().innerText()).trim();
       expect(PHASES, `phase label "${phase}"`).toContain(phase);

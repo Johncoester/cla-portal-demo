@@ -16,7 +16,7 @@ import { featureFlags } from './features.js?v=202611070139';
 import { accountingSupabase } from './supabase-accounting.js?v=202612161610';
 import { ACCOUNTING_OFF, ACCOUNTING_STAFF_ONLY, ACCOUNTING_READ_ONLY } from './accounting.js?v=202612161610';
 import { taxRatesSupabase } from './supabase-tax-rates.js?v=202612080470';
-import { payoffsSupabase } from './supabase-payoffs.js?v=202612161610';
+import { payoffsSupabase } from './supabase-payoffs.js?v=202612171610';
 import { esignSupabase } from './supabase-esign.js?v=202612141900';
 import { twoStepSupabase } from './supabase-two-step.js?v=202612151830';
 import { agentFeesSupabase } from './supabase-agent-fees.js?v=202611247900';
@@ -33,27 +33,27 @@ import { callItemsSupabase } from './supabase-callitems.js?v=202612161610';
 import { automationPart } from './automation.js?v=202612080470';
 import { runsOrders as runsOrdersCI, STAFF_ACCOUNT_ROLES } from './constants.js?v=202612080470';
 import { AGENT_ROLES } from './templates.js?v=202612101830';
-import { crmSupabase } from './supabase-crm.js?v=202612152330';
+import { crmSupabase } from './supabase-crm.js?v=202612171215';
 import { hrSupabase } from './supabase-hr.js?v=202612080470';
-import { feedbackNov4Supabase } from './supabase-feedback-nov4.js?v=202612080770';
+import { feedbackNov4Supabase } from './supabase-feedback-nov4.js?v=202612171215';
 import { officesSupabase } from './supabase-offices.js?v=202612080470';
 import { taskBuilderSupabase } from './supabase-task-builder.js?v=202611310000';   // John, Nov 13: Admin > Task Builder (TB-1)
 import { closingLocationSupabase } from './supabase-closing-location.js?v=202612080470';
 import { tcSupabase } from './supabase-tc.js?v=202612161610';
 import { emailSendersSupabase } from './supabase-email-senders.js?v=202612080470';
 import { gmailSupabase } from './supabase-gmail.js?v=202612032300';
-import { nov5Supabase } from './supabase-nov5.js?v=202612151900';
+import { nov5Supabase } from './supabase-nov5.js?v=202612171215';
 import { orderOverviewSupabase, profileReadAllowed } from './supabase-order-overview.js?v=202612121610';
 import { agentInviteSupabase } from './supabase-agent-invite.js?v=202612121630';
 import { activityTimeSupabase } from './activity-time-part.js?v=202612111500';   // MF-135
-import { staffSupabase } from './supabase-staff.js?v=202612151120';
+import { staffSupabase } from './supabase-staff.js?v=202612171715';
 import { staffFeedbackSupabase } from './supabase-staff-feedback.js?v=202611312900';
 import { subscribeNotificationsChannel } from './notif-live.js?v=202612041430';
 import { withoutHiddenProfiles, PROCESSOR_PICK_ROLES, tidyPersonName } from './place-order.js?v=202612080470';
 import { CLOSER_STAFF_ROLES } from './closer.js?v=202612080470';
 import { coordinatorRoster, duplicateOrders } from './order-duplicates.js?v=202612151300';
 import { processorFields, missingProcessorIds, nameOfProfile } from './processor-assign.js?v=202611091600';
-import { propertyAddressOf } from './nov5-rules.js?v=202612080470';
+import { propertyAddressOf } from './nov5-rules.js?v=202612171215';
 import { HOSTED_TASK_COLUMNS, fetchHostedTask, fetchHostedTaskRows, mapHostedTaskList, viewerOnFile, readHostedTaskParts, dealContactsRead, dropDealContacts } from './task-actions.js?v=202612101830';
 import { fetchDashboard, indexDashboardExtras, decorateDashboardDeals, shapeDashboardTask, DASHBOARD_TASK_COLUMNS, ADMIN_DASHBOARD_OPTS } from './dashboard-load.js?v=202612161610';
 import { fetchAdminOverview } from './admin-overview.js?v=202612080470';
@@ -631,6 +631,22 @@ export async function createSupabaseAdapter(cfg) {
     if (ident.current() && ident.current().role === 'Outside user') { d.claRepresentation = null; d.claRepresentationLabel = ''; d.closerName = ''; d.closerProfileId = null; } else { d.claRepresentation = d.claRepresentation || null; d.claRepresentationLabel = claRepresentationLabel(d.claRepresentation); d.closerName = d.closerName || ''; d.closerProfileId = d.closerProfileId || null; }
     return maskOtherSide(withRole(d, got.roles.get(d.id), got.parties));   // MF-156: a buyer or seller gets only their own side's scheduling
   }
+  // MF-152 flake (Dec 17 2026): the file header read often STARTS while the sign-in check of this navigation is still running. A navigation that
+  // does the full check (first page after sign-in, or after any save, which drops the held person) forgets the remembered person first, so
+  // ident.current() is null until the profile is back. The header then skipped the person's role on the file (myRole null: "null on this file"),
+  // and that header is kept for 30 s, so the task page did not know a buyer or seller was a client and MF-152 sent them to the task list.
+  // When nobody is remembered yet, wait for the same profile read the sign-in check uses (shared, no extra request) instead of guessing.
+  async function shellViewer() {
+    const cur = ident.current();
+    if (cur) return cur;
+    const id = nav.userId() || pendingAuthId || (lastHeld && authIdOf(lastHeld)) || '';
+    if (!id) return null;
+    try {
+      const raw = await meFrom({ id });
+      if (!raw) return null;
+      return raw.id === id ? raw : await asSessionPerson({ id }, raw);
+    } catch (e) { return null; }
+  }
   async function fetchFileShell(id) {
     // Nov 11 (e2e-roles): the pinned staff file header shows the buyer / seller title. The shell used to leave it blank, so the
     // header lost the names on every tab but Overview and Contacts. One deal_file_titles read runs alongside; a failed read leaves it blank.
@@ -649,7 +665,8 @@ export async function createSupabaseAdapter(cfg) {
     row.fileTitle = tt.get(row.id) || '';
     row.sourceOfBusiness = '';
     row.sourceOfBusinessLabel = '';
-    if (ident.current() && ident.current().role === 'Outside user') {
+    const who = await shellViewer();
+    if (who && who.role === 'Outside user') {
       row.closerName = ''; row.closerProfileId = null;
       const roles = await fileRoles();
       return maskOtherSide(withRole(row, roles.get(row.id), new Map()));   // MF-156

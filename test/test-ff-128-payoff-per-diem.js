@@ -27,9 +27,10 @@ ok(c.days === 0 && c.calcAdditional == null && c.total === 101000, 'same FROM an
 ({ c } = calc({ interestTo: '2026-12-24', calc: { from: '2026-12-24', to: '2026-12-28', perDiem: '9.79' } }));
 ok(c.days === 4 && c.calcAdditional === 39.16 && c.total === 101039.16, `positive: 12/24 -> 12/28 at $9.79 = +$39.16 (got ${c.days} days, ${c.calcAdditional}, total ${c.total})`);
 
-// unchanged: blank TO still defaults to good-through, one day after interest to
+// FF-131 (Francis, Dec 16 2026, Gmail 1a2802fd2d92a272, confirmed 1a280548d4515d95): a blank TO no longer borrows the
+// good-through date; it gives 0 days and $0.00 additional interest. This replaces the old "blank TO defaults to good-through" check.
 ({ c } = calc({ interestTo: '2026-12-28', goodThrough: '2026-12-29', calc: { perDiem: '9.79' } }));
-ok(c.days === 1 && c.calcAdditional === 9.79, 'blank TO still defaults to the good-through date (+1 day)');
+ok(c.days === 0 && c.calcAdditional == null && c.total === 101000, 'blank TO gives 0 days and no additional interest (FF-131)');
 
 // across a month end and a daylight-saving change: date-only math
 ({ c } = calc({ calc: { from: '2026-03-10', to: '2026-02-26', perDiem: '10' } }));

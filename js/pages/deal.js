@@ -20,10 +20,11 @@ import { canManageClosingLocations } from '../data/closing-location.js?v=2026120
 import { settlementSectionHtml, mountSettlement } from './settlement-section.js?v=202612080470';
 import { sampleFacts, SAMPLE } from './theme-cards.js?v=202612161610';
 import { themeOn } from '../theme.js?v=202611070139';
-import { renderClientOverview, clientSide, isPureClient, clientTabChrome } from './client-overview.js?v=202612151640';
-import { renderTcOverview, tcTabChrome } from './tc-overview.js?v=202612161610';
+import { renderClientOverview, clientSide, isPureClient, clientTabChrome } from './client-overview.js?v=202612172135';
+import { agreementsForViewer } from '../data/wire-fraud-buyer.js?v=202612172135';
+import { renderTcOverview, tcTabChrome } from './tc-overview.js?v=202612171715';
 import { gatherReads } from '../data/read-batch.js?v=202612150810';
-import { prefetchDealTab, warmDealTabs } from './deal-tab.js?v=202612161610';
+import { prefetchDealTab, warmDealTabs } from './deal-tab.js?v=202612172135';
 import { placeText } from '../data/cla-offices.js?v=202612080470';
 import { CLA_REPRESENTATION, claRepresentationWritesEnabled } from '../data/cla-representation.js?v=202611090950';
 import { lenderRoleLabel } from '../data/lender-file.js?v=202612080470';
@@ -40,7 +41,7 @@ import { bindAddressFill } from '../data/address-fill.js?v=202612080470';
 import { countyFieldHtml, mountCountySelect } from './county-field.js?v=202612161610';
 import { agentFeesPointer } from './agent-fees-box.js?v=202612151040';
 import { tcOnlyMap, tcOnlyPreviewNote, canReadTcOnly } from '../data/tc-only.js?v=202611301500';
-import { parseMilestones, milestonesDoneCount } from '../data/milestones.js?v=202612080470';
+import { parseMilestones, visibleMilestonesDoneCount, isVisibleMilestone, VISIBLE_MILESTONE_COUNT } from '../data/milestones.js?v=202612171715';
 import { applyActing, writeActing, kindOfRole } from '../data/acting-role.js?v=202612111400';
 import { claTeamMembers } from '../data/cla-team.js?v=202612151430';
 // The Settlement card (with its agent dropdowns) is drawn only off the staff view, for someone who runs orders.
@@ -169,7 +170,8 @@ async function renderFile(ctx, after) {
   // FF-101c: Agent fees moved off File Overview onto the buyer/listing agent task sections (Tasks tab).
   const claTeamP = (user.role === 'Outside user' || user.accountRole === 'Outside user') && ctx.api.listFileClaTeam ? ctx.api.listFileClaTeam(deal.id).catch(() => []) : null;   // MF-160: agents' CLA contacts, read with the sections
   const pack = await (earlySections || staffSections(ctx, deal.id));
-  const { ag, salesStaff, ov, ur, inv, splits, demoLocked } = pack;
+  const { ag: agRaw, salesStaff, ov, ur, inv, splits, demoLocked } = pack;
+  const ag = agreementsForViewer(user, agRaw);   // MF-169: the wire awareness checkbox no longer counts as pending for agents
   deal.staffOrderNotes = pack.notes;   // John, Nov 4: staff-only order notes (Title module sticky notes; never clients / agents)
   const staffView = !user.accountRole && user.role !== 'Outside user';
   const canEdit = runsOrders(user) && !demoLocked;
@@ -268,9 +270,9 @@ function overview({ api, user, refresh, demoLocked, settlement = null }, d, crum
   const showSellers = !refi || all('Client-Seller').length; const showAgents = (r) => !refi || all(r).length; const showPrice = !refi || d.purchasePrice != null; const showEmd = !refi || d.emdAmount != null || d.emdAdditionalAmount != null || d.emdDueDate;
   const stageWord = (i) => (staffView ? staffTrackerLabel(i) : STAGES[i]);
   const milestoneDone = parseMilestones(d.milestonesDone, d.stage, d.status);
-  const tracker = STAGES.map((s, i) => html`<li class="${milestoneDone[i] ? 'done' : ''}"><button type="button" class="step" ${edit ? '' : raw('disabled')} data-stage="${i}" title="${edit ? (milestoneDone[i] ? 'Uncheck this milestone' : 'Check this milestone') : s}" aria-pressed="${milestoneDone[i] ? 'true' : 'false'}"></button><span>${stageWord(i)}</span></li>`);
+  const tracker = STAGES.map((s, i) => !isVisibleMilestone(i) ? '' : html`<li class="${milestoneDone[i] ? 'done' : ''}"><button type="button" class="step" ${edit ? '' : raw('disabled')} data-stage="${i}" title="${edit ? (milestoneDone[i] ? 'Uncheck this milestone' : 'Check this milestone') : s}" aria-pressed="${milestoneDone[i] ? 'true' : 'false'}"></button><span>${stageWord(i)}</span></li>`);
   const stage = Math.max(0, Math.min(STAGES.length - 1, Number(d.stage) || 0)); const today = localDate();
-  const completeN = milestonesDoneCount(milestoneDone);
+  const completeN = visibleMilestonesDoneCount(milestoneDone);   // MF-168: counts the 10 shown steps only
   const toGo = d.closingDate ? Math.round((Date.parse(d.closingDate + 'T12:00:00') - Date.parse(today + 'T12:00:00')) / 864e5) : null;
   const openN = ov ? (staffView ? ov.counts.tasks : ov.outstanding) : d.openTasks;
   const portalN = Number(d.unread) || (ov && ov.counts && Number(ov.counts.inbox)) || 0;
@@ -289,9 +291,9 @@ function overview({ api, user, refresh, demoLocked, settlement = null }, d, crum
     ${openN != null ? html`<span data-open-tasks><a href="#/deals/${d.id}/tasks"><b>${openN}</b> open task${openN === 1 ? '' : 's'}</a></span>` : ''}
     ${emailN ? html`<span data-email-unread><a href="#/deals/${d.id}/email"><b>${emailN}</b> unread email${emailN === 1 ? '' : 's'}</a></span>` : ''}</div>`;
   const head = html`<section class="op-status" data-status-bar aria-label="Order status">
-      <div class="op-status-top"><span class="op-status-label">ORDER STATUS &middot; <b data-status-step>${completeN} of ${STAGES.length} complete</b>${ov && !staffView ? html` &middot; <span class="muted">your closing progress: <strong data-progress-step>${ov.progress.phaseName}</strong></span>` : ''}</span>
+      <div class="op-status-top"><span class="op-status-label">ORDER STATUS &middot; <b data-status-step>${completeN} of ${VISIBLE_MILESTONE_COUNT} complete</b>${ov && !staffView ? html` &middot; <span class="muted">your closing progress: <strong data-progress-step>${ov.progress.phaseName}</strong></span>` : ''}</span>
         <span class="op-status-right">${edit ? html`<select id="statussel" aria-label="Order status">${options(DEAL_STATUSES, d.status)}</select>${staffView ? html` <button class="icon-edit" id="editdeal" title="Edit order details" aria-label="Edit order details">&#9998;</button>` : ''}` : pill(d.status, d.status === 'Open' ? 'ok' : '')}</span></div>
-      <ol class="tracker op-steps" data-milestones>${tracker}</ol>${edit ? html`<p class="muted small op-hint">Click a milestone to check or uncheck it, in any order. Checking Disbursed Funds closes an open order. Unchecking it does not reopen the file.</p>` : ''}
+      <ol class="tracker op-steps mf168-steps" data-milestones>${tracker}</ol>${edit ? html`<p class="muted small op-hint">Click a milestone to check or uncheck it, in any order. Checking Disbursed Funds closes an open order. Unchecking it does not reopen the file.</p>` : ''}
       ${staffView ? staffStatus : glance}</section>
     ${staffView ? '' : html`<div class="op-title deal-head"><h1 class="op-address" data-op-address>${d.street}, ${d.city}, ${d.state} ${d.zip}</h1><span class="op-order-no order-no" data-op-order-no>Order # ${d.fileNumber}</span>${d.fileTitle ? html` <span class="file-title" data-file-title>${d.fileTitle}</span>` : ''}${d.agentParties && d.agentParties.length ? html` <span class="pill warn agent-party">Agent is a party</span>` : ''}</div>`}
     ${staffView ? (edit && !d.processorId ? html`<div class="notice warn" data-unassigned-processor>This file has no processor yet. Click the Processor row to assign one.</div>` : '') : html`<p class="op-sub muted" data-op-sub>${d.transactionType || 'Purchase'}${d.county ? html` &middot; <span data-county-head>${d.county} County</span>` : ''}${d.parcelId ? html` &middot; Parcel <span data-parcel-id>${d.parcelId}</span>` : ''}<span data-county hidden>${d.county || '\u2014'}</span> &middot; Opened ${fmtDate(d.openDate)} &middot; Processor ${d.processorId ? html`<span data-processor-name>${d.processorName || 'assigned'}</span>` : staffView ? html`<span class="pill warn" data-unassigned-processor title="Click the Processor row to assign one">Unassigned</span>` : 'not set'} &middot; Preprocessor ${d.preprocessorUserId || d.preprocessorName ? html`<span data-preprocessor-name>${d.preprocessorName || 'assigned'}</span>` : 'not set'}${staffView ? html` &middot; Closer <span data-closer>${d.closerName || 'not set'}</span>` : ''}${d.tcUserId ? html` &middot; TC <span data-tc-name>${d.tcName || 'assigned'}</span>` : staffView ? html` &middot; TC <span class="muted" data-tc-none>not assigned</span>` : ''}${staffView && (claRepresentationWritesEnabled(api) || d.claRepresentation) ? html` &middot; <span data-cla-representation>CLA represents: ${d.claRepresentationLabel || 'Not recorded'}</span>` : ''}${staffView ? html` &middot; <span data-source-of-business>Source of business: ${d.sourceOfBusinessLabel || 'Not set'}</span>` : ''}${ov && ov.orderDetails.agencyLicenseId ? html` &middot; Agency License ID <span data-license>${ov.orderDetails.agencyLicenseId}</span>` : ''}</p>`}

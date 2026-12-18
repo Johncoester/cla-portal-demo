@@ -1,6 +1,6 @@
 /* mock adapter, part 1: auth, profile, dashboard, deals. See mock-adapter.js. */
 import { autoCounty } from './county-auto.js?v=202612080470';
-import { checkSource } from './mock-part-nov3b.js?v=202612101830';
+import { checkSource } from './mock-part-nov3b.js?v=202612171215';
 import { isRefi, REFI_BLOCKED_FIELDS, STAFF_ACCOUNT_ROLES } from './constants.js?v=202612080470';
 import { closerChoices, resolveCloser } from './closer.js?v=202612080470';
 import { PROCESSOR_PICK_ROLES, SALES_PICK_ROLES, tidyPersonName, referralWriteError } from './place-order.js?v=202612080470';
@@ -16,7 +16,7 @@ import { earnestDealPatch, earnestTouched, OLD_COMMISSION_KEYS, OLD_COMMISSION_R
 import { cleanFee, feeChanges } from './accounting.js?v=202612161610';
 import { waterEscrowFeeInput } from './prorate-defaults.js?v=202611223100';
 import { partyTaskCopiesStillOpen, PARTY_TASK_ROLES, staffTaskCounts } from './party-task-completion.js?v=202611314500';
-import { parseMilestones, toggleMilestone, derivedStage } from './milestones.js?v=202612080470';
+import { parseMilestones, toggleMilestone, derivedStage } from './milestones.js?v=202612171715';
 // Refinance (John, Nov 3): purchase price and EMD must stay empty (the screen hides them and sends nothing). Mirrored by private.deal_refi_guard (migration 32).
 const refiNoPrice = (inp, fail) => { for (const [k, l] of REFI_BLOCKED_FIELDS) if (inp[k] != null && String(inp[k]).trim() !== '') fail(`A refinance has no ${l === 'Purchase price' ? 'purchase price' : l}. Leave it empty.`); };
 // John, Nov 3 call: the buyer's First-time buyer / Primary residence answers on the order ('yes' | 'no' | '' = not asked yet). Purchases only

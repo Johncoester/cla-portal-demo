@@ -20,6 +20,34 @@ This file lists the portal's major features: how each one should work, how far a
 - **Missing:** not yet checked on TEST. Extensions (x123) are still not accepted, as before.
 - Spec: [docs/specs/ng-3-phone-dashes.md](docs/specs/ng-3-phone-dashes.md)
 
+## Link a saved company to the CRM (DEAL-PARTIES-3)
+
+**Status: In review.** Tech lead review, tracker row 551. Not Live. [Pull request 666](https://github.com/Johncoester/cla-portal-demo/pull/666) is updated for Janine's confirm-back (Gmail msg 1a27ffba86c2ac0f, Dec 16 2026). The database file has not been applied on TEST.
+
+**How it should work.** Saving a file contact or another company (an HOA, a payoff lender, a utility, and the other company types) ties a Realtor, a Lender, or a mortgage broker to the CRM company of the same name. If none exists, one is added with no owner and no state. An archived match is reused. A buyer, a seller, or a transaction coordinator contact is left alone. A Preprocessor or a Transaction Coordinator staff login still saves without a CRM company. A failed link does not block the save. CRM Companies gains a new type, Mortgage Company. Existing rows are not rewritten.
+
+**What's built**
+
+- The link runs in the database when the contact or other company is saved. A mortgage broker is linked as the new type Mortgage Company, which is added to the kind check, the Company Type list, the mass update type check, and the screen list in `js/data/crm.js`.
+- A Processor still cannot type a CRM company id by hand.
+- A signed-in person cannot mark a company as created by this link. A blank state is allowed only on those new rows. Janine confirmed that on Dec 16 2026. The order's state is not copied.
+- Spec: [docs/specs/deal-parties-3.md](docs/specs/deal-parties-3.md).
+
+**What's still missing**
+
+- Rule 27 review of the updated pull request, then merge and apply on TEST. Do not mark Live before that.
+- Item 5 is pending Janine's clarification. For now, ground-rent holders and "other company" do not link or create a CRM company.
+
+**Links**
+
+- Spec: [docs/specs/deal-parties-3.md](docs/specs/deal-parties-3.md)
+
+**Decisions**
+
+- Janine, Dec 16 2026 (Gmail msg 1a27ffba86c2ac0f): blank State is OK on link-created companies; buyer and seller entities are not CRM companies; archived matches link; mortgage broker companies are saved as a new type "Mortgage Company"; ground rent and other company are not saved as Other.
+- Realtor becomes a brokerage. Lender, loan officer and lender TC become a lender. Mortgage broker becomes Mortgage Company. Payoff lender, HOA, HOA management, and utility use those CRM kinds. Ground rent and other company do not link for now.
+
+---
 ## Move or delete several CRM email templates (JN-CRM-TEMPLATES-2)
 
 **Status: In progress.** Asked by Janine Santos. Tracker JN-CRM-TEMPLATES-2. Not Live. Nothing is on TEST. The database file is in the repo and has not been applied.
@@ -56,10 +84,48 @@ This file lists the portal's major features: how each one should work, how far a
 - **Missing:** a chip does not open the file directly, because the email list only carries attachment names. Open question from the ticket: whether portal messages (not emails) need the same. Not merged, not on TEST yet.
 - Tests: test/test-mf-172-email-attachments-visible.js.
 
+## Agreements: wire awareness checkbox only for buyers and sellers (MF-169)
+- **Status:** In review (PR open, no database change). Matt Landsberg, email "Portal Feedback Dec 16" (Gmail 1a27febd80ca6c04, Dec 16 2026 12:34 PM ET); confirmed "yes" Dec 16 2026 3:49 PM ET (Gmail 1a2809e2634dba7c). Tracker row 676.
+- **How it should work:** agents no longer get the wire awareness checkbox (the "I have read and understand the Wire Fraud Warning" box on Agreements). Buyers and sellers keep it.
+- **What's built:** on the Agreements tab, a Buyer Agent or Listing Agent still sees the Wire Fraud Warning text, but not the "Please read and acknowledge" pill, the checkbox or the Acknowledge button for it. Privacy Notice and e-consent are unchanged for agents. The wire warning no longer counts in the agent's pending agreements (Agreements tab count and the overview notice). Buyers and sellers, and anyone who is a buyer or seller on the file, are unchanged. CLA staff keep the "Who has acknowledged" table.
+- **Decision to confirm:** Matt did not say whether transaction coordinators count as agents. For now a TC is treated like an agent. In practice a CLA Transaction Coordinator is staff and was never asked to acknowledge, so nothing changes for them on screen.
+- **Missing:** the database still accepts an acknowledgement from an agent if one is sent directly; only the screen changed. Not merged, not on TEST yet.
+- Tests: test/test-mf-169-wire-checkbox-clients-only.js.
+
+## Order Status: remove the Wire/Cash to Close Awareness milestone (MF-168)
+- **Status:** In review (PR open, no database change). Matt Landsberg, email "Portal Feedback Dec 16" (Gmail 1a27febd80ca6c04, Dec 16 2026 12:34 PM ET); confirmed "yes, staff included" Dec 16 2026 3:49 PM ET (Gmail 1a2809e2634dba7c). Tracker row 675.
+- **How it should work:** the "Wire/Cash to Close Awareness" step is gone from the Order Status bar for every user, CLA staff included. The wire awareness checkbox on Agreements covers it now. The "X of N complete" count adds up over the steps that are shown.
+- **What's built:** display only. The Order Status bar (staff, sales, agents) leaves out the wire step and reads "X of 10 complete", counting only the shown steps (a checked wire step is not counted). The buyer / seller and Transaction Coordinator closing-progress views leave it out too, and their rings, "step N of M" line and step numbers count the 10 shown steps. The bar uses 10 columns on a computer (5 on a phone, as before).
+- **Decision:** the stored list (STAGES), deals.stage and the saved milestones_done set keep all 11 steps and their indexes, so reports and the database are unchanged and nothing needs a migration.
+- **Missing:** nothing known. Not merged, not on TEST yet.
+- Spec: [docs/specs/mf-168-remove-wire-milestone.md](docs/specs/mf-168-remove-wire-milestone.md). Tests: test/test-mf-168-remove-wire-milestone.js; MF-123 ring / overview checks updated (rule 5, explained in the PR).
+
 ## Assigned sales logins see the names in the file's conversations (MF-163b)
 - **Status:** Built (SQL; for John's rule 27 review, not merged, not applied). Follow-up to MF-163 (PR 654, tracker row 652), asked by John Dec 15 2026 9:14 AM ET; source Matt Landsberg's email Dec 14 2026 3:58 PM ET (Gmail 1a27659a51e4f60c), confirmed Gmail 1a2769b722dc05be.
 - **What's built:** public.thread_people (names and roles of the people in conversations) uses the same rule as private.thread_member after MF-163: a Sales Person / Sales Team login assigned to the file (deal_sales_people) gets the names, so the Inbox no longer shows them blank.
 - **Database:** supabase/migrations/20261215110000_mf163b_thread_people_sales.sql (drift-checked against TEST's Dec 15 body; rollback restores it exactly). No client change. Test: test/test-mf-163b-thread-people-sales-sql.sh (25 checks).
+
+## Payoffs: auto-save updates the Settlement Statement (FF-129)
+- **Status:** In review (PR open, no database change). Francis, email Dec 16 2026 1:48 PM ET (Gmail 1a2802fd2d92a272); confirmed Dec 16 2:29 PM ET (Gmail 1a280548d4515d95).
+- **How it should work:** on Accounting > Payoffs, a change to a payoff field saves by itself, without clicking Save payoff, and the Settlement Statement payoff line updates.
+- **What's built:** debounced auto-save (700 ms after the last change, or when leaving the field) through the existing savePayoff path; Saving… / Saved / Not saved status; invalid input is not saved and shows its message; pending saves flush when leaving the page; Save payoff stays as a manual fallback.
+- **Missing:** not yet checked on TEST.
+- Test: `test/test-ff-129-payoff-autosave.js`. Spec: [docs/specs/ff-129-payoff-autosave.md](docs/specs/ff-129-payoff-autosave.md)
+
+## Payoffs: additional charge description is required (FF-130)
+- **Status:** In review (PR 673 open, no database change). Francis Santos, email Dec 16 2026 1:48 PM ET (Gmail 1a2802fd2d92a272); confirmed Dec 16 2:29 PM ET (Gmail 1a280548d4515d95): "Description should be required so the amount will be added on the total".
+- **How it should work:** on Accounting > Payoffs > Line Items, an additional charge that has an amount must have a description, so every charge is counted in the total payoff.
+- **What's built:** the "Additional charge description" heading has a red asterisk. A charge with an amount but no description shows a red box and "Enter a description for this additional charge.", plus a message under the list. Save payoff stops until the description is filled in. While typing, the live Total Due counts the charge right away instead of freezing at the old number. Once saved, every charge counts in the total payoff and on the Settlement Statement payoff line.
+- **Missing:** not yet checked on TEST or role by role. From the code, Payoffs is open only to staff who run orders, so agents and clients don't see this page.
+- **Decisions:** an existing saved charge with a blank description is still counted in the total; if someone edits that payoff, Save asks for the description before saving again. Nothing is dropped.
+- Test: `test/test-ff-130-charge-description.js`. Spec: [docs/specs/ff-130-charge-description-required.md](docs/specs/ff-130-charge-description-required.md)
+
+## Payoffs: a blank To date gives $0.00 additional interest (FF-131)
+- **Status:** In review (PR 672 open, no database change). Francis, email Dec 16 2026 1:48 PM ET (Gmail 1a2802fd2d92a272); confirmed Dec 16 2:29 PM ET (Gmail 1a280548d4515d95).
+- **How it should work:** on Accounting > Payoffs > Calculate Additional Interest, a blank TO date means 0 days and $0.00 additional interest, so the Total Due and the Settlement Statement payoff line do not include interest.
+- **What's built:** a blank TO no longer borrows the good-through date or the closing date. FF-128 (both dates entered, signed days) is unchanged; a blank FROM still defaults to the interest date.
+- **Missing:** not yet checked on TEST. A payoff saved earlier with a blank TO keeps its old Settlement Statement line until it is saved again.
+- Spec: [docs/specs/ff-131-blank-to-date.md](docs/specs/ff-131-blank-to-date.md)
 
 ## Orders: EMD split into Initial Deposit and Additional Deposit (NG-1)
 - **Status:** In review (PR open). Nathaly Guerrero, video 12/16/2026; confirmed by email "Yes, this is correct" Dec 16 2026 11:01 AM ET (Gmail 1a27f96413c61b79).
@@ -227,6 +293,7 @@ Full spec: [docs/specs/esign-site.md](docs/specs/esign-site.md).
 - **Unchanged:** agents and CLA staff.
 - **Database:** none.
 - **Missing:** nothing known. Test: `test/test-mf-152-all-tasks-done-overview.js`.
+- **MF-152-FLAKE, the all-tasks-done redirect sometimes went to the task list (found Dec 17 2026 on main's e2e walkthrough, run 49978771230 attempt 1 buyer and attempt 4 seller). Fix in review, PR open.** Sometimes, after a buyer or seller completed their last task, the portal said "Task complete. Thank you!" and went back to the task list instead of saying all tasks are completed and opening the Overview. Cause: the file header read for a task page can start while the page's sign-in check is still running, and it only attached the person's role on the file when that check had already finished. When it had not, the header had no role (the top bar read "null on this file"), and it is kept for 30 seconds, so the task page did not know the person was a buyer or seller and skipped the all-done step. The header now waits for the same profile read the sign-in check uses, so the role is always attached. Buyers, sellers and agents on a task page are fixed; CLA staff and TCs are unchanged. No database change. Cache stamp 202612170930. Test: `test/test-mf-152-flake-shell-role.js`. The e2e test was not changed.
 
 ## Buyers and sellers no longer see their own Email on Personal information (MF-151)
 - **Status:** Built (PR open). Tracker row 640. Matt Landsberg, email Dec 14 2026 3:58 PM ET (Gmail 1a27659a51e4f60c): "Remove the email field in Personal Information for buyers and sellers, as their email is how they access the portal." Confirm-back answer Dec 14 5:10 PM ET (Gmail 1a2769b722dc05be): "keep the spouses email, as it may be needed."
@@ -5940,6 +6007,22 @@ Matt Landsberg, Portal Feedback Nov 25 2026. Tracker item MF-068.
 - Matt, Dec 2 2026, 11:20 AM ET: “Should we take the seller to My Tasks automatically, or show a message with a Go to My Tasks button?” “automatically”.
 - A seller who opens the Agreements page when everything is already done is not moved; only finishing the last agreement moves them.
 
+## Buyer and agent tasks: no "agent filled this in" note on tasks they filled in themselves (MF-107b)
+
+**How it should work.** Same rule as MF-107 for seller tasks: the note "Your agent filled this in for you. Please check the answers and correct anything that is wrong." shows on a buyer's own task, or on an agent's own form task (Commission information), only when someone other than the task owner saved it. Seller wording and behaviour are unchanged.
+
+**Status: In review.** Tracker row MF-107b. Source: Matt Dec 16 reply, Gmail 1a27fd4d1748cf07 (via Matts Feed Back): "yes". TEST only. No database file (SQL: No).
+
+**What's built**
+
+- agentFilledNote in js/pages/dealtaskform.js now compares against the real owner (ownerId, else ownerProfileId, else the signed-in viewer) for every own task, not only seller tasks.
+- The separate agent task pages (Confirm Client Contact Information, Schedule the Settlement) never showed this note or any filled-by note, so nothing changed there.
+- No extra page calls. Cache stamp 202612171115 on the task form and the files that load it.
+
+**What's still missing**
+
+- Not merged, not on TEST. Signed-in check on TEST still to do after merge.
+
 ## Seller: no "agent filled this in" note on tasks the seller filled in (MF-107)
 
 **How it should work.** The note “Your agent filled this in for you. Please check the answers and correct anything that is wrong.” no longer shows on a seller task the seller saved or completed themselves (Matt first saw it on Upload Identification). It still shows on a seller task that someone else, such as the agent, really filled in.
@@ -5954,6 +6037,7 @@ Matt Landsberg, Portal Feedback Nov 25 2026. Tracker item MF-068.
 **What's still missing**
 
 - Buyer and agent tasks keep the old check, so a buyer who filled their own task can still see the note. Questions for Matt: (1) should the same fix apply to buyer and agent tasks? (2) what should the seller see when an agent really did fill a task (keep the note as is, or something else)?
+  - Update MF-107b (Dec 16 2026): Matt answered yes to question (1), so buyer and agent form tasks now use the seller rule. See MF-107b below.
 - An automated signed-in check runs in the e2e-roles-test suite (`tests/e2e-roles/specs/seller-agreements-tasks.spec.js`, on the fake E2E file MD-26-99011). A human check is still open.
 
 **Decisions**
