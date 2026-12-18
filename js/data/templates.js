@@ -83,6 +83,12 @@ const SELLER_PERSONAL_FIELDS = [
   sellerYn('tenants_after', 'Tenants at or after closing?'),
   F('water_provider', 'Water service provider', 'text', false, { roles: SELLER }),
   sellerYn('deceased_owners', 'Any vested owners deceased?'),
+  /* NG-9 (Nathaly Guerrero, SellerRegistration.mp4, Gmail 1a2847c7dea8a6af; confirmed Dec 17 2026 12:26 PM ET, Gmail 1a2850aa6ce2d098):
+   * when the seller answers Yes to "Any vested owners deceased?", a required "Deceased owner's full legal name" box and a note asking for
+   * the death certificate show right under it. Both show only on Yes (when), so No or blank hides them and the name is not required.
+   * Mirrored in SQL 20261217154000 on every stored personal_info version that asks the deceased owners question, so the name is saved. */
+  F('deceased_owner_name', "Deceased owner's full legal name", 'text', true, { roles: SELLER, when: ['deceased_owners', 'Yes'] }),
+  F('deceased_owner_note', '', 'info', false, { roles: SELLER, when: ['deceased_owners', 'Yes'], text: 'Please upload a copy of the death certificate in Documents.' }),
   sellerYn('in_state', 'In-state resident?'),
   sellerYn('name_changed', 'Name changed since purchase?'),
   sellerYn('existing_survey', 'Existing survey?'),
