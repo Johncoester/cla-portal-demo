@@ -1323,3 +1323,9 @@ body.theme-cards .nav-fold .nav-label { white-space: normal; overflow: visible; 
   .op-acts-wide { justify-content: flex-end; }
 }
 @media (max-width: 700px) { .op-slot { display: none; } }
+
+/* MF-172 (Matt, Dec 16 2026): email attachments shown as clear chips, one per file. */
+.mail-atts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0 4px; }
+.mail-atts-label { font-weight: 700; font-size: 13px; color: var(--navy-900, #1b2a4a); }
+.mail-att-chip { display: inline-flex; align-items: center; max-width: 100%; padding: 5px 10px; border: 1px solid var(--navy-500, #3b5b92); border-radius: 16px; background: #eef3fb; color: var(--navy-900, #1b2a4a); font-size: 13px; font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
+.mail-att-chip:hover, .mail-att-chip:focus { background: #dfe8f7; text-decoration: underline; }

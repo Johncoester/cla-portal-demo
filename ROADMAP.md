@@ -77,6 +77,13 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Email: attachments shown as clear chips (MF-172)
+- **Status:** In review (PR open, no database change). Matt Landsberg, email "Portal Feedback Dec 16" (Gmail 1a27febd80ca6c04, Dec 16 2026 12:34 PM ET); confirmed "yes" Dec 16 2026 3:49 PM ET (Gmail 1a2809e2634dba7c). Tracker row 679.
+- **How it should work:** attachments on an email are easy to see, for all users. The old "Attachments: ..." line was small and lost among the text.
+- **What's built:** on the file Email tab and in the Gmail thread view in Messages, each email with attachments shows a bold "Attachments (n)" label and one bordered chip per file, then the existing "Documents (CLA staff only)" note. Each chip opens the file's Documents tab, the same place the old line's Documents link went. Matt picked no design, so chips were chosen.
+- **Missing:** a chip does not open the file directly, because the email list only carries attachment names. Open question from the ticket: whether portal messages (not emails) need the same. Not merged, not on TEST yet.
+- Tests: test/test-mf-172-email-attachments-visible.js.
+
 ## Agreements: wire awareness checkbox only for buyers and sellers (MF-169)
 - **Status:** In review (PR open, no database change). Matt Landsberg, email "Portal Feedback Dec 16" (Gmail 1a27febd80ca6c04, Dec 16 2026 12:34 PM ET); confirmed "yes" Dec 16 2026 3:49 PM ET (Gmail 1a2809e2634dba7c). Tracker row 676.
 - **How it should work:** agents no longer get the wire awareness checkbox (the "I have read and understand the Wire Fraud Warning" box on Agreements). Buyers and sellers keep it.
