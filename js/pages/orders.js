@@ -3,8 +3,8 @@ import { html, fmtDate, pill, $, $$, raw, options } from '../ui.js?v=20261116150
 import { overdueBoxHtml } from '../data/task-urgency.js';
 import { holdsAgentRole } from '../data/agent-user.js?v=202612080600';
 import { runsOrders, isClient, isAgent, isProcessor, isOutside, isClientOnlyUser, localDate, TX_TYPES, STAGES } from '../data/constants.js?v=202612080470';
-import { clientHomeFiles, clientHomeCards } from './client-home.js?v=202612171040';
-import { filterDeals, sortDeals, DEAL_SORT_DIR } from '../data/task-board.js?v=202612171040';
+import { clientHomeFiles, clientHomeCards } from './client-home.js?v=202612180215';
+import { filterDeals, sortDeals, DEAL_SORT_DIR } from '../data/task-board.js?v=202612180215';
 import { isUnassigned } from '../data/processor-assign.js?v=202611091600';
 import { orderMailCount } from '../data/file-email-unread.js?v=202611314520';
 import { dealsForActing } from '../data/acting-role.js?v=202612111400';   // MF-114
@@ -36,7 +36,7 @@ const mailCell = (n) => {
 export const openTasksFor = (user) => !!user && (isOutside(user.role) || isAgent(user.role));
 export async function render({ api, user }) {
   const q = new URLSearchParams((location.hash.split('?')[1]) || ''); const tab = TABS.some((t) => t[0] === q.get('s')) ? q.get('s') : 'Open';
-  if (q.get('view') === 'tasks' && openTasksFor(user)) return (await import('./open-tasks.js?v=202612171040')).render({ api, user });
+  if (q.get('view') === 'tasks' && openTasksFor(user)) return (await import('./open-tasks.js?v=202612180215')).render({ api, user });
   // The unread counts start with the order list. One open_order_mail read when that function exists.
   // If it fails, keep the portal count already on the deal (mock).
   const mailPromise = api.orderMailUnread ? api.orderMailUnread().catch(() => null) : Promise.resolve(null);

@@ -8,8 +8,8 @@
 // Nothing = open and neither color applies. Blank = that party is not on the file.
 // MF-057: a buyer or seller task with two or more people stays open until each of them finishes. That result is already in the party mark.
 import { html, fmtDate, raw, $, $$ } from '../ui.js?v=202611161500';
-import { sortGridFiles } from '../data/task-grid-sort.js?v=202612171040';
-import { PARTY_COLUMNS, partyStatusForFile } from '../data/task-grid-parties.js?v=202612171040';
+import { sortGridFiles } from '../data/task-grid-sort.js?v=202612180215';
+import { PARTY_COLUMNS, partyStatusForFile } from '../data/task-grid-parties.js?v=202612180215';
 import { isRefi } from '../data/constants.js?v=202612080470';
 import { gridSearchIndex, gridMatch } from '../data/task-grid-search.js?v=202612151400';
 

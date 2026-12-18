@@ -41,7 +41,7 @@ export function scrollToAddCoordinator(root) {
   }
   return true;
 }
-import { gmailCardHtml, mountGmailCard } from './gmail-card.js?v=202612080470';
+import { gmailCardHtml, mountGmailCard } from './gmail-card.js?v=202612172345';
 import { e2eGmailSetupHtml, mountE2eGmailSetup } from './e2e-gmail-setup.js?v=202611161500';
 import { isRealEstateAgent } from '../data/agent-tc-links.js?v=202612080470';
 import { agentTcSectionHtml, mountAgentTcSection } from './agent-tc-panel.js?v=202612080470';
@@ -114,7 +114,7 @@ export async function render({ api, refresh, go }) {
   const e2eGmail = p.isAdmin && api.e2eGmailStatus ? await api.e2eGmailStatus().catch(() => null) : null;
   const twoStep = api.twoStepStatus ? await api.twoStepStatus().catch(() => null) : null;   // MFA-1 (John, Dec 14 2026): two-step login with Google Authenticator
   const body = html`<div class="box-title"><h2><span class="h-ico"></span>Profile Setting</h2></div>
-    <form id="pf" class="card form-grid"><label>First name<input name="firstName" required value="${p.firstName}"></label><label>Last name<input name="lastName" value="${p.lastName}"></label>
+    <form id="pf" class="card form-grid"><label>First name <span class="req" aria-hidden="true">*</span><input name="firstName" required value="${p.firstName}"></label><label>Last name<input name="lastName" value="${p.lastName}"></label>
       <label>Email<input value="${p.email}" disabled></label><label>Phone<input name="phone" type="tel" inputmode="tel" placeholder="xxx-xxx-xxxx" data-phone value="${p.phone}"></label><label class="span2">${p.role === 'Outside user' ? 'Account type / roles on your files' : 'Role'}<input value="${p.role === 'Outside user' ? `${outsideTypeLabel(p)}: ${(p.fileLabels || p.fileRoles || []).join(' + ') || 'not on any file yet'} (set per order)` : p.role}" disabled></label>
       ${agent ? html`<label data-birthdate-field>Birthdate (optional)<input type="date" name="birthdate" value="${bday || ''}" max="${new Date().toISOString().slice(0, 10)}" data-birthdate><span class="field-hint">${BIRTHDATE_NOTE}</span></label>` : ''}
       <div class="span2"><button class="m-btn" type="submit">Save</button></div></form>${tcBlock}${twoStep ? twoStepCard(twoStep) : ''}${gmail ? gmailCardHtml(gmail, gmailNote) : ''}${e2eGmailSetupHtml(e2eGmail)}`;

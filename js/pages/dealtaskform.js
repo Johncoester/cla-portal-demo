@@ -10,7 +10,7 @@ import { ssnStaff } from '../data/buyer-ssn.js?v=202611120200';
 import { spouseSectionHtml, spouseSectionHidden, spousePayload, spousePhoneError, loadSpouseRows, applySpouse, bindSsnDash, showSsnMask } from './spouse.js?v=202612101830';
 import { MAX_UPLOAD_BYTES, ALLOWED_UPLOAD_EXT, isRefi } from '../data/constants.js?v=202612080470';
 import { formatUploadMax, assertUploadSize } from '../data/upload-limit.js?v=202611312900';
-import { CLS, LABEL } from './dealtasks.js?v=202612171040';
+import { CLS, LABEL } from './dealtasks.js?v=202612180215';
 import { bindAddressFill } from '../data/address-fill.js?v=202612080470';
 import { brokerMailPrompt, fillMailFromBroker, isFedExOvernightPayout } from '../data/broker-mail-address.js?v=202612080460';
 import { AGENT_ROLE_SIDE } from '../data/agent-fees.js?v=202611246500';
@@ -114,7 +114,7 @@ export function intakeFormHtml(t, { page = false, state = '', doneReadOnly = fal
       if (!list.length) list = [{ lender: '', servicer: '', loan_number: '', loan_type: '' }];
       // MF-104: no lender phone question. An older answer's phone is carried along untouched (hidden), so saving again never drops it.
       const row = (m, i) => html`<div class="form-grid" data-mortgage-row="${i}"><label>Lender<input data-mlender value="${m.lender || ''}"></label><label>Current servicer name (optional)<input data-mservicer maxlength="120" autocomplete="off" value="${m.servicer || ''}"></label><label>Loan number<input data-mloan maxlength="30" autocomplete="off" value="${m.loan_number || m.last4 || ''}"></label><label>Type<input data-mtype value="${m.loan_type || ''}"></label>${m.phone ? html`<input type="hidden" data-mphone-keep value="${m.phone}">` : ''}</div>`;
-      return html`<div class="span2 fld" data-k="${f.k}" data-mortgages><input type="hidden" name="${f.k}" value="[]"><div data-mortgage-rows>${list.map(row)}</div><button type="button" class="ghost" data-add-mortgage>Add another mortgage</button></div>`;
+      return html`<div class="span2 fld" data-k="${f.k}" data-mortgages><div class="small" data-mortgages-label>${f.label} <span class="req" aria-hidden="true">*</span></div><input type="hidden" name="${f.k}" value="[]"><div data-mortgage-rows>${list.map(row)}</div><button type="button" class="ghost" data-add-mortgage>Add another mortgage</button></div>`;
     }
     if (f.type === 'doc') return html`<label class="span2 fld" data-k="${f.k}">${f.label} ${req} <span class="muted small">(${ALLOWED_UPLOAD_EXT.join(', ')}; max ${formatUploadMax(MAX_UPLOAD_BYTES)})</span>
       ${val ? html`<span class="doc-have">On file: <strong>${docName(val)}</strong> (choose a new file to replace it; the old file is kept)</span>` : ''}<input type="file" data-file="${f.k}" accept="image/*,.pdf,.heic,.heif"><input type="hidden" name="${f.k}" value="${val}"><span class="ferr"></span></label>`;
@@ -335,10 +335,10 @@ export function mountIntakeForm(root, { api, t, afterSave }) {
 
 // MF-107 (Matt, Dec 2): "Your agent filled this in for you" showed on tasks the seller filled in themselves. Hosted task rows carry ownerProfileId, not ownerId,
 // so savedBy !== ownerId was always true once anything was saved. A seller task now compares against the owner (falling back to the viewer, who owns their own copy):
-// the note shows only when someone else saved it. Buyer and agent tasks keep the old check until Matt says whether this covers them.
+// the note shows only when someone else saved it.
+// MF-107b (Matt, Dec 16): Matt said yes to the same fix for buyer and agent tasks, so every own task now compares against the real owner.
 export function agentFilledNote(t, viewerId) {
   if (!t || !t.mine || !t.savedBy) return false;
-  if (t.assignedRole !== 'Client-Seller') return t.savedBy !== t.ownerId;
   return t.savedBy !== (t.ownerId || t.ownerProfileId || viewerId || null);
 }
 
@@ -351,7 +351,7 @@ export async function render(c0) {
   const partiesP = (deal.participants && deal.participants.length) || !api.listTaskParties ? Promise.resolve(deal.participants || []) : api.listTaskParties(deal.id).catch(() => []);
   const [got, parties] = await Promise.all([taskP, partiesP]);
   const t = Object.assign(got, nameTasks([got], parties)[0]);
-  if (t.kind === 'sign') return (await import('./esign-sign.js?v=202612152030')).signPage({ api, deal, t, refresh, go });   // ESIGN-1: CLA's own e-signing
+  if (t.kind === 'sign') return (await import('./esign-sign.js?v=202612172345')).signPage({ api, deal, t, refresh, go });   // ESIGN-1: CLA's own e-signing
   if (t.templateCode === 'personal_info' && (t.assignedRole === 'Client-Buyer' || t.assignedRole === 'Client-Seller') && !t.formHidden && api.readBuyerSsn) {
     try { t.ssnShown = await api.readBuyerSsn(t.id) || ''; } catch (e) { t.ssnShown = ''; }
     t.ssnStaff = ssnStaff(c0.user);
@@ -402,14 +402,14 @@ export async function render(c0) {
  * Returns the message, or '' (anyone else, something still to do, or a failed read: the old behaviour). Two reads, only after a Complete. */
 async function allClientTasksDone(api, deal, user) {
   try {
-    const co = await import('./client-overview.js?v=202612151640');
+    const co = await import('./client-overview.js?v=202612172345');
     if (!(user && user.accountRole && co.isPureClient(user))) return '';
     return (await co.clientTodoLeft(api, deal, user)) === 0 ? co.ALL_TASKS_DONE : '';
   } catch (e) { return ''; }
 }
 
 // Francis, Nov 3: agent tasks (kind 'agent') have their own page
-async function ctx0(c, taskP) { const t = await (taskP || c.api.getTask(c.params.sub)).catch(() => null); if (!t || t.kind !== 'agent') return null; const m = await import('./dealagenttask.js?v=202612171040'); return m.render(c); }
+async function ctx0(c, taskP) { const t = await (taskP || c.api.getTask(c.params.sub)).catch(() => null); if (!t || t.kind !== 'agent') return null; const m = await import('./dealagenttask.js?v=202612180215'); return m.render(c); }
 
 /* MF-129: when FedEx overnight is selected, offer the Broker address from the agent profile. */
 async function bindBrokerMailAddress(form, { api } = {}) {

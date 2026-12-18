@@ -8,8 +8,8 @@ import { html, raw, $, $$, fmtDate, fmtDateTime, pill } from '../ui.js?v=2026111
 import { overdueBoxHtml } from '../data/task-urgency.js';
 import { fieldActive, fieldsForRole, fieldsForFile, withAccountHolderAddress, mortgageSummaryLines } from '../data/templates.js?v=202612101830';
 import { localDate, fmtPhone, isRefi } from '../data/constants.js?v=202612080470';
-import { CLS, LABEL } from './dealtasks.js?v=202612171040';
-import { entityLine } from './deal.js?v=202612171040';
+import { CLS, LABEL } from './dealtasks.js?v=202612180215';
+import { entityLine } from './deal.js?v=202612180215';
 
 const ORDER = ['Client-Buyer', 'Client-Seller', 'Buyer Agent', 'Listing Agent'];
 const ROLE_NAME = { 'Client-Buyer': 'Buyer', 'Client-Seller': 'Seller', 'Buyer Agent': "Buyer's agent", 'Listing Agent': 'Listing agent' };

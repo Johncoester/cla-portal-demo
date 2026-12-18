@@ -1,7 +1,7 @@
 // Documents tab with folders. Upload, open/download, file into folders, edit description/visibility, rename (MF-077). There is NO delete: documents are kept permanently.
 import { html, raw, toText, $, $$, guard, formData, modal, closeModal, options, fmtDateTime, fmtSize, pill, toast, plainError } from '../ui.js?v=202611161500';
-import { sameUploadId } from '../data/supabase-nov5.js?v=202612151900';
-import { composeModal } from './compose.js?v=202612080470';
+import { sameUploadId } from '../data/supabase-nov5.js?v=202612171215';
+import { composeModal } from './compose.js?v=202612172345';
 import { runsOrders, viewOnly, MAX_UPLOAD_BYTES, ALLOWED_UPLOAD_EXT, isClient, isRefi, visibilityChoices, visibilityLabel, clientShareVisibility, CLIENT_SHARE_NOTE, BUYER_SHARE_NOTE, DOC_TYPES, docTypeChoices, isWireDocName, STAFF_ACCOUNT_ROLES } from '../data/constants.js?v=202612080470';
 import { formatUploadMax } from '../data/upload-limit.js?v=202611312900';
 import { MISC_DOC_TYPE, orderedDocTypes, docTypeLabel, resolveDocType, docTypeEditorState, docTypeAfterFileClear, choiceFromTypeSelect, uploadTypeResult } from '../data/document-type.js?v=202611315100';
@@ -151,7 +151,7 @@ export async function render({ api, user, deal, refresh }) {
   const choices = audienceChoices({ parties, allowed: visOpts, role: user.role, control: AUDIENCE_CONTROL });
   let typeFieldSeq = 0;
   // The select is not inside the label. On a phone, a select inside a label drops the choice (Miscellaneous/Other looks unselected and the upload is refused).
-  const typeFields = (stored) => { const st = docTypeEditorState(stored, types); const id = 'doc-type-' + (++typeFieldSeq); const freeId = id + '-free'; return html`<div class="span2 doc-type-field"><label for="${id}">Document type</label><select id="${id}" name="docType" data-doc-type><option value="">Choose&hellip;</option>${options(types, st.choice, docTypeLabel)}</select></div>
+  const typeFields = (stored, typeRequired = false) => { const st = docTypeEditorState(stored, types); const id = 'doc-type-' + (++typeFieldSeq); const freeId = id + '-free'; return html`<div class="span2 doc-type-field"><label for="${id}">Document type${typeRequired ? raw(' <span class="req" aria-hidden="true">*</span>') : ''}</label><select id="${id}" name="docType" data-doc-type><option value="">Choose&hellip;</option>${options(types, st.choice, docTypeLabel)}</select></div>
       <label class="span2" for="${freeId}" data-doc-free ${st.choice === MISC_DOC_TYPE ? '' : raw('hidden')}>Type it here<input id="${freeId}" name="docTypeFree" maxlength="80" value="${st.free}" placeholder="What kind of document is this?" autocomplete="off"></label>`; };
   const audienceFields = (visibility) => { const on = new Set(checkedForVisibility(visibility, choices)); return html`<fieldset class="span2" data-audience data-audience-control="${AUDIENCE_CONTROL}"><legend>Who can see it</legend><div class="checks">${choices.map((c) => html`<label class="check"><input type="${AUDIENCE_CONTROL}" name="audience" value="${c.id}" data-side="${c.side}" ${c.exclusive ? raw('data-cla-only') : ''} ${on.has(c.id) ? raw('checked') : ''}> ${c.label}</label>`)}</div>${isClient(user.role) ? '' : html`<p class="muted small" data-audience-note>${AUDIENCE_NOTE}</p>`}</fieldset>`; };
   const mountType = (form) => { const sel = $('[data-doc-type]', form); const free = $('[data-doc-free]', form); if (!sel || !free) return; const sync = () => { free.hidden = sel.value !== MISC_DOC_TYPE; }; sel.addEventListener('change', sync); sync(); };
@@ -343,7 +343,7 @@ export async function render({ api, user, deal, refresh }) {
       <label class="span2">Add files <span class="muted small">(${ALLOWED_UPLOAD_EXT.join(', ')}; max ${formatUploadMax(MAX_UPLOAD_BYTES)} each. Choosing more files adds them. Each file keeps the type, folder, and who can see it below.)</span><input type="file" name="file" multiple data-upload-files></label>
       <ul class="plain" data-upload-queue></ul>
       <p class="span2"><button type="button" class="ghost" data-upload-clear>Clear selected files</button></p>
-      ${typeFields('')}
+      ${typeFields('', !staffView)}
       <label class="span2">Additional instruction<input name="description" maxlength="500"></label>
       <label class="span2">Folder<select name="folderId"><option value="">Unfiled</option>${options(realFolders, folderOpen ? openId : (folder && folder !== 'unfiled' ? folder : ''), (f) => f.name, (f) => f.id)}</select></label>${audienceFields(visOpts[0])}${staffView ? html`<label class="check span2"><input type="checkbox" name="wireInstructions" data-wire-mark> Wire instructions (buyer clients and CLA Title only; agents never see it, whatever "Who can see it" says)</label>` : ''}${isClient(user.role) ? html`<p class="span2 muted small" data-share-note>${user.role === 'Client-Buyer' ? BUYER_SHARE_NOTE : CLIENT_SHARE_NOTE}</p>` : html`<p class="span2 muted small" data-staff-share>CLA staff only means every CLA staff role on the portal, including the processor, coordinator, and sales. It is not limited to the processor, and the other side does not see it.</p>`}
       <p class="span2 err-text" data-upload-err role="alert"></p>
@@ -417,7 +417,7 @@ export async function render({ api, user, deal, refresh }) {
   async function signReq(d) { await requestSignatureModal({ api, doc: d, onDone: refresh }); }
   function meta(d) {
     const canMeta = runsOrders(user) || d.uploadedBy === user.id;
-    const m = modal('Document details', html`<form id="mf" class="form-grid">${canRename ? html`<label class="span2">Name<input name="docName" value="${d.name}" maxlength="200" required></label>
+    const m = modal('Document details', html`<form id="mf" class="form-grid">${canRename ? html`<label class="span2">Name <span class="req" aria-hidden="true">*</span><input name="docName" value="${d.name}" maxlength="200" required></label>
       <p class="span2 muted small">This is the name everyone on the file sees. The stored file stays the same.</p>` : html`<p class="span2"><strong>${d.name}</strong></p>`}
       ${canMeta ? html`${typeFields(d.docType)}
       <label class="span2">Additional instruction<input name="description" value="${d.description}"></label>

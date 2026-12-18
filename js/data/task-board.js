@@ -4,7 +4,7 @@
  *   filterDeals / sortDeals              : the order list (Open Orders) filters + sort
  *   buildTaskGrid                        : Processor / Admin grid, file numbers across (columns), tasks down (rows) */
 import { isAgent } from './constants.js?v=202612080470';
-import { partyTaskGridCell, partyTaskStillOpen } from './party-task-completion.js?v=202612171040';
+import { partyTaskGridCell, partyTaskStillOpen } from './party-task-completion.js?v=202612180215';
 
 export const OPEN_STATUSES = ['todo', 'in_progress', 'blocked'];
 export const isOpenTask = (t) => OPEN_STATUSES.includes(t.status);

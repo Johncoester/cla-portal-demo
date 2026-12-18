@@ -48,10 +48,10 @@ function clientSignup({ api, params, go, inv, supa }) {
   const inner = html`<div class="eyebrow">PORTAL INVITE &middot; CLA TITLE PORTAL</div><h2 data-invite-state="pending" data-invite-kind="client">Set up your portal login</h2>
     <p class="muted">Welcome, ${inv.firstName}. Your CLA Title portal shows your file's progress, documents and tasks.</p>
     <form class="form-grid" data-client-signup novalidate>
-      <label>First name<input name="firstName" maxlength="80" required value="${inv.firstName}"></label><label>Last name<input name="lastName" maxlength="80" required value="${inv.lastName}"></label>
-      <label class="span2">Email<input name="email" type="email" readonly value="${inv.email}"></label>
-      <label class="span2">Cell phone<input name="cellPhone" type="tel" inputmode="tel" placeholder="xxx-xxx-xxxx" required value="${inv.cellPhone || ''}"></label>
-      ${supa ? html`<label>Password<input type="password" name="password" required minlength="8" autocomplete="new-password" data-invite-password></label><label>Confirm password<input type="password" name="password2" required minlength="8" autocomplete="new-password" data-invite-password-2></label><p class="field-hint span2">At least 8 characters.</p>` : ''}
+      <label>First name <span class="req" aria-hidden="true">*</span><input name="firstName" maxlength="80" required value="${inv.firstName}"></label><label>Last name <span class="req" aria-hidden="true">*</span><input name="lastName" maxlength="80" required value="${inv.lastName}"></label>
+      <label class="span2">Email <span class="req" aria-hidden="true">*</span><input name="email" type="email" readonly value="${inv.email}"></label>
+      <label class="span2">Cell phone <span class="req" aria-hidden="true">*</span><input name="cellPhone" type="tel" inputmode="tel" placeholder="xxx-xxx-xxxx" required value="${inv.cellPhone || ''}"></label>
+      ${supa ? html`<label>Password <span class="req" aria-hidden="true">*</span><input type="password" name="password" required minlength="8" autocomplete="new-password" data-invite-password></label><label>Confirm password <span class="req" aria-hidden="true">*</span><input type="password" name="password2" required minlength="8" autocomplete="new-password" data-invite-password-2></label><p class="field-hint span2">At least 8 characters.</p>` : ''}
       <p class="err span2" data-form-err hidden></p>
       <div class="span2"><button class="m-btn" type="submit" data-client-submit>Create my login</button></div></form>
     <p class="muted small">${supa ? 'Nothing is emailed. This link works once' : 'FAKE DATA DEMO. In the demo nothing is emailed; this link works once'} and expires on ${new Date(inv.expiresAt).toLocaleDateString('en-US')}.</p>`;
