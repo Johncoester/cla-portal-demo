@@ -3,14 +3,113 @@
  * required Signing address field shows, starting blank (not the property address). It is hidden and not required for any other place.
  * The processor sees the signing address on the proposal on the file and in the "proposed a closing time" notification; the buyer or
  * seller sees it on their own proposal. Buyer Agent / Listing Agent use the same "Propose a closing time" window, so they get the same field.
- * Fake data only, in headless Chrome on the mock adapter (same set-up as tools/smoke-mock.mjs).
- * Run: SMOKE_CHANNEL=chrome node --import ./test/register-supabase-fake.mjs test/test-ff-132-mobile-notary-address.js */
+ * Fake data only, in headless Chrome on the mock adapter (same pages as tools/smoke-mock.mjs). Drives the installed Chrome
+ * over the DevTools Protocol instead of Playwright, because the CI "tests" job does not install Playwright.
+ * Run: node --import ./test/register-supabase-fake.mjs test/test-ff-132-mobile-notary-address.js */
 import http from 'node:http';
-import { readFile } from 'node:fs';
-import { readFileSync as readSync } from 'node:fs';
+import { readFile, readFileSync as readSync, mkdtempSync, rmSync, existsSync } from 'node:fs';
 import { extname, join, normalize } from 'node:path';
-import { chromium } from 'playwright';
+import { spawn, spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+// The CI "tests" job has no Playwright package (only the separate "smoke" job installs it), so this test drives the
+// installed Chrome / Chromium itself over the Chrome DevTools Protocol (Node's built-in WebSocket). The page API below
+// covers only what this test uses, with the same meaning as Playwright's.
 import { createMockAdapter } from '../js/data/mock-adapter.js';
+
+function findBrowser() {
+  const cands = [process.env.CHROME_PATH, 'google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser', 'chrome'].filter(Boolean);
+  for (const c of cands) {
+    if (c.includes('/') ? existsSync(c) : spawnSync('sh', ['-c', 'command -v "$1"', 'sh', c], { encoding: 'utf8' }).status === 0) return c;
+  }
+  throw new Error('FF-132: no Chrome / Chromium found to run the screen checks (set CHROME_PATH)');
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function launchBrowser() {
+  const dir = mkdtempSync(join(tmpdir(), 'ff132-chrome-'));
+  const proc = spawn(findBrowser(), ['--headless=new', '--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage', '--no-first-run',
+    '--no-default-browser-check', '--remote-debugging-port=0', '--user-data-dir=' + dir, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+  const wsUrl = await new Promise((resolve, reject) => {
+    let buf = '';
+    const t = setTimeout(() => reject(new Error('FF-132: Chrome did not start')), 30000);
+    proc.stderr.on('data', (d) => { buf += d; const m = buf.match(/DevTools listening on (ws:\/\/\S+)/); if (m) { clearTimeout(t); resolve(m[1]); } });
+    proc.on('exit', (c) => { clearTimeout(t); reject(new Error('FF-132: Chrome exited (' + c + '): ' + buf.slice(-400))); });
+  });
+  const ws = new WebSocket(wsUrl);
+  await new Promise((res, rej) => { ws.addEventListener('open', res, { once: true }); ws.addEventListener('error', rej, { once: true }); });
+  let nextId = 0; const pending = new Map(); const listeners = new Set();
+  ws.addEventListener('message', (ev) => {
+    const msg = JSON.parse(typeof ev.data === 'string' ? ev.data : Buffer.from(ev.data).toString());
+    if (msg.id && pending.has(msg.id)) { const { res, rej } = pending.get(msg.id); pending.delete(msg.id); if (msg.error) rej(new Error(msg.error.message)); else res(msg.result); }
+    else for (const l of listeners) l(msg);
+  });
+  const send = (method, params = {}, sessionId) => new Promise((res, rej) => { const id = ++nextId; pending.set(id, { res, rej }); ws.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) })); });
+  return {
+    async newPage({ viewport }) {
+      const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
+      const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
+      const s = (m, p) => send(m, p, sessionId);
+      await s('Page.enable'); await s('Runtime.enable');
+      await s('Emulation.setDeviceMetricsOverride', { width: viewport.width, height: viewport.height, deviceScaleFactor: 1, mobile: false });
+      const handlers = { pageerror: [], dialog: [] };
+      let loadWaiters = [];
+      listeners.add((msg) => {
+        if (msg.sessionId !== sessionId) return;
+        if (msg.method === 'Page.loadEventFired') { const w = loadWaiters; loadWaiters = []; w.forEach((f) => f()); }
+        if (msg.method === 'Runtime.exceptionThrown') { const d = msg.params.exceptionDetails; handlers.pageerror.forEach((h) => h({ message: (d.exception && (d.exception.description || d.exception.value)) || d.text })); }
+        if (msg.method === 'Page.javascriptDialogOpening') handlers.dialog.forEach((h) => h({ accept: () => s('Page.handleJavaScriptDialog', { accept: true }) }));
+      });
+      const waitLoad = (timeout = 30000) => new Promise((res) => { const t = setTimeout(res, timeout); loadWaiters.push(() => { clearTimeout(t); res(); }); });
+      async function evaluate(fn, arg) {
+        const expr = typeof fn === 'function' ? '(' + fn.toString() + ')(' + (arg === undefined ? '' : JSON.stringify(arg)) + ')' : String(fn);
+        const r = await s('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true });
+        if (r.exceptionDetails) { const d = r.exceptionDetails; throw new Error((d.exception && (d.exception.description || d.exception.value)) || d.text); }
+        return r.result.value;
+      }
+      const sel = (q) => JSON.stringify(q);
+      async function waitForFunction(fn, _arg, { timeout = 30000 } = {}) {
+        const end = Date.now() + timeout;
+        for (;;) {
+          try { if (await evaluate(fn)) return; } catch { /* page navigating */ }
+          if (Date.now() > end) throw new Error('Timeout waiting for function');
+          await sleep(50);
+        }
+      }
+      return {
+        on: (ev, h) => { (handlers[ev] || (handlers[ev] = [])).push(h); },
+        evaluate, waitForFunction,
+        waitForTimeout: sleep,
+        async goto(url) { const w = waitLoad(); const r = await s('Page.navigate', { url }); if (r.errorText) throw new Error('goto ' + url + ': ' + r.errorText); await w; },
+        async reload() { const w = waitLoad(); await s('Page.reload', {}); await w; },
+        async waitForSelector(q, { timeout = 30000 } = {}) {
+          const end = Date.now() + timeout;
+          for (;;) {
+            try { if (await evaluate('!!document.querySelector(' + sel(q) + ')')) return {}; } catch { /* navigating */ }
+            if (Date.now() > end) throw new Error('Timeout ' + timeout + 'ms exceeded waiting for selector ' + q);
+            await sleep(50);
+          }
+        },
+        async $(q) { return (await evaluate('!!document.querySelector(' + sel(q) + ')')) ? {} : null; },
+        async click(q) {
+          const r = await evaluate("(() => { const e = document.querySelector(" + sel(q) + "); if (!e) return 'missing'; e.scrollIntoView({ block: 'center' }); e.click(); return 'ok'; })()");
+          if (r !== 'ok') throw new Error('click: no element matches ' + q);
+        },
+        async fill(q, value) {
+          const r = await evaluate("(() => { const e = document.querySelector(" + sel(q) + "); if (!e) return 'missing'; e.focus(); e.value = " + JSON.stringify(value) + ";"
+            + " e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); e.blur(); return 'ok'; })()");
+          if (r !== 'ok') throw new Error('fill: no element matches ' + q);
+        },
+        async selectOption(q, value) {
+          const r = await evaluate("(() => { const e = document.querySelector(" + sel(q) + "); if (!e) return 'missing'; const v = " + JSON.stringify(value) + ";"
+            + " const o = [...e.options].find((x) => x.value === v) || [...e.options].find((x) => x.label === v); if (!o) return 'nooption';"
+            + " e.value = o.value; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); return 'ok'; })()");
+          if (r !== 'ok') throw new Error('selectOption: ' + r + ' for ' + q + ' = ' + value);
+        },
+      };
+    },
+    async close() { try { await send('Browser.close'); } catch { /* already gone */ } try { ws.close(); } catch { /* closed */ } proc.kill('SIGKILL'); await sleep(200); try { rmSync(dir, { recursive: true, force: true }); } catch { /* temp dir */ } },
+  };
+}
 
 let fail = 0;
 const ok = (c, m) => { if (c) console.log('ok', m); else { fail++; console.log('FAIL', m); } };
@@ -68,7 +167,7 @@ const server = http.createServer(async (req, res) => {
 });
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const base = `http://127.0.0.1:${server.address().port}/`;
-const browser = await chromium.launch({ headless: true, ...(process.env.SMOKE_CHANNEL ? { channel: process.env.SMOKE_CHANNEL } : {}) });
+const browser = await launchBrowser();
 const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
 const pageErrors = [];
 page.on('pageerror', (e) => pageErrors.push(e.message));
