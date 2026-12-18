@@ -28,7 +28,7 @@ ok(taskHref(files[0].tasks[0]) === '#/deals/d1/tasks/t1' && taskHref({ id: 'x', 
 const out = String(clientHomeCards(files));
 ok((out.match(/data-ch-file=/g) || []).length === 2, 'one card per file');
 ok(/data-ch-open[^>]*>/.test(out) && out.includes('href="#/deals/d1"') && out.includes('1 Busy Ln') && out.includes('MD-26-1'), 'the card shows the address and file number and opens the file');
-ok(out.includes('Needed from you (2)') && out.includes('Upload your ID (front and back)') && out.includes('Overdue, was due'), 'required tasks are listed by title under "Needed from you"');
+ok(out.includes('Needed from you (2)') && out.includes('Upload your ID (front and back)') && out.includes('data-overdue-box') && out.includes('was due'), 'required tasks are listed by title under "Needed from you"');
 ok(out.includes('Nothing needed from you right now.'), 'a file with nothing to do says so');
 ok(String(clientHomeCards([])).includes('data-ch-empty'), 'no files shows a plain message');
 ok(!/<script/i.test(String(clientHomeCards(clientHomeFiles([{ id: 'x', fileNumber: '<script>', street: '<script>alert(1)</script>' }], [], '')))), 'file text is escaped');
