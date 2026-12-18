@@ -61,7 +61,7 @@ function warmPlaceOrderModules() {
   if (placeOrderModules) return;
   placeOrderModules = true;
   try { if (typeof window !== 'undefined' && window.claPreload) window.claPreload('orders/new'); } catch (e) { /* the import below loads them level by level */ }   // round six: every Place Order script file at once (index.html lists them)
-  try { import('./pages/ordernew.js?v=202612181215').then((m) => { placeOrderMod = m; warmLayoutSoon(); }).catch(() => { placeOrderModules = false; }); } catch (e) { placeOrderModules = false; }   // the plain import, not the route loader: a failed fetch here must not look like a page open
+  try { import('./pages/ordernew.js?v=202612181230').then((m) => { placeOrderMod = m; warmLayoutSoon(); }).catch(() => { placeOrderModules = false; }); } catch (e) { placeOrderModules = false; }   // the plain import, not the route loader: a failed fetch here must not look like a page open
 }
 // PHONE FORMAT (Matt, Oct 31): every phone input (data-phone, or a form field of type tel) formats itself as xxx-xxx-xxxx while typing
 document.addEventListener('input', (e) => { const el = e.target; if (!(el instanceof HTMLInputElement) || !(el.type === 'tel' || el.hasAttribute('data-phone'))) return;
@@ -93,20 +93,20 @@ const pages = {
   login: () => loadRoute(() => import('./pages/entry.js?v=202612172345')),
   dashboard: () => loadRoute(() => import('./pages/dashboard.js?v=202612181230')),
   orders: () => loadRoute(() => import('./pages/orders.js?v=202612180215')),
-  'orders/new': () => loadRoute(() => import('./pages/ordernew.js?v=202612181215')),
+  'orders/new': () => loadRoute(() => import('./pages/ordernew.js?v=202612181230')),
   deal: () => loadRoute(() => import('./pages/deal.js?v=202612181230')),
   users: () => loadRoute(() => import('./pages/users.js?v=202612080470')),
   profile: () => loadRoute(() => import('./pages/profile.js?v=202612172345')),
   'contact-us': () => loadRoute(() => import('./pages/contact.js?v=202611161500')),
   teams: () => loadRoute(() => import('./pages/teams.js?v=202611161500')),
-  templates: () => loadRoute(() => import('./pages/templates.js?v=202612171215')),
-  'admin/templates': () => loadRoute(() => import('./pages/templates.js?v=202612171215')),
+  templates: () => loadRoute(() => import('./pages/templates.js?v=202612181230')),
+  'admin/templates': () => loadRoute(() => import('./pages/templates.js?v=202612181230')),
   library: () => loadRoute(() => import('./pages/library.js?v=202612080470')),
   activity: () => loadRoute(() => import('./pages/activity.js?v=202611161500')),
   outbox: () => loadRoute(() => import('./pages/outbox.js?v=202612080470')),
   tasks: () => loadRoute(() => import('./pages/tasks.js?v=202612181230')),            // Matt, Nov 2: all tasks across files (filters, sort, Buyer / Seller / Agent groups)
   'task-grid': () => loadRoute(() => import('./pages/taskgrid.js?v=202612180215')),   // Matt, Nov 2: files down the side. MF-053: File No, Property, Closing Date, then the four party columns.
-  schedule: () => loadRoute(() => import('./pages/schedule.js?v=202612181215')),   // public closing-time link (no sign-in needed)
+  schedule: () => loadRoute(() => import('./pages/schedule.js?v=202612181230')),   // public closing-time link (no sign-in needed)
   'schedule-party': () => loadRoute(() => import('./pages/schedule-party.js?v=202612172345')),   // MF-056 buyer / seller scheduling link (no sign-in)
   crm: () => loadRoute(() => import('./pages/crm.js?v=202612181200')),   // John, Nov 2: the CRM. Only reachable when the `crm` feature flag is on (features.js)
   modules: () => loadRoute(() => import('./pages/modules.js?v=202612080470')),

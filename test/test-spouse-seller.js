@@ -41,7 +41,9 @@ ok(!opened.fields.some((f) => f.k === 'forwarding_address'), 'MF-108: the seller
 ok(!opened.fields.some((f) => f.k === 'leaving_town' || f.k === 'travel_dates'), 'MF-109: the seller form no longer asks about leaving town or travel dates');
 ok(!opened.fields.some((f) => f.k === 'water_meter_where'), 'FF-068 #12: "Where is the water meter?" was removed');
 for (const key of sellerKeys) ok(opened.fields.some((f) => f.k === key), `the seller form includes ${key}`);
-ok(!opened.fields.some((f) => /ssn|social.?security|spouse/i.test(`${f.k} ${f.label}`)), 'SSN and spouse match are not fields on the seller form');
+// NG-8: the seller's Yes/No question "Do you have an SSN or Tax ID?" (seller_has_tax_id) is a stored Yes/No answer, not the number; the number itself is still never a form field.
+ok(!opened.fields.some((f) => f.k !== 'seller_has_tax_id' && /ssn|social.?security|spouse/i.test(`${f.k} ${f.label}`)), 'SSN and spouse match are not fields on the seller form');
+ok(opened.fields.filter((f) => f.k === 'seller_has_tax_id').every((f) => f.type === 'select' && JSON.stringify(f.opts) === '["Yes","No"]'), 'NG-8: seller_has_tax_id only ever holds Yes or No');
 // FF-066 #6 (Francis confirm-back Nov 12 6:14 PM ET): the proceeds acknowledgment moved from Personal information to the proceeds task.
 ok(!opened.fields.some((f) => f.k === 'proceeds_statement' || f.k === 'proceeds_ack'), 'Personal information no longer asks for the proceeds acknowledgment');
 const proceedsTask = await api.getTask((await taskOf('u-seller', 'seller_proceeds', 'Client-Seller')).id);

@@ -414,6 +414,15 @@ export const TEMPLATE_DEFS = [
     fields: PERSONAL_V12 },
 ];
 
+/* NG-8 (Nathaly Guerrero, SellerRegistration.mp4, Gmail 1a2847c7dea8a6af; confirmed Dec 17 2026 12:26 PM ET, Gmail 1a2850aa6ce2d098):
+ * the seller's "Do you have an SSN or Tax ID?" Yes/No answer is stored as seller_has_tax_id. Seller-only, not required in the database
+ * (the browser blocks Mark complete). Added at the end of every personal_info version, because TEST has seller copies on older versions (v4).
+ * The form draws it itself, right before the SSN box. Mirrored in SQL 20261217160000. */
+export const NG8_HAS_SSN_FIELD = F('seller_has_tax_id', 'Do you have an SSN or Tax ID?', 'select', false, { opts: ['Yes', 'No'], roles: ['Client-Seller'] });
+for (const t of TEMPLATE_DEFS) {
+  if (t.code === 'personal_info' && Array.isArray(t.fields) && !t.fields.some((f) => f && f.k === NG8_HAS_SSN_FIELD.k)) t.fields = [...t.fields, { ...NG8_HAS_SSN_FIELD }];
+}
+
 // Personal items stay client-only whatever the setting says: ID / identity, signatures, banking / wire / payment-account details, SSN.
 // A template is locked if it is marked clientOnly, has a file field (IDs), or a field whose key/label looks like one of those. Mirrored in SQL (migration 9).
 export const SENSITIVE_FIELD = /ssn|social.?security|bank|wire|routing|account|signature|identity|passport|license/i;
