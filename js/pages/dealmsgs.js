@@ -247,7 +247,10 @@ async function gmailThread({ api, user, deal, refresh, params, go: ctxGo }, ref)
     ${canReply ? html`<p class="muted small">Reply sends from your connected Gmail and stays in this thread.</p>` : partyReply ? html`<p data-portal-reply-box><button type="button" class="m-btn" data-portal-reply="${t.emails.length ? t.emails[t.emails.length - 1].id : ''}">Reply</button></p><p class="muted small" data-mail-reply-hint>Reply sends a message here in the portal. You can also use the email you received; a reply by email shows here after it is delivered.</p>` : html`<p class="muted" data-mail-reply-hint>To reply, use the email you received. Your reply will show here after it is delivered.</p>`}
     ${canReply ? html`<p><button type="button" class="ghost" data-mail-sync>Check for replies</button></p>` : ''}`;
   return { title: t.subject, crumbs: [[tabTitle(deal), `#/deals/${deal.id}/inbox`], [t.subject]], body, mount(root) {
-    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') window.dispatchEvent(new CustomEvent('cla:thread-read', { detail: { dealId: deal.id } }));
+    // FF-135: opening this email conversation also clears its bell notifications for this person, then the bell number is repainted.
+    const tellRead = () => { if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') window.dispatchEvent(new CustomEvent('cla:thread-read', { detail: { dealId: deal.id } })); };
+    if (api.markEmailThreadNotificationsRead) { try { Promise.resolve(api.markEmailThreadNotificationsRead(deal.id, t.id)).catch(() => {}).then(tellRead); } catch (err) { tellRead(); } }
+    else tellRead();
     const byId = new Map(t.emails.map((e) => [e.id, e]));
     const markOpened = (emailId) => {
       const e = byId.get(emailId);

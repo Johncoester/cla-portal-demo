@@ -1,9 +1,9 @@
 // app.js : hash router + role-aware layout (topbar, sidebar, welcome title, footer).
 import { openNotification } from './data/bell-open.js?v=202611162100';
-import { getAdapter } from './data/adapter.js?v=202612181215';
+import { getAdapter } from './data/adapter.js?v=202612181230';
 import { createNotificationLive, paintNotificationBadge, bellNum, keepBellCount, keptBellCount } from './data/notif-live.js?v=202612041430';
 import { importWithRetry } from './data/import-retry.js?v=202611242200';
-import { prefetchDealTab } from './pages/deal-tab.js?v=202612181215';
+import { prefetchDealTab } from './pages/deal-tab.js?v=202612181230';
 import { html, raw, toText, esc, $, $$, toast, closeModal, fmtDate, fmtMoney } from './ui.js?v=202611161500';
 import { fileDatesHtml, fileDateCanEdit, mountFileDates } from './pages/file-dates.js?v=202612080470';
 import { runsOrders, isProcessor, isStaff, isClient, isAgent, isOutside, roleLabel, fileRolesLabel, accountTypeLabel, isClientOnlyUser, phoneTyping, formatMoneyInput, localDate } from './data/constants.js?v=202612080470';
@@ -91,10 +91,10 @@ export function useRouteLoader(next) {
 const loadRoute = (load) => importWithRetry(() => fetchRoute(load));
 const pages = {
   login: () => loadRoute(() => import('./pages/entry.js?v=202612172345')),
-  dashboard: () => loadRoute(() => import('./pages/dashboard.js?v=202612181215')),
+  dashboard: () => loadRoute(() => import('./pages/dashboard.js?v=202612181230')),
   orders: () => loadRoute(() => import('./pages/orders.js?v=202612180215')),
   'orders/new': () => loadRoute(() => import('./pages/ordernew.js?v=202612181215')),
-  deal: () => loadRoute(() => import('./pages/deal.js?v=202612181215')),
+  deal: () => loadRoute(() => import('./pages/deal.js?v=202612181230')),
   users: () => loadRoute(() => import('./pages/users.js?v=202612080470')),
   profile: () => loadRoute(() => import('./pages/profile.js?v=202612172345')),
   'contact-us': () => loadRoute(() => import('./pages/contact.js?v=202611161500')),
@@ -104,7 +104,7 @@ const pages = {
   library: () => loadRoute(() => import('./pages/library.js?v=202612080470')),
   activity: () => loadRoute(() => import('./pages/activity.js?v=202611161500')),
   outbox: () => loadRoute(() => import('./pages/outbox.js?v=202612080470')),
-  tasks: () => loadRoute(() => import('./pages/tasks.js?v=202612181215')),            // Matt, Nov 2: all tasks across files (filters, sort, Buyer / Seller / Agent groups)
+  tasks: () => loadRoute(() => import('./pages/tasks.js?v=202612181230')),            // Matt, Nov 2: all tasks across files (filters, sort, Buyer / Seller / Agent groups)
   'task-grid': () => loadRoute(() => import('./pages/taskgrid.js?v=202612180215')),   // Matt, Nov 2: files down the side. MF-053: File No, Property, Closing Date, then the four party columns.
   schedule: () => loadRoute(() => import('./pages/schedule.js?v=202612181215')),   // public closing-time link (no sign-in needed)
   'schedule-party': () => loadRoute(() => import('./pages/schedule-party.js?v=202612172345')),   // MF-056 buyer / seller scheduling link (no sign-in)
@@ -816,7 +816,7 @@ export async function render() {
       const jokeId = String(u.authId || u.id); const jokeEmail = String((u.authId ? u.authEmail : u.email) || '').trim().toLowerCase();
       if (jokeId === 'd02722a1-582b-42c0-b3d1-28d25adb758d' || jokeEmail === 'mlandsberg@clatitle.com') {
         let jokeSeen = 'unavailable'; try { jokeSeen = localStorage.getItem('cla-portal:matt-joke-broken-screen:' + jokeId); } catch (e) { /* blocked storage: skip */ }
-        if (!jokeSeen && !mattJokeAsked) { mattJokeAsked = true; import('./matt-joke-screen.js?v=202612181215').then((m) => m.showMattJokeOverlay({ user: u })).catch(() => { /* a joke never breaks the page */ }); }
+        if (!jokeSeen && !mattJokeAsked) { mattJokeAsked = true; import('./matt-joke-screen.js?v=202612181230').then((m) => m.showMattJokeOverlay({ user: u })).catch(() => { /* a joke never breaks the page */ }); }
       }
     }
   };
@@ -948,10 +948,16 @@ function wireWs(u) {
 // FF-115: keep the bell badge and the notifications list current without a full page reload.
 let notifLive = null;
 let notifLiveUser = '';
+// FF-135 (Francis, Dec 18 2026): older in-portal message notifications were saved with '#/deals/<file>/messages/<conversation>',
+// and the file has no 'messages' tab (Messages is 'inbox'), so that link showed "That page does not exist." Open the conversation instead.
+function notifHref(link) {
+  const to = link || '#/dashboard';
+  return typeof to === 'string' ? to.replace(/^(#\/deals\/[^/?#]+)\/messages\//, '$1/inbox/') : to;
+}
 function fillNotifList(dd, list) {
   if (!dd) return;
   const box = $('.notif-list', dd); if (!box) return;
-  box.innerHTML = toText(list.length ? list.map((n) => html`<li class="${n.readAt ? '' : 'unread'}"><a href="${n.link || '#/dashboard'}" data-nid="${n.id}">${n.fileNumber ? html`<strong data-notif-file>${n.fileNumber}</strong> <span class="muted small" data-notif-address>${n.address}</span><br>` : ''}${n.title}<br><span class="muted small">${new Date(n.createdAt).toLocaleString('en-US')}</span></a></li>`) : html`<li class="muted">No notifications.</li>`);
+  box.innerHTML = toText(list.length ? list.map((n) => html`<li class="${n.readAt ? '' : 'unread'}"><a href="${notifHref(n.link)}" data-nid="${n.id}">${n.fileNumber ? html`<strong data-notif-file>${n.fileNumber}</strong> <span class="muted small" data-notif-address>${n.address}</span><br>` : ''}${n.title}<br><span class="muted small">${new Date(n.createdAt).toLocaleString('en-US')}</span></a></li>`) : html`<li class="muted">No notifications.</li>`);
   // FF-064 / FF-065: close the menu and open the item (draw again when it is the page already showing)
   $$('[data-nid]', dd).forEach((a) => a.addEventListener('click', (e) => { e.preventDefault();
     openNotification({ href: a.getAttribute('href'), dd, getHash: () => location.hash, setHash: (h) => { location.hash = h; }, rerender: () => render(),

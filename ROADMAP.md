@@ -13,6 +13,13 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Notifications bell: file emails and message replies reach buyers, sellers and agents (FF-135)
+- **Status:** In review (PR open; database file not applied). Tracker row 693. Francis Santos, Dec 18 2026 12:34 PM ET (Gmail 1a28a389e0135abc); confirmed 1:41 PM ET (Gmail 1a28a7562f93a4d0, "Number 1- yes"). Francis did not answer whether clicking the notification should open the thread; opening that conversation in Messages is the default used.
+- **How it should work:** when a Processor sends a file email, or replies in a conversation, to the Buyer, Seller, Buyer Agent or Listing Agent, that person sees it in the top-right Notifications bell. Clicking the notification opens that conversation in the file's Messages tab.
+- **What's built:** a database file adds a trigger on saved file emails (`deal_emails`). Each new file email writes one bell notification for every active buyer, seller, buyer agent, listing agent (or their TC) on that file whose email address is on the email's From, To, Cc or Bcc and who did not send it. The notification opens that email conversation in Messages, and opening that conversation clears it. In-portal message replies already wrote bell notifications, but linked to `#/deals/<file>/messages/<conversation>`, which is not a page (Messages is the `inbox` tab). New message notifications link to `#/deals/<file>/inbox/<conversation>`, and the bell opens older `/messages/` links as the Messages tab.
+- **Missing:** not merged, and the database file is not applied on TEST. Emails saved before the database file is applied do not get a bell notification. CLA staff bell alerts for email are unchanged.
+- Test: `test/test-ff-135-message-email-notifications.js`.
+
 ## Seller questionnaire: deceased owner's full legal name (NG-9)
 - **Status:** In review (PR open, database file not applied). Nathaly Guerrero, SellerRegistration.mp4 (Gmail 1a2847c7dea8a6af); confirmed Dec 17 2026 12:26 PM ET (Gmail 1a2850aa6ce2d098).
 - **How it should work:** on the seller's Personal information, answering Yes to "Any vested owners deceased?" shows a required "Deceased owner's full legal name" box (red asterisk) and a note asking for the death certificate. No or blank hides both.
