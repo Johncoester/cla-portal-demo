@@ -55,6 +55,11 @@ const NAME = 'deceased_owner_name';
 const NOTE = 'deceased_owner_note';
 const NAME_LABEL = "Deceased owner's full legal name";
 const NOTE_TEXT = 'Please upload a copy of the death certificate in Documents.';
+// NG-8 (PR 684) made these seller questions required and added the required "Do you have an SSN or Tax ID?" Yes/No question
+// (seller_has_tax_id). NG-9's Mark complete checks are about the deceased owner name, so each Mark complete below first answers the NG-8
+// questions (deceased_owners itself is chosen by each check). No NG-9 assertion changed.
+const ng8Required = { citizenship: 'U.S. Citizen', date_of_birth: '1980-01-02', divorce: 'No', primary_residence: 'Yes', homestead: 'Yes', tenants_after: 'No', in_state: 'Yes', name_changed: 'No', bankruptcy: 'No' };
+const answerNg8 = (form) => { type(form, ng8Required); const gate = form.querySelector('[data-ng8-ssn-gate]'); if (gate) setControl(gate, 'No'); };
 const base = { full_name: 'Sara Seller', email: 'sara.seller@example.test', cell_phone: '301-555-0100', current_address: '22 Seller Lane, Rockville, MD 20850', marital_status: 'Single', attending_closing: 'Yes', settlement_type: 'In person' };
 
 const api = createMockAdapter({ storage: mem(), sessionStorage: mem() });
@@ -115,6 +120,7 @@ ok(!!fName && fName.label === NAME_LABEL && fName.req === true && JSON.stringify
 {
   const { form } = await open('u-seller', seller.id);
   type(form, base); choose(form, 'deceased_owners', 'No');
+  answerNg8(form);   // NG-8 required seller answers, including No to "Do you have an SSN or Tax ID?"
   await submit(form, 'complete');
   const after = await api.getTask(seller.id);
   ok(after.status === 'done' && !after.formData[NAME], 'No: Mark complete works without a deceased owner name');
@@ -133,6 +139,7 @@ ok(!!fName && fName.label === NAME_LABEL && fName.req === true && JSON.stringify
   const { form } = await open('u-seller', seller.id);
   const dbg = await api.getTask(seller.id);   ok(shown(form, NAME), 'reopening with Yes saved shows the name box');
   type(form, base); choose(form, 'deceased_owners', 'Yes');
+  answerNg8(form);   // NG-8 required seller answers, including No to "Do you have an SSN or Tax ID?"
   await submit(form, 'complete');
   const after = await api.getTask(seller.id);
   ok(after.status !== 'done', 'Yes with a blank name: Mark complete is blocked');
@@ -144,6 +151,7 @@ ok(!!fName && fName.label === NAME_LABEL && fName.req === true && JSON.stringify
 {
   const { form } = await open('u-seller', seller.id);
   type(form, base); choose(form, 'deceased_owners', 'Yes'); type(form, { [NAME]: 'John Quincy Deceased' });
+  answerNg8(form);   // NG-8 required seller answers, including No to "Do you have an SSN or Tax ID?"
   await submit(form, 'complete');
   await api.signInDev('u-seller');
   const after = await api.getTask(seller.id);

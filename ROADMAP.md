@@ -13,6 +13,13 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Seller questionnaire: required fields (NG-8)
+- **Status:** In review ([PR 684](https://github.com/Johncoester/cla-portal-demo/pull/684) open, updated onto main; database file not applied). Nathaly Guerrero, SellerRegistration.mp4 (Gmail 1a2847c7dea8a6af); confirmed Dec 17 12:26 PM ET (Gmail 1a2850aa6ce2d098). Tracker row NG-8 (row 685).
+- **How it should work:** on My Tasks > Personal information, the seller's Citizenship, Date of birth, "Do you have an SSN or Tax ID?" (Yes reveals a required SSN / Tax ID), Currently getting divorced?, primary residence, homestead, tenants at/after closing, any vested owners deceased, in-state resident, name changed since purchase and ever declared bankruptcy show a red asterisk, and Mark complete is blocked with a clear message until each is answered. Survey, water service provider, water meter location, ground rent and front foot benefit stay optional. Save progress still saves partial answers.
+- **What's built:** red asterisks on those questions for the seller (also when staff edit the seller's section on Tasks), the Yes/No SSN or Tax ID question in front of the existing SSN box (MF-110 save and masking unchanged; a saved SSN shows Yes), and the Mark complete check with highlighted fields and a message naming what is missing. Buyer Personal information unchanged.
+- **Missing:** not yet checked on TEST. The Yes/No answer is saved with the other answers (seller_has_tax_id) once the database file is applied on TEST (database file passed Rule 27 review on Dec 17 2026; not applied on TEST yet). The deceased owner follow-up is NG-9.
+- Spec: [docs/specs/ng-8-seller-required-fields.md](docs/specs/ng-8-seller-required-fields.md)
+
 ## Seller questionnaire: deceased owner's full legal name (NG-9)
 - **Status:** In review (PR open, database file not applied). Nathaly Guerrero, SellerRegistration.mp4 (Gmail 1a2847c7dea8a6af); confirmed Dec 17 2026 12:26 PM ET (Gmail 1a2850aa6ce2d098).
 - **How it should work:** on the seller's Personal information, answering Yes to "Any vested owners deceased?" shows a required "Deceased owner's full legal name" box (red asterisk) and a note asking for the death certificate. No or blank hides both.

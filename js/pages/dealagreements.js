@@ -37,10 +37,10 @@ export async function render({ api, deal, refresh, go, user }) {
       await api.acknowledgeAgreement(deal.id, f.dataset.code);
       // MF-152: a buyer or seller whose last agreement was their last to-do is told everything is completed and goes to the Overview.
       if (lastOne && user && user.accountRole && typeof go === 'function') {
-        const co = await import('./client-overview.js?v=202612181220');
+        const co = await import('./client-overview.js?v=202612181225');
         if (co.isPureClient(user) && (await co.clientTodoLeft(api, deal, user).catch(() => 1)) === 0) { toast(co.ALL_TASKS_DONE); go(`/deals/${deal.id}?alldone=1`); return; }
       }
-      if (lastOne && user && typeof go === 'function' && (await import('./client-overview.js?v=202612181220')).isPureSeller(user)) { toast('Thank you. Your agreements are done. Here are your tasks.'); go(`/deals/${deal.id}/tasks?mine=1`); return; }
+      if (lastOne && user && typeof go === 'function' && (await import('./client-overview.js?v=202612181225')).isPureSeller(user)) { toast('Thank you. Your agreements are done. Here are your tasks.'); go(`/deals/${deal.id}/tasks?mine=1`); return; }
       toast('Thank you. Your acknowledgement is recorded.'); refresh(); })));
   } };
 }
