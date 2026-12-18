@@ -247,6 +247,29 @@ function watchLater(p) {
   if (p && typeof p.then === 'function') p.then((v) => { if (box.state === 'wait') { box.state = 'ready'; box.value = v; } }, () => { if (box.state === 'wait') box.state = 'fail'; });
   return box;
 }
+// Company on a client: the linked CRM company name, then the name already on the row, then the typed company.
+// A blank, or the words null / undefined, stays blank. A link is only drawn when there is a company id and a name.
+function cleanCompany(v) {
+  if (v == null) return '';
+  const s = String(v).trim();
+  if (!s || s === 'null' || s === 'undefined') return '';
+  return s;
+}
+function clientCompanyView(row) {
+  const r = row || {};
+  const id = cleanCompany(r.accountId);
+  const text = cleanCompany(r.accountName) || cleanCompany(r.companyName) || cleanCompany(r.company);
+  return { text, href: id && text ? '#/crm/accounts/' + id : '' };
+}
+function clientCompanyCell(r) {
+  const co = clientCompanyView(r);
+  if (!co.text) return '';
+  return co.href ? html`<a href="${co.href}" data-client-company>${co.text}</a>` : co.text;
+}
+function withClientCompany(row) {
+  const co = clientCompanyView(row);
+  return { ...row, companyName: co.text };
+}
 // ---------------- CLIENTS (Zoho list: Client Name, Company Name, Role in Company, Email, Mobile, Lead Source, Status, Client Owner) ----------------
 async function contactsList({ api, me, owners, assignees, go, cfg, refresh, openCreate = false }) {
   // The views bar does not need the client rows, so it leaves with the list. A failed list still wins, and a views read that already started is ignored.
@@ -273,7 +296,7 @@ async function contactsList({ api, me, owners, assignees, go, cfg, refresh, open
         load: async ({ filter, sort, dir, page, pageSize: size }) => {
           const next = api.openCrmContactPage({ limit: size, offset: (page - 1) * size, sort, dir, filter });
           const got = await next.pack;
-          return { rows: got.rows, total: got.total, stamped: next.stamped };
+          return { rows: (got.rows || []).map(withClientCompany), total: got.total, stamped: next.stamped };
         },
       };
       opened = { rows: Promise.resolve(pack.rows), stamped: early.stamped };
@@ -291,13 +314,13 @@ async function contactsList({ api, me, owners, assignees, go, cfg, refresh, open
   let raw;
   try { raw = await opened.rows; }
   catch (e) { swallow(viewsP); throw e; }
-  const rows = raw.map((r) => { const row = flattenCustom(cfg, 'contact', r); return { ...row, modifiedAt: row.modifiedAt || row.createdAt || null }; });
+  const rows = raw.map((r) => { const row = withClientCompany(flattenCustom(cfg, 'contact', r)); return { ...row, modifiedAt: row.modifiedAt || row.createdAt || null }; });
   if (stamps.state === 'ready') mergeActivityFields(rows, stamps.value);
   const activityPending = stamps.state === 'wait';
   const H = (k) => hiddenField(cfg, 'person', k);
   const bar = await viewsP;
   const contactBuilt = [['name', 'Client Name', (r) => html`${link('contacts', r)}${r.archived ? html` ${pill('Archived')}` : ''}${r.hasLogin ? html` <span class="muted small">(portal login)</span>` : ''}`, (r) => r.name],
-      ['companyName', 'Company Name', (r) => (r.accountId ? html`<a href="#/crm/accounts/${r.accountId}">${r.accountName}</a>` : r.company), (r) => r.companyName], ...(H('roleInCompany') ? [] : [pk(cfg, 'roleInCompany', 'roleInCompany', 'Role in Company')]), ['email', 'Email'],
+      ['companyName', 'Company Name', clientCompanyCell, (r) => clientCompanyView(r).text], ...(H('roleInCompany') ? [] : [pk(cfg, 'roleInCompany', 'roleInCompany', 'Role in Company')]), ['email', 'Email'],
       ...(H('mobile') ? [] : [['mobile', 'Mobile']]), ...(H('leadSource') ? [] : [pk(cfg, 'leadSource', 'leadSource', 'Lead Source')]), ...(H('relationshipStatus') ? [] : [pk(cfg, 'relationshipStatus', 'relationshipStatus', 'Status')]),
       ['ownerName', 'Client Owner', (r) => r.ownerName || muted('Unassigned'), (r) => r.ownerName], ...CLIENT_TIME_COLS,
       ...(H('county') ? [] : [['county', 'County']]), ...(H('contactType') ? [] : [['contactType', 'Contact type', (r) => ctype(r.contactType), (r) => contactTypeLabel(r.contactType) || '']]), ['orders', 'Orders'], ['volume', 'Volume', (r) => money(r.volume), (r) => r.volume], ...cfCols(cfg, 'contact')];
@@ -323,6 +346,8 @@ async function contactsList({ api, me, owners, assignees, go, cfg, refresh, open
 }
 async function contactPage({ api, me, owners, assignees, params, refresh, cfg }) {
   const c = await api.getCrmContact(params.id); const emails = await recordEmails(api, 'contact', c.id); noteRecent(api, 'contact', c.id); const nav = await contactNav(api, c.id);
+  const co = clientCompanyView(c);
+  const shown = co.href ? { ...c, accountName: co.text } : { ...c, accountId: '', accountName: '', company: co.text };
   const extra = html`<dt>Portal login</dt><dd>${c.hasLogin ? 'Yes (outside user)' : 'No'}</dd>
     <dt>Salespeople</dt><dd data-sales-reps>${c.salesReps.length ? c.salesReps.map((s) => s.name).join(', ') : muted('none linked')} <span class="muted small">(client links from Admin &gt; Users)</span></dd>
     <dt>Last contacted</dt><dd>${fmtDate(c.lastContactedOn) || muted('—')}</dd>${hiddenField(cfg, 'person', 'tags') ? '' : html`<dt>Tags</dt><dd data-f="tags">${c.tags.join(', ') || muted('—')}</dd>`}
@@ -330,8 +355,8 @@ async function contactPage({ api, me, owners, assignees, params, refresh, cfg })
   const body = html`${head(`Client: ${c.name}`, me)}${tabs('contacts')}
     ${recordShell(html`<div class="card" data-contact="${c.id}"><h3>${c.name} ${c.archived ? pill('Archived') : ''}</h3>
       <p data-record-actions>${sendEmailBtn('contact', c.id, me)} ${editControl(me, c, 'data-edit-contact')} ${moreMenu(archiveControl(me, c, 'contact', c.id, c.archived), ' ', composeBtn('contact', c.id))} ${lockNote(me, c)} ${nav} <a class="ghost" href="#/crm/contacts">Back to clients</a></p>
-      <span hidden data-contact-account>${c.accountId ? c.accountName : ''}</span></div>
-    ${personView('contact', c, extra, cfg)}
+      <span hidden data-contact-account>${co.text}</span></div>
+    ${personView('contact', shown, extra, cfg)}
     ${c.contactType === AGENT_TC_TYPE ? tcAgentsSectionHtml({ canEdit: !!me.canEdit }) : c.contactType === 'realtor' ? agentTcSectionHtml({ canEdit: !!me.canEdit }) : ''}
     ${relatedHtml(c, { entity: 'contact', entityId: c.id, me, cfg })}
     ${ordersCard(c.orders, c.totals)}${emailsCard(emails)}

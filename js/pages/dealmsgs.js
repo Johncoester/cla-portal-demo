@@ -6,7 +6,7 @@ import { viewOnly, isViewOnly, runsOrders, WIRE_FRAUD_NOTE, isClient } from '../
 import { raw } from '../ui.js?v=202611161500';
 import { loadFileOutbox, notSentPanel } from './outbox-not-sent.js?v=202611314640';
 import { sanitizeMessageHtml } from '../data/agent-portal.js?v=202612121610';
-import { editorHtml, mountEditor, filesHtml, mountFiles, composeModal } from './compose.js?v=202612080470';
+import { editorHtml, mountEditor, filesHtml, mountFiles, composeModal } from './compose.js?v=202612172345';
 import { presentThread } from '../data/portal-threads.js?v=202612022000';
 import { noLoginContactId, canShareInvite, shareInviteToast } from '../data/share-invite.js?v=202611249900';
 import { autoSendInvite } from '../data/invite-send.js?v=202612080470';
@@ -14,7 +14,7 @@ import { TYPED_ROLES, cleanTypedRecipient, personByEmail, heldContactId, plainMe
 import { canUseGmail } from '../data/gmail-email.js?v=202611191000';
 import { isUnreadFileEmail } from '../data/file-email-unread.js?v=202611314520';
 import { shapeGmailThreads, mergeConversationLists, parseGmailThreadParam, isGmailThread } from '../data/gmail-in-messages.js?v=202611314520';
-import { composeEmailModal } from './dealemail.js?v=202612080470';
+import { composeEmailModal } from './dealemail.js?v=202612172345';
 
 const reSubject = (s) => (/^re:/i.test(String(s || '').trim()) ? String(s).trim() : `Re: ${String(s || '').trim()}`);
 const tabTitle = (deal) => (deal && isClient(deal.myRole) ? 'Messages' : 'Inbox');
@@ -100,7 +100,7 @@ export async function render(ctx) {
       const ccLine = ccPre ? html`<p class="span2" data-conversation-cc-preprocessor><span class="muted">CC</span> <strong data-cc-preprocessor-name>${ccPre.name}</strong> <span class="muted">(Preprocessor)</span></p>` : '';
       const inboxPick = toField.mode === 'picker' && toField.fileInbox ? html`<fieldset class="span2 checks" data-file-inbox-option><legend>CLA Title</legend><label><input type="checkbox" name="fileInbox" value="1"> CLA Title inbox for this file <span class="muted small">(no Processor is assigned yet; the Processor will see it once assigned)</span></label></fieldset>` : '';
       const picker = toField.mode === 'picker' ? html`<fieldset class="span2 checks"><legend>To</legend>${people.length ? people.map((p) => html`<label><input type="checkbox" name="to" value="${p.id}" ${noLogin(p) ? raw('disabled data-no-login') : ''}> ${p.firstName} ${p.lastName} <span class="muted">(${p.role})</span>${noLogin(p) ? html` <span class="muted small">No portal login yet. Use Share Files to invite them.</span>` : ''}</label>`) : html`<p class="muted">No one else on this file can be messaged yet.</p>`}</fieldset>` : '';
-      const m = modal('Start a conversation', html`<form id="ntf" class="form-grid"><label class="span2">Subject<input name="subject" maxlength="150" required></label>
+      const m = modal('Start a conversation', html`<form id="ntf" class="form-grid"><label class="span2">Subject <span class="req" aria-hidden="true">*</span><input name="subject" maxlength="150" required></label>
         <p class="span2 muted small">${toField.mode === 'processor' ? (toField.fileInbox ? 'This conversation is sent to the CLA Title inbox for this file.' : 'This conversation is sent to the Processor on this file.') : (runsOrders(user) || user.isAdmin || user.role === 'Transaction Coordinator' || user.role === 'Sales Person' || user.role === 'Sales Team' ? 'A conversation can include CLA Title staff and one side of the order (buyer side or seller side), not both.' : 'You can message CLA Title staff and people on your own side of this order.')}</p>
         ${processorTo}${ccLine}${inboxPick}${picker}
         ${canType ? html`<fieldset class="span2" data-typed-recipient><legend>Or type a recipient</legend>
@@ -110,7 +110,7 @@ export async function render(ctx) {
           <label class="span2">Email<input name="typedEmail" maxlength="200" autocomplete="off" inputmode="email" spellcheck="false"></label>
           <label class="span2">How they are on this file<select name="typedRole"><option value="">Only if they are not already on this file</option>${TYPED_ROLES.map(([id, label]) => html`<option value="${id}">${label}</option>`)}</select></label>
         </fieldset>` : ''}
-        <label class="span2">Message<textarea name="body" rows="4" maxlength="4000" required></textarea></label>
+        <label class="span2">Message <span class="req" aria-hidden="true">*</span><textarea name="body" rows="4" maxlength="4000" required></textarea></label>
         <div class="span2"><button class="m-btn" type="submit">Send</button> <button type="button" class="ghost" data-close>Cancel</button></div></form>`);
       $('#ntf', m).addEventListener('submit', guard(async (e) => { e.preventDefault(); const f = new FormData(e.target);
         if (toField.mode === 'processor' && toField.fileInbox) {
@@ -193,8 +193,8 @@ async function portalReplyModal({ api, deal, go }, email, t) {
   const to = portalReplyTo(email, people, deal);
   const m = modal('Reply', html`<form id="prf" class="form-grid" novalidate>
     <p class="span2" data-portal-reply-to><span class="muted">To</span> <strong>${to.name}</strong>${to.fileInbox ? html` <span class="muted">(file inbox)</span>` : ''}</p>
-    <label class="span2">Subject<input name="subject" maxlength="150" value="${reSubject(t.subject)}" required></label>
-    <label class="span2">Message<textarea name="body" rows="5" maxlength="4000" required data-portal-reply-body></textarea></label>
+    <label class="span2">Subject <span class="req" aria-hidden="true">*</span><input name="subject" maxlength="150" value="${reSubject(t.subject)}" required></label>
+    <label class="span2">Message <span class="req" aria-hidden="true">*</span><textarea name="body" rows="5" maxlength="4000" required data-portal-reply-body></textarea></label>
     <p class="span2 muted small">Your reply is sent here in the portal. It is not emailed.</p>
     <div class="span2"><button class="m-btn" type="submit" data-send>Send</button> <button type="button" class="ghost" data-close>Cancel</button></div></form>`);
   $('#prf', m).addEventListener('submit', guard(async (e) => {
@@ -236,7 +236,7 @@ async function gmailThread({ api, user, deal, refresh, params, go: ctxGo }, ref)
     return html`<div class="bubble ${e.direction === 'out' ? 'mine' : ''}" data-mail-msg="${e.id}" data-mail-dir="${e.direction}"${fresh ? raw(' data-mail-unread="1"') : ''}><div class="who"><strong>${e.fromName || e.fromEmail}</strong> <span class="muted small">&lt;${e.fromEmail}&gt; · ${fmtDateTime(e.sentAt)}</span>${e.direction === 'in' ? html` ${pill('Received', 'info')}` : html` ${pill('Sent', 'ok')}`}${fresh ? html` ${pill('New', 'info')}` : ''}</div>
       <div class="text muted small">To: ${(e.toEmails || []).join(', ') || '—'}${(e.ccEmails || []).length ? html` · Cc: ${(e.ccEmails || []).join(', ')}` : ''}${(e.bccEmails || []).length ? html` · Bcc: ${(e.bccEmails || []).join(', ')}` : ''}</div>
       <div class="text">${e.snippet || ''}</div>
-      ${names.length ? html`<p class="small" data-mail-attachments>Attachments: ${names.join(', ')} <a href="#/deals/${deal.id}/documents">Documents</a> (CLA staff only)</p>` : ''}
+      ${names.length ? html`<div class="mail-atts" data-mail-attachments><span class="mail-atts-label">&#128206; Attachments (${names.length})</span>${names.map((n) => html`<a class="mail-att-chip" href="#/deals/${deal.id}/documents" title="Open Documents to find this file">${n}</a>`)}<span class="muted small"><a href="#/deals/${deal.id}/documents">Documents</a> (CLA staff only)</span></div>` : ''}
       <button type="button" class="linkish small" data-mail-show="${e.id}">Show message</button>
       ${canReply ? html` <button type="button" class="linkish small" data-mail-reply="${e.id}">Reply</button>` : partyReply ? html` <button type="button" class="linkish small" data-portal-reply="${e.id}">Reply</button>` : ''}</div>
       <div data-mail-body="${e.id}" hidden></div>`;

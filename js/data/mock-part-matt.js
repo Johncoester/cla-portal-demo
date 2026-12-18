@@ -71,15 +71,18 @@ export function mattP2(x) {
       return clone(arr('closingProposals').filter((p) => p.dealId === dealId && (staff || (side && p.side === side)))
         .map((p) => ({ ...p, officeId: p.officeId || null, officeName: officeNameOf(d0(), p.officeId), officeRetired: !!(p.officeId && officeById(d0(), p.officeId) && !officeById(d0(), p.officeId).active), placeText: placeText(p.location, p.officeId), proposedByName: nameOf(p.proposedBy) })).sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
     },
-    async proposeClosing(dealId, { at, location, officeId, note } = {}) {
+    async proposeClosing(dealId, { at, location, officeId, note, signingAddress } = {}) {
       let u = needUser(); u = onDeal(u, dealId); notViewOnly(u);
       if (isStaffView(u)) fail('CLA staff confirm the closing directly.');
       const side = C.sideOf(u.role) || fail('Only the agents and clients on this file can propose a closing time.');
       const deal = d0().deals.find((z) => z.id === dealId); const loc = locOk(location);
-      const p = { id: nid('cp'), dealId, side, proposedBy: u.id, roleLabel: fileText(u.id, dealId), at: whenOk(at, 'The proposed closing'), location: loc, officeId: officeFor(deal, loc, officeId), note: str(note, 500), status: 'proposed', createdAt: now() };
+      // FF-132 (Francis, Dec 17 2026): a Mobile notary proposal needs the signing address; any other place keeps none.
+      const signing = loc === 'Mobile notary' ? str(signingAddress, 150) : '';
+      if (loc === 'Mobile notary' && !signing) fail('Enter the signing address: where the mobile notary should meet you to sign.');
+      const p = { id: nid('cp'), dealId, side, proposedBy: u.id, roleLabel: fileText(u.id, dealId), at: whenOk(at, 'The proposed closing'), location: loc, officeId: officeFor(deal, loc, officeId), note: str(note, 500), signingAddress: signing, status: 'proposed', createdAt: now() };
       arr('closingProposals').push(p);
       log(dealId, u.id, 'closing.proposed', 'closing', p.id, `${nameOf(u.id)} (${p.roleLabel}) proposed closing ${p.at.replace('T', ' ')} - ${placeText(p.location, p.officeId)}`);
-      notify([deal.processorId], { kind: 'settlement', dealId, title: `${nameOf(u.id)} proposed a closing time for ${deal.street}`, link: `#/deals/${dealId}/closing` }, u.id);
+      notify([deal.processorId], { kind: 'settlement', dealId, title: `${nameOf(u.id)} proposed a closing time for ${deal.street}${signing ? ` - Signing address: ${signing}` : ''}`, link: `#/deals/${dealId}/closing` }, u.id);
       save(); return clone(p);
     },
     async confirmClosing(dealId, { at, location, officeId, note, proposalId, closingManualStreet, closingManualCity, closingManualState, closingManualZip } = {}) {
