@@ -42,7 +42,7 @@ export async function signPage({ api, deal, t, refresh, go }) {
             <button type="button" class="m-btn" data-consent>I agree</button></div>`}</li>
       <li><strong>Your signature.</strong>
         <form id="signf" class="form-grid" autocomplete="off" ${st.consent ? '' : raw('data-locked')}>
-          <label class="span2">Type your full name *<input name="typedName" autocomplete="name" placeholder="${v.expectedName}" ${st.consent ? '' : raw('disabled')}></label>
+          <label class="span2">Type your full name <span class="req" aria-hidden="true">*</span><input name="typedName" autocomplete="name" placeholder="${v.expectedName}" ${st.consent ? '' : raw('disabled')}></label>
           <p class="span2 muted small">Type it exactly as shown: ${v.expectedName}.</p>
           <div class="span2 seg" role="tablist" data-sig-mode><button type="button" class="seg-btn on" data-mode="typed">Type it</button><button type="button" class="seg-btn" data-mode="drawn">Draw it</button></div>
           <div class="span2" data-pane="typed"><div class="esign-styles" data-styles>${SIGNATURE_FONTS.map((f, i) => html`<label class="esign-style"><input type="radio" name="font" value="${f.key}" ${i === 0 ? raw('checked') : ''}> <img alt="${f.label} style" data-style-img="${f.key}" style="height:48px;max-width:100%;background:#fff;border:1px solid #ccc;border-radius:4px"></label>`)}</div></div>
@@ -51,13 +51,13 @@ export async function signPage({ api, deal, t, refresh, go }) {
           <fieldset class="span2" data-code-box><legend>Signing code</legend>
             <p class="small">We email a 6-digit code to ${v.mine.maskedEmail || 'you'}. It works for ${CODE_MINUTES} minutes.</p>
             <p><button type="button" class="ghost" data-send-code ${st.consent ? '' : raw('disabled')}>${st.codeSent ? 'Email me a new code' : 'Email me a code'}</button> <span class="small" data-code-note role="status">${st.codeSent ? `A code was sent ${fmtDateTime(v.mine.codeSentAt)}.` : ''}</span></p>
-            <label>Code *<input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" pattern="[0-9 ]*" style="max-width:10em" ${st.consent ? '' : raw('disabled')}></label></fieldset>
+            <label>Code <span class="req" aria-hidden="true">*</span><input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" pattern="[0-9 ]*" style="max-width:10em" ${st.consent ? '' : raw('disabled')}></label></fieldset>
           <label class="check span2"><input type="checkbox" name="adopt" ${st.consent ? '' : raw('disabled')}> ${ADOPT_TEXT}</label>
           <p class="span2 err-text" data-sign-err role="alert"></p>
           <div class="span2"><button class="m-btn" type="submit" ${st.consent ? '' : raw('disabled')}>Sign</button></div>
         </form></li>
     </ol>
-    <form id="declinef" class="card" hidden data-decline><label>What is wrong? CLA Title will fix it and send it again. *<textarea name="reason" maxlength="500" rows="3"></textarea></label>
+    <form id="declinef" class="card" hidden data-decline><label>What is wrong? CLA Title will fix it and send it again. <span class="req" aria-hidden="true">*</span><textarea name="reason" maxlength="500" rows="3"></textarea></label>
       <p class="err-text" data-decline-err role="alert"></p><button class="ghost" type="submit">Send to CLA Title and do not sign</button> <button class="ghost" type="button" data-decline-close>Back</button></form>`;
   const body = html`<div class="box-title"><h2><span class="h-ico"></span>${t.title}</h2><a class="ghost right" href="#/deals/${deal.id}/tasks">All tasks</a></div>
     <div class="card" data-esign>${docLine}<p><strong>Signers</strong></p>${who}${inner}</div>`;
