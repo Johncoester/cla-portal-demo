@@ -13,6 +13,13 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Messages: the file's Preprocessor is CC'd on buyer, seller and agent conversations (FF-133)
+- **Status:** In review ([PR 685](https://github.com/Johncoester/cla-portal-demo/pull/685) open; database change `supabase/migrations/20261217152000_ff133_messages_autocc_preprocessor.sql`, Rule 27 approved Dec 17 2026). Francis Santos (Processor), email Dec 17 2026 12:43 PM ET (Gmail 1a2851a79cc9e12d, buyer on VA-26-97492); confirmed with all answers Dec 17 1:27 PM ET (Gmail 1a28542a12042a09).
+- **How it should work:** when a buyer, seller or agent starts a conversation in Messages, the file's Preprocessor is CC'd automatically. There is no CC picker. The Start a conversation window shows "CC <Preprocessor> (Preprocessor)" under the To line.
+- **What's built:** the CC line in the Start a conversation window for a buyer, seller, buyer agent, listing agent or agent TC, only when a Preprocessor is assigned, a Processor is assigned, and the two are different people. A BEFORE INSERT trigger on `public.messages` adds the Preprocessor to the new conversation, so they see it, can reply and get its notifications. The mock data follows the same rule.
+- **Missing:** not yet merged, and the database file is not applied on TEST yet. Conversations started before this change are not updated. A file with no Processor yet (CLA Title file inbox, MF-111) and conversations started by CLA staff are unchanged.
+- Spec: [docs/specs/ff-133-messages-autocc-preprocessor.md](docs/specs/ff-133-messages-autocc-preprocessor.md). Test: `test/test-ff-133-messages-autocc-preprocessor.js`.
+
 ## Company on an agent's client page (JN-CRM-DEAL-PARTIES-2)
 
 **How it should work.** On CRM Clients, each row shows the client's company. Opening an agent, such as Marcus or Priya, shows that same company. A company that is already a CRM company is a link to it. A company that was only typed shows as text. A buyer with no company stays blank.
