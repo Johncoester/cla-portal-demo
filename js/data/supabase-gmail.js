@@ -330,6 +330,18 @@ export function gmailSupabase({ sb, ok, camel, confirmedId = null, ownerKey = nu
       } catch (e) { saved = false; }
       return { saved, local: writeLocalMessageRead(browserStorage(), id, emailId) };
     },
+    // FF-135 (Francis, Dec 18 2026): opening an email conversation in Messages clears this person's unread bell notifications for it
+    // (same as MF-155 for in-portal conversations). Own rows only (notifications_update is profile_id = effective_uid); exact link match,
+    // because an email conversation id contains '%' escapes that a LIKE pattern would treat as wildcards.
+    async markEmailThreadNotificationsRead(dealId, threadId) {
+      const id = await thisUser();
+      if (!id || !dealId || !String(threadId || '').startsWith('gmail:')) return { saved: false };
+      try {
+        const res = await sb.from('notifications').update({ read_at: new Date().toISOString() }).eq('profile_id', id).eq('kind', 'message').is('read_at', null)
+          .eq('link', '#/deals/' + dealId + '/inbox/' + threadId);
+        return { saved: !res.error };
+      } catch (e) { return { saved: false }; }
+    },
     // Kept for older callers. MF-079 no longer uses this when the Email tab opens.
     async markDealEmailsRead(dealId) {
       const id = await thisUser();
@@ -357,6 +369,7 @@ export function gmailMock() {
     async listDealOutbox() { return []; },
     connectGmail: off, disconnectGmail: off, saveGmailSignature: off, refreshGmailSignature: off,
     async listDealEmails() { return []; }, sendDealEmail: off, checkGmailReplies: off,
+    async markEmailThreadNotificationsRead() { return { saved: false }; },   // FF-135: the mock has no file emails
     async orderMailUnread() { return {}; },
     async filePortalUnread() { return 0; },
     async fileEmailUnreadCount() { return 0; },
