@@ -1344,3 +1344,29 @@ body.theme-cards .nav-fold .nav-label { white-space: normal; overflow: visible; 
 .mail-atts-label { font-weight: 700; font-size: 13px; color: var(--navy-900, #1b2a4a); }
 .mail-att-chip { display: inline-flex; align-items: center; max-width: 100%; padding: 5px 10px; border: 1px solid var(--navy-500, #3b5b92); border-radius: 16px; background: #eef3fb; color: var(--navy-900, #1b2a4a); font-size: 13px; font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
 .mail-att-chip:hover, .mail-att-chip:focus { background: #dfe8f7; text-decoration: underline; }
+
+/* MF-167 (Matt Landsberg, "Portal Feedback Dec 16", Dec 16 2026, confirmed same day; tracker row 674): the Order Status bar and the staff Closing Team
+   take less vertical space on File Overview, so more of the file fits above the fold. Look only: same content, same order, same controls. */
+.op-status { padding: 8px 14px 7px; }
+.op-status-top { margin-bottom: 0; }
+.op-status-right { display: inline-flex; align-items: center; gap: 6px; }   /* the status dropdown is width:100%, which pushed the edit pencil onto a second line */
+.op-status-right select { width: auto; padding-top: 4px; padding-bottom: 4px; }
+.op-status-right .icon-edit { margin-left: 0; width: 28px; height: 28px; }
+.op-status .tracker.op-steps { margin: 2px 0 0; padding: 2px 0 0; }
+.op-status .tracker.op-steps li span { margin-top: 3px; }
+.op-status .tracker.op-steps .step { width: 17px; height: 17px; }
+.op-hint { margin: 2px 0 0; }
+.op-status .op-glance, .op-status-extra { padding-top: 5px; margin-top: 4px; }
+.box-title:has(+ [data-closing-team]) { margin: 12px 0 6px; }
+[data-closing-team] { gap: 6px; margin: 6px 0 2px; }
+[data-closing-team] .op-team-card { display: grid; grid-template-columns: 32px minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 10px; align-content: center; align-items: center; text-align: left; padding: 7px 10px; min-height: 48px; }
+[data-closing-team] .op-team-av { grid-column: 1; grid-row: 1 / span 2; width: 32px; height: 32px; margin: 0; font-size: 12px; border-radius: 50%; }
+[data-closing-team] .op-team-card strong { grid-column: 2; grid-row: 1; align-self: end; min-height: 0; font-size: 14px; line-height: 1.25; }
+[data-closing-team] .op-team-card .op-box-label { grid-column: 2; grid-row: 2; align-self: start; margin-top: 1px; font-size: 10.5px; }
+@media (max-width: 700px) {
+  .op-status { padding: 8px 10px 7px; }
+  .op-status .tracker.op-steps { row-gap: 6px; }
+  [data-closing-team] .op-team-card { grid-template-columns: 28px minmax(0, 1fr); column-gap: 8px; padding: 6px 8px; min-height: 44px; }
+  [data-closing-team] .op-team-av { width: 28px; height: 28px; font-size: 11px; }
+  [data-closing-team] .op-team-card strong { font-size: 13px; }
+}
