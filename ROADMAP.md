@@ -13,6 +13,13 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Request Update: allow "General File Update" in the database topic check (NG-16 follow-up)
+- **Status:** In review (SQL follow-up pull request open, not merged). Follow-up to NG-16 (PR 696, merged Dec 21 2026). Nathaly Guerrero, Selling Agent UAT Video 04; tracker row 699.
+- **Why:** after PR 696 merged, the post-merge walkthrough on TEST failed when a client sent "General File Update". The TEST database limits `public.update_requests.topic` with the CHECK constraint `update_requests_topic_check`, which allowed only the six earlier topics. That constraint is not in the repo, so PR 696 and its test did not see it.
+- **What's built:** database file `supabase/migrations/20261221163000_ng16_update_requests_topic_check.sql` drops that constraint if it exists and adds it back allowing the six earlier topics plus "General File Update" (the same list as UPDATE_TOPICS). No rows, policies, grants, functions or triggers change. Safe to run more than once.
+- **Missing:** independent SQL review (rule 27), merge, applying the file on TEST once, and a green walkthrough.
+- Test: `test/test-ng-16-general-file-update.js` (section 5 now checks the database file allows every UPDATE_TOPICS topic).
+
 ## Request Update: "General File Update" option (NG-16)
 - **Status:** In review (pull request open, not merged). Nathaly Guerrero, Selling Agent UAT Video 04; confirmed Dec 18 2026 8:55 PM ET (Gmail 1a28c0328e171d7a). Tracker row 699.
 - **How it should work:** the Request Update topic dropdown on the File Overview (Buyer Agent, Listing Agent) and the client's "Ask for an update" modal (Client-Buyer, Client-Seller) offer "General File Update" as well as the six earlier topics. "Note (optional)" stays as it is.

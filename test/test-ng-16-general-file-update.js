@@ -1,6 +1,7 @@
 /* NG-16 (Nathaly Guerrero, Selling Agent UAT Video 04; confirmed Dec 18 2026 8:55 PM ET, Gmail 1a28c0328e171d7a;
  * tracker row 699): the Request Update topic dropdown gets a "General File Update" option. "Note (optional)" stays as it is.
- * The topic list is JS only (UPDATE_TOPICS); the database stores the topic as plain text with no list check. Fake data only. */
+ * The topic list is UPDATE_TOPICS in the portal; the TEST database also limits update_requests.topic with the
+ * CHECK constraint update_requests_topic_check, which the NG-16 follow-up migration widens to the same list. Fake data only. */
 import { readFileSync } from 'node:fs';
 import { createMockAdapter } from '../js/data/mock-adapter.js';
 import { UPDATE_TOPICS } from '../js/data/agent-portal.js';
@@ -73,11 +74,23 @@ for (const [u, role] of [['u-proc', 'Processor'], ['u-tc', 'Transaction Coordina
   ok(/agents and clients/.test(msg), role + ' still cannot send a Request Update');
 }
 
-// 5. no database change needed: topic is plain text, no list check in SQL
+// 5. NG-16 follow-up: the database topic check on TEST (update_requests_topic_check) must allow every UPDATE_TOPICS topic.
+// The earlier version of this section said no CHECK limited the topics, because the repo baseline has none; TEST does
+// have one (six topics only), which made saving "General File Update" fail in the post-merge walkthrough.
 const schema = src('supabase/baseline/test_schema.sql');
 ok(/create table if not exists public\.update_requests \([^;]*topic text not null/.test(schema), 'update_requests.topic is plain text');
-const checks = [...schema.matchAll(/update_requests[^;]*check[^;]*;/gi)].length;
-ok(checks === 0, 'no CHECK constraint limits update_requests topics');
+const MIG = 'supabase/migrations/20261221163000_ng16_update_requests_topic_check.sql';
+const mig = src(MIG);
+const body = mig.split('\n').filter((l) => !l.trim().startsWith('--')).join('\n');
+ok(/alter table public\.update_requests drop constraint if exists update_requests_topic_check;/.test(body), 'the follow-up migration drops update_requests_topic_check only if it exists (safe to rerun)');
+const add = body.match(/add constraint update_requests_topic_check check \(topic = any \(array\[([\s\S]*?)\]\)\);/);
+ok(!!add, 'the follow-up migration re-adds update_requests_topic_check as a list of allowed topics');
+const allowed = add ? [...add[1].matchAll(/'((?:[^']|'')*)'::text/g)].map((m) => m[1].replace(/''/g, "'")) : [];
+ok(allowed.includes(G), 'update_requests_topic_check allows "General File Update"');
+for (const t of UPDATE_TOPICS) ok(allowed.includes(t), 'update_requests_topic_check allows the portal topic "' + t + '"');
+ok(OLD.every((t) => allowed.includes(t)), 'the six earlier topics are still allowed');
+ok(allowed.length === UPDATE_TOPICS.length && allowed.every((t) => UPDATE_TOPICS.includes(t)), 'the database list and UPDATE_TOPICS are the same topics, nothing extra');
+ok(!/\b(drop table|delete|truncate|update public|policy|grant|revoke)\b/i.test(body), 'the follow-up migration changes only the topic check (no rows, policies or grants touched)');
 
 console.log(fail ? fail + ' failed' : 'NG-16 passed');
 if (fail) process.exit(1);
