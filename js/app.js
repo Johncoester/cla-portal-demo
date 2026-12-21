@@ -112,7 +112,7 @@ const pages = {
   modules: () => loadRoute(() => import('./pages/modules.js?v=202612080470')),
   'role-access': () => loadRoute(() => import('./pages/role-access.js?v=202611161500')),   // John, Nov 9: Admin / Settings > Role access (Super admin only)
   'agent-invites': () => loadRoute(() => import('./pages/agent-invites.js?v=202612080470')),   // John, Nov 4: invite agents; Create and Resend email from the inviter's Gmail
-  'agent-invite': () => loadRoute(() => import('./pages/agent-signup.js?v=202612172345')),     // the agent's one-time setup link (no sign-in)
+  'agent-invite': () => loadRoute(() => import('./pages/agent-signup.js?v=202612210610')),     // the agent's one-time setup link (no sign-in)
   underwriters: () => loadRoute(() => import('./pages/underwriters.js?v=202612161610')),
   'tax-rates': () => loadRoute(() => import('./pages/tax-rates.js?v=202612080470')),
   hr: () => loadRoute(() => import('./pages/hr.js?v=202612080470')),                   // HR workspace (John + Francis, Nov 4; Zoho People style)
