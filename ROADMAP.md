@@ -13,6 +13,13 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Mobile file pages: unread messages count on the top Inbox / Messages button (MF-171)
+- **Status:** In review (PR open, no database change). Matt Landsberg, email "Portal Feedback Dec 16" (Gmail 1a27febd80ca6c04, Dec 16 2026): "Move the New Messages notification to the tab newly added at the top, per instruction #3."; confirmed Dec 16 2026 3:49 PM ET (Gmail 1a2809e2634dba7c): "yes, keep the bell". Tracker row 678. Builds on MF-170.
+- **How it should work:** on a phone, the file's New Messages / unread messages count appears on the new top Inbox tab button from MF-170, and the bell at the top stays.
+- **What's built:** look only (JS shell + CSS). On a phone (860px and narrower), the top Inbox button next to This File shows the file's unread messages count as a small badge, the same count the Inbox entry in the This File menu already shows. It shows only when there is at least one unread message. The Inbox badge inside the This File menu stays, so opening This File still shows it. The top bell is unchanged. On a computer the top buttons stay hidden and the sidebar is unchanged. Transaction Coordinators, Client-Buyers, Client-Sellers and an agent who is also a buyer or seller use the light file layout, whose top Messages tab already shows the unread count, so that layout is unchanged.
+- **Missing:** nothing known. The "N new message(s)" link on an agent's File Overview stays as it was. Matt to check the look on TEST.
+- Test: test/test-mf-171-mobile-inbox-badge.js.
+
 ## Mobile file pages: Tasks, Inbox / Messages and Documents next to This File (MF-170)
 - **Status:** In review (PR open, no database change). Matt Landsberg, email "Portal Feedback Dec 16" (Gmail 1a27febd80ca6c04, Dec 16 2026); confirmed Dec 16 2026 3:49 PM ET (Gmail 1a2809e2634dba7c): "every page in a file, every role". Tracker row 677.
 - **How it should work:** Matt found Tasks, Emails and Documents hard to find on a phone. On a phone, those buttons go to the top of the screen, next to This File (where he drew Xs on his screenshot), on every page in a file, for every role.

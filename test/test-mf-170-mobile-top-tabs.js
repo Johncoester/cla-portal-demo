@@ -43,11 +43,12 @@ ok(/flex-wrap: wrap/.test(block), 'on a very narrow phone the buttons wrap inste
 // the This File drawer still works as before (JC-MOBILE-1)
 ok(app.includes('function wireThisFileNav()') && app.includes('data-this-file-close'), 'the This File drawer and its Close button stay');
 
-// MF-171 is separate: no message count is added to the new buttons here
+// MF-171 (separate PR, after MF-170) adds the unread messages count to the top Inbox button, so this check now only
+// confirms MF-170's button maker is still the one used; test-mf-171-mobile-inbox-badge.js checks the count itself.
 const btn = (app.split('\n').find((l) => l.includes('const quickBtn = ')) || '');
-ok(btn && !/nav-badge|unread/.test(btn), 'no new message count on the quick buttons (MF-171 is its own change)');
+ok(btn && btn.includes('data-mf170-quick="${key}"'), 'the MF-170 quick button maker is still used (the message count on it is MF-171)');
 
-ok(html.includes('js/app.js?v=202612210715') && html.includes('css/portal.css?v=202612210715'), 'the published page loads the updated shell and layout styles');
+ok(html.includes('js/app.js?v=202612210915') && html.includes('css/portal.css?v=202612210915'), 'the published page loads the updated shell and layout styles');
 
 console.log(fail ? fail + ' failed' : 'MF-170 mobile top tabs passed');
 if (fail) process.exit(1);
