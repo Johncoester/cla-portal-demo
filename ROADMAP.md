@@ -13,6 +13,13 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Agent header: name only in the top-right corner (NG-14)
+- **Status:** In review (PR open, no database change). Nathaly Guerrero, Selling Agent UAT Video 04; confirmed Fri Dec 18 2026 8:55 PM ET (Gmail 1a28c0328e171d7a). Tracker row 697.
+- **How it should work:** in the top-right user header, a Real Estate Agent (Buyer Agent / Listing Agent) sees just their name, with no role label such as "Buyer Agent", "Listing Agent", "Buyer Agent + Listing Agent" or "Buyer Agent on this file", because an agent can be the Buyer Agent on one file and the Listing Agent on another.
+- **What's built:** both header layouts (the standard dark top bar and the light client/TC top bar) leave out the small role label next to the name when the signed-in person is an agent. On pages outside a file, an outside login that holds Buyer Agent or Listing Agent on any file counts as an agent, unless they are using "View as Buyer / Seller" (MF-114). Inside a file, the file's own role decides, so the same person still sees "Client-Buyer on this file" on a file where they are the buyer. Staff, admins, the Transaction Coordinator (including an agent's TC labelled on a file) and clients are unchanged.
+- **Missing:** nothing known. Nathaly to check on TEST.
+- Test: `test/test-ng-14-agent-header-name-only.js`.
+
 ## File Overview: compact Order Status bar and Closing Team (MF-167)
 - **Status:** In review (PR open, no database change). Matt Landsberg, email "Portal Feedback Dec 16" (Gmail 1a27febd80ca6c04, Dec 16 2026); confirmed Dec 16 2026 3:49 PM ET (Gmail 1a2809e2634dba7c) with no exact sizes, so compact, readable sizes were chosen. Tracker row 674.
 - **How it should work:** on the Processor / staff File Overview, the Order Status milestone bar and the Closing Team cards take noticeably less vertical space, so more of the file fits above the fold, on a computer and on a phone.

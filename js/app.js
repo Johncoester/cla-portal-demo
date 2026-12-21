@@ -1,9 +1,9 @@
 // app.js : hash router + role-aware layout (topbar, sidebar, welcome title, footer).
 import { openNotification } from './data/bell-open.js?v=202611162100';
-import { getAdapter } from './data/adapter.js?v=202612210600';
+import { getAdapter } from './data/adapter.js?v=202612210800';
 import { createNotificationLive, paintNotificationBadge, bellNum, keepBellCount, keptBellCount } from './data/notif-live.js?v=202612041430';
 import { importWithRetry } from './data/import-retry.js?v=202611242200';
-import { prefetchDealTab } from './pages/deal-tab.js?v=202612210600';
+import { prefetchDealTab } from './pages/deal-tab.js?v=202612210800';
 import { html, raw, toText, esc, $, $$, toast, closeModal, fmtDate, fmtMoney } from './ui.js?v=202611161500';
 import { fileDatesHtml, fileDateCanEdit, mountFileDates } from './pages/file-dates.js?v=202612080470';
 import { runsOrders, isProcessor, isStaff, isClient, isAgent, isOutside, roleLabel, fileRolesLabel, accountTypeLabel, isClientOnlyUser, phoneTyping, formatMoneyInput, localDate } from './data/constants.js?v=202612080470';
@@ -13,7 +13,7 @@ import { canUseGmail } from './data/gmail-email.js?v=202611191000';
 import { canSeeGmailStatus } from './data/gmail-status.js?v=202611314630';
 import { canSeeActivityTime, startActivityTracker, stopActivityTracker } from './data/activity-time.js?v=202612111500';   // MF-135
 import { gmailAlertApplies, loadGmailProblem, gmailAlertBanner } from './data/gmail-alert.js?v=202611314620';
-import { readSavedFileReturn, dismissOpenTasksBanner, shouldLoadOpenTasksBanner, cachedOpenTaskSummary, loadAgentOpenTaskSummary, agentAfterLoginHash, hideBannerOnThisPage, openTasksBannerCopy, clearOpenTasksState } from './data/agent-open-tasks.js?v=202612101700';
+import { readSavedFileReturn, dismissOpenTasksBanner, shouldLoadOpenTasksBanner, cachedOpenTaskSummary, loadAgentOpenTaskSummary, agentAfterLoginHash, hideBannerOnThisPage, openTasksBannerCopy, clearOpenTasksState } from './data/agent-open-tasks.js?v=202612210800';
 import { acctCanRead } from './data/accounting.js?v=202612161610';
 import { setModuleMap, modOn, modBeta, moduleById, canManageModules, BETA_LABEL } from './data/modules.js?v=202612080470';
 import { phaseOf } from './data/agent-portal.js?v=202612121610';
@@ -35,6 +35,7 @@ import { staffDealNav, wireFileFolds } from './file-sidebar.js?v=202612141700';
 import { WORKSPACES, wsById, usesWorkspaces, currentWs, lastWs, setWs, clearSessionWs, routeWs, navInWs, hrVisible, hrOnly } from './workspace.js?v=202612151830';
 import { hrCanManage, hrIsSuper, HR_HEARTBEAT_MS } from './data/hr.js?v=202611314800';   // HR workspace (John + Francis, Nov 4)   // John, Nov 4: Workspace dropdown (Admin / Super admin)
 import { applyActing, writeActing, ACTING_LABEL } from './data/acting-role.js?v=202612111400';   // MF-114: View as Agent / Buyer or Seller
+import { headerShowsAgentNameOnly } from './data/agent-user.js?v=202612210800';   // NG-14: agents see only their name in the top-right header
 // Speed (Dec 8 2026): pointing at, touching or focusing a Place Order button starts the people list Place Order opens with, so it is already
 // on its way when the click lands. The data layer keeps one start for 90 seconds, so repeating this costs nothing.
 ['pointerover', 'touchstart', 'focusin'].forEach((type) => document.addEventListener(type, (e) => {
@@ -61,7 +62,7 @@ function warmPlaceOrderModules() {
   if (placeOrderModules) return;
   placeOrderModules = true;
   try { if (typeof window !== 'undefined' && window.claPreload) window.claPreload('orders/new'); } catch (e) { /* the import below loads them level by level */ }   // round six: every Place Order script file at once (index.html lists them)
-  try { import('./pages/ordernew.js?v=202612210600').then((m) => { placeOrderMod = m; warmLayoutSoon(); }).catch(() => { placeOrderModules = false; }); } catch (e) { placeOrderModules = false; }   // the plain import, not the route loader: a failed fetch here must not look like a page open
+  try { import('./pages/ordernew.js?v=202612210800').then((m) => { placeOrderMod = m; warmLayoutSoon(); }).catch(() => { placeOrderModules = false; }); } catch (e) { placeOrderModules = false; }   // the plain import, not the route loader: a failed fetch here must not look like a page open
 }
 // PHONE FORMAT (Matt, Oct 31): every phone input (data-phone, or a form field of type tel) formats itself as xxx-xxx-xxxx while typing
 document.addEventListener('input', (e) => { const el = e.target; if (!(el instanceof HTMLInputElement) || !(el.type === 'tel' || el.hasAttribute('data-phone'))) return;
@@ -91,22 +92,22 @@ export function useRouteLoader(next) {
 const loadRoute = (load) => importWithRetry(() => fetchRoute(load));
 const pages = {
   login: () => loadRoute(() => import('./pages/entry.js?v=202612172345')),
-  dashboard: () => loadRoute(() => import('./pages/dashboard.js?v=202612210600')),
-  orders: () => loadRoute(() => import('./pages/orders.js?v=202612180215')),
-  'orders/new': () => loadRoute(() => import('./pages/ordernew.js?v=202612210600')),
-  deal: () => loadRoute(() => import('./pages/deal.js?v=202612210600')),
+  dashboard: () => loadRoute(() => import('./pages/dashboard.js?v=202612210800')),
+  orders: () => loadRoute(() => import('./pages/orders.js?v=202612210800')),
+  'orders/new': () => loadRoute(() => import('./pages/ordernew.js?v=202612210800')),
+  deal: () => loadRoute(() => import('./pages/deal.js?v=202612210800')),
   users: () => loadRoute(() => import('./pages/users.js?v=202612080470')),
   profile: () => loadRoute(() => import('./pages/profile.js?v=202612172345')),
   'contact-us': () => loadRoute(() => import('./pages/contact.js?v=202611161500')),
   teams: () => loadRoute(() => import('./pages/teams.js?v=202611161500')),
-  templates: () => loadRoute(() => import('./pages/templates.js?v=202612210600')),
-  'admin/templates': () => loadRoute(() => import('./pages/templates.js?v=202612210600')),
+  templates: () => loadRoute(() => import('./pages/templates.js?v=202612210800')),
+  'admin/templates': () => loadRoute(() => import('./pages/templates.js?v=202612210800')),
   library: () => loadRoute(() => import('./pages/library.js?v=202612080470')),
   activity: () => loadRoute(() => import('./pages/activity.js?v=202611161500')),
   outbox: () => loadRoute(() => import('./pages/outbox.js?v=202612080470')),
-  tasks: () => loadRoute(() => import('./pages/tasks.js?v=202612210600')),            // Matt, Nov 2: all tasks across files (filters, sort, Buyer / Seller / Agent groups)
+  tasks: () => loadRoute(() => import('./pages/tasks.js?v=202612210800')),            // Matt, Nov 2: all tasks across files (filters, sort, Buyer / Seller / Agent groups)
   'task-grid': () => loadRoute(() => import('./pages/taskgrid.js?v=202612180215')),   // Matt, Nov 2: files down the side. MF-053: File No, Property, Closing Date, then the four party columns.
-  schedule: () => loadRoute(() => import('./pages/schedule.js?v=202612210600')),   // public closing-time link (no sign-in needed)
+  schedule: () => loadRoute(() => import('./pages/schedule.js?v=202612210800')),   // public closing-time link (no sign-in needed)
   'schedule-party': () => loadRoute(() => import('./pages/schedule-party.js?v=202612172345')),   // MF-056 buyer / seller scheduling link (no sign-in)
   crm: () => loadRoute(() => import('./pages/crm.js?v=202612181200')),   // John, Nov 2: the CRM. Only reachable when the `crm` feature flag is on (features.js)
   modules: () => loadRoute(() => import('./pages/modules.js?v=202612080470')),
@@ -313,7 +314,7 @@ async function layout(u, view, route, ws = 'everything', prep = {}) {
     <div class="co-topr"><button type="button" class="ghost" data-file-nav-toggle aria-expanded="false" aria-controls="global-nav">Show portal menu</button><a class="co-home" href="#${homeFor(u)}" data-co-home>${dashLabel(u)}</a>
       <div class="notif-wrap"><button class="bell" data-bell title="${bellNum(unread)} unread notification(s)" aria-label="Notifications"><img src="assets/img/bell_new.png" alt=""><span class="notification-num">${bellNum(unread)}</span></button>
         <div class="notif-dd" hidden><div class="notif-head"><strong>Notifications</strong><button class="linkish" data-readall>Mark all read</button></div><ul class="notif-list"><li class="muted">Loading&hellip;</li></ul></div></div>
-      ${voiceMenuOn() ? voiceMenuHtml(voiceDeal(deal)) : ''}${VIEW_AS ? viewAsHtml(u) : ''}<div class="user-menu"><button class="user-btn" data-usermenu>Signed in as <b>${u.firstName} ${u.lastName}</b> <span class="role-tag" data-role-tag>${deal ? `${deal.myRoleLabel || deal.myRole} on this file` : fileRolesLabel(u.fileLabels || u.fileRoles)}</span> &#9662;</button>
+      ${voiceMenuOn() ? voiceMenuHtml(voiceDeal(deal)) : ''}${VIEW_AS ? viewAsHtml(u) : ''}<div class="user-menu"><button class="user-btn" data-usermenu>Signed in as <b>${u.firstName} ${u.lastName}</b> ${headerShowsAgentNameOnly(u, deal) ? '' : html`<span class="role-tag" data-role-tag>${deal ? `${deal.myRoleLabel || deal.myRole} on this file` : fileRolesLabel(u.fileLabels || u.fileRoles)}</span>`} &#9662;</button>
         <ul class="user-dd" hidden><li><a href="#/profile">Profile Setting</a></li>${roleSwitchMenu(u)}<li><a href="#/contact-us">Contact Us</a></li>${demoMenu(u)}${sessionStorage.getItem(LOCK_KEY) ? html`<li class="muted" data-locked-note>${VIEW_AS && VIEW_AS.viewing ? `Viewing as this person from ${VIEW_AS.owner.firstName} ${VIEW_AS.owner.lastName}'s admin link` : 'Test link: signed in as this person only'}</li>` : raw('<li><a href="#" data-signout>Logout</a></li>')}</ul></div></div></div>
   <div class="co-wrap"><div id="global-nav" data-global-nav hidden><ul class="nav nav-pills">${core}</ul></div><p class="welcome-title co-sr" data-site-name="CLA Portal Live Test">Welcome ${u.firstName} ${u.lastName} to CLA Portal Live Test</p>${demoBanner()}${gmailAlertBanner(gmailProblem, route)}${view.clientPage && view.clientPage.tab && agentCard ? html`<div class="with-agent co-with-agent" data-with-agent><div id="view">${view.body}</div>${agentCard}</div>` : html`<div id="view">${view.body}</div>`}</div>
   <div class="footer-bar"><span><img src="assets/img/logo-icon.png" alt="" class="foot-logo"> Copyright 2026 C.L.A Title &amp; Escrow | All Rights Reserved.</span><span>Security / Privacy Policy</span></div></div>`;
@@ -324,7 +325,7 @@ async function layout(u, view, route, ws = 'everything', prep = {}) {
     <div class="topbar-right">${crmSearchOn(u, api) && (ws === 'crm' || ws === 'everything') ? raw(HEADER_SEARCH) : ''}${topButtons}
       <div class="notif-wrap"><button class="bell" data-bell title="${bellNum(unread)} unread notification(s)" aria-label="Notifications"><img src="assets/img/bell_new.png" alt=""><span class="notification-num">${bellNum(unread)}</span></button>
         <div class="notif-dd" hidden><div class="notif-head"><strong>Notifications</strong><button class="linkish" data-readall>Mark all read</button></div><ul class="notif-list"><li class="muted">Loading&hellip;</li></ul></div></div>
-      ${VIEW_AS ? viewAsHtml(u) : ''}<div class="user-menu"><button class="user-btn" data-usermenu>${u.firstName} ${u.lastName} <span class="role-tag" data-role-tag>${isOutside(u.role) ? (deal ? `${deal.myRoleLabel || deal.myRole} on this file` : fileRolesLabel(u.fileLabels || u.fileRoles)) : roleLabel(u)}</span> &#9662;</button>
+      ${VIEW_AS ? viewAsHtml(u) : ''}<div class="user-menu"><button class="user-btn" data-usermenu>${u.firstName} ${u.lastName} ${headerShowsAgentNameOnly(u, deal) ? '' : html`<span class="role-tag" data-role-tag>${isOutside(u.role) ? (deal ? `${deal.myRoleLabel || deal.myRole} on this file` : fileRolesLabel(u.fileLabels || u.fileRoles)) : roleLabel(u)}</span>`} &#9662;</button>
         <ul class="user-dd" hidden><li><a href="#/profile">Profile Setting</a></li>${roleSwitchMenu(u)}${demoMenu(u)}${sessionStorage.getItem(LOCK_KEY) ? html`<li class="muted" data-locked-note>${VIEW_AS && VIEW_AS.viewing ? `Viewing as this person from ${VIEW_AS.owner.firstName} ${VIEW_AS.owner.lastName}'s admin link` : 'Test link: signed in as this person only'}</li>` : raw('<li><a href="#" data-signout>Logout</a></li>')}</ul></div>
     </div></div></div>
   <div class="wrapper-main">
@@ -816,7 +817,7 @@ export async function render() {
       const jokeId = String(u.authId || u.id); const jokeEmail = String((u.authId ? u.authEmail : u.email) || '').trim().toLowerCase();
       if (jokeId === 'd02722a1-582b-42c0-b3d1-28d25adb758d' || jokeEmail === 'mlandsberg@clatitle.com') {
         let jokeSeen = 'unavailable'; try { jokeSeen = localStorage.getItem('cla-portal:matt-joke-broken-screen:' + jokeId); } catch (e) { /* blocked storage: skip */ }
-        if (!jokeSeen && !mattJokeAsked) { mattJokeAsked = true; import('./matt-joke-screen.js?v=202612210600').then((m) => m.showMattJokeOverlay({ user: u })).catch(() => { /* a joke never breaks the page */ }); }
+        if (!jokeSeen && !mattJokeAsked) { mattJokeAsked = true; import('./matt-joke-screen.js?v=202612210800').then((m) => m.showMattJokeOverlay({ user: u })).catch(() => { /* a joke never breaks the page */ }); }
       }
     }
   };
