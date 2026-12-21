@@ -13,6 +13,12 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Mobile file pages: Tasks, Inbox / Messages and Documents next to This File (MF-170)
+- **Status:** In review (PR open, no database change). Matt Landsberg, email "Portal Feedback Dec 16" (Gmail 1a27febd80ca6c04, Dec 16 2026); confirmed Dec 16 2026 3:49 PM ET (Gmail 1a2809e2634dba7c): "every page in a file, every role". Tracker row 677.
+- **How it should work:** Matt found Tasks, Emails and Documents hard to find on a phone. On a phone, those buttons go to the top of the screen, next to This File (where he drew Xs on his screenshot), on every page in a file, for every role.
+- **What's built:** look only (JS shell + CSS). On a phone (860px and narrower), the file pages that use the This File button (Processor, Preprocessor, Admin, Super admin, Sales Person, Sales Team, Buyer Agent, Listing Agent) show Tasks (My Tasks for agents, as in their file menu), Inbox and Documents as buttons in the same row as This File, on every file tab and task page. They use the same links and names as the file menu, and the button for the page you are on is highlighted. The This File drawer still lists every file page as before. On a computer the new buttons are hidden and the sidebar is unchanged. Transaction Coordinators, Client-Buyers, Client-Sellers and an agent who is also a buyer or seller use the light file layout, which has no This File button; their pill tabs (Tasks / To-do list, Messages, Documents) are already at the top of every file page, so that layout is unchanged.
+- **Missing:** the New Messages count on the new top button is MF-171 (separate PR). Matt to check the look on TEST.
+
 ## Agent registration and My Agent Profile: Brokerage name and License number required (NG-13)
 - **Status:** In review (pull request open, not merged). Nathaly Guerrero, Selling Agent UAT Video 04 (Gmail 1a28b191113e3abb); confirmed Dec 18 2026 8:55 PM ET (Gmail 1a28c0328e171d7a). Tracker row 696.
 - **How it should work:** on "Set up your agent account" (agent invite link) and on Profile Setting > My Agent Profile, Brokerage name and License number are required and show the portal's red asterisk. Creating the account or saving the profile without them is blocked with a plain message. Office phone, address and other contact info stay optional.
