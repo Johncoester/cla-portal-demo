@@ -1,9 +1,9 @@
 // app.js : hash router + role-aware layout (topbar, sidebar, welcome title, footer).
 import { openNotification } from './data/bell-open.js?v=202611162100';
-import { getAdapter } from './data/adapter.js?v=202612210600';
+import { getAdapter } from './data/adapter.js?v=202612210715';
 import { createNotificationLive, paintNotificationBadge, bellNum, keepBellCount, keptBellCount } from './data/notif-live.js?v=202612041430';
 import { importWithRetry } from './data/import-retry.js?v=202611242200';
-import { prefetchDealTab } from './pages/deal-tab.js?v=202612210600';
+import { prefetchDealTab } from './pages/deal-tab.js?v=202612210715';
 import { html, raw, toText, esc, $, $$, toast, closeModal, fmtDate, fmtMoney } from './ui.js?v=202611161500';
 import { fileDatesHtml, fileDateCanEdit, mountFileDates } from './pages/file-dates.js?v=202612080470';
 import { runsOrders, isProcessor, isStaff, isClient, isAgent, isOutside, roleLabel, fileRolesLabel, accountTypeLabel, isClientOnlyUser, phoneTyping, formatMoneyInput, localDate } from './data/constants.js?v=202612080470';
@@ -61,7 +61,7 @@ function warmPlaceOrderModules() {
   if (placeOrderModules) return;
   placeOrderModules = true;
   try { if (typeof window !== 'undefined' && window.claPreload) window.claPreload('orders/new'); } catch (e) { /* the import below loads them level by level */ }   // round six: every Place Order script file at once (index.html lists them)
-  try { import('./pages/ordernew.js?v=202612210600').then((m) => { placeOrderMod = m; warmLayoutSoon(); }).catch(() => { placeOrderModules = false; }); } catch (e) { placeOrderModules = false; }   // the plain import, not the route loader: a failed fetch here must not look like a page open
+  try { import('./pages/ordernew.js?v=202612210715').then((m) => { placeOrderMod = m; warmLayoutSoon(); }).catch(() => { placeOrderModules = false; }); } catch (e) { placeOrderModules = false; }   // the plain import, not the route loader: a failed fetch here must not look like a page open
 }
 // PHONE FORMAT (Matt, Oct 31): every phone input (data-phone, or a form field of type tel) formats itself as xxx-xxx-xxxx while typing
 document.addEventListener('input', (e) => { const el = e.target; if (!(el instanceof HTMLInputElement) || !(el.type === 'tel' || el.hasAttribute('data-phone'))) return;
@@ -91,22 +91,22 @@ export function useRouteLoader(next) {
 const loadRoute = (load) => importWithRetry(() => fetchRoute(load));
 const pages = {
   login: () => loadRoute(() => import('./pages/entry.js?v=202612172345')),
-  dashboard: () => loadRoute(() => import('./pages/dashboard.js?v=202612210600')),
+  dashboard: () => loadRoute(() => import('./pages/dashboard.js?v=202612210715')),
   orders: () => loadRoute(() => import('./pages/orders.js?v=202612180215')),
-  'orders/new': () => loadRoute(() => import('./pages/ordernew.js?v=202612210600')),
-  deal: () => loadRoute(() => import('./pages/deal.js?v=202612210600')),
+  'orders/new': () => loadRoute(() => import('./pages/ordernew.js?v=202612210715')),
+  deal: () => loadRoute(() => import('./pages/deal.js?v=202612210715')),
   users: () => loadRoute(() => import('./pages/users.js?v=202612080470')),
   profile: () => loadRoute(() => import('./pages/profile.js?v=202612172345')),
   'contact-us': () => loadRoute(() => import('./pages/contact.js?v=202611161500')),
   teams: () => loadRoute(() => import('./pages/teams.js?v=202611161500')),
-  templates: () => loadRoute(() => import('./pages/templates.js?v=202612210600')),
-  'admin/templates': () => loadRoute(() => import('./pages/templates.js?v=202612210600')),
+  templates: () => loadRoute(() => import('./pages/templates.js?v=202612210715')),
+  'admin/templates': () => loadRoute(() => import('./pages/templates.js?v=202612210715')),
   library: () => loadRoute(() => import('./pages/library.js?v=202612080470')),
   activity: () => loadRoute(() => import('./pages/activity.js?v=202611161500')),
   outbox: () => loadRoute(() => import('./pages/outbox.js?v=202612080470')),
-  tasks: () => loadRoute(() => import('./pages/tasks.js?v=202612210600')),            // Matt, Nov 2: all tasks across files (filters, sort, Buyer / Seller / Agent groups)
+  tasks: () => loadRoute(() => import('./pages/tasks.js?v=202612210715')),            // Matt, Nov 2: all tasks across files (filters, sort, Buyer / Seller / Agent groups)
   'task-grid': () => loadRoute(() => import('./pages/taskgrid.js?v=202612180215')),   // Matt, Nov 2: files down the side. MF-053: File No, Property, Closing Date, then the four party columns.
-  schedule: () => loadRoute(() => import('./pages/schedule.js?v=202612210600')),   // public closing-time link (no sign-in needed)
+  schedule: () => loadRoute(() => import('./pages/schedule.js?v=202612210715')),   // public closing-time link (no sign-in needed)
   'schedule-party': () => loadRoute(() => import('./pages/schedule-party.js?v=202612172345')),   // MF-056 buyer / seller scheduling link (no sign-in)
   crm: () => loadRoute(() => import('./pages/crm.js?v=202612181200')),   // John, Nov 2: the CRM. Only reachable when the `crm` feature flag is on (features.js)
   modules: () => loadRoute(() => import('./pages/modules.js?v=202612080470')),
@@ -295,7 +295,15 @@ async function layout(u, view, route, ws = 'everything', prep = {}) {
   }) : '';
   const dealNav = deal && pureBuyer ? html`<li class="nav-sep">This file</li>${link('overview', 'Overview', 'orders')}${tasksNav}${link('inbox', 'Messages', 'inbox')}${link('documents', 'Documents', 'documents')}${link('closing', 'Closing appointment', 'task')}${link('activity', 'Activity', 'activity')}`
     : deal ? html`<li class="nav-sep">This file</li>${fileHead}${(api.features || {}).accounting && acctCanRead(u) && modOn('accounting') ? orderNav : legacyFile}` : '';   // FF-103: Accounting readers get the rearranged file menu. Everyone else keeps the shorter menu.
-  const thisFileNav = dealNav ? html`<li class="this-file-tool"><button type="button" class="ghost this-file-toggle" data-this-file-toggle aria-expanded="false" aria-controls="this-file-nav">This File</button></li><li class="this-file-nav" id="this-file-nav" data-this-file-nav tabindex="-1"><div class="this-file-nav-head"><span>This File</span><button type="button" class="ghost this-file-nav-close" data-this-file-close aria-label="Close This File menu">Close</button></div><ul class="nav nav-pills">${dealNav}</ul></li>` : '';   // JC-MOBILE-1 (John, Nov 23 2026 3:34 PM ET): on a phone the file menu starts behind This File
+  // MF-170 (Matt, Dec 16 2026, confirmed "every page in a file, every role"): on a phone, Tasks, the file's messages (Inbox / Messages) and Documents
+  // sit at the top of every file page, next to This File, instead of only inside the This File drawer. Same links and names as the file menu.
+  // Buyers, sellers, agents who are also a buyer or seller, and Transaction Coordinators use the light shell, whose pill tabs are already at the top.
+  const quickBtn = (key, href, label, on) => html`<a class="ghost this-file-quick-btn${on ? ' on' : ''}" href="${href}" data-mf170-quick="${key}"${on ? raw(' aria-current="page"') : ''}>${label}</a>`;
+  const quickTasks = fileAgent
+    ? quickBtn('tasks', `#/deals/${dealId}/tasks?mine=1`, 'My Tasks', t === 'tasks')
+    : quickBtn('tasks', `#/deals/${dealId}/tasks`, pureBuyer ? 'To-do list' : 'Tasks', t === 'tasks' && !mineNav);
+  const thisFileQuick = dealNav ? html`<li class="this-file-quick" data-mf170-quick-nav aria-label="Tasks, messages and documents for this file">${quickTasks}${quickBtn('inbox', `#/deals/${dealId}/inbox`, deal && isClient(deal.myRole) ? 'Messages' : 'Inbox', t === 'inbox')}${quickBtn('documents', `#/deals/${dealId}/documents`, 'Documents', t === 'documents')}</li>` : '';
+  const thisFileNav = dealNav ? html`<li class="this-file-tool"><button type="button" class="ghost this-file-toggle" data-this-file-toggle aria-expanded="false" aria-controls="this-file-nav">This File</button></li>${thisFileQuick}<li class="this-file-nav" id="this-file-nav" data-this-file-nav tabindex="-1"><div class="this-file-nav-head"><span>This File</span><button type="button" class="ghost this-file-nav-close" data-this-file-close aria-label="Close This File menu">Close</button></div><ul class="nav nav-pills">${dealNav}</ul></li>` : '';   // JC-MOBILE-1 (John, Nov 23 2026 3:34 PM ET): on a phone the file menu starts behind This File
   // Inside a file the portal menu starts closed for every role. The file name and file tabs stay. The button only shows or hides that menu.
   const fileNav = !!deal;
   const contact = isStaff(u.role) || hrOnly(u) ? '' : html`<li class="nav-item"><a class="nav-link contact-us ${route.page === 'contact-us' ? 'active' : ''}" href="#/contact-us"${tip('Contact Us')}>${lbl('contact-us', 'Contact Us')}</a></li>`;
@@ -816,7 +824,7 @@ export async function render() {
       const jokeId = String(u.authId || u.id); const jokeEmail = String((u.authId ? u.authEmail : u.email) || '').trim().toLowerCase();
       if (jokeId === 'd02722a1-582b-42c0-b3d1-28d25adb758d' || jokeEmail === 'mlandsberg@clatitle.com') {
         let jokeSeen = 'unavailable'; try { jokeSeen = localStorage.getItem('cla-portal:matt-joke-broken-screen:' + jokeId); } catch (e) { /* blocked storage: skip */ }
-        if (!jokeSeen && !mattJokeAsked) { mattJokeAsked = true; import('./matt-joke-screen.js?v=202612210600').then((m) => m.showMattJokeOverlay({ user: u })).catch(() => { /* a joke never breaks the page */ }); }
+        if (!jokeSeen && !mattJokeAsked) { mattJokeAsked = true; import('./matt-joke-screen.js?v=202612210715').then((m) => m.showMattJokeOverlay({ user: u })).catch(() => { /* a joke never breaks the page */ }); }
       }
     }
   };

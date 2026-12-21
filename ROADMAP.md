@@ -13,6 +13,12 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Mobile file pages: Tasks, Inbox / Messages and Documents next to This File (MF-170)
+- **Status:** In review (PR open, no database change). Matt Landsberg, email "Portal Feedback Dec 16" (Gmail 1a27febd80ca6c04, Dec 16 2026); confirmed Dec 16 2026 3:49 PM ET (Gmail 1a2809e2634dba7c): "every page in a file, every role". Tracker row 677.
+- **How it should work:** Matt found Tasks, Emails and Documents hard to find on a phone. On a phone, those buttons go to the top of the screen, next to This File (where he drew Xs on his screenshot), on every page in a file, for every role.
+- **What's built:** look only (JS shell + CSS). On a phone (860px and narrower), the file pages that use the This File button (Processor, Preprocessor, Admin, Super admin, Sales Person, Sales Team, Buyer Agent, Listing Agent) show Tasks (My Tasks for agents, as in their file menu), Inbox and Documents as buttons in the same row as This File, on every file tab and task page. They use the same links and names as the file menu, and the button for the page you are on is highlighted. The This File drawer still lists every file page as before. On a computer the new buttons are hidden and the sidebar is unchanged. Transaction Coordinators, Client-Buyers, Client-Sellers and an agent who is also a buyer or seller use the light file layout, which has no This File button; their pill tabs (Tasks / To-do list, Messages, Documents) are already at the top of every file page, so that layout is unchanged.
+- **Missing:** the New Messages count on the new top button is MF-171 (separate PR). Matt to check the look on TEST.
+
 ## File Overview: compact Order Status bar and Closing Team (MF-167)
 - **Status:** In review (PR open, no database change). Matt Landsberg, email "Portal Feedback Dec 16" (Gmail 1a27febd80ca6c04, Dec 16 2026); confirmed Dec 16 2026 3:49 PM ET (Gmail 1a2809e2634dba7c) with no exact sizes, so compact, readable sizes were chosen. Tracker row 674.
 - **How it should work:** on the Processor / staff File Overview, the Order Status milestone bar and the Closing Team cards take noticeably less vertical space, so more of the file fits above the fold, on a computer and on a phone.
