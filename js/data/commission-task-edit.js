@@ -5,7 +5,7 @@
  * the Agent fees box), then saves the task. CLA staff and the TC still see a clearly read-only box (they change it in Agent fees).
  * No database change: the task guard still rewrites Commission ($) from Agent fees. */
 import { AGENT_ROLE_SIDE, readAgentFees, feeNumber } from './agent-fees.js?v=202611246500';
-import { formatCommissionMoney, moneyAmountOrZero } from './templates.js?v=202612210610';
+import { formatCommissionMoney, moneyAmountOrZero } from './templates.js?v=202612210815';
 
 export const COMMISSION_EDIT_HINT = 'Type your commission amount. Saving this task saves it for CLA Title.';
 // MF-131 (Matt, Dec 14 2026: "remove agent fees box"): agents no longer see the Agent fees box, so nothing an agent reads may point to it.
@@ -94,4 +94,42 @@ export async function saveCommissionFromTask(api, t, typed) {
   catch (e) { throw amountError(`Your commission was not saved. ${e.message || 'Try again, or ask CLA Title for help.'}`); }
   ce.amount = n;   // a second save in this same form with the same amount changes nothing; admin and other fees are untouched, so ce.fees stays right
   return true;
+}
+
+/* NG-15 (Nathaly Guerrero, Selling Agent UAT Video 04, confirmed Dec 18 2026 8:55 PM ET, Gmail 1a28c0328e171d7a; tracker row 698):
+ * the dollar boxes on the Commission information task (Commission ($), Broker fee ($), Total commission ($)) show $X,XXX.XX, the same as the
+ * money boxes on the new order screen (NG-2). Display only: every reader of these boxes already ignores "$" and commas (feeNumber,
+ * moneyAmountOrZero, and the TEST database guard strips both), so saving, the total and Agent fees are unchanged. Blank stays blank;
+ * anything that is not a plain amount is left as typed so the existing plain error still shows. */
+export const COMMISSION_MONEY_KEYS = ['commission_amount', 'commission_shown', 'broker_fee', 'total_commission'];
+export const isCommissionMoneyField = (t, f) => !!t && t.templateCode === 'commissions' && !!f && f.type === 'money' && COMMISSION_MONEY_KEYS.includes(f.k);
+export function commissionCurrency(v) {
+  const s = String(v == null ? '' : v);
+  if (!s.trim()) return '';
+  const plain = s.trim().replace(/[$,\s]/g, '');
+  if (!/^\d+(\.\d+)?$|^\.\d+$/.test(plain)) return s;
+  const n = Number(plain);
+  if (!Number.isFinite(n)) return s;
+  return '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+/* NG-15: the task page line under the description read "... · template commissions v3". Nathaly saw this internal template tag
+ * (written "(view : template-commission-v1)" in the confirm-back) and asked for it to be removed. On the Commission information task the
+ * "· template ..." part is left out for every role. Display only; no database change. */
+export const hideCommissionTemplateTag = (t) => !!t && t.templateCode === 'commissions';
+/* NG-15: also drop a literal "(view : template-...)" tag if a stored task description ever carries one. */
+export function cleanTaskDescription(text) {
+  if (typeof text !== 'string') return text;
+  return text.replace(/\s*\(\s*view\s*:\s*template-[a-z0-9_-]+\s*\)/gi, '').replace(/[ \t]{2,}/g, ' ').trim();
+}
+/* NG-15: a Commission information dollar answer is saved as the plain number it always was ("1500.5"), never with "$" or commas, so stored
+ * answers, comparisons and history stay the same as before. A blank or bad amount is returned unchanged. */
+export function plainCommissionAmount(v) {
+  if (typeof v !== 'string' || !v.trim()) return v;
+  const plain = v.trim().replace(/[$,\s]/g, '');
+  return /^\d+(\.\d+)?$|^\.\d+$/.test(plain) ? plain : v;
+}
+export function plainCommissionAnswers(t, data) {
+  if (!t || t.templateCode !== 'commissions' || !data) return data;
+  for (const k of COMMISSION_MONEY_KEYS) if (k in data) data[k] = plainCommissionAmount(data[k]);
+  return data;
 }

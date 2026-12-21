@@ -13,6 +13,14 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Commission information task: dollar amounts as currency, internal template tag removed (NG-15)
+- **Status:** In review (pull request open, no database change). Nathaly Guerrero, Selling Agent UAT Video 04 (Gmail 1a28b191113e3abb); confirmed Dec 18 2026 8:55 PM ET (Gmail 1a28c0328e171d7a). Tracker row 698.
+- **How it should work:** on My Tasks > Commission information, Commission ($), Broker fee ($) and Total commission ($) show as currency ($16,500.00), like the money boxes on the new order screen, while editing and after saving. The internal text under the description (shown on screen as "· template commissions v3"; written "(view : template-commission-v1)" in the confirm-back) is removed.
+- **What's built:** the three dollar boxes, and the saved answers view, show $X,XXX.XX; leaving a box the user typed in formats it; the total updates as currency while typing. Dollar answers are still saved as plain numbers, so saving, the total, Agent fees and the database checks are unchanged. A bad amount stays as typed and keeps its plain error. The "· template ..." part of the line under the description is left out on the Commission information task for every role; other tasks keep it (the walkthrough uses "template lender_info"). A literal "(view : template-...)" tag in a stored description is hidden on the task page and the Tasks list. Screen checks only; no database change.
+- **Roles:** Buyer Agent, Listing Agent, Processor, Preprocessor, Admin, Super admin see the formatted boxes. Transaction Coordinator sees the formatted saved answers. Sales Person / Sales Team are told the answers are private, so there is nothing to format; they also no longer see the template tag.
+- **Missing:** nothing known. Nathaly to check on TEST.
+- Test: `test/test-ng-15-commission-currency-and-clean-desc.js`.
+
 ## Agent registration and My Agent Profile: Brokerage name and License number required (NG-13)
 - **Status:** In review (pull request open, not merged). Nathaly Guerrero, Selling Agent UAT Video 04 (Gmail 1a28b191113e3abb); confirmed Dec 18 2026 8:55 PM ET (Gmail 1a28c0328e171d7a). Tracker row 696.
 - **How it should work:** on "Set up your agent account" (agent invite link) and on Profile Setting > My Agent Profile, Brokerage name and License number are required and show the portal's red asterisk. Creating the account or saving the profile without them is blocked with a plain message. Office phone, address and other contact info stay optional.
