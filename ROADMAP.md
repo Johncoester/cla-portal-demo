@@ -13,6 +13,13 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Request Update: "General File Update" option (NG-16)
+- **Status:** In review (pull request open, not merged). Nathaly Guerrero, Selling Agent UAT Video 04; confirmed Dec 18 2026 8:55 PM ET (Gmail 1a28c0328e171d7a). Tracker row 699.
+- **How it should work:** the Request Update topic dropdown on the File Overview (Buyer Agent, Listing Agent) and the client's "Ask for an update" modal (Client-Buyer, Client-Seller) offer "General File Update" as well as the six earlier topics. "Note (optional)" stays as it is.
+- **What's built:** "General File Update" added to the one shared topic list (UPDATE_TOPICS), which feeds every dropdown and the topic checks in the client modal and the mock adapter. Staff (Transaction Coordinator, Processor, Preprocessor, Admin, Super admin) see the topic on the request and answer it as before. No database change: the topic is stored as plain text and the server does not check it against a list.
+- **Missing:** not merged or checked on TEST.
+- Test: `test/test-ng-16-general-file-update.js`.
+
 ## Commission information task: dollar amounts as currency, internal template tag removed (NG-15)
 - **Status:** In review (pull request open, no database change). Nathaly Guerrero, Selling Agent UAT Video 04 (Gmail 1a28b191113e3abb); confirmed Dec 18 2026 8:55 PM ET (Gmail 1a28c0328e171d7a). Tracker row 698.
 - **How it should work:** on My Tasks > Commission information, Commission ($), Broker fee ($) and Total commission ($) show as currency ($16,500.00), like the money boxes on the new order screen, while editing and after saving. The internal text under the description (shown on screen as "· template commissions v3"; written "(view : template-commission-v1)" in the confirm-back) is removed.
