@@ -1,7 +1,7 @@
 // Orders list: tabs Open / Closed / On Hold / Cancelled / All, search box. Same columns as the old portal.
 import { html, fmtDate, pill, $, $$, raw, options } from '../ui.js?v=202611161500';
 import { overdueBoxHtml } from '../data/task-urgency.js';
-import { holdsAgentRole } from '../data/agent-user.js?v=202612080600';
+import { holdsAgentRole } from '../data/agent-user.js?v=202612210800';
 import { runsOrders, isClient, isAgent, isProcessor, isOutside, isClientOnlyUser, localDate, TX_TYPES, STAGES } from '../data/constants.js?v=202612080470';
 import { clientHomeFiles, clientHomeCards } from './client-home.js?v=202612180215';
 import { filterDeals, sortDeals, DEAL_SORT_DIR } from '../data/task-board.js?v=202612180215';

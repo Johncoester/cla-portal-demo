@@ -13,10 +13,10 @@ import { canUseGmail } from './data/gmail-email.js?v=202611191000';
 import { canSeeGmailStatus } from './data/gmail-status.js?v=202611314630';
 import { canSeeActivityTime, startActivityTracker, stopActivityTracker } from './data/activity-time.js?v=202612111500';   // MF-135
 import { gmailAlertApplies, loadGmailProblem, gmailAlertBanner } from './data/gmail-alert.js?v=202611314620';
-import { readSavedFileReturn, dismissOpenTasksBanner, shouldLoadOpenTasksBanner, cachedOpenTaskSummary, loadAgentOpenTaskSummary, agentAfterLoginHash, hideBannerOnThisPage, openTasksBannerCopy, clearOpenTasksState } from './data/agent-open-tasks.js?v=202612101700';
+import { readSavedFileReturn, dismissOpenTasksBanner, shouldLoadOpenTasksBanner, cachedOpenTaskSummary, loadAgentOpenTaskSummary, agentAfterLoginHash, hideBannerOnThisPage, openTasksBannerCopy, clearOpenTasksState } from './data/agent-open-tasks.js?v=202612210800';
 import { acctCanRead } from './data/accounting.js?v=202612161610';
 import { setModuleMap, modOn, modBeta, moduleById, canManageModules, BETA_LABEL } from './data/modules.js?v=202612080470';
-import { phaseOf } from './data/agent-portal.js?v=202612121610';
+import { phaseOf } from './data/agent-portal.js?v=202612210830';
 import { scheduleNavLines } from './data/scheduling-details.js?v=202612080470';
 import { applyTheme, themeOn } from './theme.js?v=202611070139';   // CARD THEME MOCKUP (opt-in, ?theme=cards); off = unchanged
 import { icon } from './pages/theme-cards.js?v=202612161610';
@@ -35,6 +35,7 @@ import { staffDealNav, wireFileFolds } from './file-sidebar.js?v=202612141700';
 import { WORKSPACES, wsById, usesWorkspaces, currentWs, lastWs, setWs, clearSessionWs, routeWs, navInWs, hrVisible, hrOnly } from './workspace.js?v=202612151830';
 import { hrCanManage, hrIsSuper, HR_HEARTBEAT_MS } from './data/hr.js?v=202611314800';   // HR workspace (John + Francis, Nov 4)   // John, Nov 4: Workspace dropdown (Admin / Super admin)
 import { applyActing, writeActing, ACTING_LABEL } from './data/acting-role.js?v=202612111400';   // MF-114: View as Agent / Buyer or Seller
+import { headerShowsAgentNameOnly } from './data/agent-user.js?v=202612210800';   // NG-14: agents see only their name in the top-right header
 // Speed (Dec 8 2026): pointing at, touching or focusing a Place Order button starts the people list Place Order opens with, so it is already
 // on its way when the click lands. The data layer keeps one start for 90 seconds, so repeating this costs nothing.
 ['pointerover', 'touchstart', 'focusin'].forEach((type) => document.addEventListener(type, (e) => {
@@ -295,7 +296,15 @@ async function layout(u, view, route, ws = 'everything', prep = {}) {
   }) : '';
   const dealNav = deal && pureBuyer ? html`<li class="nav-sep">This file</li>${link('overview', 'Overview', 'orders')}${tasksNav}${link('inbox', 'Messages', 'inbox')}${link('documents', 'Documents', 'documents')}${link('closing', 'Closing appointment', 'task')}${link('activity', 'Activity', 'activity')}`
     : deal ? html`<li class="nav-sep">This file</li>${fileHead}${(api.features || {}).accounting && acctCanRead(u) && modOn('accounting') ? orderNav : legacyFile}` : '';   // FF-103: Accounting readers get the rearranged file menu. Everyone else keeps the shorter menu.
-  const thisFileNav = dealNav ? html`<li class="this-file-tool"><button type="button" class="ghost this-file-toggle" data-this-file-toggle aria-expanded="false" aria-controls="this-file-nav">This File</button></li><li class="this-file-nav" id="this-file-nav" data-this-file-nav tabindex="-1"><div class="this-file-nav-head"><span>This File</span><button type="button" class="ghost this-file-nav-close" data-this-file-close aria-label="Close This File menu">Close</button></div><ul class="nav nav-pills">${dealNav}</ul></li>` : '';   // JC-MOBILE-1 (John, Nov 23 2026 3:34 PM ET): on a phone the file menu starts behind This File
+  // MF-170 (Matt, Dec 16 2026, confirmed "every page in a file, every role"): on a phone, Tasks, the file's messages (Inbox / Messages) and Documents
+  // sit at the top of every file page, next to This File, instead of only inside the This File drawer. Same links and names as the file menu.
+  // Buyers, sellers, agents who are also a buyer or seller, and Transaction Coordinators use the light shell, whose pill tabs are already at the top.
+  const quickBtn = (key, href, label, on) => html`<a class="ghost this-file-quick-btn${on ? ' on' : ''}" href="${href}" data-mf170-quick="${key}"${on ? raw(' aria-current="page"') : ''}>${label}</a>`;
+  const quickTasks = fileAgent
+    ? quickBtn('tasks', `#/deals/${dealId}/tasks?mine=1`, 'My Tasks', t === 'tasks')
+    : quickBtn('tasks', `#/deals/${dealId}/tasks`, pureBuyer ? 'To-do list' : 'Tasks', t === 'tasks' && !mineNav);
+  const thisFileQuick = dealNav ? html`<li class="this-file-quick" data-mf170-quick-nav aria-label="Tasks, messages and documents for this file">${quickTasks}${quickBtn('inbox', `#/deals/${dealId}/inbox`, deal && isClient(deal.myRole) ? 'Messages' : 'Inbox', t === 'inbox')}${quickBtn('documents', `#/deals/${dealId}/documents`, 'Documents', t === 'documents')}</li>` : '';
+  const thisFileNav = dealNav ? html`<li class="this-file-tool"><button type="button" class="ghost this-file-toggle" data-this-file-toggle aria-expanded="false" aria-controls="this-file-nav">This File</button></li>${thisFileQuick}<li class="this-file-nav" id="this-file-nav" data-this-file-nav tabindex="-1"><div class="this-file-nav-head"><span>This File</span><button type="button" class="ghost this-file-nav-close" data-this-file-close aria-label="Close This File menu">Close</button></div><ul class="nav nav-pills">${dealNav}</ul></li>` : '';   // JC-MOBILE-1 (John, Nov 23 2026 3:34 PM ET): on a phone the file menu starts behind This File
   // Inside a file the portal menu starts closed for every role. The file name and file tabs stay. The button only shows or hides that menu.
   const fileNav = !!deal;
   const contact = isStaff(u.role) || hrOnly(u) ? '' : html`<li class="nav-item"><a class="nav-link contact-us ${route.page === 'contact-us' ? 'active' : ''}" href="#/contact-us"${tip('Contact Us')}>${lbl('contact-us', 'Contact Us')}</a></li>`;
@@ -313,7 +322,7 @@ async function layout(u, view, route, ws = 'everything', prep = {}) {
     <div class="co-topr"><button type="button" class="ghost" data-file-nav-toggle aria-expanded="false" aria-controls="global-nav">Show portal menu</button><a class="co-home" href="#${homeFor(u)}" data-co-home>${dashLabel(u)}</a>
       <div class="notif-wrap"><button class="bell" data-bell title="${bellNum(unread)} unread notification(s)" aria-label="Notifications"><img src="assets/img/bell_new.png" alt=""><span class="notification-num">${bellNum(unread)}</span></button>
         <div class="notif-dd" hidden><div class="notif-head"><strong>Notifications</strong><button class="linkish" data-readall>Mark all read</button></div><ul class="notif-list"><li class="muted">Loading&hellip;</li></ul></div></div>
-      ${voiceMenuOn() ? voiceMenuHtml(voiceDeal(deal)) : ''}${VIEW_AS ? viewAsHtml(u) : ''}<div class="user-menu"><button class="user-btn" data-usermenu>Signed in as <b>${u.firstName} ${u.lastName}</b> <span class="role-tag" data-role-tag>${deal ? `${deal.myRoleLabel || deal.myRole} on this file` : fileRolesLabel(u.fileLabels || u.fileRoles)}</span> &#9662;</button>
+      ${voiceMenuOn() ? voiceMenuHtml(voiceDeal(deal)) : ''}${VIEW_AS ? viewAsHtml(u) : ''}<div class="user-menu"><button class="user-btn" data-usermenu>Signed in as <b>${u.firstName} ${u.lastName}</b> ${headerShowsAgentNameOnly(u, deal) ? '' : html`<span class="role-tag" data-role-tag>${deal ? `${deal.myRoleLabel || deal.myRole} on this file` : fileRolesLabel(u.fileLabels || u.fileRoles)}</span>`} &#9662;</button>
         <ul class="user-dd" hidden><li><a href="#/profile">Profile Setting</a></li>${roleSwitchMenu(u)}<li><a href="#/contact-us">Contact Us</a></li>${demoMenu(u)}${sessionStorage.getItem(LOCK_KEY) ? html`<li class="muted" data-locked-note>${VIEW_AS && VIEW_AS.viewing ? `Viewing as this person from ${VIEW_AS.owner.firstName} ${VIEW_AS.owner.lastName}'s admin link` : 'Test link: signed in as this person only'}</li>` : raw('<li><a href="#" data-signout>Logout</a></li>')}</ul></div></div></div>
   <div class="co-wrap"><div id="global-nav" data-global-nav hidden><ul class="nav nav-pills">${core}</ul></div><p class="welcome-title co-sr" data-site-name="CLA Portal Live Test">Welcome ${u.firstName} ${u.lastName} to CLA Portal Live Test</p>${demoBanner()}${gmailAlertBanner(gmailProblem, route)}${view.clientPage && view.clientPage.tab && agentCard ? html`<div class="with-agent co-with-agent" data-with-agent><div id="view">${view.body}</div>${agentCard}</div>` : html`<div id="view">${view.body}</div>`}</div>
   <div class="footer-bar"><span><img src="assets/img/logo-icon.png" alt="" class="foot-logo"> Copyright 2026 C.L.A Title &amp; Escrow | All Rights Reserved.</span><span>Security / Privacy Policy</span></div></div>`;
@@ -324,7 +333,7 @@ async function layout(u, view, route, ws = 'everything', prep = {}) {
     <div class="topbar-right">${crmSearchOn(u, api) && (ws === 'crm' || ws === 'everything') ? raw(HEADER_SEARCH) : ''}${topButtons}
       <div class="notif-wrap"><button class="bell" data-bell title="${bellNum(unread)} unread notification(s)" aria-label="Notifications"><img src="assets/img/bell_new.png" alt=""><span class="notification-num">${bellNum(unread)}</span></button>
         <div class="notif-dd" hidden><div class="notif-head"><strong>Notifications</strong><button class="linkish" data-readall>Mark all read</button></div><ul class="notif-list"><li class="muted">Loading&hellip;</li></ul></div></div>
-      ${VIEW_AS ? viewAsHtml(u) : ''}<div class="user-menu"><button class="user-btn" data-usermenu>${u.firstName} ${u.lastName} <span class="role-tag" data-role-tag>${isOutside(u.role) ? (deal ? `${deal.myRoleLabel || deal.myRole} on this file` : fileRolesLabel(u.fileLabels || u.fileRoles)) : roleLabel(u)}</span> &#9662;</button>
+      ${VIEW_AS ? viewAsHtml(u) : ''}<div class="user-menu"><button class="user-btn" data-usermenu>${u.firstName} ${u.lastName} ${headerShowsAgentNameOnly(u, deal) ? '' : html`<span class="role-tag" data-role-tag>${isOutside(u.role) ? (deal ? `${deal.myRoleLabel || deal.myRole} on this file` : fileRolesLabel(u.fileLabels || u.fileRoles)) : roleLabel(u)}</span>`} &#9662;</button>
         <ul class="user-dd" hidden><li><a href="#/profile">Profile Setting</a></li>${roleSwitchMenu(u)}${demoMenu(u)}${sessionStorage.getItem(LOCK_KEY) ? html`<li class="muted" data-locked-note>${VIEW_AS && VIEW_AS.viewing ? `Viewing as this person from ${VIEW_AS.owner.firstName} ${VIEW_AS.owner.lastName}'s admin link` : 'Test link: signed in as this person only'}</li>` : raw('<li><a href="#" data-signout>Logout</a></li>')}</ul></div>
     </div></div></div>
   <div class="wrapper-main">
