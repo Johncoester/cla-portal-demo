@@ -1,6 +1,8 @@
 // The agent's account / profile form (John, Nov 4): used by the invite sign-up page and by Profile Setting (edit later).
 // Required: first name, last name, email, cell phone. Optional: date of birth as MONTH + DAY (no year), profile picture (image only, max 5 MB picked,
-// cropped in the browser to a 320 x 320 picture shown as a circle or a square), brokerage, license number, office phone, address, other contact info.
+// cropped in the browser to a 320 x 320 picture shown as a circle or a square), office phone, address, other contact info.
+// NG-13 (Nathaly Guerrero, Selling Agent UAT Video 04, confirmed Dec 18 2026 8:55 PM ET, Gmail 1a28c0328e171d7a): Brokerage name and License number are
+// required on agent registration and My Agent Profile, with the portal's red required asterisk. The staff edit form (Admin / Super admin) is unchanged.
 import { html, raw, $, $$ } from '../ui.js?v=202611161500';
 import { MONTHS, PHOTO_MAX_BYTES, PHOTO_TYPES, PHOTO_TYPE_MSG, initialsOf, cleanMonthDay, photoFileAllowed, photoFileChosen } from '../data/agent-profile.js?v=202612080470';
 import { uploadTooLargeMessage, isOverUploadLimit } from '../data/upload-limit.js?v=202611312900';
@@ -14,7 +16,7 @@ export function avatarHtml(p, cls = '') {
 // brokerage and office phone (what the agent's buyers and sellers see); email stays locked; birthday, license and address stay the agent's own.
 export function agentFormHtml(p = {}, { emailLocked = false, submitLabel = 'Save', staff = false } = {}) {
   const days = Array.from({ length: 31 }, (_, i) => i + 1);
-  return html`<form class="card ap-form" data-agent-form novalidate>
+  return html`<form class="card ap-form" data-agent-form${staff ? raw(' data-agent-staff') : ''} novalidate>
     <div class="apf-grid">
       <fieldset class="ap-photo-col"><legend>Profile picture <span class="muted small">(optional)</span></legend>
         <div class="ap-photo-now" data-photo-now>${avatarHtml(p, 'xl')}</div>
@@ -31,17 +33,17 @@ export function agentFormHtml(p = {}, { emailLocked = false, submitLabel = 'Save
       </fieldset>
       <div class="form-grid ap-fields">
         <h4 class="span2">${staff ? 'Agent details' : 'Your details'} <span class="muted small">(* required)</span></h4>
-        <label>First name *<input name="firstName" required maxlength="80" autocomplete="given-name" value="${p.firstName || ''}"></label>
-        <label>Last name *<input name="lastName" required maxlength="80" autocomplete="family-name" value="${p.lastName || ''}"></label>
-        <label>Email *<input name="email" type="email" required maxlength="160" autocomplete="email" value="${p.email || ''}"${emailLocked ? raw(' disabled') : ''}>${emailLocked ? html`<span class="field-hint">${staff ? 'Their sign-in email. It is changed by the sign-in provider only.' : 'Your sign-in email. CLA Title can change it for you.'}</span>` : ''}</label>
-        <label>Cell phone *<input name="cellPhone" type="tel" required inputmode="tel" placeholder="xxx-xxx-xxxx" data-phone autocomplete="tel" value="${p.cellPhone || ''}"></label>
+        <label>First name <span class="req" aria-hidden="true">*</span><input name="firstName" required maxlength="80" autocomplete="given-name" value="${p.firstName || ''}"></label>
+        <label>Last name <span class="req" aria-hidden="true">*</span><input name="lastName" required maxlength="80" autocomplete="family-name" value="${p.lastName || ''}"></label>
+        <label>Email <span class="req" aria-hidden="true">*</span><input name="email" type="email" required maxlength="160" autocomplete="email" value="${p.email || ''}"${emailLocked ? raw(' disabled') : ''}>${emailLocked ? html`<span class="field-hint">${staff ? 'Their sign-in email. It is changed by the sign-in provider only.' : 'Your sign-in email. CLA Title can change it for you.'}</span>` : ''}</label>
+        <label>Cell phone <span class="req" aria-hidden="true">*</span><input name="cellPhone" type="tel" required inputmode="tel" placeholder="xxx-xxx-xxxx" data-phone autocomplete="tel" value="${p.cellPhone || ''}"></label>
         ${staff ? '' : html`<div class="ap-dob span2" data-dob><span class="ap-dob-label">Date of birth <span class="muted small">(optional: month and day only, no year)</span></span>
           <select name="birthMonth" aria-label="Birth month"><option value="">Month</option>${MONTHS.map((m, i) => html`<option value="${i + 1}"${sel(p.birthMonth, i + 1)}>${m}</option>`)}</select>
           <select name="birthDay" aria-label="Birth day"><option value="">Day</option>${days.map((d) => html`<option value="${d}"${sel(p.birthDay, d)}>${d}</option>`)}</select>
           <span class="field-hint">Seen only by you and CLA Title staff.</span></div>`}
-        <h4 class="span2">Brokerage and office <span class="muted small">(optional)</span></h4>
-        <label>Brokerage name<input name="brokerage" maxlength="120" value="${p.brokerage || ''}"></label>
-        ${staff ? '' : html`<label>License number<input name="licenseNumber" maxlength="40" value="${p.licenseNumber || ''}"></label>`}
+        <h4 class="span2">Brokerage and office${staff ? raw(' <span class="muted small">(optional)</span>') : ''}</h4>
+        <label>Brokerage name${staff ? '' : raw(' <span class="req" aria-hidden="true">*</span>')}<input name="brokerage" maxlength="120" value="${p.brokerage || ''}"></label>
+        ${staff ? '' : html`<label>License number <span class="req" aria-hidden="true">*</span><input name="licenseNumber" maxlength="40" required aria-required="true" value="${p.licenseNumber || ''}"></label>`}
         <label>Office phone<input name="officePhone" type="tel" inputmode="tel" placeholder="xxx-xxx-xxxx" data-phone value="${p.officePhone || ''}"></label>
         ${staff ? '' : html`<label>Other contact info<input name="otherContact" maxlength="200" placeholder="Website, fax, assistant..." value="${p.otherContact || ''}"></label>
         <label class="span2">Office street address<input name="street" maxlength="120" autocomplete="street-address" value="${p.street || ''}"></label>
@@ -81,6 +83,7 @@ export function mountAgentForm(root) {
   rm.addEventListener('click', () => { val.value = ''; const sp = document.createElement('span'); sp.className = `ap-avatar initials ${shape()} xl`; sp.dataset.avatarInitials = '';
     sp.textContent = initialsOf($('[name=firstName]', f).value, $('[name=lastName]', f).value); now.innerHTML = ''; now.appendChild(sp); rm.hidden = true; });
   return { form: f, showErr, values() { const o = Object.fromEntries(new FormData(f).entries()); o.photoShape = shape();
+    const staffForm = f.hasAttribute('data-agent-staff');   // the staff edit form has no license field (NG-13 leaves it as it was)
     const picked = file.files && file.files[0];
     if (photoFileChosen(picked) && !photoFileAllowed(picked)) throw new Error(PHOTO_TYPE_MSG);
     const rawPhoto = String(val.value || '').trim();
@@ -89,5 +92,12 @@ export function mountAgentForm(root) {
     else if (!photoFileChosen(picked)) delete o.photo;   // a stored address, and no new file: leave it, do not re-check its type
     else o.photo = null;
     for (const [k, label] of [['firstName', 'First name'], ['lastName', 'Last name'], ['email', 'Email'], ['cellPhone', 'Cell phone']]) if (k in o && !String(o[k] || '').trim()) throw new Error(label + ' is required.');
-    cleanMonthDay(o.birthMonth, o.birthDay); return o; } };
+    cleanMonthDay(o.birthMonth, o.birthDay);
+    // NG-13: on the agent's own form (registration and My Agent Profile) brokerage and license are required.
+    if (!staffForm) {
+      const miss = [['brokerage', 'Brokerage name'], ['licenseNumber', 'License number']].filter(([k]) => k in o && !String(o[k] || '').trim()).map(([, l]) => l);
+      if (miss.length === 1) throw new Error(miss[0] + ' is required. Please fill it in.');
+      if (miss.length === 2) throw new Error('Brokerage name and License number are required. Please fill them in.');
+    }
+    return o; } };
 }

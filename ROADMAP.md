@@ -13,6 +13,13 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Agent registration and My Agent Profile: Brokerage name and License number required (NG-13)
+- **Status:** In review (pull request open, not merged). Nathaly Guerrero, Selling Agent UAT Video 04 (Gmail 1a28b191113e3abb); confirmed Dec 18 2026 8:55 PM ET (Gmail 1a28c0328e171d7a). Tracker row 696.
+- **How it should work:** on "Set up your agent account" (agent invite link) and on Profile Setting > My Agent Profile, Brokerage name and License number are required and show the portal's red asterisk. Creating the account or saving the profile without them is blocked with a plain message. Office phone, address and other contact info stay optional.
+- **What's built:** red asterisks on Brokerage name and License number (the four earlier required fields now use the same red asterisk instead of a plain one), the "Brokerage and office (optional)" heading no longer says optional on the agent's form, a check in the form before Create my account, Save profile and auto-save, and new welcome wording on registration. Screen checks only: no database change, and the saved data and server checks are unchanged.
+- **Missing:** not merged or checked on TEST. The Admin / Super admin "Edit agent profile" form is left as it was (Nathaly named only the two agent screens; that form has no License number). An agent whose saved profile has no brokerage or license must fill them in the next time they save My Agent Profile.
+- Test: `test/test-ng-13-agent-required.js`.
+
 ## Notifications bell: file emails and message replies reach buyers, sellers and agents (FF-135)
 - **Status:** In review ([PR 690](https://github.com/Johncoester/cla-portal-demo/pull/690) open, updated onto main; database file not applied). Database file passed Rule 27 review (APPROVED, [review comment](https://github.com/Johncoester/cla-portal-demo/pull/690#issuecomment-7853668096)). Tracker row 693. Francis Santos, Dec 18 2026 12:34 PM ET (Gmail 1a28a389e0135abc); confirmed 1:41 PM ET (Gmail 1a28a7562f93a4d0, "Number 1- yes"). Francis did not answer whether clicking the notification should open the thread; opening that conversation in Messages is the default used.
 - **How it should work:** when a Processor sends a file email, or replies in a conversation, to the Buyer, Seller, Buyer Agent or Listing Agent, that person sees it in the top-right Notifications bell. Clicking the notification opens that conversation in the file's Messages tab.
