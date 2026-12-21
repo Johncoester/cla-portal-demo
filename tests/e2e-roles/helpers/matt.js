@@ -58,6 +58,12 @@ export async function readOffice(form) {
 /* Type the office address and press the Save button (not auto-save), so the result is one clear toast. */
 export async function saveOffice(page, form, addr) {
   for (const k of OFFICE_FIELDS) await form.locator(`[name="${k}"]`).fill(addr[k] || '');
+  // NG-13 (row 696): Brokerage name and License number are required on My Agent Profile. The seeded E2E agents on TEST can
+  // have either blank, which would block this save, so fill a placeholder when one is empty. Values already there are kept.
+  for (const [name, placeholder] of [['brokerage', 'E2E Brokerage'], ['licenseNumber', 'E2E-LIC-0001']]) {
+    const field = form.locator(`input[name="${name}"]`);
+    if ((await field.count()) && !(await field.inputValue()).trim()) await field.fill(placeholder);
+  }
   await form.locator('[data-agent-submit]').click();
   await expect(page.locator('.toast', { hasText: 'Profile saved' }).last()).toBeVisible();
 }

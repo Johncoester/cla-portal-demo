@@ -113,7 +113,7 @@ const pages = {
   modules: () => loadRoute(() => import('./pages/modules.js?v=202612080470')),
   'role-access': () => loadRoute(() => import('./pages/role-access.js?v=202611161500')),   // John, Nov 9: Admin / Settings > Role access (Super admin only)
   'agent-invites': () => loadRoute(() => import('./pages/agent-invites.js?v=202612080470')),   // John, Nov 4: invite agents; Create and Resend email from the inviter's Gmail
-  'agent-invite': () => loadRoute(() => import('./pages/agent-signup.js?v=202612172345')),     // the agent's one-time setup link (no sign-in)
+  'agent-invite': () => loadRoute(() => import('./pages/agent-signup.js?v=202612210610')),     // the agent's one-time setup link (no sign-in)
   underwriters: () => loadRoute(() => import('./pages/underwriters.js?v=202612161610')),
   'tax-rates': () => loadRoute(() => import('./pages/tax-rates.js?v=202612080470')),
   hr: () => loadRoute(() => import('./pages/hr.js?v=202612080470')),                   // HR workspace (John + Francis, Nov 4; Zoho People style)
@@ -296,7 +296,15 @@ async function layout(u, view, route, ws = 'everything', prep = {}) {
   }) : '';
   const dealNav = deal && pureBuyer ? html`<li class="nav-sep">This file</li>${link('overview', 'Overview', 'orders')}${tasksNav}${link('inbox', 'Messages', 'inbox')}${link('documents', 'Documents', 'documents')}${link('closing', 'Closing appointment', 'task')}${link('activity', 'Activity', 'activity')}`
     : deal ? html`<li class="nav-sep">This file</li>${fileHead}${(api.features || {}).accounting && acctCanRead(u) && modOn('accounting') ? orderNav : legacyFile}` : '';   // FF-103: Accounting readers get the rearranged file menu. Everyone else keeps the shorter menu.
-  const thisFileNav = dealNav ? html`<li class="this-file-tool"><button type="button" class="ghost this-file-toggle" data-this-file-toggle aria-expanded="false" aria-controls="this-file-nav">This File</button></li><li class="this-file-nav" id="this-file-nav" data-this-file-nav tabindex="-1"><div class="this-file-nav-head"><span>This File</span><button type="button" class="ghost this-file-nav-close" data-this-file-close aria-label="Close This File menu">Close</button></div><ul class="nav nav-pills">${dealNav}</ul></li>` : '';   // JC-MOBILE-1 (John, Nov 23 2026 3:34 PM ET): on a phone the file menu starts behind This File
+  // MF-170 (Matt, Dec 16 2026, confirmed "every page in a file, every role"): on a phone, Tasks, the file's messages (Inbox / Messages) and Documents
+  // sit at the top of every file page, next to This File, instead of only inside the This File drawer. Same links and names as the file menu.
+  // Buyers, sellers, agents who are also a buyer or seller, and Transaction Coordinators use the light shell, whose pill tabs are already at the top.
+  const quickBtn = (key, href, label, on) => html`<a class="ghost this-file-quick-btn${on ? ' on' : ''}" href="${href}" data-mf170-quick="${key}"${on ? raw(' aria-current="page"') : ''}>${label}</a>`;
+  const quickTasks = fileAgent
+    ? quickBtn('tasks', `#/deals/${dealId}/tasks?mine=1`, 'My Tasks', t === 'tasks')
+    : quickBtn('tasks', `#/deals/${dealId}/tasks`, pureBuyer ? 'To-do list' : 'Tasks', t === 'tasks' && !mineNav);
+  const thisFileQuick = dealNav ? html`<li class="this-file-quick" data-mf170-quick-nav aria-label="Tasks, messages and documents for this file">${quickTasks}${quickBtn('inbox', `#/deals/${dealId}/inbox`, deal && isClient(deal.myRole) ? 'Messages' : 'Inbox', t === 'inbox')}${quickBtn('documents', `#/deals/${dealId}/documents`, 'Documents', t === 'documents')}</li>` : '';
+  const thisFileNav = dealNav ? html`<li class="this-file-tool"><button type="button" class="ghost this-file-toggle" data-this-file-toggle aria-expanded="false" aria-controls="this-file-nav">This File</button></li>${thisFileQuick}<li class="this-file-nav" id="this-file-nav" data-this-file-nav tabindex="-1"><div class="this-file-nav-head"><span>This File</span><button type="button" class="ghost this-file-nav-close" data-this-file-close aria-label="Close This File menu">Close</button></div><ul class="nav nav-pills">${dealNav}</ul></li>` : '';   // JC-MOBILE-1 (John, Nov 23 2026 3:34 PM ET): on a phone the file menu starts behind This File
   // Inside a file the portal menu starts closed for every role. The file name and file tabs stay. The button only shows or hides that menu.
   const fileNav = !!deal;
   const contact = isStaff(u.role) || hrOnly(u) ? '' : html`<li class="nav-item"><a class="nav-link contact-us ${route.page === 'contact-us' ? 'active' : ''}" href="#/contact-us"${tip('Contact Us')}>${lbl('contact-us', 'Contact Us')}</a></li>`;
