@@ -1370,3 +1370,7 @@ body.theme-cards .nav-fold .nav-label { white-space: normal; overflow: visible; 
   [data-closing-team] .op-team-av { width: 28px; height: 28px; font-size: 11px; }
   [data-closing-team] .op-team-card strong { font-size: 13px; }
 }
+/* NG-17 (Nathaly, tracker row 700): "Back to Dashboard" on My Agent Profile, at the right of the heading; on a phone it drops under the heading, full width. */
+.agent-profile-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.agent-profile-head .back-btn { min-height: 36px; }
+@media (max-width: 600px) { .agent-profile-head .back-btn { width: 100%; min-height: 44px; } }
