@@ -53,7 +53,7 @@ for (const [uid, role, side] of [['u-buyer', 'Client-Buyer', 'buyer'], ['u-selle
 const css = readFileSync('css/portal.css', 'utf8');
 ok(/\.your-agent \.ya-head \{ font-weight: 800; font-size: 14px;/.test(css), 'the "YOUR AGENT" label is bold and larger');
 ok(/@media \(max-width: 900px\) \{\s*\/\* phone \/ tablet[^*]*\*\/\s*\.with-agent\.agent-home \.your-agent, \.co-overview-agent \.your-agent \{ order: 0;/.test(css), 'on a phone the agent card goes under the client\'s own content on the home and Overview');
-ok(readFileSync('index.html', 'utf8').includes('css/portal.css?v=202612210600'), 'the page loads the new stylesheet');
+ok(readFileSync('index.html', 'utf8').includes('css/portal.css?v=202612210610'), 'the page loads the new stylesheet');
 
 if (fail) { console.log(fail + ' failed'); process.exit(1); }
 console.log('NG-5 checks passed');

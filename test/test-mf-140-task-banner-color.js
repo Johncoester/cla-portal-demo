@@ -10,5 +10,5 @@ const ratio = (1 + 0.05) / (lum('#c2410c') + 0.05);
 ok(ratio >= 4.5, 'white on the orange is at least 4.5:1 (' + ratio.toFixed(2) + ')');
 ok(/\.notice\.warn\[data-open-tasks-banner\] a, \.notice\.warn\[data-open-tasks-banner\] \.linkish \{[^}]*color: #fff/.test(css), 'the Complete link and Dismiss stay readable');
 ok(app.includes('<div class="notice warn" data-open-tasks-banner role="status">'), 'the banner keeps its hooks');
-ok(readFileSync(new URL('../index.html', import.meta.url), 'utf8').includes('css/portal.css?v=202612210600'), 'the page loads the new stylesheet');
+ok(readFileSync(new URL('../index.html', import.meta.url), 'utf8').includes('css/portal.css?v=202612210610'), 'the page loads the new stylesheet');
 if (failed) { console.log(failed + ' failed'); process.exit(1); } else console.log('all passed');

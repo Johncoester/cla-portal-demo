@@ -13,6 +13,13 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Agent registration and My Agent Profile: Brokerage name and License number required (NG-13)
+- **Status:** In review (pull request open, not merged). Nathaly Guerrero, Selling Agent UAT Video 04 (Gmail 1a28b191113e3abb); confirmed Dec 18 2026 8:55 PM ET (Gmail 1a28c0328e171d7a). Tracker row 696.
+- **How it should work:** on "Set up your agent account" (agent invite link) and on Profile Setting > My Agent Profile, Brokerage name and License number are required and show the portal's red asterisk. Creating the account or saving the profile without them is blocked with a plain message. Office phone, address and other contact info stay optional.
+- **What's built:** red asterisks on Brokerage name and License number (the four earlier required fields now use the same red asterisk instead of a plain one), the "Brokerage and office (optional)" heading no longer says optional on the agent's form, a check in the form before Create my account, Save profile and auto-save, and new welcome wording on registration. Screen checks only: no database change, and the saved data and server checks are unchanged.
+- **Missing:** not merged or checked on TEST. The Admin / Super admin "Edit agent profile" form is left as it was (Nathaly named only the two agent screens; that form has no License number). An agent whose saved profile has no brokerage or license must fill them in the next time they save My Agent Profile.
+- Test: `test/test-ng-13-agent-required.js`.
+
 ## File Overview: compact Order Status bar and Closing Team (MF-167)
 - **Status:** In review (PR open, no database change). Matt Landsberg, email "Portal Feedback Dec 16" (Gmail 1a27febd80ca6c04, Dec 16 2026); confirmed Dec 16 2026 3:49 PM ET (Gmail 1a2809e2634dba7c) with no exact sizes, so compact, readable sizes were chosen. Tracker row 674.
 - **How it should work:** on the Processor / staff File Overview, the Order Status milestone bar and the Closing Team cards take noticeably less vertical space, so more of the file fits above the fold, on a computer and on a phone.
