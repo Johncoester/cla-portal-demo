@@ -13,6 +13,14 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Commission information task: dollar amounts as currency, internal template tag removed (NG-15)
+- **Status:** In review (pull request open, no database change). Nathaly Guerrero, Selling Agent UAT Video 04 (Gmail 1a28b191113e3abb); confirmed Dec 18 2026 8:55 PM ET (Gmail 1a28c0328e171d7a). Tracker row 698.
+- **How it should work:** on My Tasks > Commission information, Commission ($), Broker fee ($) and Total commission ($) show as currency ($16,500.00), like the money boxes on the new order screen, while editing and after saving. The internal text under the description (shown on screen as "· template commissions v3"; written "(view : template-commission-v1)" in the confirm-back) is removed.
+- **What's built:** the three dollar boxes, and the saved answers view, show $X,XXX.XX; leaving a box the user typed in formats it; the total updates as currency while typing. Dollar answers are still saved as plain numbers, so saving, the total, Agent fees and the database checks are unchanged. A bad amount stays as typed and keeps its plain error. The "· template ..." part of the line under the description is left out on the Commission information task for every role; other tasks keep it (the walkthrough uses "template lender_info"). A literal "(view : template-...)" tag in a stored description is hidden on the task page and the Tasks list. Screen checks only; no database change.
+- **Roles:** Buyer Agent, Listing Agent, Processor, Preprocessor, Admin, Super admin see the formatted boxes. Transaction Coordinator sees the formatted saved answers. Sales Person / Sales Team are told the answers are private, so there is nothing to format; they also no longer see the template tag.
+- **Missing:** nothing known. Nathaly to check on TEST.
+- Test: `test/test-ng-15-commission-currency-and-clean-desc.js`.
+
 ## Agent header: name only in the top-right corner (NG-14)
 - **Status:** In review (PR open, no database change). Nathaly Guerrero, Selling Agent UAT Video 04; confirmed Fri Dec 18 2026 8:55 PM ET (Gmail 1a28c0328e171d7a). Tracker row 697.
 - **How it should work:** in the top-right user header, a Real Estate Agent (Buyer Agent / Listing Agent) sees just their name, with no role label such as "Buyer Agent", "Listing Agent", "Buyer Agent + Listing Agent" or "Buyer Agent on this file", because an agent can be the Buyer Agent on one file and the Listing Agent on another.

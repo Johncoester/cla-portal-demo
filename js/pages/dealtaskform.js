@@ -1,20 +1,20 @@
 //# allFunctionsCalledOnLoad
 // One intake task (form). Save partial work, validate, mark complete. ID-type fields upload a file into the order's "IDs & personal" folder.
 import { html, raw, $, $$, toast, fmtDate, fmtDateTime, pill } from '../ui.js?v=202611161500';
-import { STALE_WIRE_DEFAULT_SENTENCE, fieldActive, fieldsForRole, fieldsForFile, withWireSettlementLine, accountHolderMessage, mortgageSummaryLines, totalCommissionAmount, formatCommissionMoney, moneyAmountOrZero, CITIZENSHIP_OPTS } from '../data/templates.js?v=202612210800';
-import { AGENT_NOTE_LABEL, AGENT_NOTE_STAFF_LABEL, AGENT_NOTE_HINT, AGENT_NOTE_MAX, AGENT_NOTE_FIELD, prepareAgentNote, cleanAgentNote } from '../data/agent-task-note.js?v=202612210800';
+import { STALE_WIRE_DEFAULT_SENTENCE, fieldActive, fieldsForRole, fieldsForFile, withWireSettlementLine, accountHolderMessage, mortgageSummaryLines, totalCommissionAmount, formatCommissionMoney, moneyAmountOrZero, CITIZENSHIP_OPTS } from '../data/templates.js?v=202612210815';
+import { AGENT_NOTE_LABEL, AGENT_NOTE_STAFF_LABEL, AGENT_NOTE_HINT, AGENT_NOTE_MAX, AGENT_NOTE_FIELD, prepareAgentNote, cleanAgentNote } from '../data/agent-task-note.js?v=202612210815';
 import { WIRE_DEFAULT_QUESTION, WIRE_DEFAULT_YES, WIRE_DEFAULT_NO, WIRE_DEFAULT_FIELDS, wireDefaultSummary, wireDefaultAnswers } from '../data/wire-default.js?v=202612080540';
 import { SAME_RECIPIENT_LABEL, SAME_RECIPIENT_ROLES, PAYOUT_DETAIL_KEYS, ALL_PAYOUT_DETAIL_KEYS, cleanLastPayout, lastPayoutSummary, formMatchesPayout } from '../data/same-recipient.js?v=202612121630';
 import { withCommissionNotesUnderAmounts } from '../data/commission-notes-order.js?v=202612080430';
 import { ssnStaff } from '../data/buyer-ssn.js?v=202611120200';
-import { spouseSectionHtml, spouseSectionHidden, spousePayload, spousePhoneError, loadSpouseRows, applySpouse, bindSsnDash, showSsnMask } from './spouse.js?v=202612210800';
+import { spouseSectionHtml, spouseSectionHidden, spousePayload, spousePhoneError, loadSpouseRows, applySpouse, bindSsnDash, showSsnMask } from './spouse.js?v=202612210815';
 import { MAX_UPLOAD_BYTES, ALLOWED_UPLOAD_EXT, isRefi } from '../data/constants.js?v=202612080470';
 import { formatUploadMax, assertUploadSize } from '../data/upload-limit.js?v=202611312900';
-import { CLS, LABEL } from './dealtasks.js?v=202612210800';
+import { CLS, LABEL } from './dealtasks.js?v=202612210815';
 import { bindAddressFill } from '../data/address-fill.js?v=202612080470';
 import { brokerMailPrompt, fillMailFromBroker, isFedExOvernightPayout } from '../data/broker-mail-address.js?v=202612080460';
 import { AGENT_ROLE_SIDE } from '../data/agent-fees.js?v=202611246500';
-import { prepareCommissionEdit, saveCommissionFromTask, parseCommissionTyped, parseBrokerFeeTyped, COMMISSION_EDIT_HINT, COMMISSION_READONLY_HINT, AGENT_COMMISSION_READONLY_HINT, agentCommissionWords } from '../data/commission-task-edit.js?v=202612210800';
+import { prepareCommissionEdit, saveCommissionFromTask, parseCommissionTyped, parseBrokerFeeTyped, COMMISSION_EDIT_HINT, COMMISSION_READONLY_HINT, AGENT_COMMISSION_READONLY_HINT, agentCommissionWords, isCommissionMoneyField, commissionCurrency, hideCommissionTemplateTag, cleanTaskDescription, plainCommissionAnswers } from '../data/commission-task-edit.js?v=202612210815';
 import { nameTasks, taskRoleLabel } from '../data/task-party-names.js?v=202611300600';
 import { nextTaskHref } from '../data/next-task.js?v=202612121540';   // MF-144
 const readFile = (f) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(new Error('Could not read the file.')); r.readAsDataURL(f); });
@@ -113,7 +113,8 @@ export function intakeFormHtml(t, { page = false, state = '', doneReadOnly = fal
   // Maryland are not confused. Display only: both stay optional, the stored label and the saved answer are unchanged, no database change.
   const ifApplicable = (f) => (['ground_rent', 'front_foot'].includes(f.k) ? html` <span class="muted small" data-if-applicable>If applicable</span>` : '');
   const input = (f) => {
-    const val = v[f.k] == null ? '' : v[f.k]; const req = f.req ? html`<span class="req">*</span>` : '';
+    let val = v[f.k] == null ? '' : v[f.k]; const req = f.req ? html`<span class="req">*</span>` : '';
+    if (isCommissionMoneyField(t, f)) val = commissionCurrency(val);   // NG-15: $X,XXX.XX
     if (f.k === 'email' && t.ownEmailHidden) return html`<input type="hidden" name="email" value="${t.ownEmailHidden}" data-own-email>`;   // MF-151
     if (f.type === 'info') return html`<div class="span2 fld note-box" data-k="${f.k}">${f.label ? html`<strong>${f.label}</strong><br>` : ''}${f.text || ''}</div>`;
     // Matt, Nov 3: "+ Add entity" = a checkbox shown as a + button (the box stays in the form so save / validation are unchanged)
@@ -152,10 +153,10 @@ export function intakeFormHtml(t, { page = false, state = '', doneReadOnly = fal
     const ro = f.readonly && !typeHere ? raw('readonly aria-readonly="true"') : '';
     const hint = f.k === 'commission_shown' ? (typeHere ? html`<span class="muted small" data-commission-hint="edit">${COMMISSION_EDIT_HINT}</span>`
       : html`<span class="muted small" data-commission-hint="readonly">${t.agentNoFeesBox ? html`${t.commissionFromFees == null ? 'Not entered yet. ' : ''}${AGENT_COMMISSION_READONLY_HINT}` : html`${t.commissionFromFees == null ? 'Not entered in Agent fees yet. ' : ''}${COMMISSION_READONLY_HINT}`}</span>`) : '';
-    return html`<label class="fld${ro ? ' fld-readonly' : ''}" data-k="${f.k}">${f.label}${ifApplicable(f)} ${req}<input type="${type}" name="${f.k}" value="${val}" ${extra ? raw(extra) : ''} ${ro}>${hint}<span class="ferr"></span></label>`;
+    return html`<label class="fld${ro ? ' fld-readonly' : ''}" data-k="${f.k}">${f.label}${ifApplicable(f)} ${req}<input type="${type}" name="${f.k}" value="${val}" ${extra ? raw(extra) : ''}${isCommissionMoneyField(t, f) ? raw(' data-commission-money') : ''} ${ro}>${hint}<span class="ferr"></span></label>`;
   };
   const tplLabel = t.template ? html`${t.template.code} v${t.template.version}` : (t.templateCode ? html`${t.templateCode} v${t.templateVersion}` : 'n/a');
-  const answers = html`${t.maskedAnswers ? html`<p class="muted small" data-masked>Bank account numbers show the last 4 digits only. The client and the processor see them in full.</p>` : ''}<dl class="answers">${fields.filter((f) => f.type !== 'info' && fieldActive(f, v) && v[f.k] !== undefined).map((f) => html`<dt>${f.label}${ifApplicable(f)}</dt><dd>${f.type === 'checkbox' ? 'Yes' : f.type === 'doc' ? docName(v[f.k]) : f.type === 'mortgages' ? html`${mortgageSummaryLines(v[f.k]).map((l) => html`<div>${l}</div>`)}` : v[f.k]}</dd>`)}</dl>`;
+  const answers = html`${t.maskedAnswers ? html`<p class="muted small" data-masked>Bank account numbers show the last 4 digits only. The client and the processor see them in full.</p>` : ''}<dl class="answers">${fields.filter((f) => f.type !== 'info' && fieldActive(f, v) && v[f.k] !== undefined).map((f) => html`<dt>${f.label}${ifApplicable(f)}</dt><dd>${f.type === 'checkbox' ? 'Yes' : f.type === 'doc' ? docName(v[f.k]) : f.type === 'mortgages' ? html`${mortgageSummaryLines(v[f.k]).map((l) => html`<div>${l}</div>`)}` : isCommissionMoneyField(t, f) ? commissionCurrency(v[f.k]) : v[f.k]}</dd>`)}</dl>`;   // NG-15
   if (t.formError) return html`<p class="notice warn" data-task-form-state="error">This form could not be loaded. Nothing was marked complete.</p>`;
   if (t.formHidden) return html`<p class="muted" data-task-form-state="hidden">Only the assigned person, the processor, and the coordinator can see these answers.</p>`;
   if (!t.canFill) return answers;
@@ -259,8 +260,8 @@ export function mountIntakeForm(root, { api, t, afterSave }) {
     const shown = form.querySelector('[name="commission_shown"]');
     const broker = form.querySelector('[name="broker_fee"]');
     const base = shown ? shown.value : formatCommissionMoney(moneyAmountOrZero(t.commissionFromFees));
-    if (shown && !t.commissionEdit && t.commissionFromFees != null) shown.value = formatCommissionMoney(moneyAmountOrZero(t.commissionFromFees));
-    total.value = totalCommissionAmount(base, broker ? broker.value : '');
+    if (shown && !t.commissionEdit && t.commissionFromFees != null) shown.value = commissionCurrency(formatCommissionMoney(moneyAmountOrZero(t.commissionFromFees)));   // NG-15
+    total.value = commissionCurrency(totalCommissionAmount(base, broker ? broker.value : ''));   // NG-15
   };
   form.addEventListener('change', sync); form.addEventListener('input', (e) => { if (e.target && (e.target.name === 'broker_fee' || (t.commissionEdit && e.target.name === 'commission_shown'))) syncTotal(); }); sync(); syncTotal();
   // FF-011: typing a full street line ("12 Main St, Rockville, MD 20850") fills the empty city, state and ZIP boxes on the same form
@@ -345,6 +346,7 @@ export function mountIntakeForm(root, { api, t, afterSave }) {
       const up = await api.uploadForTask(t.id, { name: file.name, mimeType: file.type, size: file.size, dataUrl: await readFile(file), field: fi.dataset.file }); form.elements[fi.dataset.file].value = up.id; fi.value = ''; }   // stored once: a retry after a form error must not upload it again
     writeMortgages();
     const data = {}; new FormData(form).forEach((val, k) => { if (typeof val === 'string' && !k.startsWith('spouse') && !k.startsWith('wd_') && k !== AGENT_NOTE_FIELD) data[k] = val; });
+    plainCommissionAnswers(t, data);   // NG-15: dollar answers are saved as plain numbers, as before
     const spouseBox = $('[data-spouse-section]', form);
     const maritalEl = form.querySelector('[name="marital_status"]');
     // Hidden while Single: do not check or rewrite spouse answers. The saved record stays as it is.
@@ -415,6 +417,11 @@ export function mountIntakeForm(root, { api, t, afterSave }) {
       }
     });
   }
+  // NG-15: leaving a Commission information dollar box shows it as $X,XXX.XX (a bad amount stays as typed, with its plain error).
+  $$('input[data-commission-money]', form).forEach((box) => box.addEventListener('blur', () => {
+    if (box.readOnly || box.disabled) return;
+    const next = commissionCurrency(box.value); if (next !== box.value) box.value = next;
+  }));
   form.addEventListener('submit', async (e) => {
     e.preventDefault(); clearErrors();
     try { await saveAll(mode); } catch (err) { showError(err); }
@@ -475,8 +482,8 @@ export async function render(c0) {
   const doneReadOnly = outside && t.status === 'done';
   const inner = intakeFormHtml(t, { page: true, state: deal && deal.state, doneReadOnly, backHref: `#/deals/${deal.id}/tasks` });
   const body = html`<div class="box-title"><h2><span class="h-ico"></span>${t.title}</h2><a class="ghost right" href="#/deals/${deal.id}/tasks">All tasks</a></div>
-    <div class="card"><p>${t.description}</p><p class="muted small">For <strong data-task-for>${t.ownerName || taskRoleLabel(t, { refi: isRefi(deal) })}</strong>${t.ownerName ? html` (${taskRoleLabel(t, { refi: isRefi(deal) })})` : ''} &middot; due ${fmtDate(t.dueDate) || 'n/a'} &middot; ${pill(LABEL[t.status], CLS[t.status])}
-      &middot; template ${tplLabel}${t.savedAt ? html` &middot; last saved ${fmtDateTime(t.savedAt)}` : ''}</p>
+    <div class="card"><p>${cleanTaskDescription(t.description)}</p><p class="muted small">For <strong data-task-for>${t.ownerName || taskRoleLabel(t, { refi: isRefi(deal) })}</strong>${t.ownerName ? html` (${taskRoleLabel(t, { refi: isRefi(deal) })})` : ''} &middot; due ${fmtDate(t.dueDate) || 'n/a'} &middot; ${pill(LABEL[t.status], CLS[t.status])}
+      ${hideCommissionTemplateTag(t) ? '' : html`&middot; template ${tplLabel}`}${t.savedAt ? html` &middot; last saved ${fmtDateTime(t.savedAt)}` : ''}</p>
     ${t.completedByLabel ? html`<p class="done-by"><strong>${t.completedByLabel}</strong> on ${fmtDateTime(t.completedAt)}.</p>` : t.savedByLabel ? html`<p class="muted small done-by">${t.savedByLabel} on ${fmtDateTime(t.savedAt)}.</p>` : ''}
     ${t.forClient && t.canFill && !doneReadOnly ? html`<p class="note-box" data-agent-no-complete>Only <strong>${t.ownerName || `the ${taskRoleLabel(t, { refi: isRefi(deal) }).toLowerCase()}`}</strong> or CLA Title can mark this task complete.</p>` : ''}
     ${agentFilledNote(t, c0.user && c0.user.id) ? html`<p class="note-box">Your agent filled this in for you. Please check the answers and correct anything that is wrong.</p>` : ''}
@@ -490,14 +497,14 @@ export async function render(c0) {
  * Returns the message, or '' (anyone else, something still to do, or a failed read: the old behaviour). Two reads, only after a Complete. */
 async function allClientTasksDone(api, deal, user) {
   try {
-    const co = await import('./client-overview.js?v=202612210800');
+    const co = await import('./client-overview.js?v=202612210815');
     if (!(user && user.accountRole && co.isPureClient(user))) return '';
     return (await co.clientTodoLeft(api, deal, user)) === 0 ? co.ALL_TASKS_DONE : '';
   } catch (e) { return ''; }
 }
 
 // Francis, Nov 3: agent tasks (kind 'agent') have their own page
-async function ctx0(c, taskP) { const t = await (taskP || c.api.getTask(c.params.sub)).catch(() => null); if (!t || t.kind !== 'agent') return null; const m = await import('./dealagenttask.js?v=202612210800'); return m.render(c); }
+async function ctx0(c, taskP) { const t = await (taskP || c.api.getTask(c.params.sub)).catch(() => null); if (!t || t.kind !== 'agent') return null; const m = await import('./dealagenttask.js?v=202612210815'); return m.render(c); }
 
 /* MF-129: when FedEx overnight is selected, offer the Broker address from the agent profile. */
 async function bindBrokerMailAddress(form, { api } = {}) {
