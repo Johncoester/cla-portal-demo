@@ -42,7 +42,7 @@ export function agentFormHtml(p = {}, { emailLocked = false, submitLabel = 'Save
           <select name="birthDay" aria-label="Birth day"><option value="">Day</option>${days.map((d) => html`<option value="${d}"${sel(p.birthDay, d)}>${d}</option>`)}</select>
           <span class="field-hint">Seen only by you and CLA Title staff.</span></div>`}
         <h4 class="span2">Brokerage and office${staff ? raw(' <span class="muted small">(optional)</span>') : ''}</h4>
-        <label>Brokerage name${staff ? '' : raw(' <span class="req" aria-hidden="true">*</span>')}<input name="brokerage" maxlength="120" value="${p.brokerage || ''}"></label>
+        <label>Brokerage name${staff ? '' : raw(' <span class="req" aria-hidden="true">*</span>')}<input name="brokerage" maxlength="120" value="${p.brokerage || ''}"${staff ? '' : raw(' required aria-required="true"')}></label>
         ${staff ? '' : html`<label>License number <span class="req" aria-hidden="true">*</span><input name="licenseNumber" maxlength="40" required aria-required="true" value="${p.licenseNumber || ''}"></label>`}
         <label>Office phone<input name="officePhone" type="tel" inputmode="tel" placeholder="xxx-xxx-xxxx" data-phone value="${p.officePhone || ''}"></label>
         ${staff ? '' : html`<label>Other contact info<input name="otherContact" maxlength="200" placeholder="Website, fax, assistant..." value="${p.otherContact || ''}"></label>

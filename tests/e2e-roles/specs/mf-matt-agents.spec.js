@@ -34,11 +34,16 @@ test.describe('MF-125: a change that does not save says why', () => {
       const form = await openAgentProfile(page);
       const cell = form.locator('input[name="cellPhone"]');
       const brokerage = form.locator('input[name="brokerage"]');
+      const license = form.locator('input[name="licenseNumber"]');
       const status = form.locator('[data-autosave-status]');
       const err = form.locator('[data-form-err]');
       const origCell = await cell.inputValue();
       const origBrokerage = await brokerage.inputValue();
+      const origLicense = await license.inputValue();
       const goodCell = origCell || '301-555-0100';
+      // NG-13 (row 696): Brokerage name and License number are required on My Agent Profile, and the seeded E2E agents
+      // on TEST can start with either blank, so the save needs a value in both.
+      const goodLicense = origLicense || 'E2E-LIC-0001';
       try {
         await cell.fill('');
         await expect(err).toBeVisible();
@@ -49,6 +54,7 @@ test.describe('MF-125: a change that does not save says why', () => {
 
         await cell.fill(goodCell);
         await brokerage.fill(`E2E Brokerage ${run}`);
+        await license.fill(goodLicense);
         await expect(status).toHaveText('Saved');
         const errAfterFix = (await err.isVisible()) ? await err.innerText() : '';
         note(`${label}: after the fix the label reads Saved; the old reason line is ${errAfterFix ? `still showing "${errAfterFix}"` : 'gone'}`);
@@ -60,7 +66,9 @@ test.describe('MF-125: a change that does not save says why', () => {
         const f = await openAgentProfile(page).catch(() => null);
         if (f) {
           await f.locator('input[name="cellPhone"]').fill(origCell);
-          await f.locator('input[name="brokerage"]').fill(origBrokerage);
+          // NG-13: a blank original cannot be saved back any more, so put a placeholder value there instead.
+          await f.locator('input[name="brokerage"]').fill(origBrokerage || 'E2E Brokerage');
+          await f.locator('input[name="licenseNumber"]').fill(origLicense || 'E2E-LIC-0001');
           await f.locator('[data-agent-submit]').click().catch(() => {});
           await page.locator('.toast', { hasText: 'Profile saved' }).last().waitFor({ timeout: 10000 }).catch(() => {});
         }

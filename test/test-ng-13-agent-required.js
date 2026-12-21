@@ -32,6 +32,7 @@ let fail = 0;
 const ok = (c, m) => { if (c) console.log('ok', m); else { fail++; console.log('FAIL', m); } };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const redStar = (el) => { const label = el && el.closest('label'); return !!label && [...label.querySelectorAll('span.req')].some((s) => s.textContent.trim() === '*'); };
+const reqAttrs = (el) => !!el && el.hasAttribute('required') && el.getAttribute('aria-required') === 'true';
 const errText = (form) => { const e = form.querySelector('[data-form-err]'); return e && !e.hidden ? e.textContent.trim() : ''; };
 const submit = async (form) => { form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true })); await wait(60); };
 
@@ -52,6 +53,7 @@ for (const [name, text] of [['firstName', 'First name'], ['lastName', 'Last name
 for (const name of ['officePhone', 'street', 'city', 'otherContact']) ok(!redStar(form.querySelector(`[name=${name}]`)), `registration: ${name} stays optional (no asterisk)`);
 const heads = [...form.querySelectorAll('h4')].map((h) => h.textContent.trim());
 ok(heads.some((h) => h === 'Brokerage and office') && !heads.some((h) => /Brokerage and office.*optional/.test(h)), 'registration: the "Brokerage and office" heading no longer says optional');
+for (const name of ['brokerage', 'licenseNumber']) ok(reqAttrs(form.querySelector(`[name=${name}]`)), `registration: ${name} has required and aria-required="true"`);
 ok(!/four required fields/.test(document.body.textContent) && /required fields \(marked with \*\)/.test(document.body.textContent), 'registration: the welcome text no longer says only four fields are required');
 
 let accepted = 0; const realAccept = api.acceptAgentInvite.bind(api);
@@ -88,6 +90,7 @@ for (const [id, label] of [['u-bagent', 'Buyer Agent'], ['u-lagent', 'Listing Ag
   ok(!!form && /My Agent Profile/.test(document.body.textContent), `${label}: Profile Setting shows My Agent Profile`);
   ok(redStar(form.querySelector('[name=brokerage]')) && redStar(form.querySelector('[name=licenseNumber]')), `${label}: Brokerage name and License number show the red asterisk`);
   ok(![...form.querySelectorAll('h4')].some((h) => /Brokerage and office.*optional/.test(h.textContent)), `${label}: the "Brokerage and office" heading no longer says optional`);
+  for (const name of ['brokerage', 'licenseNumber']) ok(reqAttrs(form.querySelector(`[name=${name}]`)), `${label}: ${name} has required and aria-required="true"`);
   ok(!redStar(form.querySelector('[name=officePhone]')) && !redStar(form.querySelector('[name=street]')), `${label}: office phone and address stay optional`);
   let posts = 0; const realUpd = api.updateMyAgentProfile.bind(api);
   api.updateMyAgentProfile = async (p) => { posts += 1; return realUpd(p); };
@@ -116,6 +119,7 @@ ap.mount(document.body);
 form = document.querySelector('[data-agent-form]');
 ok(!!form && form.hasAttribute('data-agent-staff'), 'Admin: Edit agent profile opens the staff form');
 ok(!redStar(form.querySelector('[name=brokerage]')) && !form.querySelector('[name=licenseNumber]'), 'Admin: the staff form keeps Brokerage name without an asterisk and has no License number');
+{ const b = form.querySelector('[name=brokerage]'); ok(!!b && !b.hasAttribute('required') && !b.hasAttribute('aria-required'), 'Admin: the staff form Brokerage name is not required'); }
 ok([...form.querySelectorAll('h4')].some((h) => /Brokerage and office\s*\(optional\)/.test(h.textContent)), 'Admin: the staff heading still says (optional)');
 form.querySelector('[name=brokerage]').value = '';
 let adminPosts = 0; const realAdmin = api.adminUpdateAgentProfile.bind(api);
