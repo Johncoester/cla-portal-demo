@@ -3,7 +3,7 @@
 //   signaturesTable        the requests on a file, with Certificate, Save signed copy and Cancel
 //   certificateModal       the signing record of one request, on screen
 //   saveSignedCopy         builds the signature certificate PDF and saves it to Documents next to the signed document
-import { html, raw, $, $$, guard, modal, closeModal, fmtDateTime, pill, toast } from '../ui.js?v=202611161500';
+import { html, raw, $, $$, guard, modal, closeModal, options, fmtDateTime, pill, toast, plainError } from '../ui.js?v=202611161500';
 import { sha256Hex, contentBytes, bytesToDataUrl, isPdf, DOC_KINDS, STATUS_LABELS, SIGNER_LABELS, LENDER_CHECK } from '../data/esign.js?v=202612091200';
 import { cannotPick, fromContact, splitName, sendRecipients } from '../data/esign-recipients.js?v=202612141900';
 
@@ -57,23 +57,59 @@ export async function requestSignatureModal({ api, doc, kind = 'document', altaF
 }
 
 // ESIGN-DONE: the completed PDF the portal makes when everyone has signed ("<name> - Completed.pdf", with the Certificate of Completion)
+const folderNameOf = (docId, docs) => { const d = (docs || []).find((x) => x.id === docId); return d ? (d.folderName || 'Unfiled') : 'see Documents'; };
 const isCompletedCopy = (r) => !!r.signedDocumentName && / - Completed\.pdf$/i.test(r.signedDocumentName);
+// FF-125 (Francis Santos, Dec 15 2026 "Move Received Signed Documents to Folders", confirmed Dec 18 2026 9:21 AM ET):
+// staff who manage the file's folders get "Save to folder" on each received signed document (the completed copy, or the signed copy
+// saved with "Save signed copy"). Only that document's folder changes (moveDocument), so the signature request, the signed copy link,
+// the certificate and the signing record stay exactly as they were.
+// Suggested folder, by the document type (then the name) of the document that was sent:
+const FOLDER_HINTS = [
+  [/payoff|invoice/i, [/payoff/i, /lender/i]],
+  [/hoa|utilit/i, [/hoa/i, /payoff/i]],
+  [/lender|loan|closing instruction|mortgage/i, [/lender/i]],
+  [/wire|commission|funds|deposit|earnest/i, [/fund|wire|commission/i]],
+  [/record|deed/i, [/record/i, /^closing$/i]],
+  [/settlement|closing disclosure|\bcd\b|alta|hud/i, [/final closing/i, /^closing$/i]],
+  [/title|commitment|survey|tax/i, [/title/i]],
+  [/contract|addend|agreement|amendment/i, [/processing/i, /contract/i]],
+  [/\bid\b|photo id|licen[cs]e|passport/i, [/ids? &|personal/i]],
+];
+const FINAL_SIGNED = [/final signed|post closing/i, /^closing$/i];
+export function signedFolderSuggestion(r, folders = [], docs = []) {
+  const real = (folders || []).filter((f) => f && f.id && !f.virtual);
+  if (!real.length) return '';
+  const orig = (docs || []).find((d) => d.id === r.docId) || {};
+  const type = [r.docKind && r.docKind !== 'document' ? 'settlement' : '', orig.docType || ''].join(' ');
+  const name = String(r.docName || orig.name || '');
+  for (const text of [type, name]) {
+    if (!text.trim()) continue;
+    for (const [what, folder] of FOLDER_HINTS) {
+      if (!what.test(text)) continue;
+      for (const want of folder) { const hit = real.find((f) => want.test(f.name)); if (hit) return hit.id; }
+    }
+  }
+  for (const want of FINAL_SIGNED) { const fin = real.find((f) => want.test(f.name)); if (fin) return fin.id; }
+  return '';
+}
 // staff: true for CLA staff (Certificate for every request; Save signed copy and Cancel when manage)
-export function signaturesTable(sigs, { manage = false, staff = false, stale = {} } = {}) {
+// canFile: staff who may move documents into folders (Processor, Preprocessor, Transaction Coordinator, Admin, Super admin)
+export function signaturesTable(sigs, { manage = false, staff = false, stale = {}, canFile = false, folders = [], docs = [] } = {}) {
   if (!sigs.length) return '';
   const rows = sigs.map((r) => html`<tr data-sigreq="${r.id}"><td>${r.docName}${r.docKind && r.docKind !== 'document' ? html`<br><span class="muted small">${DOC_KINDS[r.docKind]}</span>` : ''}
       ${stale[r.id] ? html`<br>${pill('figures changed since it was sent', 'warn')} <span class="muted small" data-sig-stale>Send a new ALTA for signature.</span>` : ''}</td>
     <td>${r.signingOrder ? html`<span class="muted small" data-sig-ordered>Signing order: one after another</span>` : ''}${r.signers.map((s) => html`<div>${r.signingOrder && s.signOrder ? html`<span data-sig-order>${s.signOrder}.</span> ` : ''}${s.name} <span class="muted small">(${s.roleLabel})</span>${s.guest ? html` <span class="muted small" data-sig-guest>email link, no portal account</span>` : ''} ${pill(SIGNER_LABELS[s.status] || s.status, tone(s.status))}${s.signedAt ? html` <span class="muted small">${fmtDateTime(s.signedAt)}</span>` : ''}${s.declineReason ? html`<br><span class="small" data-sig-declined>"${s.declineReason}"</span>` : ''}</div>`)}</td>
-    <td>${pill(r.status === 'signed' && isCompletedCopy(r) ? 'Completed' : STATUS_LABELS[r.status] || r.status, tone(r.status))}<br><span class="muted small">sent by ${r.requestedByName} ${fmtDateTime(r.requestedAt)}</span>${r.signedDocumentName ? html`<br><span class="small" data-sig-copy>${isCompletedCopy(r) ? 'Completed copy' : 'Signed copy'}: ${r.signedDocumentName}</span>` : ''}</td>
+    <td>${pill(r.status === 'signed' && isCompletedCopy(r) ? 'Completed' : STATUS_LABELS[r.status] || r.status, tone(r.status))}<br><span class="muted small">sent by ${r.requestedByName} ${fmtDateTime(r.requestedAt)}</span>${r.signedDocumentName ? html`<br><span class="small" data-sig-copy>${isCompletedCopy(r) ? 'Completed copy' : 'Signed copy'}: ${r.signedDocumentName}</span>` : ''}${canFile && r.status === 'signed' && r.signedDocumentId ? html`<br><span class="muted small" data-sig-folder-now="${r.id}">Folder: ${folderNameOf(r.signedDocumentId, docs)}</span>` : ''}</td>
     <td class="nowrap">${staff || r.signers.some((s) => s.isMe) ? html`<button class="ghost" data-sigcert="${r.id}">Certificate</button>` : ''}
       ${manage && r.status === 'signed' && !r.signedDocumentId ? html` <button class="ghost" data-sigsave="${r.id}">Save signed copy</button>` : ''}
+      ${canFile && r.status === 'signed' && r.signedDocumentId ? html` <button class="ghost" data-sigfolder="${r.id}">Save to folder</button>` : ''}
       ${manage && (r.status === 'requested' || r.status === 'declined') ? html` <button class="ghost" data-sigcancel="${r.id}">Cancel request</button>` : ''}</td></tr>`);
   return html`<div class="box-title"><h2><span class="h-ico"></span>Signatures</h2></div>
     <p class="muted small" data-esign-note>Signed through the CLA Title portal: each signer accepted the e-sign consent, used their own login and a code emailed to them. The certificate shows the full signing record.</p>
     <table class="tbl striped" id="sigtable"><thead><tr><th>Document</th><th>Signers</th><th>Status</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 
-export function mountSignatures(root, { api, sigs, docs = [], refresh }) {
+export function mountSignatures(root, { api, sigs, docs = [], folders = [], canFile = false, refresh }) {
   $$('[data-sigcancel]', root).forEach((b) => b.addEventListener('click', guard(async () => { if (!confirm('Cancel this signature request? The signers\' Sign tasks are cancelled too.')) return; await api.cancelSignatureRequest(b.dataset.sigcancel); toast('Request cancelled'); refresh(); })));
   $$('[data-sigcert]', root).forEach((b) => b.addEventListener('click', guard(() => certificateModal(api, b.dataset.sigcert))));
   $$('[data-sigsave]', root).forEach((b) => b.addEventListener('click', guard(async () => {
@@ -81,6 +117,38 @@ export function mountSignatures(root, { api, sigs, docs = [], refresh }) {
     try { const saved = await saveSignedCopy(api, r, docs.find((d) => d.id === r.docId)); toast(`Saved to Documents: ${saved.name}`); refresh(); }
     catch (ex) { toast(ex.message, 'err'); b.disabled = false; b.textContent = 'Save signed copy'; }
   })));
+  // FF-125: Save to folder on a received signed document
+  if (canFile) $$('[data-sigfolder]', root).forEach((b) => b.addEventListener('click', guard(() => signedFolderModal(api, sigs.find((z) => z.id === b.dataset.sigfolder), { docs, folders, refresh }))));
+}
+
+export function signedFolderModal(api, r, { docs = [], folders = [], refresh = () => {} } = {}) {
+  if (!r || !r.signedDocumentId) { toast('The signed copy is not saved on this file yet.', 'err'); return; }
+  const real = (folders || []).filter((f) => f && f.id && !f.virtual).sort((a, b) => String(a.name).localeCompare(String(b.name), undefined, { numeric: true }));
+  if (!real.length) { toast('This file has no folders yet. Add a folder on the Folders tab first.', 'err'); return; }
+  const signed = (docs || []).find((d) => d.id === r.signedDocumentId) || null;
+  const current = signed ? (signed.folderId || '') : null;
+  const suggested = signedFolderSuggestion(r, real, docs);
+  const pick = current || suggested;
+  const copyName = r.signedDocumentName || (signed && signed.name) || r.docName;
+  const m = modal('Save signed document to folder', html`<form id="sigfolder" class="form-grid" data-sig-folder-form novalidate>
+    <p class="span2"><strong>${copyName}</strong>${signed ? html`<br><span class="muted small">Now in: ${signed.folderName || 'Unfiled'}</span>` : ''}</p>
+    <label class="span2">Save into folder<select name="folderId" data-sig-folder-pick><option value="">Unfiled</option>${options(real, pick, (f) => f.name, (f) => f.id)}</select></label>
+    ${suggested && suggested !== current ? html`<p class="span2 muted small" data-sig-folder-suggested>Suggested from the document type: ${(real.find((f) => f.id === suggested) || {}).name}</p>` : ''}
+    <p class="span2 muted small">The signed document moves to that folder. Its signatures, certificate and signing record stay with it.</p>
+    <p class="span2 err-text" data-sig-folder-err role="alert"></p>
+    <div class="span2"><button class="m-btn" type="submit">Save to folder</button> <button type="button" class="ghost" data-close>Cancel</button></div></form>`);
+  const f = $('#sigfolder', m); const err = $('[data-sig-folder-err]', f);
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const sel = f.querySelector('[name=folderId]'); const folderId = (sel && sel.value) || null;
+    if (current !== null && (current || null) === folderId) { err.textContent = 'This signed document is already in that folder. Choose a different folder.'; return; }
+    const btn = $('button[type=submit]', f); if (btn.disabled) return; btn.disabled = true; err.textContent = '';
+    try {
+      await api.moveDocument(r.signedDocumentId, folderId);
+      const name = folderId ? ((real.find((x) => x.id === folderId) || {}).name || 'the folder') : 'Unfiled';
+      closeModal(); toast(`Saved ${copyName} to ${name}`); refresh();
+    } catch (ex) { err.textContent = plainError(ex).text || 'The signed document could not be moved. Please try again.'; btn.disabled = false; }
+  });
 }
 
 const when = (iso) => (iso ? fmtDateTime(iso) : '-');

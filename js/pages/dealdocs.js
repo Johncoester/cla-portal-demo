@@ -10,7 +10,7 @@ import { nextAvailableDocumentName, cleanDocumentName, uploadDocumentBatch } fro
 import { addToQueue, removeFromQueue, queueKey, uploadFailureText } from '../data/document-queue.js?v=202611090935';
 import { downloadNamed } from '../data/file-open.js?v=202611091030';
 import { DOC_SORT_DIR, docMatches, sortDocs } from '../data/doc-list.js?v=202611161800';
-import { requestSignatureModal, signaturesTable, mountSignatures } from './esign-ui.js?v=202612152030';
+import { requestSignatureModal, signaturesTable, mountSignatures, signedFolderModal } from './esign-ui.js?v=202612210900';
 import { isPdf as isPdfDoc } from '../data/esign.js?v=202612091200';
 // Search text and sort stay put while you move between All files, Received and Sent on the same order (Matt, Nov 11).
 let keptView = { dealId: '', q: '', sort: 'date', dir: 'desc' };   // FF-071 #21: newest first by default
@@ -122,6 +122,9 @@ export async function render({ api, user, deal, refresh }) {
   ]);
   let docs = rawDocs.map((d) => docListRow(d, folders));   // hosted rows: size_bytes, storage path, folder name
   const manage = runsOrders(user) || user.role === 'Transaction Coordinator'; const realFolders = folders.filter((f) => !f.virtual);
+  // FF-125 (Francis Santos, Dec 15 2026, confirmed Dec 18 2026): staff who manage folders can save a received signed document into a folder.
+  const canFileSigned = manage && !viewOnly(user);
+  const signedReqOf = new Map(canFileSigned ? sigs.filter((r) => r.status === 'signed' && r.signedDocumentId).map((r) => [r.signedDocumentId, r.id]) : []);
   const canRename = canRenameDocument(user);
   const href = (t, f) => `#/deals/${deal.id}/documents?t=${t}${f === null ? '' : '&f=' + encodeURIComponent(f)}`;
   const portalDocs = docs.filter((d) => !d.sample);
@@ -202,7 +205,7 @@ export async function render({ api, user, deal, refresh }) {
   const rowHtml = (d) => html`<tr data-doc-item="${d.id}"><td class="center"><img class="fileico" src="assets/img/${icon(d.name)}" alt=""></td>
     <td data-doc-row="${d.id}"${d.wireInstructions ? raw(' data-wire-doc') : ''}><a href="#" data-open="${d.id}" class="doc-link">${d.name}</a>${d.wireInstructions ? html` ${pill('wire instructions - buyer only', 'warn')}` : ''}<br><span class="muted small">${d.docType ? html`<span data-doctype>${d.docType}</span> &middot; ` : ''}${fmtSize(d.size)}${d.hasContent ? '' : ' \u00b7 sample file'}</span></td>
     <td>${d.folderName || html`<span class="muted">Unfiled</span>`}</td><td>${fmtDateTime(d.createdAt)}</td><td data-doc-from>${d.uploadedByName || html`<span class="muted">Not recorded</span>`}${d.uploadedByRole ? html`<br><span class="muted small" data-doc-from-role>${d.uploadedByRole}</span>` : ''}</td><td>${d.description}</td><td>${clientView && d.sharedWithMe ? pill('Shared with you by CLA Title', 'info') : pill(VL(d.visibility), d.visibility === 'all' ? '' : 'info')}${!clientView && d.sharedWithClient ? html`<br><span data-shared-client="${d.id}">${pill('shared with the buyer', 'ok')}</span><br><span class="muted small">by ${d.sharedWithClientByName} ${fmtDateTime(d.sharedWithClientAt)}</span>` : ''}${!clientView && d.sharedWithSeller ? html`<br><span data-shared-seller="${d.id}">${pill('shared with the seller', 'ok')}</span><br><span class="muted small">by ${d.sharedWithSellerByName} ${fmtDateTime(d.sharedWithSellerAt)}</span>` : ''}</td>
-    <td class="nowrap">${runsOrders(user) || d.uploadedBy === user.id || manage || canRename ? html`<button class="ghost" data-meta="${d.id}">Details</button>` : ''}${manage && isPdfDoc(d) ? html` <button class="ghost" data-sign="${d.id}">Send for signature</button>` : ''}${canShareClient && d.buyerShareable ? html` <button class="ghost" data-share-client="${d.id}" data-share-on="${d.sharedWithClient ? '0' : '1'}">${d.sharedWithClient ? 'Stop sharing with buyer' : 'Share with buyer'}</button>` : ''}${canShareClient && d.sellerShareable ? html` <button class="ghost" data-share-seller="${d.id}" data-share-on="${d.sharedWithSeller ? '0' : '1'}">${d.sharedWithSeller ? 'Stop sharing with seller' : 'Share with seller'}</button>` : ''}</td></tr>`;
+    <td class="nowrap">${runsOrders(user) || d.uploadedBy === user.id || manage || canRename ? html`<button class="ghost" data-meta="${d.id}">Details</button>` : ''}${manage && isPdfDoc(d) ? html` <button class="ghost" data-sign="${d.id}">Send for signature</button>` : ''}${canFileSigned && signedReqOf.has(d.id) ? html` <button class="ghost" data-signed-folder="${signedReqOf.get(d.id)}">Save to folder</button>` : ''}${canShareClient && d.buyerShareable ? html` <button class="ghost" data-share-client="${d.id}" data-share-on="${d.sharedWithClient ? '0' : '1'}">${d.sharedWithClient ? 'Stop sharing with buyer' : 'Share with buyer'}</button>` : ''}${canShareClient && d.sellerShareable ? html` <button class="ghost" data-share-seller="${d.id}" data-share-on="${d.sharedWithSeller ? '0' : '1'}">${d.sharedWithSeller ? 'Stop sharing with seller' : 'Share with seller'}</button>` : ''}</td></tr>`;
   const ordered = view.sort ? sortDocs(shown, view.sort, view.dir) : shown;
   // Newest first is the server's order, so a page drawn in that order is right; any other order or a search waits for every row (see mount).
   const firstDraw = ordered.slice(0, DOC_FIRST_DRAW);
@@ -223,7 +226,7 @@ export async function render({ api, user, deal, refresh }) {
     <ul class="nav-tabs" data-doc-tabs>${docTabs.map(([k, l]) => html`<li><a class="${k === tab ? 'active' : ''}" href="${k === 'folders' ? href(k, null) : href(k, folder)}" data-doc-tab="${k}">${l}</a></li>`)}</ul>
     ${tab === 'folders' ? (folderOpen ? openPane : folderPane) : fileList}
     <p class="muted small">Documents are kept permanently. They cannot be deleted.</p>${entBlock}
-    ${signaturesTable(sigs, { manage, staff: staffView })}`;
+    ${signaturesTable(sigs, { manage, staff: staffView, canFile: canFileSigned, folders: realFolders, docs })}`;
   return { title: 'Documents', crumbs: [['Documents']], body, mount(root) {
     // Documents speed: one click handler per table instead of one per row, so rows added later work the same.
     // It sits on this page's own tables (new on every draw), so it never piles up across pages.
@@ -302,7 +305,12 @@ export async function render({ api, user, deal, refresh }) {
     }
     const ub = $('#upbtn', root); if (ub) ub.addEventListener('click', upload);
     const sfb = $('#sharefiles', root); if (sfb) sfb.addEventListener('click', guard(() => composeModal({ api, deal, user, go: (p) => { location.hash = p; } }, { title: 'New Conversation', withFiles: true })));
-    mountSignatures(root, { api, sigs, docs, refresh });   // ESIGN-1: Certificate, Save signed copy, Cancel
+    mountSignatures(root, { api, sigs, docs, folders: realFolders, canFile: canFileSigned, refresh });   // ESIGN-1: Certificate, Save signed copy, Cancel; FF-125: Save to folder
+    // FF-125: the same "Save to folder" on the signed document's own row in the documents list (rows added later included)
+    if (canFileSigned) $('#doctable', root)?.addEventListener('click', guard((e) => {
+      const b = e.target && e.target.closest ? e.target.closest('[data-signed-folder]') : null; if (!b) return;
+      signedFolderModal(api, sigs.find((z) => z.id === b.dataset.signedFolder), { docs, folders: realFolders, refresh });
+    }));
     const nf = $('#newfolder', root); if (nf) nf.addEventListener('click', guard(async () => { const n = prompt('New folder name'); if (!n) return; await api.createFolder({ scope: 'deal', dealId: deal.id, name: n }); toast('Folder created'); refresh(); }));
     const rf = $('#renamefolder', root); if (rf) rf.addEventListener('click', guard(async () => { const cur = folders.find((f) => f.id === folder); const n = prompt('Rename folder', cur ? cur.name : ''); if (!n) return; await api.renameFolder(folder, n); refresh(); }));
     const addBtn = $('#addfolder', root); if (addBtn) addBtn.addEventListener('click', () => addFolder());
