@@ -20,6 +20,27 @@ This file lists the portal's major features: how each one should work, how far a
 - **Missing:** not merged or checked on TEST.
 - Test: `test/test-ng-16-general-file-update.js`.
 
+## Commission information task: dollar amounts as currency, internal template tag removed (NG-15)
+- **Status:** In review (pull request open, no database change). Nathaly Guerrero, Selling Agent UAT Video 04 (Gmail 1a28b191113e3abb); confirmed Dec 18 2026 8:55 PM ET (Gmail 1a28c0328e171d7a). Tracker row 698.
+- **How it should work:** on My Tasks > Commission information, Commission ($), Broker fee ($) and Total commission ($) show as currency ($16,500.00), like the money boxes on the new order screen, while editing and after saving. The internal text under the description (shown on screen as "· template commissions v3"; written "(view : template-commission-v1)" in the confirm-back) is removed.
+- **What's built:** the three dollar boxes, and the saved answers view, show $X,XXX.XX; leaving a box the user typed in formats it; the total updates as currency while typing. Dollar answers are still saved as plain numbers, so saving, the total, Agent fees and the database checks are unchanged. A bad amount stays as typed and keeps its plain error. The "· template ..." part of the line under the description is left out on the Commission information task for every role; other tasks keep it (the walkthrough uses "template lender_info"). A literal "(view : template-...)" tag in a stored description is hidden on the task page and the Tasks list. Screen checks only; no database change.
+- **Roles:** Buyer Agent, Listing Agent, Processor, Preprocessor, Admin, Super admin see the formatted boxes. Transaction Coordinator sees the formatted saved answers. Sales Person / Sales Team are told the answers are private, so there is nothing to format; they also no longer see the template tag.
+- **Missing:** nothing known. Nathaly to check on TEST.
+- Test: `test/test-ng-15-commission-currency-and-clean-desc.js`.
+
+## Agent header: name only in the top-right corner (NG-14)
+- **Status:** In review (PR open, no database change). Nathaly Guerrero, Selling Agent UAT Video 04; confirmed Fri Dec 18 2026 8:55 PM ET (Gmail 1a28c0328e171d7a). Tracker row 697.
+- **How it should work:** in the top-right user header, a Real Estate Agent (Buyer Agent / Listing Agent) sees just their name, with no role label such as "Buyer Agent", "Listing Agent", "Buyer Agent + Listing Agent" or "Buyer Agent on this file", because an agent can be the Buyer Agent on one file and the Listing Agent on another.
+- **What's built:** both header layouts (the standard dark top bar and the light client/TC top bar) leave out the small role label next to the name when the signed-in person is an agent. On pages outside a file, an outside login that holds Buyer Agent or Listing Agent on any file counts as an agent, unless they are using "View as Buyer / Seller" (MF-114). Inside a file, the file's own role decides, so the same person still sees "Client-Buyer on this file" on a file where they are the buyer. Staff, admins, the Transaction Coordinator (including an agent's TC labelled on a file) and clients are unchanged.
+- **Missing:** nothing known. Nathaly to check on TEST.
+- Test: `test/test-ng-14-agent-header-name-only.js`.
+
+## Mobile file pages: Tasks, Inbox / Messages and Documents next to This File (MF-170)
+- **Status:** In review (PR open, no database change). Matt Landsberg, email "Portal Feedback Dec 16" (Gmail 1a27febd80ca6c04, Dec 16 2026); confirmed Dec 16 2026 3:49 PM ET (Gmail 1a2809e2634dba7c): "every page in a file, every role". Tracker row 677.
+- **How it should work:** Matt found Tasks, Emails and Documents hard to find on a phone. On a phone, those buttons go to the top of the screen, next to This File (where he drew Xs on his screenshot), on every page in a file, for every role.
+- **What's built:** look only (JS shell + CSS). On a phone (860px and narrower), the file pages that use the This File button (Processor, Preprocessor, Admin, Super admin, Sales Person, Sales Team, Buyer Agent, Listing Agent) show Tasks (My Tasks for agents, as in their file menu), Inbox and Documents as buttons in the same row as This File, on every file tab and task page. They use the same links and names as the file menu, and the button for the page you are on is highlighted. The This File drawer still lists every file page as before. On a computer the new buttons are hidden and the sidebar is unchanged. Transaction Coordinators, Client-Buyers, Client-Sellers and an agent who is also a buyer or seller use the light file layout, which has no This File button; their pill tabs (Tasks / To-do list, Messages, Documents) are already at the top of every file page, so that layout is unchanged.
+- **Missing:** the New Messages count on the new top button is MF-171 (separate PR). Matt to check the look on TEST.
+
 ## Agent registration and My Agent Profile: Brokerage name and License number required (NG-13)
 - **Status:** In review (pull request open, not merged). Nathaly Guerrero, Selling Agent UAT Video 04 (Gmail 1a28b191113e3abb); confirmed Dec 18 2026 8:55 PM ET (Gmail 1a28c0328e171d7a). Tracker row 696.
 - **How it should work:** on "Set up your agent account" (agent invite link) and on Profile Setting > My Agent Profile, Brokerage name and License number are required and show the portal's red asterisk. Creating the account or saving the profile without them is blocked with a plain message. Office phone, address and other contact info stay optional.
