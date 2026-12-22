@@ -13,6 +13,13 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Messages: Buyer/Seller choose whether to include the Preprocessor (FF-137)
+- **Status:** In review (pull request open, not merged). Francis Santos, Dec 21 2026 (Gmail 1a29a1dc074a6c06); confirmed option B, Dec 21 2026 (Gmail 1a29ae7aaf913580).
+- **How it should work:** in Messages (Conversations) > Start a conversation, a Client-Buyer or Client-Seller on a file that has a Processor and a different assigned Preprocessor sees an "Also include <Preprocessor name> (Preprocessor)" checkbox, ticked to begin with. The helper line reads "This conversation is sent to the Processor on this file, and you can also include the assigned Preprocessor." Ticked: the Preprocessor is on the conversation (FF-133 behaviour). Unticked: the Preprocessor is not added. With no Preprocessor, or when the Preprocessor is the Processor, or on a file with no Processor yet (file inbox), the window is as before. Buyer Agent, Listing Agent, their TCs and CLA staff are unchanged.
+- **What's built:** the checkbox and helper line in js/pages/dealmsgs.js; mock adapter createThreadWithoutPreprocessor; Supabase adapter call to the new database function; database file supabase/migrations/20261221170000_ff137_preprocessor_choice.sql (new private skip table, new public.create_thread_without_preprocessor with the same checks as create_thread, and the FF-133 trigger skips conversations in the skip table). The existing create_thread is unchanged. Rollback: supabase/rollbacks/20261221170000_ff137_preprocessor_choice.sql.
+- **Missing:** independent SQL review (rule 27), merge, applying the database file on TEST once, and Francis testing it on TEST.
+- Test: test/test-ff-137-preprocessor-checkbox.js.
+
 ## Request Update: allow "General File Update" in the database topic check (NG-16 follow-up)
 - **Status:** In review (SQL follow-up pull request open, not merged). Follow-up to NG-16 (PR 696, merged Dec 21 2026). Nathaly Guerrero, Selling Agent UAT Video 04; tracker row 699.
 - **Why:** after PR 696 merged, the post-merge walkthrough on TEST failed when a client sent "General File Update". The TEST database limits `public.update_requests.topic` with the CHECK constraint `update_requests_topic_check`, which allowed only the six earlier topics. That constraint is not in the repo, so PR 696 and its test did not see it.

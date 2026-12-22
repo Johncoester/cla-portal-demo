@@ -74,7 +74,11 @@ export function messagesActivity(x) {
       let u = needUser(); const d = load(); const t = d.threads.find((z) => z.id === id) || fail('Conversation not found.'); u = onDeal(u, t.dealId); if (!threadVisible(u, t)) fail('Conversation not found.');
       return clone({ ...withPeople(t), messages: d.messages.filter((m) => m.threadId === id).map((m) => ({ ...m, authorName: nameOf(m.authorId), mine: m.authorId === u.id })) });
     },
-    async createThread(dealId, { subject, participantIds, body }) {
+    async createThread(dealId, opts) { return api.createThreadChoice(dealId, opts, false); },
+    // FF-137 (Francis, Dec 21 2026): a buyer or seller starts a conversation without the file's Preprocessor (they unticked the checkbox).
+    // Same as createThread in every other way. Mirrors public.create_thread_without_preprocessor.
+    async createThreadWithoutPreprocessor(dealId, opts) { return api.createThreadChoice(dealId, opts, true); },
+    async createThreadChoice(dealId, { subject, participantIds, body }, skipPre) {
       let u = needUser(); u = onDeal(u, dealId); notViewOnly(u); const d = load();
       const allowed = new Set((await api.listMessageRecipients(dealId)).map((p) => p.id)); const ids = [...new Set((participantIds || []).filter((i) => allowed.has(i)))];
       if ((participantIds || []).some((i) => !allowed.has(i) && i !== u.id)) fail('You can message CLA Title staff and people on your own side of this order only.');
@@ -86,7 +90,9 @@ export function messagesActivity(x) {
       if (externals.length) { for (const id of externals) { const c = d.contacts.find((z) => z.id === id.slice(8)); if (!c) fail('That contact is not on this order.');
         d.outbox.push({ id: nid('ob'), channel: 'email', status: 'queued', toEmail: c.email || '', toName: `${c.firstName} ${c.lastName}`.trim(), subject: str(subject, 150) || 'New conversation', body: str(body, 4000), dealId, createdBy: u.id, createdAt: now(), sentAt: null }); } }
       const t = { id: nid('th'), dealId, subject: str(subject, 150) || 'New conversation', createdBy: u.id, createdAt: now(), participantIds: [u.id, ...profiles] };
-      x.ff133AddPreprocessor(t, u);   // FF-133
+      // FF-137: only a buyer or seller can leave the Preprocessor out; agents and their TCs keep the FF-133 automatic CC.
+      const clientHere = !x.isStaffView(u) && x.fileRoles(u.id, dealId).some((r) => r === 'Client-Buyer' || r === 'Client-Seller');
+      if (!(skipPre && clientHere)) x.ff133AddPreprocessor(t, u);   // FF-133
       d.threads.push(t); d.messages.push({ id: nid('m'), threadId: t.id, authorId: u.id, body: str(body, 4000), createdAt: now() }); d.reads.push({ threadId: t.id, profileId: u.id, at: now() });
       log(dealId, u.id, 'message.thread', 'thread', t.id, `Started conversation: ${t.subject}`);
       notify(t.participantIds, { kind: 'message', dealId, title: `New conversation from ${nameOf(u.id)}: ${t.subject}`, link: `#/deals/${dealId}/inbox/${t.id}` }, u.id); save(); return clone(t);

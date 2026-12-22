@@ -5,7 +5,7 @@ import { downloadNamed } from '../data/file-open.js?v=202611091030';
 import { viewOnly, isViewOnly, runsOrders, WIRE_FRAUD_NOTE, isClient } from '../data/constants.js?v=202612080470';
 import { raw } from '../ui.js?v=202611161500';
 import { loadFileOutbox, notSentPanel } from './outbox-not-sent.js?v=202611314640';
-import { sanitizeMessageHtml } from '../data/agent-portal.js?v=202612210830';
+import { sanitizeMessageHtml } from '../data/agent-portal.js?v=202612210930';
 import { editorHtml, mountEditor, filesHtml, mountFiles, composeModal } from './compose.js?v=202612172345';
 import { presentThread } from '../data/portal-threads.js?v=202612022000';
 import { noLoginContactId, canShareInvite, shareInviteToast } from '../data/share-invite.js?v=202611249900';
@@ -57,6 +57,14 @@ export function preprocessorNameFrom(deal, people = [], team = []) {
   const fromTeam = (team || []).find((r) => r && r.profileId === id && r.teamRole === 'preprocessor');
   return full(fromPeople) || full(fromTeam);
 }
+/* FF-137: true when the Start a conversation window offers the buyer or seller the "Also include <Preprocessor>" checkbox:
+ * a Client-Buyer or Client-Seller, the file has a Processor (so it is not the MF-111 file inbox), and a Preprocessor is assigned who is not the Processor. */
+export function clientPreprocessorChoice(deal) {
+  if (!deal || !isClient(deal.myRole)) return false;
+  const to = startConversationTo(deal);
+  return to.mode === 'processor' && !to.fileInbox && !!conversationCcPreprocessor(deal);
+}
+export const FF137_HELPER = 'This conversation is sent to the Processor on this file, and you can also include the assigned Preprocessor.';
 // CLA staff (not a client or agent login) can open and answer a file inbox conversation without being listed on it.
 const isStaffUser = (u) => !!u && !u.accountRole && u.role !== 'Outside user';
 
@@ -119,11 +127,16 @@ export async function render(ctx) {
         const name = known || preprocessorNameFrom(deal, people, team);
         if (name) ccPre = { ...ccPre, name };
       }
-      const ccLine = ccPre ? html`<p class="span2" data-conversation-cc-preprocessor><span class="muted">CC</span> <strong data-cc-preprocessor-name>${ccPre.name}</strong> <span class="muted">(Preprocessor)</span></p>` : '';
+      /* FF-137 (Francis, Dec 21 2026; Gmail 1a29a1dc074a6c06, confirmed option B 1a29ae7aaf913580): a buyer or seller chooses whether to include
+       * the assigned Preprocessor, with a checkbox (ticked to begin with, so the FF-133 behaviour stays unless they untick it). Agents and their TCs
+       * keep the plain FF-133 "CC <name> (Preprocessor)" line. */
+      const preChoice = clientPreprocessorChoice(deal);
+      const ccLine = preChoice ? html`<fieldset class="span2 checks" data-conversation-cc-preprocessor data-conversation-preprocessor-choice><legend>Also include</legend><label><input type="checkbox" name="includePreprocessor" value="1" checked> <strong data-cc-preprocessor-name>${ccPre.name}</strong> <span class="muted">(Preprocessor)</span></label></fieldset>`
+        : ccPre ? html`<p class="span2" data-conversation-cc-preprocessor><span class="muted">CC</span> <strong data-cc-preprocessor-name>${ccPre.name}</strong> <span class="muted">(Preprocessor)</span></p>` : '';
       const inboxPick = toField.mode === 'picker' && toField.fileInbox ? html`<fieldset class="span2 checks" data-file-inbox-option><legend>CLA Title</legend><label><input type="checkbox" name="fileInbox" value="1"> CLA Title inbox for this file <span class="muted small">(no Processor is assigned yet; the Processor will see it once assigned)</span></label></fieldset>` : '';
       const picker = toField.mode === 'picker' ? html`<fieldset class="span2 checks"><legend>To</legend>${people.length ? people.map((p) => html`<label><input type="checkbox" name="to" value="${p.id}" ${noLogin(p) ? raw('disabled data-no-login') : ''}> ${p.firstName} ${p.lastName} <span class="muted">(${p.role})</span>${noLogin(p) ? html` <span class="muted small">No portal login yet. Use Share Files to invite them.</span>` : ''}</label>`) : html`<p class="muted">No one else on this file can be messaged yet.</p>`}</fieldset>` : '';
       const m = modal('Start a conversation', html`<form id="ntf" class="form-grid"><label class="span2">Subject <span class="req" aria-hidden="true">*</span><input name="subject" maxlength="150" required></label>
-        <p class="span2 muted small">${toField.mode === 'processor' ? (toField.fileInbox ? 'This conversation is sent to the CLA Title inbox for this file.' : 'This conversation is sent to the Processor on this file.') : (runsOrders(user) || user.isAdmin || user.role === 'Transaction Coordinator' || user.role === 'Sales Person' || user.role === 'Sales Team' ? 'A conversation can include CLA Title staff and one side of the order (buyer side or seller side), not both.' : 'You can message CLA Title staff and people on your own side of this order.')}</p>
+        <p class="span2 muted small">${toField.mode === 'processor' ? (toField.fileInbox ? 'This conversation is sent to the CLA Title inbox for this file.' : (preChoice ? FF137_HELPER : 'This conversation is sent to the Processor on this file.')) : (runsOrders(user) || user.isAdmin || user.role === 'Transaction Coordinator' || user.role === 'Sales Person' || user.role === 'Sales Team' ? 'A conversation can include CLA Title staff and one side of the order (buyer side or seller side), not both.' : 'You can message CLA Title staff and people on your own side of this order.')}</p>
         ${processorTo}${ccLine}${inboxPick}${picker}
         ${canType ? html`<fieldset class="span2" data-typed-recipient><legend>Or type a recipient</legend>
           <p class="muted small">Use this for someone who is not in the list. If they are not already on this file, choose buyer, seller, buyer's agent, or listing agent. The portal adds them to this file, emails an invite, and holds this message until they sign in.</p>
@@ -140,7 +153,12 @@ export async function render(ctx) {
         }
         if (toField.mode === 'processor') {
           if (!toField.id) throw new Error('This file has no Processor yet. Please try again in a moment.');
-          const t = await api.createThread(deal.id, { subject: f.get('subject'), participantIds: [toField.id], body: f.get('body') }); closeModal(); toast('Conversation started'); ctx.go(`/deals/${deal.id}/inbox/${t.id}`); return;
+          // FF-137: unticked Preprocessor checkbox -> start it without the Preprocessor (checked path is unchanged).
+          const skipPre = preChoice && !f.get('includePreprocessor');
+          if (skipPre && typeof api.createThreadWithoutPreprocessor !== 'function') throw new Error('Leaving out the Preprocessor is not available right now. Please try again later.');
+          const t = skipPre
+            ? await api.createThreadWithoutPreprocessor(deal.id, { subject: f.get('subject'), participantIds: [toField.id], body: f.get('body') })
+            : await api.createThread(deal.id, { subject: f.get('subject'), participantIds: [toField.id], body: f.get('body') }); closeModal(); toast('Conversation started'); ctx.go(`/deals/${deal.id}/inbox/${t.id}`); return;
         }
         const checked = f.getAll('to').map((id) => String(id || '')).filter(Boolean);
         if (toField.mode === 'picker' && toField.fileInbox && f.get('fileInbox')) {
