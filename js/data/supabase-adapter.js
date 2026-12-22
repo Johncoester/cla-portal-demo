@@ -11,7 +11,7 @@ import { officeDate } from './office-date.js?v=202611102100';
 import { clientActivityFrom } from './client-activity.js?v=202611102100';
 import { assertRecipients, messageText } from './portal-message.js?v=202612121610';
 import { planDocumentBatch } from './document-batch.js?v=202612080470';
-import { cleanAgentNote } from './agent-task-note.js?v=202612220630';
+import { cleanAgentNote } from './agent-task-note.js?v=202612221430';
 import { featureFlags } from './features.js?v=202611070139';
 import { accountingSupabase } from './supabase-accounting.js?v=202612161610';
 import { ACCOUNTING_OFF, ACCOUNTING_STAFF_ONLY, ACCOUNTING_READ_ONLY } from './accounting.js?v=202612161610';
@@ -28,11 +28,11 @@ import { postClosingSupabase } from './supabase-postclosing.js?v=202611111900';
 import { wiresSupabase } from './supabase-wires.js?v=202611111800';
 import { modulesSupabase } from './supabase-modules.js?v=202612080470';
 import { roleAccessSupabase } from './supabase-role-access.js?v=202612032300';   // John, Nov 9: Admin > Role access
-import { taskSwitchesSupabase } from './supabase-task-switches.js?v=202612220630';
+import { taskSwitchesSupabase } from './supabase-task-switches.js?v=202612221430';
 import { callItemsSupabase } from './supabase-callitems.js?v=202612161610';
 import { automationPart } from './automation.js?v=202612080470';
 import { runsOrders as runsOrdersCI, STAFF_ACCOUNT_ROLES } from './constants.js?v=202612080470';
-import { AGENT_ROLES } from './templates.js?v=202612220630';
+import { AGENT_ROLES } from './templates.js?v=202612221430';
 import { crmSupabase } from './supabase-crm.js?v=202612171215';
 import { hrSupabase } from './supabase-hr.js?v=202612080470';
 import { feedbackNov4Supabase } from './supabase-feedback-nov4.js?v=202612171215';
@@ -41,7 +41,7 @@ import { taskBuilderSupabase } from './supabase-task-builder.js?v=202611310000';
 import { closingLocationSupabase } from './supabase-closing-location.js?v=202612080470';
 import { tcSupabase } from './supabase-tc.js?v=202612161610';
 import { emailSendersSupabase } from './supabase-email-senders.js?v=202612080470';
-import { gmailSupabase } from './supabase-gmail.js?v=202612220630';
+import { gmailSupabase } from './supabase-gmail.js?v=202612221430';
 import { nov5Supabase } from './supabase-nov5.js?v=202612171215';
 import { orderOverviewSupabase, profileReadAllowed } from './supabase-order-overview.js?v=202612180215';
 import { agentInviteSupabase } from './supabase-agent-invite.js?v=202612121630';
@@ -54,7 +54,7 @@ import { CLOSER_STAFF_ROLES } from './closer.js?v=202612080470';
 import { coordinatorRoster, duplicateOrders } from './order-duplicates.js?v=202612151300';
 import { processorFields, missingProcessorIds, nameOfProfile } from './processor-assign.js?v=202611091600';
 import { propertyAddressOf } from './nov5-rules.js?v=202612171215';
-import { HOSTED_TASK_COLUMNS, fetchHostedTask, fetchHostedTaskRows, mapHostedTaskList, viewerOnFile, readHostedTaskParts, dealContactsRead, dropDealContacts } from './task-actions.js?v=202612220630';
+import { HOSTED_TASK_COLUMNS, fetchHostedTask, fetchHostedTaskRows, mapHostedTaskList, viewerOnFile, readHostedTaskParts, dealContactsRead, dropDealContacts } from './task-actions.js?v=202612221430';
 import { fetchDashboard, indexDashboardExtras, decorateDashboardDeals, shapeDashboardTask, DASHBOARD_TASK_COLUMNS, ADMIN_DASHBOARD_OPTS } from './dashboard-load.js?v=202612161610';
 import { fetchAdminOverview } from './admin-overview.js?v=202612080470';
 import { partyTaskCopiesStillOpen, PARTY_TASK_ROLES } from './party-task-completion.js?v=202612180215';
@@ -1371,6 +1371,16 @@ export async function createSupabaseAdapter(cfg) {
       const listed = (page.rows || []).map((d) => shapeListedDocument(d));
       const rows = senders ? await a.readDocumentSenders(dealId, listed) : listed;
       return { rows, total: page.total == null ? null : page.total, offset: off, limit: lim, from: by };
+    },
+    // FF-125 follow-up (Francis, Dec 22 2026): the signed / completed copies of this file's signature requests, read by id so the
+    // Received and Sent tabs can count a copy the staff member asked for as Received. Same table, same RLS (only rows the caller
+    // may already read come back), same list columns and sender names as the page read.
+    async listDocumentsByIds(dealId, ids, { senders = false } = {}) {
+      const want = [...new Set((Array.isArray(ids) ? ids : []).map((x) => String(x || '')).filter((x) => DOC_UUID.test(x)))].slice(0, 200);
+      if (!want.length) return [];
+      const rows = camel(ok(await sb.from('documents').select(DOC_LIST_COLS).eq('deal_id', dealId).in('id', want))) || [];
+      const listed = rows.map((d) => shapeListedDocument(d));
+      return senders ? a.readDocumentSenders(dealId, listed) : listed;
     },
     async readDocumentCount(dealId, folderId) {
       const fid = folderId === undefined || folderId === null ? undefined : String(folderId);
