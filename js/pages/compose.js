@@ -7,6 +7,7 @@ import { formatUploadMax, uploadTooLargeMessage, isOverUploadLimit } from '../da
 import { explainRecipients, recipientLabel } from '../data/message-recipients.js?v=202611312800';
 import { NO_LOGIN_TAG, NO_INVITE_TAG, canShareInvite, noLoginContactId, noLoginNote, shareInviteToast } from '../data/share-invite.js?v=202611249900';
 import { autoSendInvite } from '../data/invite-send.js?v=202612080470';
+import { enableFileDrop } from './file-drop.js?v=202612221530';   // MF-173: shared drag-and-drop helper
 const readFile = (f) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(new Error('Could not read the file.')); r.readAsDataURL(f); });
 const TOOLS = [['bold', 'B', 'Bold'], ['italic', 'I', 'Italic'], ['underline', 'U', 'Underline'], ['insertUnorderedList', '\u2022 List', 'Bulleted list'], ['insertOrderedList', '1. List', 'Numbered list'], ['link', 'Link', 'Insert link'], ['removeFormat', 'Clear', 'Clear formatting']];
 export const editorHtml = (id = 'rte') => html`<div class="rte-bar" role="toolbar" aria-label="Formatting">${TOOLS.map(([c, l, t]) => html`<button type="button" class="ghost" data-cmd="${c}" title="${t}" aria-label="${t}">${l}</button>`)}</div>
@@ -31,8 +32,8 @@ export function mountFiles(root, onBusy = () => {}) {
     const item = { name: f.name, size: f.size, mimeType: f.type, ready: false, dataUrl: null }; list.push(item); busy++; onBusy(busy); draw();
     try { item.dataUrl = await readFile(f); item.ready = true; } catch (e) { toast(e.message, 'err'); list.splice(list.indexOf(item), 1); } busy--; onBusy(busy); draw(); } };
   $('[data-add-file]', root).addEventListener('click', () => input.click()); input.addEventListener('change', () => { add(input.files); input.value = ''; });
-  const dz = $('[data-drop]', root); ['dragenter', 'dragover'].forEach((ev) => dz.addEventListener(ev, (e) => { e.preventDefault(); dz.classList.add('over'); }));
-  dz.addEventListener('dragleave', () => dz.classList.remove('over')); dz.addEventListener('drop', (e) => { e.preventDefault(); dz.classList.remove('over'); add(e.dataTransfer.files); });
+  // MF-173: the message drop zone uses the shared helper; dropped files still go to the same add() as chosen files.
+  enableFileDrop(input, { zone: $('[data-drop]', root), hint: false, onFiles: (files) => add(files) });
   return { get files() { return list.filter((f) => f.ready).map(({ name, size, mimeType, dataUrl }) => ({ name, size, mimeType, dataUrl })); }, get busy() { return busy > 0; }, add,
     get wireNamed() { return list.some((f) => isWireDocName(f.name)); } };
 }

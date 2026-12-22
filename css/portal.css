@@ -1385,3 +1385,10 @@ body.theme-cards .nav-fold .nav-label { white-space: normal; overflow: visible; 
 .agent-profile-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .agent-profile-head .back-btn { min-height: 36px; }
 @media (max-width: 600px) { .agent-profile-head .back-btn { width: 100%; min-height: 44px; } }
+
+/* MF-173 (Matt, Dec 22 2026): drag and drop a file onto an upload box. The dashed outline marks the drop area; it fills while a file is dragged over it. */
+.file-drop { border: 1.5px dashed var(--line-2); border-radius: var(--r); padding: 8px; }
+.file-drop.over { background: var(--navy-50); border-color: var(--navy-500); }
+.dropzone.file-drop { border-style: dashed; }
+.file-drop-hint { display: inline; }
+@media (max-width: 600px), (pointer: coarse) { .file-drop-hint { display: none; } .file-drop { padding: 6px; } }
