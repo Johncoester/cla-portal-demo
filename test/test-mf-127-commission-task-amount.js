@@ -83,7 +83,13 @@ r = await prep('u-lagent', 't-1-commissions-lagent', 'deal-1');
 ok(!r.t.commissionEdit && !/name="commission_shown"/.test(r.html), 'a finished v1 task is unchanged');
 
 // ---- every other role: a clearly read-only box, no way to save an amount from the task ----
-for (const [id, label] of [['u-proc', 'processor'], ['u-tc', 'transaction coordinator'], ['u-admin', 'super admin'], ['u-sp', 'sales person']]) {
+// MF-174 (Matt, Dec 22 2026, row 704): CLA staff who may change Agent fees (processor, super admin) now overwrite Commission ($) on this task,
+// so they are checked here for the editable box instead of the read-only one. The TC and the sales person are unchanged (see test-mf-174-staff-commission-overwrite.js).
+for (const [id, label] of [['u-proc', 'processor'], ['u-admin', 'super admin']]) {
+  const x = await prep(id, buyerTask);
+  ok(x.t.commissionEdit && x.t.commissionEdit.staff && /commission_shown/.test(x.html) && !/readonly/.test(box(x.html)), `${label}: can overwrite Commission ($) on the task (MF-174)`);
+}
+for (const [id, label] of [['u-tc', 'transaction coordinator'], ['u-sp', 'sales person']]) {
   const x = await prep(id, buyerTask);
   if (!x.t.fields || !x.t.canFill && !/commission_shown/.test(x.html)) { ok(!x.t.commissionEdit, `${label}: no typing box (they cannot fill this task)`); continue; }
   ok(!x.t.commissionEdit, `${label}: stays read-only`);
@@ -109,7 +115,7 @@ ok(!tt.commissionEdit, 'refinance: stays read-only');
 import { readFileSync } from 'node:fs';
 const form = readFileSync(new URL('../js/pages/dealtaskform.js', import.meta.url), 'utf8');
 const tasks = readFileSync(new URL('../js/pages/dealtasks.js', import.meta.url), 'utf8');
-ok(form.includes('await prepareCommissionEdit({ api: feesApi, deal, user: c0.user, t })') && form.includes('await saveCommissionFromTask(api, t, data.commission_shown)'), 'the task page prepares the box and saves the amount before the task');
+ok(form.includes('await prepareCommissionEdit({ api: feesApi, deal, user: c0.user, t })') && form.includes('await saveCommissionFromTask(api, t, data.commission_shown, data[COMMISSION_REASON_FIELD])'), 'the task page prepares the box and saves the amount before the task');
 ok(form.includes('parseCommissionTyped(box ? box.value') && form.includes("addEventListener('blur'"), 'Save checks the amount before any request, and blur shows the same message');
 ok(tasks.includes('prepareCommissionEdit({ api, deal, user, t: full })'), 'the Tasks tab "Expand all" form does the same');
 

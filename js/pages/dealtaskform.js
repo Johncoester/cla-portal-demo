@@ -1,20 +1,20 @@
 //# allFunctionsCalledOnLoad
 // One intake task (form). Save partial work, validate, mark complete. ID-type fields upload a file into the order's "IDs & personal" folder.
 import { html, raw, $, $$, toast, fmtDate, fmtDateTime, pill } from '../ui.js?v=202611161500';
-import { STALE_WIRE_DEFAULT_SENTENCE, fieldActive, fieldsForRole, fieldsForFile, withWireSettlementLine, accountHolderMessage, mortgageSummaryLines, totalCommissionAmount, formatCommissionMoney, moneyAmountOrZero, CITIZENSHIP_OPTS } from '../data/templates.js?v=202612221430';
-import { AGENT_NOTE_LABEL, AGENT_NOTE_STAFF_LABEL, AGENT_NOTE_HINT, AGENT_NOTE_MAX, AGENT_NOTE_FIELD, prepareAgentNote, cleanAgentNote } from '../data/agent-task-note.js?v=202612221430';
+import { STALE_WIRE_DEFAULT_SENTENCE, fieldActive, fieldsForRole, fieldsForFile, withWireSettlementLine, accountHolderMessage, mortgageSummaryLines, totalCommissionAmount, formatCommissionMoney, moneyAmountOrZero, CITIZENSHIP_OPTS } from '../data/templates.js?v=202612221530';
+import { AGENT_NOTE_LABEL, AGENT_NOTE_STAFF_LABEL, AGENT_NOTE_HINT, AGENT_NOTE_MAX, AGENT_NOTE_FIELD, prepareAgentNote, cleanAgentNote } from '../data/agent-task-note.js?v=202612221530';
 import { WIRE_DEFAULT_QUESTION, WIRE_DEFAULT_YES, WIRE_DEFAULT_NO, WIRE_DEFAULT_FIELDS, wireDefaultSummary, wireDefaultAnswers } from '../data/wire-default.js?v=202612080540';
 import { SAME_RECIPIENT_LABEL, SAME_RECIPIENT_ROLES, PAYOUT_DETAIL_KEYS, ALL_PAYOUT_DETAIL_KEYS, cleanLastPayout, lastPayoutSummary, formMatchesPayout } from '../data/same-recipient.js?v=202612121630';
 import { withCommissionNotesUnderAmounts } from '../data/commission-notes-order.js?v=202612080430';
 import { ssnStaff } from '../data/buyer-ssn.js?v=202611120200';
-import { spouseSectionHtml, spouseSectionHidden, spousePayload, spousePhoneError, loadSpouseRows, applySpouse, bindSsnDash, showSsnMask } from './spouse.js?v=202612221430';
+import { spouseSectionHtml, spouseSectionHidden, spousePayload, spousePhoneError, loadSpouseRows, applySpouse, bindSsnDash, showSsnMask } from './spouse.js?v=202612221530';
 import { MAX_UPLOAD_BYTES, ALLOWED_UPLOAD_EXT, isRefi } from '../data/constants.js?v=202612080470';
 import { formatUploadMax, assertUploadSize } from '../data/upload-limit.js?v=202611312900';
-import { CLS, LABEL } from './dealtasks.js?v=202612221430';
+import { CLS, LABEL } from './dealtasks.js?v=202612221530';
 import { bindAddressFill } from '../data/address-fill.js?v=202612080470';
 import { brokerMailPrompt, fillMailFromBroker, isFedExOvernightPayout } from '../data/broker-mail-address.js?v=202612080460';
 import { AGENT_ROLE_SIDE } from '../data/agent-fees.js?v=202611246500';
-import { prepareCommissionEdit, saveCommissionFromTask, parseCommissionTyped, parseBrokerFeeTyped, COMMISSION_EDIT_HINT, COMMISSION_READONLY_HINT, AGENT_COMMISSION_READONLY_HINT, agentCommissionWords, isCommissionMoneyField, commissionCurrency, hideCommissionTemplateTag, cleanTaskDescription, plainCommissionAnswers } from '../data/commission-task-edit.js?v=202612221430';
+import { prepareCommissionEdit, saveCommissionFromTask, parseCommissionTyped, parseBrokerFeeTyped, COMMISSION_EDIT_HINT, COMMISSION_READONLY_HINT, AGENT_COMMISSION_READONLY_HINT, agentCommissionWords, STAFF_COMMISSION_EDIT_HINT, STAFF_COMMISSION_REASON_HINT, COMMISSION_REASON_FIELD, COMMISSION_REASON_ERROR, isCommissionMoneyField, commissionCurrency, hideCommissionTemplateTag, cleanTaskDescription, plainCommissionAnswers } from '../data/commission-task-edit.js?v=202612221530';
 import { nameTasks, taskRoleLabel } from '../data/task-party-names.js?v=202611300600';
 import { nextTaskHref } from '../data/next-task.js?v=202612121540';   // MF-144
 const readFile = (f) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(new Error('Could not read the file.')); r.readAsDataURL(f); });
@@ -151,9 +151,11 @@ export function intakeFormHtml(t, { page = false, state = '', doneReadOnly = fal
     // MF-127: the agent on this side can type their Commission ($) here (it is saved in Agent fees). Everyone else sees a plainly read-only box.
     const typeHere = f.k === 'commission_shown' && !!t.commissionEdit;
     const ro = f.readonly && !typeHere ? raw('readonly aria-readonly="true"') : '';
-    const hint = f.k === 'commission_shown' ? (typeHere ? html`<span class="muted small" data-commission-hint="edit">${COMMISSION_EDIT_HINT}</span>`
+    // MF-174: CLA staff (and a TC) who may change Agent fees can overwrite the amount here; same box, same save.
+    const staffHere = typeHere && !!t.commissionEdit.staff;
+    const hint = f.k === 'commission_shown' ? (typeHere ? html`<span class="muted small" data-commission-hint="edit">${staffHere ? (t.commissionEdit.needReason ? STAFF_COMMISSION_REASON_HINT : STAFF_COMMISSION_EDIT_HINT) : COMMISSION_EDIT_HINT}</span>`
       : html`<span class="muted small" data-commission-hint="readonly">${t.agentNoFeesBox ? html`${t.commissionFromFees == null ? 'Not entered yet. ' : ''}${AGENT_COMMISSION_READONLY_HINT}` : html`${t.commissionFromFees == null ? 'Not entered in Agent fees yet. ' : ''}${COMMISSION_READONLY_HINT}`}</span>`) : '';
-    return html`<label class="fld${ro ? ' fld-readonly' : ''}" data-k="${f.k}">${f.label}${ifApplicable(f)} ${req}<input type="${type}" name="${f.k}" value="${val}" ${extra ? raw(extra) : ''}${isCommissionMoneyField(t, f) ? raw(' data-commission-money') : ''} ${ro}>${hint}<span class="ferr"></span></label>`;
+    return html`<label class="fld${ro ? ' fld-readonly' : ''}" data-k="${f.k}">${f.label}${ifApplicable(f)} ${req}<input type="${type}" name="${f.k}" value="${val}" ${extra ? raw(extra) : ''}${isCommissionMoneyField(t, f) ? raw(' data-commission-money') : ''} ${ro}>${hint}<span class="ferr"></span></label>${staffHere && t.commissionEdit.needReason ? html`<label class="fld span2" data-k="${COMMISSION_REASON_FIELD}" data-commission-reason><span>Reason for the commission change</span> <span class="muted small">(needed only if you change Commission ($); the agent will see it)</span><input type="text" name="${COMMISSION_REASON_FIELD}" maxlength="500" autocomplete="off"><span class="ferr"></span></label>` : ''}`;
   };
   const tplLabel = t.template ? html`${t.template.code} v${t.template.version}` : (t.templateCode ? html`${t.templateCode} v${t.templateVersion}` : 'n/a');
   const answers = html`${t.maskedAnswers ? html`<p class="muted small" data-masked>Bank account numbers show the last 4 digits only. The client and the processor see them in full.</p>` : ''}<dl class="answers">${fields.filter((f) => f.type !== 'info' && fieldActive(f, v) && v[f.k] !== undefined).map((f) => html`<dt>${f.label}${ifApplicable(f)}</dt><dd>${f.type === 'checkbox' ? 'Yes' : f.type === 'doc' ? docName(v[f.k]) : f.type === 'mortgages' ? html`${mortgageSummaryLines(v[f.k]).map((l) => html`<div>${l}</div>`)}` : isCommissionMoneyField(t, f) ? commissionCurrency(v[f.k]) : v[f.k]}</dd>`)}</dl>`;   // NG-15
@@ -406,6 +408,13 @@ export function mountIntakeForm(root, { api, t, afterSave }) {
     if (t.commissionEdit) {
       const box = form.querySelector('[name="commission_shown"]');
       parseCommissionTyped(box ? box.value : '');
+      // MF-174: a missing reason is refused here too, before any request (uploads included); nothing changes, what was typed stays
+      if (t.commissionEdit.needReason && box) {
+        const { n } = parseCommissionTyped(box.value); const rb = form.querySelector(`[name="${COMMISSION_REASON_FIELD}"]`);
+        if (n != null && !(t.commissionEdit.amount != null && Math.round(n * 100) === Math.round(t.commissionEdit.amount * 100)) && String(rb ? rb.value : '').trim().length < 3) {
+          const e = new Error(COMMISSION_REASON_ERROR); e.fieldErrors = [{ k: COMMISSION_REASON_FIELD, msg: COMMISSION_REASON_ERROR }]; throw e;
+        }
+      }
     }
     // Broker fee ($): same pattern as MF-127. A bad value is refused here, on Save, before any request.
     const brokerBox = form.querySelector('[name="broker_fee"]');
@@ -435,7 +444,8 @@ export function mountIntakeForm(root, { api, t, afterSave }) {
       showSsnMask(ssnInput);
     }
     // MF-127: a commission the agent typed on this task goes to Agent fees first; if that fails, nothing else is saved and what they typed stays
-    if (t.commissionEdit) await saveCommissionFromTask(api, t, data.commission_shown);
+    if (t.commissionEdit) await saveCommissionFromTask(api, t, data.commission_shown, data[COMMISSION_REASON_FIELD]);
+    delete data[COMMISSION_REASON_FIELD];   // MF-174: the reason goes to the Agent fees history, never into the task answers
     // MF-122: the agent's own note is saved first, after the checks above; a note over the limit is refused with no save
     const noteBox = form.querySelector(`[name="${AGENT_NOTE_FIELD}"]`);
     if (noteBox && t.agentNote && t.agentNote.canWrite) {
@@ -569,14 +579,14 @@ export async function render(c0) {
  * Returns the message, or '' (anyone else, something still to do, or a failed read: the old behaviour). Two reads, only after a Complete. */
 async function allClientTasksDone(api, deal, user) {
   try {
-    const co = await import('./client-overview.js?v=202612221430');
+    const co = await import('./client-overview.js?v=202612221530');
     if (!(user && user.accountRole && co.isPureClient(user))) return '';
     return (await co.clientTodoLeft(api, deal, user)) === 0 ? co.ALL_TASKS_DONE : '';
   } catch (e) { return ''; }
 }
 
 // Francis, Nov 3: agent tasks (kind 'agent') have their own page
-async function ctx0(c, taskP) { const t = await (taskP || c.api.getTask(c.params.sub)).catch(() => null); if (!t || t.kind !== 'agent') return null; const m = await import('./dealagenttask.js?v=202612221430'); return m.render(c); }
+async function ctx0(c, taskP) { const t = await (taskP || c.api.getTask(c.params.sub)).catch(() => null); if (!t || t.kind !== 'agent') return null; const m = await import('./dealagenttask.js?v=202612221530'); return m.render(c); }
 
 /* MF-129: when FedEx overnight is selected, offer the Broker address from the agent profile. */
 async function bindBrokerMailAddress(form, { api } = {}) {
