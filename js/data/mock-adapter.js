@@ -9,19 +9,20 @@ import { ROLES, STAGES, DEAL_STATUSES, TASK_STATUSES, TX_TYPES, DOC_VISIBILITY, 
 import { fileTitleOf, partyDisplayName } from './party-name.js?v=202611102000';
 import { maskOtherSide } from './own-side-only.js?v=202612151530';
 import { staffTaskCounts } from './party-task-completion.js?v=202612180215';
-import { buildSeed, DEAL_FOLDERS, ORDER_DEFAULT_FOLDERS } from './seed.js?v=202612221430';
+import { buildSeed, DEAL_FOLDERS, ORDER_DEFAULT_FOLDERS } from './seed.js?v=202612221530';
 import { indexedDbFileStore } from './file-store.js?v=202611070139';
-import { delegationLocked, applyNov3Templates, applyNov3bTemplates, applyBuyerPersonal, applySellerTasks, applyProceedsMove, applyPersonalV8, applyPersonalV9, applyIdUploadV3, applyCommissionTaskV2, applyCommissionTaskV3, applyCommissionOptionalBrokerageLicense, applyCitizenshipFreeText, applyConnect5Questions, applyCitizenshipDropdown, applySellerProceedsV4, applyHoaInfoV3, applyForwardingNotes, applySellerProceedsBankAddress, applyPersonalNoForwarding, applyPersonalNoLeavingTown, applyMortgageInfoV3, applyMortgageInfoV4 } from './templates.js?v=202612221430';
-import { dealsAndAuth } from './mock-part-deals.js?v=202612221430';
+import { delegationLocked, applyNov3Templates, applyNov3bTemplates, applyBuyerPersonal, applySellerTasks, applyProceedsMove, applyPersonalV8, applyPersonalV9, applyIdUploadV3, applyCommissionTaskV2, applyCommissionTaskV3, applyCommissionOptionalBrokerageLicense, applyCitizenshipFreeText, applyConnect5Questions, applyCitizenshipDropdown, applySellerProceedsV4, applyHoaInfoV3, applyForwardingNotes, applySellerProceedsBankAddress, applyPersonalNoForwarding, applyPersonalNoLeavingTown, applyMortgageInfoV3, applyMortgageInfoV4 } from './templates.js?v=202612221530';
+import { dealsAndAuth } from './mock-part-deals.js?v=202612221530';
+import { mockTaskSnapshot, mockAutoInfoMilestones } from './mf178-auto-info.js?v=202612221530';   // MF-178
 import { devAuth } from './mock-part-auth.js?v=202611110800';
-import { contactsTasksDocs } from './mock-part-docs.js?v=202612221430';
-import { tasksAndForms } from './mock-part-tasks.js?v=202612221430';
-import { messagesActivity } from './mock-part-msgs.js?v=202612221430';
+import { contactsTasksDocs } from './mock-part-docs.js?v=202612221530';
+import { tasksAndForms } from './mock-part-tasks.js?v=202612221530';
+import { messagesActivity } from './mock-part-msgs.js?v=202612221530';
 import { adminUsersTeams } from './mock-part-admin.js?v=202611245800';
 import { libraryFolders } from './mock-part-library.js?v=202611070139';
 import { closingSchedule } from './mock-part-schedule.js?v=202612080470';
 import { notificationsPart } from './mock-part-notify.js?v=202611070139';
-import { mattP2 } from './mock-part-matt.js?v=202612221430';
+import { mattP2 } from './mock-part-matt.js?v=202612221530';
 import { twoStepMock } from './mock-part-two-step.js?v=202612151830';
 import { mattNov2 } from './mock-part-nov2.js?v=202612180215';
 import { crmPart } from './mock-part-crm.js?v=202612171215';
@@ -31,7 +32,7 @@ import { ensureEmailTemplates } from './crm-templates.js?v=202612171215';
 import { ensureNov3b as ensureCrmNov3b } from './crm-nov3b.js?v=202611070139';
 import { ensureAgentPortal } from './agent-portal.js?v=202612210830';
 import { agentPortal } from './mock-part-agent.js?v=202612121610';
-import { mattNov3b } from './mock-part-nov3b.js?v=202612221430';
+import { mattNov3b } from './mock-part-nov3b.js?v=202612221530';
 import { ensureSettings, optLabel } from './crm-config.js?v=202612171215';
 import { referralLabel } from './place-order.js?v=202612080470';
 import { upgradeCalls } from './crm-calls.js?v=202611247700';
@@ -40,8 +41,8 @@ import { taxRatesPart } from './mock-part-tax-rates.js?v=202612080470';
 import { payoffsPart, ensurePayoffs } from './mock-part-payoffs.js?v=202612171610';
 import { modulesPart, ensureModules } from './mock-part-modules.js?v=202612080470';
 import { roleAccessPart } from './mock-part-role-access.js?v=202611100100';   // John, Nov 9: Admin > Role access (Super admin)
-import { taskShownTo } from './task-switches.js?v=202612221430';
-import { taskSwitchesPart } from './mock-part-task-switches.js?v=202612221430';
+import { taskShownTo } from './task-switches.js?v=202612221530';
+import { taskSwitchesPart } from './mock-part-task-switches.js?v=202612221530';
 import { MODULES, moduleAccess, moduleAvailable, betaRefusal } from './modules.js?v=202612080470';
 import { underwriterPart } from './mock-part-underwriter.js?v=202612161610';
 import { agentInfoPart } from './mock-part-agentinfo.js?v=202612080470';
@@ -51,18 +52,18 @@ import { agentTcLinksPart } from './mock-part-agent-tc.js?v=202612080470';
 import { tcOnlyPart } from './mock-part-tc-only.js?v=202611300700';
 import { agentFeesPart, backfillCommissionTasks } from './mock-part-agent-fees.js?v=202612161610';
 import { automationPart } from './automation.js?v=202612080470';
-import { gmailMock } from './supabase-gmail.js?v=202612221430';
+import { gmailMock } from './supabase-gmail.js?v=202612221530';
 import { hrPart, ensureHr } from './mock-part-hr.js?v=202612080470';
-import { titlePart, ensureTitle } from './mock-part-title.js?v=202612221430';
+import { titlePart, ensureTitle } from './mock-part-title.js?v=202612221530';
 import { tcPortal, ensureTc, tcMessageViews } from './mock-part-tc.js?v=202612161610';
 import { emailSendersPart, ensureEmailSenders } from './email-senders.js?v=202612080470';   // John, Nov 4: the Title review module (staff only; in place, no storage bump)
 import { officesPart, officeById } from './mock-part-offices.js?v=202612080470';
-import { taskBuilderPart, watchTaskFlowEvents } from './mock-part-task-builder.js?v=202612221430';   // John, Nov 13: Admin > Task Builder (TB-1 flows, TB-2 engine)
+import { taskBuilderPart, watchTaskFlowEvents } from './mock-part-task-builder.js?v=202612221530';   // John, Nov 13: Admin > Task Builder (TB-1 flows, TB-2 engine)
 import { closingLocationPart } from './mock-part-closing-location.js?v=202612080470';
-import { recordingPart, ensureRecording } from './mock-part-recording.js?v=202612221430';
+import { recordingPart, ensureRecording } from './mock-part-recording.js?v=202612221530';
 import { fwpCanRead, FWP_STAFF_ONLY } from './funding-wire-policy.js?v=202611070139';
 import { buyerAgentDocDecision, taskReadable, propertyAddressOf } from './nov5-rules.js?v=202612171215';
-import { nov5Part, ensureNov5 } from './mock-part-nov5.js?v=202612221430';
+import { nov5Part, ensureNov5 } from './mock-part-nov5.js?v=202612221530';
 import { staffFeedbackPart } from './mock-part-staff-feedback.js?v=202611312900';
 import { fwpPart, ensureFwp } from './mock-part-fwp.js?v=202612161610';
 import { seedFwp as FSEED } from './fwp-seed.js?v=202611247700';   // John, Nov 4: where each buyer / seller will be at closing (migration 58)   // Admin > Offices (John, Nov 4; migration 57)
@@ -169,7 +170,16 @@ export function createMockAdapter({ storage, sessionStorage, fileStore, features
   const sess = sessionStorage || (typeof window !== 'undefined' ? window.sessionStorage : store);
   let db = null;
   const TSEED = { seed: !!flags.title };   // the 3 FAKE Title sample orders, only where the title flag is on: added once to fresh AND existing demo data (additive, marker d.titleSampleSeeded; never overwrites or removes)
-  function save() { store.setItem(KEY, JSON.stringify(db)); }
+  // MF-178: after each save, check the sides whose tasks just finished (same rule as the hosted trigger). The first save only records
+  // the starting point, so loading or seeding demo data never checks a milestone (no backfill).
+  let mf178Before = null; let mf178Busy = false;
+  function save() {
+    if (db && Array.isArray(db.tasks) && !mf178Busy) {
+      if (mf178Before) { mf178Busy = true; try { const me0 = sess.getItem(SESSION_KEY); mockAutoInfoMilestones(db, mf178Before, log, me0 || null); } finally { mf178Busy = false; } }
+      mf178Before = mockTaskSnapshot(db.tasks);
+    }
+    store.setItem(KEY, JSON.stringify(db));
+  }
   // Older demo-data versions (v1..v6) are never read again; drop them so they stop using up this browser's ~5 MB localStorage (part of the ID-upload bug).
   const dropStale = () => { try { for (let i = store.length - 1; i >= 0; i--) { const k = store.key(i); if (k && /^cla-portal-new:data:v\d+$/.test(k) && k !== KEY && !PREV_KEYS.some(([p]) => p === k)) store.removeItem(k); /* an unreadable v15 / v16 copy is kept, never dropped */ } } catch (e) { /* plain Map storage in tests */ } };
   // UPGRADE (John, Nov 2, v16 and v17; Matt, Nov 3, v18): a browser that holds older data (e.g. a real test order entered by hand) keeps it. The newest older copy
