@@ -13,6 +13,12 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## My Agent Profile: Back to Dashboard button (NG-17)
+- **Status:** In review (pull request open, not merged). Nathaly Guerrero, Selling Agent UAT Video 04; confirmed Dec 18 2026 8:55 PM ET (Gmail 1a28c0328e171d7a). Tracker row 700.
+- **How it should work:** on Profile Setting > My Agent Profile, agents see a clear "Back to Dashboard" button so they can return to their Dashboard without looking for the header or side menu. It works on a computer and on a phone.
+- **What's built:** a "Back to Dashboard" button in the heading row at the top of My Agent Profile, using the portal's existing back button style. It is a plain link to #/dashboard (the agent's Dashboard), so any ?setup=1 or ?addCoordinator=1 flag on the profile address is dropped and no extra data is loaded by the button. On a phone it sits under the heading, full width and easy to tap. Screen only: no database change.
+- **Missing:** not merged or checked on TEST. Other roles' Profile Setting and the Admin / Super admin "Edit agent profile" page are unchanged.
+
 ## Request Update: allow "General File Update" in the database topic check (NG-16 follow-up)
 - **Status:** In review (SQL follow-up pull request open, not merged). Follow-up to NG-16 (PR 696, merged Dec 21 2026). Nathaly Guerrero, Selling Agent UAT Video 04; tracker row 699.
 - **Why:** after PR 696 merged, the post-merge walkthrough on TEST failed when a client sent "General File Update". The TEST database limits `public.update_requests.topic` with the CHECK constraint `update_requests_topic_check`, which allowed only the six earlier topics. That constraint is not in the repo, so PR 696 and its test did not see it.
