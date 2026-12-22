@@ -13,6 +13,15 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## File Overview: Order Status milestones fit on a phone (MF-180)
+- **Status:** In review (pull request open, no database change). Matt Landsberg, email "Portal Test Feedback Dec 22" (Gmail 1a29eaf7466c95e0, Dec 22 2026 11:56 AM ET): "correct the milestones so they fit on the screen per the picture... This should apply to all users." Answered Dec 22 1:56 PM ET (Gmail 1a29f1ce7245feea): "I think shrink a little and wrap". Tracker row 710.
+- **How it should work:** on a phone, every Order Status milestone is on the screen with no sideways scrolling, a little smaller and wrapped onto more lines, for all users. Desktop stays as it is.
+- **What's built:** look only (CSS). On screens 560px wide and narrower, the 10 Order Status milestones on File Overview wrap onto two rows of 5 (first row Opened to Schedule Closing, second row Processing to Disbursed Funds). Labels go from 11px to 10px and circles from 17px to 15px; the circles get an invisible larger tap area (about 31px) so staff can still tap them to check or uncheck. Applies to every role that sees this bar: Buyer Agent, Listing Agent, Processor, Preprocessor, Admin, Super admin, Sales Person, Sales Team. Client-Buyer, Client-Seller and Transaction Coordinator see the closing-progress pills instead, which already wrap and fit. Wider screens (561px and up) are unchanged.
+- **Missing:** nothing known. Not merged or checked on TEST. Matt to check the look on a phone on TEST.
+- **Not in this change:** FF-134 (Francis's seller dashboard redesign, including the duplicate "Buyer info received" steps) and MF-179 (top tabs).
+- **Speed:** CSS only; no extra page calls or queries.
+- Test: test/test-mf-180-mobile-milestones-fit.js (source checks).
+
 ## Mobile file pages: unread messages count on the top Inbox / Messages button (MF-171)
 - **Status:** Follow-up fix in review (no database change); PR 699 merged to TEST Dec 22 2026 but the badge did not show on hosted data. Matt Landsberg, email "Portal Feedback Dec 16" (Gmail 1a27febd80ca6c04, Dec 16 2026): "Move the New Messages notification to the tab newly added at the top, per instruction #3."; confirmed Dec 16 2026 3:49 PM ET (Gmail 1a2809e2634dba7c): "yes, keep the bell". Tracker row 678. Builds on MF-170.
 - **How it should work:** on a phone, the file's New Messages / unread messages count appears on the new top Inbox tab button from MF-170, and the bell at the top stays.

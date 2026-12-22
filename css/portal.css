@@ -1385,3 +1385,16 @@ body.theme-cards .nav-fold .nav-label { white-space: normal; overflow: visible; 
 .agent-profile-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .agent-profile-head .back-btn { min-height: 36px; }
 @media (max-width: 600px) { .agent-profile-head .back-btn { width: 100%; min-height: 44px; } }
+
+/* MF-180 (Matt Landsberg, "Portal Test Feedback Dec 22", Dec 22 2026, Gmail 1a29eaf7466c95e0; answered 1:56 PM ET, Gmail 1a29f1ce7245feea,
+   "I think shrink a little and wrap"; tracker row 710): on a phone the Order Status milestones sat in one row that ran off the right edge,
+   because the MF-168 rule above keeps all 10 in one row at every width. On a phone (560px and narrower) they shrink a little and wrap onto two
+   rows of 5, for every role that sees the bar. Fit only: same milestones, order, states and controls. Wider screens and the top tabs are unchanged. */
+@media (max-width: 560px) {
+  .op-status .tracker.op-steps.mf168-steps { grid-template-columns: repeat(5, minmax(0, 1fr)); row-gap: 10px; }
+  .op-status .tracker.op-steps.mf168-steps li { font-size: 10px; padding: 0 1px; }
+  .op-status .tracker.op-steps.mf168-steps .step { width: 15px; height: 15px; }
+  .op-status .tracker.op-steps.mf168-steps li span { margin-top: 2px; }
+  /* the smaller circle keeps a bigger tap area (about 31px) for staff who check milestones by tapping */
+  .op-status .tracker.op-steps.mf168-steps .step::after { content: ''; position: absolute; inset: -8px; }
+}
