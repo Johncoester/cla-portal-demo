@@ -6,7 +6,7 @@ import { html, raw, $, $$, guard, formData, modal, closeModal, options, fmtMoney
 import { STAGES, fmtPhone, isRefi } from '../data/constants.js?v=202612080470';
 import { composeModal } from './compose.js?v=202612172345';
 import { visibleLinearProgress, visibleMilestoneIndexes, visibleStepNumber } from '../data/milestones.js?v=202612171715';
-import { slotText } from './dealclosing.js?v=202612221540';
+import { slotText } from './dealclosing.js?v=202612221550';
 import { timeLabel } from '../data/own-side-only.js?v=202612151530';
 import { yourAgentHtml, withContactPhone } from './your-agent.js?v=202612080470';
 import { partyDisplayName } from '../data/party-name.js?v=202611102000';

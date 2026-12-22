@@ -6,10 +6,10 @@
 // numbers masked as before). Expand all / Collapse all; everything starts expanded.
 import { html, raw, $, $$, fmtDate, fmtDateTime, pill } from '../ui.js?v=202611161500';
 import { overdueBoxHtml } from '../data/task-urgency.js';
-import { fieldActive, fieldsForRole, fieldsForFile, withAccountHolderAddress, mortgageSummaryLines } from '../data/templates.js?v=202612221540';
+import { fieldActive, fieldsForRole, fieldsForFile, withAccountHolderAddress, mortgageSummaryLines } from '../data/templates.js?v=202612221550';
 import { localDate, fmtPhone, isRefi } from '../data/constants.js?v=202612080470';
-import { CLS, LABEL } from './dealtasks.js?v=202612221540';
-import { entityLine } from './deal.js?v=202612221540';
+import { CLS, LABEL } from './dealtasks.js?v=202612221550';
+import { entityLine } from './deal.js?v=202612221550';
 
 // NG-7 (Nathaly): same small "If applicable" note as the seller's Personal information form, on the Intake by person answers.
 const ifApplicable = (f) => (['ground_rent', 'front_foot'].includes(f.k) ? html` <span class="muted small" data-if-applicable>If applicable</span>` : '');

@@ -1,21 +1,21 @@
 /* File-tab modules. Loading one evaluates local helpers only. It does not check who is signed in and it does not read a file. */
 import { importWithRetry } from '../data/import-retry.js?v=202611242200';
 const TABS = Object.assign(Object.create(null), {
-  tasks: './dealtasks.js?v=202612221540',
-  inbox: './dealmsgs.js?v=202612221540',
+  tasks: './dealtasks.js?v=202612221550',
+  inbox: './dealmsgs.js?v=202612221550',
   email: './dealemail.js?v=202612172345',   // John, Nov 9: Gmail phase 1 (staff only; the tab module refuses everyone else)
-  documents: './dealdocs.js?v=202612221540',
-  contacts: './dealcontacts.js?v=202612221540',
+  documents: './dealdocs.js?v=202612221550',
+  contacts: './dealcontacts.js?v=202612221550',
   activity: './dealactivity.js?v=202611161500',
-  closing: './dealclosing.js?v=202612221540',
-  agreements: './dealagreements.js?v=202612221540',
+  closing: './dealclosing.js?v=202612221550',
+  agreements: './dealagreements.js?v=202612221550',
   accounting: './dealaccounting.js?v=202612171610',
   title: './dealtitle.js?v=202612080470',
   funding: './dealfwp.js?v=202612080470',
   wires: './dealfwp.js?v=202612080470',
   policy: './dealfwp.js?v=202612080470',
 });
-const TASK_FORM = './dealtaskform.js?v=202612221540';
+const TASK_FORM = './dealtaskform.js?v=202612221550';
 
 function ownSpec(tab) {
   if (typeof tab !== 'string' || !Object.prototype.hasOwnProperty.call(TABS, tab)) return '';
