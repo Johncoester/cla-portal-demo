@@ -18,7 +18,7 @@ const line = (src, needle) => src.split('\n').find((l) => l.includes(needle)) ||
 ok(line(app, 'const link = (tab, label, cls, beta)').includes("tab === 'inbox' && deal && deal.unread ? html"), 'the This File menu still shows the Inbox unread badge from deal.unread');
 ok(app.includes('const quickUnread = deal && Number(deal.unread) > 0 ? Number(deal.unread) : 0;'), 'the top button count is the file\'s unread messages (deal.unread), only when there is at least one');
 const quick = line(app, 'const thisFileQuick = dealNav ?');
-ok(/quickBtn\('inbox',[^\n]*, t === 'inbox', quickUnread\)/.test(quick), 'the top Inbox / Messages button gets the unread count');
+ok(/quickBtn\('inbox',[^\n]*, t === 'inbox', quickUnread, quickLateCount\)/.test(quick), 'the top Inbox / Messages button gets the unread count');
 ok(!/quickBtn\('tasks'[^\n]*, quickUnread/.test(app) && !/quickBtn\('documents'[^\n]*, quickUnread/.test(quick), 'Tasks and Documents do not get the messages count');
 const btn = line(app, 'const quickBtn = ');
 ok(btn.includes('data-mf171-inbox-badge') && btn.includes('class="nav-badge this-file-quick-badge"'), 'the count is drawn as the same kind of badge as the file menu');
@@ -43,7 +43,7 @@ ok(co.includes('BUYER_TAB_LABELS.inbox, n.msg)'), 'buyers and sellers keep the u
 ok(co.includes("tab('inbox', ") && co.includes("'Messages', n.msg)"), 'agent-clients keep the unread count on their top Messages tab');
 ok(/data-tc-tab="Messages">Messages\$\{portalN \?/.test(read('js/pages/tc-overview.js')), 'Transaction Coordinators keep the unread count on their top Messages tab');
 
-ok(html.includes('js/app.js?v=202612220515') && html.includes('css/portal.css?v=202612220515'), 'the published page loads the updated shell and layout styles');
+ok(html.includes('js/app.js?v=202612220630') && html.includes('css/portal.css?v=202612220630'), 'the published page loads the updated shell and layout styles');
 
 console.log(fail ? fail + ' failed' : 'MF-171 mobile inbox badge passed');
 if (fail) process.exit(1);
