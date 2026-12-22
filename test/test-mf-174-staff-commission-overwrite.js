@@ -1,13 +1,18 @@
 /* MF-174 (Matt Landsberg, Dec 22 2026, Gmail 1a29eaf7466c95e0; confirmed 1a29f1ce7245feea, tracker row 704): "for agent commission tasks, why is
  * it greyed out? If a processor needs to overwrite a commission amount, they should be able to do so (and the change should be housed in the logs)."
  * Matt, 1:56 PM ET: "anyone on the CLA side should be able to overwrite it."
- * Now CLA staff who may change this side's Agent fees (Processor, assigned Preprocessor, Admin, Super admin) can type Commission ($) on the agent's
+ * Now CLA staff who may change this side's Agent fees (Processor, Preprocessor, Admin, Super admin) can type Commission ($) on the agent's
+ * Commission information task. Since MF-075 a Preprocessor can edit Agent fees on any file, assigned or not, so an unassigned Preprocessor gets
+ * the box too. Rule 27 review fixes: the save is built from a fresh Agent fees read, so another person's admin / other fee changes survive, and a
+ * failed fresh read saves nothing.
  * Commission information task. It saves the same single Agent fees amount through the same save, so Agent fees, the task and the total agree, and the
  * Agent fees Change history records who, when, the old and the new amount. View-only Sales Person / Sales Team keep no access; agents keep MF-127.
  * Demo adapter, fake data only. */
 import { parseHTML } from '/tmp/domtest/node_modules/linkedom/worker.js';
 import { createMockAdapter } from '../js/data/mock-adapter.js';
 import { prepareCommissionEdit, saveCommissionFromTask, COMMISSION_REASON_ERROR, COMMISSION_REASON_FIELD } from '../js/data/commission-task-edit.js';
+import * as cte from '../js/data/commission-task-edit.js';
+const { COMMISSION_REREAD_ERROR, COMMISSION_REASON_RELOAD_ERROR } = cte;   // new messages; missing on the old code, so the checks below compare text
 import { intakeFormHtml, mountIntakeForm } from '../js/pages/dealtaskform.js';
 import { toText } from '../js/ui.js';
 
@@ -151,5 +156,96 @@ if (beforeDone.status === 'done' && r.t.commissionEdit) {
   const afterDone = await api.getTask('t-2-commissions-lagent');
   ok(afterDone.status === 'done' && Number(afterDone.formData.commission_shown) === 9000, 'completed task: staff overwrite changes the amount and the task stays complete');
 } else ok(false, 'completed task setup (' + beforeDone.status + ', edit ' + !!r.t.commissionEdit + ')');
+
+// ==== Rule 27 review fixes (CLA CRM Bot, Dec 22 2026): fresh Agent fees read at save time ====
+const sideOf = async (dealId, side) => { return (await api.getAgentFees(dealId)).fees[side] || {}; };
+const histAll = async (dealId, side) => { return (await api.getAgentFeeHistory(dealId)).filter((h) => h.side === side).length; };
+const failingReads = () => { const orig = api.getAgentFees; api.getAgentFees = async () => { throw new Error('network down (fake)'); }; return () => { api.getAgentFees = orig; }; };
+const L2 = 't-2-commissions-lagent';
+const others = (sd) => (sd.other || []).map((o) => ({ description: o.description, amount: o.amount, paidTo: o.paidTo, payer: o.payer }));
+
+// setup deal-2 listing: staff entered 8,000 with admin 250 and one other fee (not confirmed)
+await asUser('u-proc');
+await api.saveAgentFees('deal-2', 'listing', { commission: { basis: 'amount', amount: 8000, payer: 'seller' }, admin: { amount: 250, payer: 'seller' },
+  other: [{ description: 'Courier', amount: 40, paidTo: 'Fast Courier (fake)', payer: 'seller' }] }, 'Reset (fake)');
+
+// ---- staff: admin fee changed and an other fee added after the processor opened the page: both survive ----
+r = await prep('u-proc', L2, 'deal-2');
+ok(r.t.commissionEdit && r.t.commissionEdit.staff && !r.t.commissionEdit.needReason, 'staff: listing task editable, not confirmed');
+await asUser('u-proc');
+await api.saveAgentFees('deal-2', 'listing', { commission: { basis: 'amount', amount: 8000, payer: 'seller' }, admin: { amount: 400, payer: 'seller' },
+  other: [{ description: 'Courier', amount: 40, paidTo: 'Fast Courier (fake)', payer: 'seller' }, { description: 'Signs', amount: 50, paidTo: 'Sign Co (fake)', payer: 'seller' }] }, '');
+await asUser('u-proc');
+ok(await saveCommissionFromTask(api, r.t, '8500'), 'staff: commission change saves after other fees changed');
+let sd = await sideOf('deal-2', 'listing');
+ok(sd.commission.amount === 8500, 'staff: the new commission 8,500 is saved');
+ok(sd.admin && sd.admin.amount === 400, 'staff: the admin fee changed to 400 after the page opened survives (got ' + (sd.admin && sd.admin.amount) + ')');
+ok(sd.other && sd.other.length === 2 && sd.other.some((o) => o.description === 'Signs'), 'staff: the other fee added after the page opened survives (got ' + (sd.other || []).length + ')');
+
+// ---- same for the agent's own save (MF-127) ----
+r = await prep('u-lagent', L2, 'deal-2');
+await asUser('u-proc');
+sd = await sideOf('deal-2', 'listing');
+await api.saveAgentFees('deal-2', 'listing', { commission: { basis: 'amount', amount: 8500, payer: 'seller' }, admin: { amount: 450, payer: 'seller' },
+  other: [...others(sd), { description: 'Photos', amount: 75, paidTo: 'Photo Co (fake)', payer: 'seller' }] }, 'Staff fix (fake)');
+await asUser('u-lagent');
+ok(await saveCommissionFromTask(api, r.t, '8600'), 'agent: commission change saves after other fees changed');
+sd = await sideOf('deal-2', 'listing');
+ok(sd.commission.amount === 8600 && sd.admin && sd.admin.amount === 450 && sd.other.length === 3, 'agent: admin fee 450 and the added other fee survive the agent save (admin ' + (sd.admin && sd.admin.amount) + ', other ' + sd.other.length + ')');
+
+// ---- the fresh read fails: nothing saved, plain message, for staff and agent ----
+for (const [id, label] of [['u-proc', 'staff'], ['u-lagent', 'agent']]) {
+  r = await prep(id, L2, 'deal-2');
+  const before = await sideOf('deal-2', 'listing'); const hb = await histAll('deal-2', 'listing');
+  await asUser(id);
+  const restore = failingReads();
+  let m = null; try { await saveCommissionFromTask(api, r.t, '8700'); } catch (e) { m = e.message; }
+  restore();
+  const after = await sideOf('deal-2', 'listing');
+  ok(m === COMMISSION_REREAD_ERROR, label + ': a failed fresh read refuses with a plain message (got ' + m + ')');
+  ok(after.commission.amount === before.commission.amount && after.admin.amount === before.admin.amount && after.other.length === before.other.length && (await histAll('deal-2', 'listing')) === hb,
+    label + ': a failed fresh read saved nothing and logged nothing');
+}
+
+// ---- failed fresh read while someone else changed the commission: still refused, nothing overwritten ----
+r = await prep('u-proc', L2, 'deal-2');
+await asUser('u-lagent');
+sd = await sideOf('deal-2', 'listing');
+await api.saveAgentFees('deal-2', 'listing', { commission: { basis: 'amount', amount: 9000, payer: 'seller' }, admin: { amount: 450, payer: 'seller' }, other: others(sd) }, '');
+await asUser('u-proc');
+let restore = failingReads();
+msg = null; try { await saveCommissionFromTask(api, r.t, '9100'); } catch (e) { msg = e.message; }
+restore();
+ok(msg === COMMISSION_REREAD_ERROR && (await sideOf('deal-2', 'listing')).commission.amount === 9000, 'staff: failed fresh read after the agent set 9,000: refused, 9,000 kept');
+
+// ---- unchanged amount: no fresh read, nothing saved, no history ----
+r = await prep('u-proc', L2, 'deal-2');
+{
+  const hb = await histAll('deal-2', 'listing'); await asUser('u-proc');
+  let reads = 0; const orig = api.getAgentFees; api.getAgentFees = async (...a) => { reads++; return orig.apply(api, a); };
+  const res = await saveCommissionFromTask(api, r.t, String(r.t.commissionEdit.amount));
+  api.getAgentFees = orig;
+  ok(res === false && reads === 0 && (await histAll('deal-2', 'listing')) === hb, 'unchanged amount: saves nothing, adds no history, makes no extra read');
+}
+
+// ---- staff: the agent confirms the fees after the staff page opened: reason needed, no reason box, so reload ----
+const B2 = 't-2-commissions-bagent';
+await asUser('u-proc');
+await api.saveAgentFees('deal-2', 'buyer', { commission: { basis: 'amount', amount: 7000, payer: 'buyer' }, admin: { amount: 200, payer: 'buyer' }, other: [] }, '');
+r = await prep('u-proc', B2, 'deal-2');
+ok(r.t.commissionEdit && r.t.commissionEdit.staff && !r.t.commissionEdit.needReason && !r.html.includes('data-commission-reason'), 'staff: no reason box while not confirmed');
+await asUser('u-bagent');
+await api.saveAgentFees('deal-2', 'buyer', { commission: { basis: 'amount', amount: 7000, payer: 'buyer' }, admin: { amount: 200, payer: 'buyer' }, other: [] }, '');   // the agent saves = confirms
+ok(!!(await sideOf('deal-2', 'buyer')).confirmed, 'setup: the agent confirmed the buyer fees');
+const hc2 = await histAll('deal-2', 'buyer');
+await asUser('u-proc');
+msg = null; try { await saveCommissionFromTask(api, r.t, '7500'); } catch (e) { msg = e.message; }
+ok(msg === COMMISSION_REASON_RELOAD_ERROR && (await sideOf('deal-2', 'buyer')).commission.amount === 7000 && (await histAll('deal-2', 'buyer')) === hc2,
+  'staff: confirmed after the page opened: told to reload and enter a reason, nothing saved (got ' + msg + ')');
+r = await prep('u-proc', B2, 'deal-2');
+ok(r.t.commissionEdit.needReason && r.html.includes('data-commission-reason'), 'staff: after reload the reason box is there');
+ok(await saveCommissionFromTask(api, r.t, '7500', 'Agent agreed (fake)'), 'staff: with the reason, 7,500 saves');
+sd = await sideOf('deal-2', 'buyer');
+ok(sd.commission.amount === 7500 && sd.admin.amount === 200, 'staff: 7,500 stored, admin fee kept');
 
 process.exit(fail ? 1 : 0);

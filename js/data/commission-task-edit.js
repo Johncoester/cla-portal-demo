@@ -5,7 +5,7 @@
  * the Agent fees box), then saves the task. CLA staff and the TC still see a clearly read-only box (they change it in Agent fees).
  * No database change: the task guard still rewrites Commission ($) from Agent fees. */
 import { AGENT_ROLE_SIDE, readAgentFees, feeNumber } from './agent-fees.js?v=202611246500';
-import { formatCommissionMoney, moneyAmountOrZero } from './templates.js?v=202612221530';
+import { formatCommissionMoney, moneyAmountOrZero, totalCommissionAmount } from './templates.js?v=202612221700';
 
 export const COMMISSION_EDIT_HINT = 'Type your commission amount. Saving this task saves it for CLA Title.';
 // MF-131 (Matt, Dec 14 2026: "remove agent fees box"): agents no longer see the Agent fees box, so nothing an agent reads may point to it.
@@ -57,8 +57,9 @@ export function parseBrokerFeeTyped(typed) {
 const plainFee = (f) => !!f && !(Number(f.additional) > 0) && !(Number(f.base) > 0) && (!f.payer || f.payer === 'buyer' || f.payer === 'seller');
 
 /* Sets t.commissionEdit when this person is the agent on the task's side and may type the amount here. Never throws; on any doubt the box stays read-only.
- * MF-174 (Matt, Dec 22 2026): CLA staff who may change this side's Agent fees (Processor, assigned Preprocessor, Admin, Super admin) and a TC who
- * may change them can also type the amount here. It is the same single Agent fees amount, saved through the same save (same checks, same history). */
+ * MF-174 (Matt, Dec 22 2026): CLA staff who may change this side's Agent fees (Processor, Preprocessor, Admin, Super admin) and a TC who
+ * may change them can also type the amount here (since MF-075 a Preprocessor can edit Agent fees on any file,
+ * assigned or not, so an unassigned Preprocessor gets the box too). It is the same single Agent fees amount, saved through the same save (same checks, same history). */
 export async function prepareCommissionEdit({ api, deal, user, t }) {
   try {
     if (!isCommissionTaskV3(t) || !t.canFill || t.formHidden || !api.getAgentFees || !api.saveAgentFees || !user || !deal) return t;
@@ -70,14 +71,14 @@ export async function prepareCommissionEdit({ api, deal, user, t }) {
     const asStaff = !asAgent && !outside;   // CLA staff or the TC; whether they may change this side comes from Agent fees below
     if (!asAgent && !asStaff) return t;
     const view = await api.getAgentFees(deal.id);
-    if (!view || !view.sides || view.sides[side] !== 'edit') return t;   // view-only (Sales Person / Sales Team, an unassigned Preprocessor) stays read-only
+    if (!view || !view.sides || view.sides[side] !== 'edit') return t;   // view-only Sales Person / Sales Team stay read-only (an unassigned Preprocessor can edit Agent fees since MF-075, so gets the box)
     const fees = (view.fees && view.fees[side]) || null;
     if (fees && fees.commission && !plainFee(fees.commission)) return t;   // base / additional amount / split: change it in Agent fees
     const amount = fees && fees.commission && fees.commission.amount != null ? Number(fees.commission.amount) : null;
     t.commissionFromFees = amount;
     // staff changing a fee the agent (or TC) confirmed must give a reason, the same rule as the Agent fees box
     const staffActor = asStaff && user.role !== 'Transaction Coordinator';
-    t.commissionEdit = { side, dealId: deal.id, price: Number(deal.purchasePrice) || 0, fees, amount, staff: asStaff, needReason: !!(staffActor && fees && fees.confirmed) };
+    t.commissionEdit = { side, dealId: deal.id, price: Number(deal.purchasePrice) || 0, fees, amount, staff: asStaff, needReason: !!(staffActor && fees && fees.confirmed), staffActor };
     t.formData = { ...(t.formData || {}), commission_shown: amount == null ? '' : formatCommissionMoney(amount) };
     t.formData.total_commission = formatCommissionMoney(moneyAmountOrZero(amount) + moneyAmountOrZero(t.formData.broker_fee));
   } catch (e) { delete t.commissionEdit; }
@@ -89,34 +90,72 @@ export const COMMISSION_REASON_ERROR = 'The agent confirmed these fees. Enter a 
 export const STAFF_COMMISSION_EDIT_HINT = 'CLA Title can overwrite this amount here. Saving this task saves it in Agent fees too, and the change is recorded in the Agent fees Change history.';
 export const STAFF_COMMISSION_REASON_HINT = 'The agent confirmed these fees. If you change the amount, enter a reason below.';
 
-/* The typed Commission ($) -> Agent fees. Returns true when something was saved. Throws a field error with a plain message. */
+/* The typed Commission ($) -> Agent fees. Returns true when something was saved. Throws a field error with a plain message.
+ * Rule 27 review of PR 705 (CLA CRM Bot, Dec 22 2026): save_agent_fees replaces the whole side and deletes any fee missing from the payload.
+ * So the payload is built from a FRESH Agent fees read made at save time (admin fee, other fees, commission payer as they are now), changing only
+ * the commission amount. If that read fails or no longer shows this side as editable, nothing is saved. The same applies to the agent's MF-127 save. */
+export const COMMISSION_REREAD_ERROR = 'The current Agent fees could not be checked, so the commission was not saved. Check your connection and try again, or reload the page. Nothing was saved.';
+export const COMMISSION_NO_LONGER_EDIT_ERROR = 'You can no longer change the commission on this file. Reload the page. Nothing was saved.';
+export const COMMISSION_CHANGED_ERROR = 'The commission was changed by someone else since you opened this task. Reload the page to see the new amount, then change it if needed. Nothing was saved.';
+export const COMMISSION_REASON_RELOAD_ERROR = 'The agent confirmed these fees since you opened this task. Reload the page, change the amount again and enter a reason for the change. Nothing was saved.';
+export const COMMISSION_NOW_COMPLEX_ERROR = 'The commission was changed since you opened this task and now has a split, base or additional amount. Reload the page and change it in Agent fees. Nothing was saved.';
+const sameCents = (a, b) => (a == null && b == null) || (a != null && b != null && Math.round(a * 100) === Math.round(b * 100));
+const readFail = (msg, k = 'commission_shown') => { const e = new Error(msg); e.fieldErrors = [{ k, msg }]; return e; };
+
 export async function saveCommissionFromTask(api, t, typed, reason = '') {
   const ce = t.commissionEdit; if (!ce) return false;
   const { n } = parseCommissionTyped(typed);
+  const fresh = async () => {
+    let view;
+    try { view = api.getAgentFees ? await api.getAgentFees(ce.dealId) : null; } catch (e) { throw readFail(COMMISSION_REREAD_ERROR); }
+    if (!view || !view.sides) throw readFail(COMMISSION_REREAD_ERROR);
+    if (view.sides[ce.side] !== 'edit') throw readFail(COMMISSION_NO_LONGER_EDIT_ERROR);
+    return (view.fees && view.fees[ce.side]) || null;
+  };
+  const amountOf = (f) => (f && f.commission && f.commission.amount != null ? Number(f.commission.amount) : null);
   if (n == null) return false;   // left blank: nothing changes (an amount already in Agent fees stays)
-  if (ce.amount != null && Math.round(n * 100) === Math.round(ce.amount * 100)) return false;   // same as Agent fees
-  const why = String(reason == null ? '' : reason).trim();
-  if (ce.needReason && why.length < 3) { const e = new Error(COMMISSION_REASON_ERROR); e.fieldErrors = [{ k: COMMISSION_REASON_FIELD, msg: COMMISSION_REASON_ERROR }]; throw e; }
-  // MF-174: someone else may have changed the amount since this page opened. Saving the task again must not put the old amount back.
-  if (ce.staff && api.getAgentFees) {
-    let now = null;
-    try { const v = await api.getAgentFees(ce.dealId); const c = v && v.fees && v.fees[ce.side] && v.fees[ce.side].commission; now = c && c.amount != null ? Number(c.amount) : null; }
-    catch (e) { now = undefined; }
-    const sameAsOpened = (a, b) => (a == null && b == null) || (a != null && b != null && Math.round(a * 100) === Math.round(b * 100));
-    if (now !== undefined && !sameAsOpened(now, ce.amount) && !sameAsOpened(now, n)) {
-      throw amountError('The commission was changed by someone else since you opened this task. Reload the page to see the new amount, then change it if needed. Nothing was saved.');
+  if (ce.amount != null && Math.round(n * 100) === Math.round(ce.amount * 100)) {
+    // same as when the page opened (or as this form already saved). If the fee save went through but the task save then failed, and someone
+    // changed the commission before the retry, show the current amount instead of leaving the old typed value on screen. Nothing is saved here.
+    if (ce.savedOnce) {
+      try {
+        const now = amountOf(await fresh());
+        if (!sameCents(now, n)) {
+          ce.amount = now; t.commissionFromFees = now;
+          const shown = formatCommissionMoney(moneyAmountOrZero(now));
+          t.formData = { ...(t.formData || {}), commission_shown: shown };
+          if (typeof document !== 'undefined') {
+            const box = document.querySelector('[name="commission_shown"]'); if (box && !box.readOnly) box.value = commissionCurrency(shown);
+            const tb = document.querySelector('[name="total_commission"]');
+            if (tb) { const broker = document.querySelector('[name="broker_fee"]'); tb.value = commissionCurrency(totalCommissionAmount(now, broker ? broker.value : '')); }
+          }
+        }
+      } catch (e) { /* display only: the task save stores the current Agent fees amount anyway (database guard) */ }
     }
+    return false;
   }
-  const f = ce.fees || {}; const c = f.commission || {};
+  const f = (await fresh()) || {};
+  const now = amountOf(f);
+  // someone else may have changed the amount since this page opened. Saving must not put the old amount back, or replace their new one.
+  if (!sameCents(now, ce.amount) && !sameCents(now, n)) throw amountError(COMMISSION_CHANGED_ERROR);
+  if (f.commission && !plainFee(f.commission)) throw amountError(COMMISSION_NOW_COMPLEX_ERROR);
+  if (sameCents(now, n)) { ce.amount = n; return false; }   // someone else already set exactly this amount: nothing to save, no history
+  const why = String(reason == null ? '' : reason).trim();
+  const needReason = !!(ce.staffActor && f.confirmed);   // from the fresh read: the agent may have confirmed after the page opened
+  if (needReason && why.length < 3) {
+    if (!ce.needReason) throw amountError(COMMISSION_REASON_RELOAD_ERROR);   // no reason box on this page: reload to get it
+    const e = new Error(COMMISSION_REASON_ERROR); e.fieldErrors = [{ k: COMMISSION_REASON_FIELD, msg: COMMISSION_REASON_ERROR }]; throw e;
+  }
+  const c = f.commission || {};
   const input = { commissionBasis: 'amount', commissionAmount: String(n), commissionPayer: c.payer || '',
     adminAmount: f.admin ? f.admin.amount : '', adminPayer: f.admin ? f.admin.payer : '',
     other: (f.other || []).map((o) => ({ description: o.description, amount: o.amount, paidTo: o.paidTo, payer: o.payer })) };
   let payload;
   try { payload = readAgentFees(input, { side: ce.side, price: ce.price }); }
   catch (e) { throw amountError(/Add the sales price/.test(e.message) ? 'Add the sales price on the order first, so CLA Title can work out the commission %.' : e.message); }
-  try { await api.saveAgentFees(ce.dealId, ce.side, payload, ce.needReason ? why : ''); }
+  try { await api.saveAgentFees(ce.dealId, ce.side, payload, needReason ? why : ''); }
   catch (e) { throw amountError((ce.staff ? 'The commission' : 'Your commission') + ' was not saved. ' + (e.message || 'Try again, or ask CLA Title for help.')); }
-  ce.amount = n;   // a second save in this same form with the same amount changes nothing; admin and other fees are untouched, so ce.fees stays right
+  ce.amount = n; ce.savedOnce = true;   // a second save in this same form with the same amount changes nothing
   return true;
 }
 
