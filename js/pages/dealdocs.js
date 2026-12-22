@@ -10,7 +10,7 @@ import { nextAvailableDocumentName, cleanDocumentName, uploadDocumentBatch } fro
 import { addToQueue, removeFromQueue, queueKey, uploadFailureText } from '../data/document-queue.js?v=202611090935';
 import { downloadNamed } from '../data/file-open.js?v=202611091030';
 import { DOC_SORT_DIR, docMatches, sortDocs } from '../data/doc-list.js?v=202611161800';
-import { requestSignatureModal, signaturesTable, mountSignatures } from './esign-ui.js?v=202612152030';
+import { requestSignatureModal, signaturesTable, mountSignatures, signedFolderModal } from './esign-ui.js?v=202612221430';
 import { isPdf as isPdfDoc } from '../data/esign.js?v=202612091200';
 // Search text and sort stay put while you move between All files, Received and Sent on the same order (Matt, Nov 11).
 let keptView = { dealId: '', q: '', sort: 'date', dir: 'desc' };   // FF-071 #21: newest first by default
@@ -93,6 +93,11 @@ async function fileParties(api, dealId) {
   try { const full = await read.call(api, dealId); return (full && full.participants) || []; } catch (e) { return []; }
 }
 
+// FF-125 follow-up: ids of the signed / completed copies saved for this file's signature requests.
+const signedCopyIdsOf = (sigs) => [...new Set((Array.isArray(sigs) ? sigs : []).filter((r) => r && r.status === 'signed' && r.signedDocumentId).map((r) => r.signedDocumentId))];
+// true when a is not older than b in the server's order (newest first, id ascending breaks ties)
+const notAfter = (a, b) => { const ta = Date.parse(a.createdAt || '') || 0; const tb = Date.parse(b.createdAt || '') || 0; return ta !== tb ? ta > tb : String(a.id).localeCompare(String(b.id)) <= 0; };
+
 export async function render({ api, user, deal, refresh }) {
   const q = new URLSearchParams(location.hash.split('?')[1] || '');
   // FF-104a: Folders is a fourth tab for CLA staff. Buyers, sellers, agents and other outside roles do not get it.
@@ -111,30 +116,68 @@ export async function render({ api, user, deal, refresh }) {
   const pageFrom = tab === 'sent' ? 'sent' : (tab === 'received' ? 'received' : 'all');
   const pageArgs = { ...(listFolder === null ? {} : { folderId: folder }), from: pageFrom, userId: user.id, limit: DOC_PAGE, senders: true };
   let pageInfo = null;
-  const [rawDocs, folders, sigs, ents] = await Promise.all([
-    paged
-      ? api.listDocumentsPage(deal.id, { ...pageArgs, offset: 0 }).then((pg) => { pageInfo = pg || { rows: [] }; return pageInfo.rows || []; })
-      : api.listDocuments(deal.id, listFolder === null ? { senders: true } : { folderId: folder, senders: true }),   // MF-045: with who shared each one
-    // Documents speed: the folder numbers (count queries) are only shown on the Folders tab.
-    (tab === 'folders' || typeof api.listDealFolderNames !== 'function') ? api.listDealFolders(deal.id) : api.listDealFolderNames(deal.id),
-    api.listSignatureRequests(deal.id),
-    api.listEntityDocRequests(deal.id).catch(() => []),
-  ]);
+  // FF-125 follow-up (Francis Santos, Dec 22 2026 12:39 PM ET): a signed / completed copy counts as Received for everyone, even for the
+  // staff member who asked for the signature (the copy is saved as uploaded by them). On hosted Received / Sent the copies are read by id,
+  // started as soon as the signature requests arrive, alongside the page read (All files and mock mode read nothing extra).
+  const splitTab = paged && (tab === 'sent' || tab === 'received');
+  const docsP = paged
+    ? api.listDocumentsPage(deal.id, { ...pageArgs, offset: 0 }).then((pg) => { pageInfo = pg || { rows: [] }; return pageInfo.rows || []; })
+    : api.listDocuments(deal.id, listFolder === null ? { senders: true } : { folderId: folder, senders: true });   // MF-045: with who shared each one
+  // Documents speed: the folder numbers (count queries) are only shown on the Folders tab.
+  const foldersP = (tab === 'folders' || typeof api.listDealFolderNames !== 'function') ? api.listDealFolders(deal.id) : api.listDealFolderNames(deal.id);
+  const sigsP = api.listSignatureRequests(deal.id);
+  const entsP = api.listEntityDocRequests(deal.id).catch(() => []);
+  const copiesP = splitTab && typeof api.listDocumentsByIds === 'function'
+    ? sigsP.then((list) => { const ids = signedCopyIdsOf(list); return ids.length ? api.listDocumentsByIds(deal.id, ids, { senders: true }).catch(() => []) : []; }, () => [])
+    : Promise.resolve([]);
+  const [rawDocs, folders, sigs, ents, rawCopies] = await Promise.all([docsP, foldersP, sigsP, entsP, copiesP]);
   let docs = rawDocs.map((d) => docListRow(d, folders));   // hosted rows: size_bytes, storage path, folder name
   const manage = runsOrders(user) || user.role === 'Transaction Coordinator'; const realFolders = folders.filter((f) => !f.virtual);
+  // FF-125 (Francis Santos, Dec 15 2026, confirmed Dec 18 2026): staff who manage folders can save a received signed document into a folder.
+  const canFileSigned = manage && !viewOnly(user);
+  const signedReqOf = new Map(canFileSigned ? sigs.filter((r) => r.status === 'signed' && r.signedDocumentId).map((r) => [r.signedDocumentId, r.id]) : []);
   const canRename = canRenameDocument(user);
   const href = (t, f) => `#/deals/${deal.id}/documents?t=${t}${f === null ? '' : '&f=' + encodeURIComponent(f)}`;
   const portalDocs = docs.filter((d) => !d.sample);
+  // FF-125 follow-up: the signed / completed copy of a signature request (signature_requests.signed_document_id) is Received, not Sent,
+  // for everyone. The document that was sent for signature stays where it was. uploaded_by is not changed.
+  const signedCopyIds = new Set(signedCopyIdsOf(sigs));
+  const isSignedCopy = (d) => signedCopyIds.has(d.id);
+  const sentBy = (d) => d.uploadedBy === user.id && !isSignedCopy(d);
+  const inFolder = (d) => listFolder === null || (listFolder === '' || listFolder === 'unfiled' ? !d.folderId : d.folderId === listFolder);
+  // Hosted Received / Sent: copies uploaded by this person are not in the server's Received pages (and are in its Sent pages).
+  const mineCopies = splitTab ? (rawCopies || []).map((d) => docListRow(d, folders)).filter((d) => !d.sample && isSignedCopy(d) && d.uploadedBy === user.id && inFolder(d)) : [];
+  if (mineCopies.length) { const known = new Set(docs.map((d) => d.id)); docs = docs.concat(mineCopies.filter((d) => !known.has(d.id))); }
   const shownOf = (list) => list.filter((d) => {
     if (d.sample) return false;
     if (folderOpen) return openId ? d.folderId === openId : !d.folderId;
     if (tab === 'folders') return false;
-    return tab === 'all' || (tab === 'sent') === (d.uploadedBy === user.id);
+    return tab === 'all' || (tab === 'sent') === sentBy(d);
   });
-  const shown = shownOf(docs);
+  // Server rows read so far for this tab (without the copies added by id), kept in the server's newest-first order.
+  let serverRows = rawDocs.map((d) => docListRow(d, folders));
+  const serverTotalKnown = paged && pageInfo && typeof pageInfo.total === 'number' && (pageInfo.from === pageFrom || pageFrom === 'all');
+  // Received: a copy of mine joins the list once the server rows read so far reach its place in the order (or every server row is read).
+  const buildShown = (serverTotal, read) => {
+    if (!(splitTab && tab === 'received' && mineCopies.length)) return shownOf(serverRows);
+    const base = shownOf(serverRows);
+    const more = read < serverTotal;
+    const last = serverRows.length ? serverRows[serverRows.length - 1] : null;
+    const known = new Set(base.map((d) => d.id));
+    const add = mineCopies.filter((d) => !known.has(d.id) && (!more || (last && notAfter(d, last))));
+    return add.length ? sortDocs(base.concat(add), 'date', 'desc') : base;
+  };
   // How many match this tab in all (the server's count); unknown = what was read.
-  let total = paged && pageInfo && typeof pageInfo.total === 'number' && (pageInfo.from === pageFrom || pageFrom === 'all') ? pageInfo.total : shown.length;
+  let serverTotal = serverTotalKnown ? pageInfo.total : null;
   let readCount = paged ? (pageInfo && pageInfo.rows ? pageInfo.rows.length : 0) : docs.length;
+  const displayTotal = (st, read) => {
+    if (st === null) return null;
+    if (!splitTab || !mineCopies.length) return st;
+    return tab === 'sent' ? Math.max(0, st - mineCopies.length) : st + mineCopies.filter((d) => !serverRows.some((x) => x.id === d.id)).length;
+  };
+  let shown = buildShown(serverTotal === null ? readCount : serverTotal, readCount);
+  let total = serverTotal !== null ? displayTotal(serverTotal, readCount) : shown.length;
+  let serverAll = serverTotal !== null ? serverTotal : readCount;
   const staffView = !user.accountRole && user.role !== 'Outside user'; const types = orderedDocTypes(staffView ? DOC_TYPES : docTypeChoices(user.role));   // Miscellaneous/Other first; sellers keep the seller list
   // Matt, Nov 3: entity documents requested from a buyer / seller acting as an entity (shown to the person, the processor, the coordinator and Admin)
   const entBlock = ents.length ? html`<div class="box-title"><h2><span class="h-ico"></span>Requested entity documents</h2></div>
@@ -202,7 +245,7 @@ export async function render({ api, user, deal, refresh }) {
   const rowHtml = (d) => html`<tr data-doc-item="${d.id}"><td class="center"><img class="fileico" src="assets/img/${icon(d.name)}" alt=""></td>
     <td data-doc-row="${d.id}"${d.wireInstructions ? raw(' data-wire-doc') : ''}><a href="#" data-open="${d.id}" class="doc-link">${d.name}</a>${d.wireInstructions ? html` ${pill('wire instructions - buyer only', 'warn')}` : ''}<br><span class="muted small">${d.docType ? html`<span data-doctype>${d.docType}</span> &middot; ` : ''}${fmtSize(d.size)}${d.hasContent ? '' : ' \u00b7 sample file'}</span></td>
     <td>${d.folderName || html`<span class="muted">Unfiled</span>`}</td><td>${fmtDateTime(d.createdAt)}</td><td data-doc-from>${d.uploadedByName || html`<span class="muted">Not recorded</span>`}${d.uploadedByRole ? html`<br><span class="muted small" data-doc-from-role>${d.uploadedByRole}</span>` : ''}</td><td>${d.description}</td><td>${clientView && d.sharedWithMe ? pill('Shared with you by CLA Title', 'info') : pill(VL(d.visibility), d.visibility === 'all' ? '' : 'info')}${!clientView && d.sharedWithClient ? html`<br><span data-shared-client="${d.id}">${pill('shared with the buyer', 'ok')}</span><br><span class="muted small">by ${d.sharedWithClientByName} ${fmtDateTime(d.sharedWithClientAt)}</span>` : ''}${!clientView && d.sharedWithSeller ? html`<br><span data-shared-seller="${d.id}">${pill('shared with the seller', 'ok')}</span><br><span class="muted small">by ${d.sharedWithSellerByName} ${fmtDateTime(d.sharedWithSellerAt)}</span>` : ''}</td>
-    <td class="nowrap">${runsOrders(user) || d.uploadedBy === user.id || manage || canRename ? html`<button class="ghost" data-meta="${d.id}">Details</button>` : ''}${manage && isPdfDoc(d) ? html` <button class="ghost" data-sign="${d.id}">Send for signature</button>` : ''}${canShareClient && d.buyerShareable ? html` <button class="ghost" data-share-client="${d.id}" data-share-on="${d.sharedWithClient ? '0' : '1'}">${d.sharedWithClient ? 'Stop sharing with buyer' : 'Share with buyer'}</button>` : ''}${canShareClient && d.sellerShareable ? html` <button class="ghost" data-share-seller="${d.id}" data-share-on="${d.sharedWithSeller ? '0' : '1'}">${d.sharedWithSeller ? 'Stop sharing with seller' : 'Share with seller'}</button>` : ''}</td></tr>`;
+    <td class="nowrap">${runsOrders(user) || d.uploadedBy === user.id || manage || canRename ? html`<button class="ghost" data-meta="${d.id}">Details</button>` : ''}${manage && isPdfDoc(d) ? html` <button class="ghost" data-sign="${d.id}">Send for signature</button>` : ''}${canFileSigned && tab !== 'sent' && signedReqOf.has(d.id) ? html` <button class="ghost" data-signed-folder="${signedReqOf.get(d.id)}">Save to folder</button>` : ''}${canShareClient && d.buyerShareable ? html` <button class="ghost" data-share-client="${d.id}" data-share-on="${d.sharedWithClient ? '0' : '1'}">${d.sharedWithClient ? 'Stop sharing with buyer' : 'Share with buyer'}</button>` : ''}${canShareClient && d.sellerShareable ? html` <button class="ghost" data-share-seller="${d.id}" data-share-on="${d.sharedWithSeller ? '0' : '1'}">${d.sharedWithSeller ? 'Stop sharing with seller' : 'Share with seller'}</button>` : ''}</td></tr>`;
   const ordered = view.sort ? sortDocs(shown, view.sort, view.dir) : shown;
   // Newest first is the server's order, so a page drawn in that order is right; any other order or a search waits for every row (see mount).
   const firstDraw = ordered.slice(0, DOC_FIRST_DRAW);
@@ -210,7 +253,7 @@ export async function render({ api, user, deal, refresh }) {
   const moreLabel = (drawnRead, all) => `Show more (${drawnRead} of ${all} shown)`;
   const fileList = rows.length ? html`<div class="filter-bar" data-doc-tools><label>Search <input type="search" data-doc-search placeholder="File name, type, folder or sender" autocomplete="off" value="${view.q}"></label> <span class="muted small" data-doc-count role="status"></span></div>
     <table class="tbl striped" id="doctable"><thead><tr>${sortHead('type', 'File Type')}${sortHead('name', 'File Name')}${sortHead('folder', 'Folder')}${sortHead('date', 'Date')}${sortHead('from', 'From')}<th>Additional Instruction</th><th>Access</th><th></th></tr></thead><tbody>${rows}<tr data-doc-nomatch hidden><td colspan="8" class="muted center">No documents match your search.</td></tr></tbody></table>
-    ${paged && total > readCount ? html`<p data-doc-more><button type="button" class="ghost" data-doc-more-btn>${moreLabel(readCount, total)}</button></p>` : ''}` : html`<p class="muted" data-docs-empty>${folderOpen ? 'No documents in this folder yet.' : 'No documents have been shared on this file yet.'}</p>`;
+    ${paged && serverAll > readCount ? html`<p data-doc-more><button type="button" class="ghost" data-doc-more-btn>${moreLabel(splitTab && mineCopies.length ? shown.length : readCount, total)}</button></p>` : ''}` : html`<p class="muted" data-docs-empty>${folderOpen ? 'No documents in this folder yet.' : 'No documents have been shared on this file yet.'}</p>`;
   const openPane = html`<div data-doc-folder-open="${openFolderRow ? (openFolderRow.virtual ? 'unfiled' : openFolderRow.id) : 'missing'}">
     <p class="muted small"><a href="${href('folders', null)}" data-folder-back>All folders</a></p>
     <div class="box-title"><h2><span class="h-ico"></span><span data-open-folder-name>${openFolderRow ? openFolderRow.name : 'Folder'}</span></h2></div>
@@ -223,7 +266,7 @@ export async function render({ api, user, deal, refresh }) {
     <ul class="nav-tabs" data-doc-tabs>${docTabs.map(([k, l]) => html`<li><a class="${k === tab ? 'active' : ''}" href="${k === 'folders' ? href(k, null) : href(k, folder)}" data-doc-tab="${k}">${l}</a></li>`)}</ul>
     ${tab === 'folders' ? (folderOpen ? openPane : folderPane) : fileList}
     <p class="muted small">Documents are kept permanently. They cannot be deleted.</p>${entBlock}
-    ${signaturesTable(sigs, { manage, staff: staffView })}`;
+    ${signaturesTable(sigs, { manage, staff: staffView, canFile: canFileSigned && tab !== 'sent', folders: realFolders, docs })}`;
   return { title: 'Documents', crumbs: [['Documents']], body, mount(root) {
     // Documents speed: one click handler per table instead of one per row, so rows added later work the same.
     // It sits on this page's own tables (new on every draw), so it never piles up across pages.
@@ -261,18 +304,31 @@ export async function render({ api, user, deal, refresh }) {
           if (k < items.length) await nextTask();
         }
       };
-      const showMore = () => { if (!moreP) return; const left = paged && total > readCount; moreP.hidden = !left; if (moreBtn) { moreBtn.textContent = moreLabel(readCount, total); moreBtn.disabled = false; } };
+      const adjusted = splitTab && mineCopies.length > 0;
+      const showMore = () => { if (!moreP) return; const left = paged && serverAll > readCount; moreP.hidden = !left; if (moreBtn) { moreBtn.textContent = moreLabel(adjusted ? list.length : readCount, total); moreBtn.disabled = false; } };
       const readPage = async (offset, limit) => {
         const pg = await api.listDocumentsPage(deal.id, { ...pageArgs, offset, limit });
         const got = ((pg && pg.rows) || []).map((d) => docListRow(d, folders));
-        if (pg && typeof pg.total === 'number' && (pg.from === pageFrom || pageFrom === 'all')) total = pg.total;
+        if (pg && typeof pg.total === 'number' && (pg.from === pageFrom || pageFrom === 'all')) serverTotal = pg.total;
         readCount += got.length;
         const known = new Set(docs.map((d) => d.id)); const fresh = got.filter((d) => !known.has(d.id));
-        docs = docs.concat(fresh); const add = shownOf(fresh); list = list.concat(add);
-        if (!got.length) total = readCount;     // nothing more came back: what was read is all there is
+        docs = docs.concat(fresh);
+        if (!got.length) serverTotal = readCount;     // nothing more came back: what was read is all there is
+        serverAll = serverTotal !== null ? serverTotal : readCount;
+        let add;
+        if (adjusted) {
+          // FF-125 follow-up: rebuild this tab's list from every server row read so far plus the copies of mine that belong in it
+          const seen = new Set(serverRows.map((d) => d.id)); serverRows = serverRows.concat(got.filter((d) => !seen.has(d.id)));
+          const before = new Set(list.map((d) => d.id));
+          list = buildShown(serverAll, readCount);
+          add = list.filter((d) => !before.has(d.id));
+        } else { add = shownOf(fresh); list = list.concat(add); }
+        total = serverTotal !== null ? displayTotal(serverTotal, readCount) : list.length;
         return add;
       };
-      const readAll = async () => { while (paged && readCount < total) { const add = await readPage(readCount, DOC_ALL_PAGE); if (!add.length && readCount >= total) break; if (!alive()) return; } };
+      const readAll = async () => { while (paged && readCount < serverAll) { const add = await readPage(readCount, DOC_ALL_PAGE); if (!add.length && readCount >= serverAll) break; if (!alive()) return; } };
+      // FF-125 follow-up: a copy of mine released by "Show more" can belong above rows already drawn; put the rows back in list order.
+      const reorderList = () => { const rowsById = byId(); list.forEach((d) => { const tr = rowsById.get(d.id); if (tr) tbody.insertBefore(tr, none); }); };
       const byId = () => { const m = new Map(); $$('tr[data-doc-item]', tbody).forEach((r) => m.set(r.dataset.docItem, r)); return m; };
       const marks = () => $$('#doctable th[data-sort]', root).forEach((th) => { const on = th.dataset.sort === view.sort; if (on) th.setAttribute('aria-sort', view.dir === 'asc' ? 'ascending' : 'descending'); else th.removeAttribute('aria-sort');
         $('.up', th).classList.toggle('on', on && view.dir === 'asc'); $('.dn', th).classList.toggle('on', on && view.dir === 'desc'); });
@@ -295,14 +351,19 @@ export async function render({ api, user, deal, refresh }) {
       search.addEventListener('input', () => { view.q = search.value; run(apply); });
       $$('#doctable th[data-sort] button', root).forEach((b) => b.addEventListener('click', () => { const k = b.closest('th').dataset.sort;
         view.dir = k === view.sort ? (view.dir === 'asc' ? 'desc' : 'asc') : (DOC_SORT_DIR[k] || 'asc'); view.sort = k; marks(); run(apply); }));
-      if (moreBtn) moreBtn.addEventListener('click', () => run(async () => { moreBtn.disabled = true; const add = await readPage(readCount, DOC_PAGE); await drawRows(add); await apply(); }));
+      if (moreBtn) moreBtn.addEventListener('click', () => run(async () => { moreBtn.disabled = true; const add = await readPage(readCount, DOC_PAGE); await drawRows(add); await apply(); if (adjusted && newestFirst() && !view.q) reorderList(); }));
       marks();
       // The rest of the first page is drawn right after the page shows, a slice at a time.
       run(async () => { await drawRows(ordered); if (view.q || !newestFirst()) await apply(); else showMore(); });
     }
     const ub = $('#upbtn', root); if (ub) ub.addEventListener('click', upload);
     const sfb = $('#sharefiles', root); if (sfb) sfb.addEventListener('click', guard(() => composeModal({ api, deal, user, go: (p) => { location.hash = p; } }, { title: 'New Conversation', withFiles: true })));
-    mountSignatures(root, { api, sigs, docs, refresh });   // ESIGN-1: Certificate, Save signed copy, Cancel
+    mountSignatures(root, { api, sigs, docs, folders: realFolders, canFile: canFileSigned, refresh });   // ESIGN-1: Certificate, Save signed copy, Cancel; FF-125: Save to folder
+    // FF-125: the same "Save to folder" on the signed document's own row in the documents list (rows added later included)
+    if (canFileSigned) $('#doctable', root)?.addEventListener('click', guard((e) => {
+      const b = e.target && e.target.closest ? e.target.closest('[data-signed-folder]') : null; if (!b) return;
+      signedFolderModal(api, sigs.find((z) => z.id === b.dataset.signedFolder), { docs, folders: realFolders, refresh });
+    }));
     const nf = $('#newfolder', root); if (nf) nf.addEventListener('click', guard(async () => { const n = prompt('New folder name'); if (!n) return; await api.createFolder({ scope: 'deal', dealId: deal.id, name: n }); toast('Folder created'); refresh(); }));
     const rf = $('#renamefolder', root); if (rf) rf.addEventListener('click', guard(async () => { const cur = folders.find((f) => f.id === folder); const n = prompt('Rename folder', cur ? cur.name : ''); if (!n) return; await api.renameFolder(folder, n); refresh(); }));
     const addBtn = $('#addfolder', root); if (addBtn) addBtn.addEventListener('click', () => addFolder());

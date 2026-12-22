@@ -990,6 +990,9 @@ body.theme-cards .ss-pin { background: var(--tc-side); }
   .this-file-quick { display: flex; flex: 1 1 auto; flex-wrap: wrap; align-items: center; gap: 6px; list-style: none; margin: 0; padding: 0; min-width: 0; }
   .this-file-quick-btn { display: inline-flex; align-items: center; justify-content: center; flex: 1 1 auto; min-height: 44px; margin: 0; padding: 6px 10px; text-decoration: none; white-space: nowrap; }
   .this-file-quick-btn.on, .this-file-quick-btn.on:hover { background: var(--navy-100); border-color: var(--navy-200); color: var(--navy-800); }
+  /* MF-171 (Matt, Dec 16 2026): the unread messages count on the phone's top Inbox / Messages button, in the same colours as the file menu's Inbox badge. */
+  .this-file-quick-btn .this-file-quick-badge, body.theme-cards .this-file-quick-btn .this-file-quick-badge { margin: 0 0 0 6px; min-width: 18px; height: 18px; padding: 0 6px; line-height: 18px; font-size: 11px; font-weight: 700; border-radius: var(--r-pill); background: var(--orange); color: #fff; text-align: center; }
+  body.theme-cards .this-file-quick-btn .this-file-quick-badge { background: var(--tc-blue); }
 }
 @media (max-width: 860px) {
   /* JC-MOBILE-2 (John, Nov 23 2026 3:34 PM ET): on a phone the order header scrolls away with the page instead of staying pinned. */
@@ -1378,3 +1381,7 @@ body.theme-cards .nav-fold .nav-label { white-space: normal; overflow: visible; 
   [data-closing-team] .op-team-av { width: 28px; height: 28px; font-size: 11px; }
   [data-closing-team] .op-team-card strong { font-size: 13px; }
 }
+/* NG-17 (Nathaly, tracker row 700): "Back to Dashboard" on My Agent Profile, at the right of the heading; on a phone it drops under the heading, full width. */
+.agent-profile-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.agent-profile-head .back-btn { min-height: 36px; }
+@media (max-width: 600px) { .agent-profile-head .back-btn { width: 100%; min-height: 44px; } }

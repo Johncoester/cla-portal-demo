@@ -1,20 +1,20 @@
 //# allFunctionsCalledOnLoad
 // One intake task (form). Save partial work, validate, mark complete. ID-type fields upload a file into the order's "IDs & personal" folder.
 import { html, raw, $, $$, toast, fmtDate, fmtDateTime, pill } from '../ui.js?v=202611161500';
-import { STALE_WIRE_DEFAULT_SENTENCE, fieldActive, fieldsForRole, fieldsForFile, withWireSettlementLine, accountHolderMessage, mortgageSummaryLines, totalCommissionAmount, formatCommissionMoney, moneyAmountOrZero, CITIZENSHIP_OPTS } from '../data/templates.js?v=202612210930';
-import { AGENT_NOTE_LABEL, AGENT_NOTE_STAFF_LABEL, AGENT_NOTE_HINT, AGENT_NOTE_MAX, AGENT_NOTE_FIELD, prepareAgentNote, cleanAgentNote } from '../data/agent-task-note.js?v=202612210930';
+import { STALE_WIRE_DEFAULT_SENTENCE, fieldActive, fieldsForRole, fieldsForFile, withWireSettlementLine, accountHolderMessage, mortgageSummaryLines, totalCommissionAmount, formatCommissionMoney, moneyAmountOrZero, CITIZENSHIP_OPTS } from '../data/templates.js?v=202612221430';
+import { AGENT_NOTE_LABEL, AGENT_NOTE_STAFF_LABEL, AGENT_NOTE_HINT, AGENT_NOTE_MAX, AGENT_NOTE_FIELD, prepareAgentNote, cleanAgentNote } from '../data/agent-task-note.js?v=202612221430';
 import { WIRE_DEFAULT_QUESTION, WIRE_DEFAULT_YES, WIRE_DEFAULT_NO, WIRE_DEFAULT_FIELDS, wireDefaultSummary, wireDefaultAnswers } from '../data/wire-default.js?v=202612080540';
 import { SAME_RECIPIENT_LABEL, SAME_RECIPIENT_ROLES, PAYOUT_DETAIL_KEYS, ALL_PAYOUT_DETAIL_KEYS, cleanLastPayout, lastPayoutSummary, formMatchesPayout } from '../data/same-recipient.js?v=202612121630';
 import { withCommissionNotesUnderAmounts } from '../data/commission-notes-order.js?v=202612080430';
 import { ssnStaff } from '../data/buyer-ssn.js?v=202611120200';
-import { spouseSectionHtml, spouseSectionHidden, spousePayload, spousePhoneError, loadSpouseRows, applySpouse, bindSsnDash, showSsnMask } from './spouse.js?v=202612210930';
+import { spouseSectionHtml, spouseSectionHidden, spousePayload, spousePhoneError, loadSpouseRows, applySpouse, bindSsnDash, showSsnMask } from './spouse.js?v=202612221430';
 import { MAX_UPLOAD_BYTES, ALLOWED_UPLOAD_EXT, isRefi } from '../data/constants.js?v=202612080470';
 import { formatUploadMax, assertUploadSize } from '../data/upload-limit.js?v=202611312900';
-import { CLS, LABEL } from './dealtasks.js?v=202612210930';
+import { CLS, LABEL } from './dealtasks.js?v=202612221430';
 import { bindAddressFill } from '../data/address-fill.js?v=202612080470';
 import { brokerMailPrompt, fillMailFromBroker, isFedExOvernightPayout } from '../data/broker-mail-address.js?v=202612080460';
 import { AGENT_ROLE_SIDE } from '../data/agent-fees.js?v=202611246500';
-import { prepareCommissionEdit, saveCommissionFromTask, parseCommissionTyped, parseBrokerFeeTyped, COMMISSION_EDIT_HINT, COMMISSION_READONLY_HINT, AGENT_COMMISSION_READONLY_HINT, agentCommissionWords, isCommissionMoneyField, commissionCurrency, hideCommissionTemplateTag, cleanTaskDescription, plainCommissionAnswers } from '../data/commission-task-edit.js?v=202612210930';
+import { prepareCommissionEdit, saveCommissionFromTask, parseCommissionTyped, parseBrokerFeeTyped, COMMISSION_EDIT_HINT, COMMISSION_READONLY_HINT, AGENT_COMMISSION_READONLY_HINT, agentCommissionWords, isCommissionMoneyField, commissionCurrency, hideCommissionTemplateTag, cleanTaskDescription, plainCommissionAnswers } from '../data/commission-task-edit.js?v=202612221430';
 import { nameTasks, taskRoleLabel } from '../data/task-party-names.js?v=202611300600';
 import { nextTaskHref } from '../data/next-task.js?v=202612121540';   // MF-144
 const readFile = (f) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(new Error('Could not read the file.')); r.readAsDataURL(f); });
@@ -242,9 +242,77 @@ export function intakeCompletes(t, data, mode) {
   return cash || !!(text('company') && text('officer_name') && text('officer_email') && text('officer_phone'));
 }
 
+/* Walkthrough fix (Dec 21 2026): "Save progress" shows "Progress saved" and then draws the whole task page again from the server.
+ * The old form stays on screen, and can still be edited, from the Save click until that redraw (the save itself plus the reads that
+ * follow it; about 1-2 seconds on TEST). Anything changed in that time was not part of the save, and the redraw threw it away.
+ * Seen on the TEST walkthrough (janine-file.spec.js): the buyer set Citizenship back to blank and clicked Save while the previous
+ * save's redraw was still coming; the redraw put "Lawful Permanent Resident" back, and the Save that followed saved that old answer.
+ * Now the answers as they were sent are remembered, and the answers on the old form are compared with them when the redraw takes that
+ * form away. Anything changed in between is put back on the redrawn form of the same task, still unsaved, so the next Save saves it. */
+const editsWhileSaving = new Map();   // task id -> { sent, form, latest, changed }
+const EDIT_KEEP_MS = 60000;
+function formAnswers(form) {
+  const out = {};
+  form.querySelectorAll('input[name], select[name], textarea[name]').forEach((el) => {
+    if (el.type === 'file' || el.disabled) return;
+    if (el.type === 'checkbox') out[el.name] = el.checked ? (el.value || 'on') : false;
+    else if (el.type === 'radio') { if (el.checked) out[el.name] = el.value; else if (!(el.name in out)) out[el.name] = ''; }
+    else out[el.name] = el.value;
+  });
+  return out;
+}
+function changedSinceSent(p, answers) {
+  const changed = {};
+  Object.keys(answers).forEach((k) => { if (JSON.stringify(answers[k]) !== JSON.stringify(p.sent[k])) changed[k] = answers[k]; });
+  return changed;
+}
+function watchEditsWhileSaving(form, t) {
+  const note = () => { const p = editsWhileSaving.get(t.id); if (p && p.form === form && !p.changed) p.latest = formAnswers(form); };
+  form.addEventListener('input', note);
+  form.addEventListener('change', note);
+}
+let removalsWatched = null;
+function watchFormRemovals(doc) {
+  if (removalsWatched || typeof MutationObserver !== 'function' || !doc || !doc.body) return;
+  removalsWatched = new MutationObserver(() => {
+    for (const [id, p] of editsWhileSaving) {
+      if (p.changed || p.form.isConnected) continue;
+      const changed = changedSinceSent(p, formAnswers(p.form));   // what was on the old form when the redraw took it away
+      if (Object.keys(changed).length) { p.changed = changed; p.at = Date.now(); } else editsWhileSaving.delete(id);
+    }
+  });
+  removalsWatched.observe(doc.body, { childList: true, subtree: true });
+}
+function putBackEditsMadeWhileSaving(form, t, sync) {
+  const p = editsWhileSaving.get(t.id);
+  if (!p || p.form === form) return;
+  editsWhileSaving.delete(t.id);
+  let changed = p.changed;
+  if (!changed) {   // no removal notice (or it has not run yet): read the old form if it is still there, else the last change seen on it
+    if (p.form.isConnected) return;   // another copy of this form on screen (Expand all): leave it alone
+    changed = changedSinceSent(p, p.form.querySelector('[name]') ? formAnswers(p.form) : (p.latest || p.sent));
+    p.at = Date.now();
+  }
+  if (!Object.keys(changed).length || Date.now() - p.at > EDIT_KEEP_MS) return;
+  let any = false;
+  Object.keys(changed).forEach((k) => {
+    const v = changed[k];
+    form.querySelectorAll('input[name], select[name], textarea[name]').forEach((el) => {
+      if (el.name !== k || el.type === 'file' || el.disabled || el.readOnly) return;
+      if (el.type === 'checkbox') el.checked = v !== false;
+      else if (el.type === 'radio') el.checked = el.value === v;
+      else el.value = v == null ? '' : String(v);
+      any = true;
+    });
+  });
+  if (any) { form.dataset.keptEditsWhileSaving = '1'; sync(); }
+}
+
 export function mountIntakeForm(root, { api, t, afterSave }) {
   const form = $('form[data-intake-form]', root); if (!form || form.dataset.bound === '1') return;
   form.dataset.bound = '1';
+  watchFormRemovals(form.ownerDocument);
+  watchEditsWhileSaving(form, t);
   const sync = () => { const cur = {}; new FormData(form).forEach((val, k) => { cur[k] = val; }); t.fields.filter((f) => f.type === 'checkbox').forEach((f) => { if (cur[f.k]) cur[f.k] = true; });   /* a ticked box counts as true ("+ Add entity") */ t.fields.forEach((f) => { const el = $(`.fld[data-k="${f.k}"]`, form); if (el) el.hidden = !fieldActive(f, cur); }); const spouseBox = $('[data-spouse-section]', form); if (spouseBox) { const statusEl = form.querySelector('[name="marital_status"]'); spouseBox.hidden = spouseSectionHidden(statusEl ? statusEl.value : cur.marital_status); } };
   const writeMortgages = () => { const box = $('[data-mortgages]', form); if (!box) return; const hidden = $('input[type="hidden"]', box);
     const rows = $$('[data-mortgage-row]', box).map((row) => ({ lender: $('[data-mlender]', row).value, servicer: ($('[data-mservicer]', row) || { value: '' }).value, phone: ($('[data-mphone-keep]', row) || { value: '' }).value, loan_number: $('[data-mloan]', row).value, loan_type: $('[data-mtype]', row).value }));
@@ -313,6 +381,7 @@ export function mountIntakeForm(root, { api, t, afterSave }) {
     if (ng8Gate.value !== 'Yes') { const typedSsn = $('[data-buyer-ssn]', ng8Number); if (typedSsn) typedSsn.value = ''; }
   });
   bindSsnDash(form);   // FF-068 #9: visible SSN with automatic dashes
+  putBackEditsMadeWhileSaving(form, t, sync);
   const ssnBtn = $('[data-ssn-save]', form);
   const showError = (err) => {
     (err.fieldErrors || []).forEach((fe) => { const el = $(`.fld[data-k="${fe.k}"]`, form); if (el) { el.classList.add('has-err'); $('.ferr', el).textContent = accountHolderMessage(fe.msg); } });
@@ -347,6 +416,7 @@ export function mountIntakeForm(root, { api, t, afterSave }) {
     writeMortgages();
     const data = {}; new FormData(form).forEach((val, k) => { if (typeof val === 'string' && !k.startsWith('spouse') && !k.startsWith('wd_') && k !== AGENT_NOTE_FIELD) data[k] = val; });
     plainCommissionAnswers(t, data);   // NG-15: dollar answers are saved as plain numbers, as before
+    const sentAnswers = formAnswers(form);   // what this save sends, to notice edits made while it finishes
     const spouseBox = $('[data-spouse-section]', form);
     const maritalEl = form.querySelector('[name="marital_status"]');
     // Hidden while Single: do not check or rewrite spouse answers. The saved record stays as it is.
@@ -375,6 +445,7 @@ export function mountIntakeForm(root, { api, t, afterSave }) {
     const complete = intakeCompletes(t, data, m);
     await api.saveTaskForm(t.id, data, { complete });
     m = complete ? 'complete' : m;
+    if (m !== 'complete' && form.isConnected) editsWhileSaving.set(t.id, { sent: sentAnswers, form });
     if (afterSave) afterSave(m);
   };
   if (ssnBtn) ssnBtn.addEventListener('click', async () => {
@@ -424,6 +495,7 @@ export function mountIntakeForm(root, { api, t, afterSave }) {
   }));
   form.addEventListener('submit', async (e) => {
     e.preventDefault(); clearErrors();
+    editsWhileSaving.delete(t.id);   // this save sends what is on the form now
     try { await saveAll(mode); } catch (err) { showError(err); }
   });
 }
@@ -497,14 +569,14 @@ export async function render(c0) {
  * Returns the message, or '' (anyone else, something still to do, or a failed read: the old behaviour). Two reads, only after a Complete. */
 async function allClientTasksDone(api, deal, user) {
   try {
-    const co = await import('./client-overview.js?v=202612210930');
+    const co = await import('./client-overview.js?v=202612221430');
     if (!(user && user.accountRole && co.isPureClient(user))) return '';
     return (await co.clientTodoLeft(api, deal, user)) === 0 ? co.ALL_TASKS_DONE : '';
   } catch (e) { return ''; }
 }
 
 // Francis, Nov 3: agent tasks (kind 'agent') have their own page
-async function ctx0(c, taskP) { const t = await (taskP || c.api.getTask(c.params.sub)).catch(() => null); if (!t || t.kind !== 'agent') return null; const m = await import('./dealagenttask.js?v=202612210930'); return m.render(c); }
+async function ctx0(c, taskP) { const t = await (taskP || c.api.getTask(c.params.sub)).catch(() => null); if (!t || t.kind !== 'agent') return null; const m = await import('./dealagenttask.js?v=202612221430'); return m.render(c); }
 
 /* MF-129: when FedEx overnight is selected, offer the Broker address from the agent profile. */
 async function bindBrokerMailAddress(form, { api } = {}) {
