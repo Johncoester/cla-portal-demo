@@ -13,6 +13,13 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Mobile file pages: unread messages count on the top Inbox / Messages button (MF-171)
+- **Status:** In review (PR open, no database change). Matt Landsberg, email "Portal Feedback Dec 16" (Gmail 1a27febd80ca6c04, Dec 16 2026): "Move the New Messages notification to the tab newly added at the top, per instruction #3."; confirmed Dec 16 2026 3:49 PM ET (Gmail 1a2809e2634dba7c): "yes, keep the bell". Tracker row 678. Builds on MF-170.
+- **How it should work:** on a phone, the file's New Messages / unread messages count appears on the new top Inbox tab button from MF-170, and the bell at the top stays.
+- **What's built:** look only (JS shell + CSS). On a phone (860px and narrower), the top Inbox button next to This File shows the file's unread messages count as a small badge, the same count the Inbox entry in the This File menu already shows. It shows only when there is at least one unread message. The Inbox badge inside the This File menu stays, so opening This File still shows it. The top bell is unchanged. On a computer the top buttons stay hidden and the sidebar is unchanged. Transaction Coordinators, Client-Buyers, Client-Sellers and an agent who is also a buyer or seller use the light file layout, whose top Messages tab already shows the unread count, so that layout is unchanged.
+- **Missing:** nothing known. The "N new message(s)" link on an agent's File Overview stays as it was. Matt to check the look on TEST.
+- Test: test/test-mf-171-mobile-inbox-badge.js.
+
 ## Documents: save received signed documents into a folder (FF-125)
 - **Status:** In review (pull request open, no database change). Francis Santos, email "Move Received Signed Documents to Folders" (Dec 15 2026, Gmail 1a27a086fd178279); confirmed Fri Dec 18 2026 9:21 AM ET (Gmail 1a2898750c0e3ade): "When we receive signed documents, we have the option to manually save them in the appropriate folders based on the document type". Tracker row 656.
 - **How it should work:** when a signed document comes back, staff can choose by hand to save it into one of the file's document folders, with a sensible folder suggested from the document type, and can pick any folder on the file. The signing record stays with the document.
