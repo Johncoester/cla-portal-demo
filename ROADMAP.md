@@ -13,6 +13,12 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## E-signature: date and time stamp next to each signature (MF-175)
+- **Status:** In progress, open pull request (no database change; the esign-room edge function must be redeployed for TEST). Matt Landsberg, email "Portal Test Feedback Dec 22" (Gmail 1a29eaf7466c95e0, Dec 22 2026): "e-signature should auto stamp the date and time the document was signed."; confirmed Dec 22 2026 1:56 PM ET (Gmail 1a29f1ce7245feea): "both" (the portal's signing and the CLA e-sign site). Tracker row 705.
+- **How it should work:** each signature on the completed PDF shows the date and time that person signed, in Eastern time with EST or EDT, taken from the server's recorded signing time and not editable by the signer. It matches the certificate. Several signers each get their own time. The stamp does not cover the signature or document text. Existing Date signed boxes keep working. Documents already completed are not changed.
+- **What's built:** the completed-PDF maker (`js/data/esign-done-pdf.js`, and its exact copy in the esign-room edge function) prints the stamp next to each filled Sign here box. It goes just under the box when that space is clear, otherwise above, to the right or left, or a little farther; if nowhere nearby is clear it goes inside the bottom of the box and the signature moves up. The document's own text and lines are read from the page so the stamp avoids them. The portal and the CLA e-sign site share this maker and the same edge function.
+- **Missing:** not on TEST until the PR merges and the esign-room edge function is redeployed (Rule 27 review needed). While signing, the signer still sees the Date signed box filled from their own device's date; the stamp itself is only added to the completed PDF.
+
 ## Mobile file pages: unread messages count on the top Inbox / Messages button (MF-171)
 - **Status:** Follow-up fix in review (no database change); PR 699 merged to TEST Dec 22 2026 but the badge did not show on hosted data. Matt Landsberg, email "Portal Feedback Dec 16" (Gmail 1a27febd80ca6c04, Dec 16 2026): "Move the New Messages notification to the tab newly added at the top, per instruction #3."; confirmed Dec 16 2026 3:49 PM ET (Gmail 1a2809e2634dba7c): "yes, keep the bell". Tracker row 678. Builds on MF-170.
 - **How it should work:** on a phone, the file's New Messages / unread messages count appears on the new top Inbox tab button from MF-170, and the bell at the top stays.

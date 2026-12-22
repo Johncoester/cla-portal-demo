@@ -5,7 +5,7 @@
  * the Agent fees box), then saves the task. CLA staff and the TC still see a clearly read-only box (they change it in Agent fees).
  * No database change: the task guard still rewrites Commission ($) from Agent fees. */
 import { AGENT_ROLE_SIDE, readAgentFees, feeNumber } from './agent-fees.js?v=202611246500';
-import { formatCommissionMoney, moneyAmountOrZero } from './templates.js?v=202612221430';
+import { formatCommissionMoney, moneyAmountOrZero } from './templates.js?v=202612221530';
 
 export const COMMISSION_EDIT_HINT = 'Type your commission amount. Saving this task saves it for CLA Title.';
 // MF-131 (Matt, Dec 14 2026: "remove agent fees box"): agents no longer see the Agent fees box, so nothing an agent reads may point to it.
