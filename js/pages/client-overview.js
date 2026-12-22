@@ -6,12 +6,12 @@ import { html, raw, $, $$, guard, formData, modal, closeModal, options, fmtMoney
 import { STAGES, fmtPhone, isRefi } from '../data/constants.js?v=202612080470';
 import { composeModal } from './compose.js?v=202612172345';
 import { visibleLinearProgress, visibleMilestoneIndexes, visibleStepNumber } from '../data/milestones.js?v=202612171715';
-import { slotText } from './dealclosing.js?v=202612210915';
+import { slotText } from './dealclosing.js?v=202612220515';
 import { timeLabel } from '../data/own-side-only.js?v=202612151530';
 import { yourAgentHtml, withContactPhone } from './your-agent.js?v=202612080470';
 import { partyDisplayName } from '../data/party-name.js?v=202611102000';
 import { shownAsOwnAgent, shownAsSideCoordinator } from '../data/party-role.js?v=202612080470';
-import { UPDATE_TOPICS } from '../data/agent-portal.js?v=202612121610';
+import { UPDATE_TOPICS } from '../data/agent-portal.js?v=202612210830';
 import { agreementsForViewer } from '../data/wire-fraud-buyer.js?v=202612172135';
 import { claTeamParties } from '../data/cla-team.js?v=202612151430';
 

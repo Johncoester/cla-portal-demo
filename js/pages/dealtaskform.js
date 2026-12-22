@@ -1,20 +1,20 @@
 //# allFunctionsCalledOnLoad
 // One intake task (form). Save partial work, validate, mark complete. ID-type fields upload a file into the order's "IDs & personal" folder.
 import { html, raw, $, $$, toast, fmtDate, fmtDateTime, pill } from '../ui.js?v=202611161500';
-import { STALE_WIRE_DEFAULT_SENTENCE, fieldActive, fieldsForRole, fieldsForFile, withWireSettlementLine, accountHolderMessage, mortgageSummaryLines, totalCommissionAmount, formatCommissionMoney, moneyAmountOrZero, CITIZENSHIP_OPTS } from '../data/templates.js?v=202612210915';
-import { AGENT_NOTE_LABEL, AGENT_NOTE_STAFF_LABEL, AGENT_NOTE_HINT, AGENT_NOTE_MAX, AGENT_NOTE_FIELD, prepareAgentNote, cleanAgentNote } from '../data/agent-task-note.js?v=202612210915';
+import { STALE_WIRE_DEFAULT_SENTENCE, fieldActive, fieldsForRole, fieldsForFile, withWireSettlementLine, accountHolderMessage, mortgageSummaryLines, totalCommissionAmount, formatCommissionMoney, moneyAmountOrZero, CITIZENSHIP_OPTS } from '../data/templates.js?v=202612220515';
+import { AGENT_NOTE_LABEL, AGENT_NOTE_STAFF_LABEL, AGENT_NOTE_HINT, AGENT_NOTE_MAX, AGENT_NOTE_FIELD, prepareAgentNote, cleanAgentNote } from '../data/agent-task-note.js?v=202612220515';
 import { WIRE_DEFAULT_QUESTION, WIRE_DEFAULT_YES, WIRE_DEFAULT_NO, WIRE_DEFAULT_FIELDS, wireDefaultSummary, wireDefaultAnswers } from '../data/wire-default.js?v=202612080540';
 import { SAME_RECIPIENT_LABEL, SAME_RECIPIENT_ROLES, PAYOUT_DETAIL_KEYS, ALL_PAYOUT_DETAIL_KEYS, cleanLastPayout, lastPayoutSummary, formMatchesPayout } from '../data/same-recipient.js?v=202612121630';
 import { withCommissionNotesUnderAmounts } from '../data/commission-notes-order.js?v=202612080430';
 import { ssnStaff } from '../data/buyer-ssn.js?v=202611120200';
-import { spouseSectionHtml, spouseSectionHidden, spousePayload, spousePhoneError, loadSpouseRows, applySpouse, bindSsnDash, showSsnMask } from './spouse.js?v=202612210915';
+import { spouseSectionHtml, spouseSectionHidden, spousePayload, spousePhoneError, loadSpouseRows, applySpouse, bindSsnDash, showSsnMask } from './spouse.js?v=202612220515';
 import { MAX_UPLOAD_BYTES, ALLOWED_UPLOAD_EXT, isRefi } from '../data/constants.js?v=202612080470';
 import { formatUploadMax, assertUploadSize } from '../data/upload-limit.js?v=202611312900';
-import { CLS, LABEL } from './dealtasks.js?v=202612210915';
+import { CLS, LABEL } from './dealtasks.js?v=202612220515';
 import { bindAddressFill } from '../data/address-fill.js?v=202612080470';
 import { brokerMailPrompt, fillMailFromBroker, isFedExOvernightPayout } from '../data/broker-mail-address.js?v=202612080460';
 import { AGENT_ROLE_SIDE } from '../data/agent-fees.js?v=202611246500';
-import { prepareCommissionEdit, saveCommissionFromTask, parseCommissionTyped, parseBrokerFeeTyped, COMMISSION_EDIT_HINT, COMMISSION_READONLY_HINT, AGENT_COMMISSION_READONLY_HINT, agentCommissionWords } from '../data/commission-task-edit.js?v=202612210915';
+import { prepareCommissionEdit, saveCommissionFromTask, parseCommissionTyped, parseBrokerFeeTyped, COMMISSION_EDIT_HINT, COMMISSION_READONLY_HINT, AGENT_COMMISSION_READONLY_HINT, agentCommissionWords, isCommissionMoneyField, commissionCurrency, hideCommissionTemplateTag, cleanTaskDescription, plainCommissionAnswers } from '../data/commission-task-edit.js?v=202612220515';
 import { nameTasks, taskRoleLabel } from '../data/task-party-names.js?v=202611300600';
 import { nextTaskHref } from '../data/next-task.js?v=202612121540';   // MF-144
 const readFile = (f) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(new Error('Could not read the file.')); r.readAsDataURL(f); });
@@ -113,7 +113,8 @@ export function intakeFormHtml(t, { page = false, state = '', doneReadOnly = fal
   // Maryland are not confused. Display only: both stay optional, the stored label and the saved answer are unchanged, no database change.
   const ifApplicable = (f) => (['ground_rent', 'front_foot'].includes(f.k) ? html` <span class="muted small" data-if-applicable>If applicable</span>` : '');
   const input = (f) => {
-    const val = v[f.k] == null ? '' : v[f.k]; const req = f.req ? html`<span class="req">*</span>` : '';
+    let val = v[f.k] == null ? '' : v[f.k]; const req = f.req ? html`<span class="req">*</span>` : '';
+    if (isCommissionMoneyField(t, f)) val = commissionCurrency(val);   // NG-15: $X,XXX.XX
     if (f.k === 'email' && t.ownEmailHidden) return html`<input type="hidden" name="email" value="${t.ownEmailHidden}" data-own-email>`;   // MF-151
     if (f.type === 'info') return html`<div class="span2 fld note-box" data-k="${f.k}">${f.label ? html`<strong>${f.label}</strong><br>` : ''}${f.text || ''}</div>`;
     // Matt, Nov 3: "+ Add entity" = a checkbox shown as a + button (the box stays in the form so save / validation are unchanged)
@@ -152,10 +153,10 @@ export function intakeFormHtml(t, { page = false, state = '', doneReadOnly = fal
     const ro = f.readonly && !typeHere ? raw('readonly aria-readonly="true"') : '';
     const hint = f.k === 'commission_shown' ? (typeHere ? html`<span class="muted small" data-commission-hint="edit">${COMMISSION_EDIT_HINT}</span>`
       : html`<span class="muted small" data-commission-hint="readonly">${t.agentNoFeesBox ? html`${t.commissionFromFees == null ? 'Not entered yet. ' : ''}${AGENT_COMMISSION_READONLY_HINT}` : html`${t.commissionFromFees == null ? 'Not entered in Agent fees yet. ' : ''}${COMMISSION_READONLY_HINT}`}</span>`) : '';
-    return html`<label class="fld${ro ? ' fld-readonly' : ''}" data-k="${f.k}">${f.label}${ifApplicable(f)} ${req}<input type="${type}" name="${f.k}" value="${val}" ${extra ? raw(extra) : ''} ${ro}>${hint}<span class="ferr"></span></label>`;
+    return html`<label class="fld${ro ? ' fld-readonly' : ''}" data-k="${f.k}">${f.label}${ifApplicable(f)} ${req}<input type="${type}" name="${f.k}" value="${val}" ${extra ? raw(extra) : ''}${isCommissionMoneyField(t, f) ? raw(' data-commission-money') : ''} ${ro}>${hint}<span class="ferr"></span></label>`;
   };
   const tplLabel = t.template ? html`${t.template.code} v${t.template.version}` : (t.templateCode ? html`${t.templateCode} v${t.templateVersion}` : 'n/a');
-  const answers = html`${t.maskedAnswers ? html`<p class="muted small" data-masked>Bank account numbers show the last 4 digits only. The client and the processor see them in full.</p>` : ''}<dl class="answers">${fields.filter((f) => f.type !== 'info' && fieldActive(f, v) && v[f.k] !== undefined).map((f) => html`<dt>${f.label}${ifApplicable(f)}</dt><dd>${f.type === 'checkbox' ? 'Yes' : f.type === 'doc' ? docName(v[f.k]) : f.type === 'mortgages' ? html`${mortgageSummaryLines(v[f.k]).map((l) => html`<div>${l}</div>`)}` : v[f.k]}</dd>`)}</dl>`;
+  const answers = html`${t.maskedAnswers ? html`<p class="muted small" data-masked>Bank account numbers show the last 4 digits only. The client and the processor see them in full.</p>` : ''}<dl class="answers">${fields.filter((f) => f.type !== 'info' && fieldActive(f, v) && v[f.k] !== undefined).map((f) => html`<dt>${f.label}${ifApplicable(f)}</dt><dd>${f.type === 'checkbox' ? 'Yes' : f.type === 'doc' ? docName(v[f.k]) : f.type === 'mortgages' ? html`${mortgageSummaryLines(v[f.k]).map((l) => html`<div>${l}</div>`)}` : isCommissionMoneyField(t, f) ? commissionCurrency(v[f.k]) : v[f.k]}</dd>`)}</dl>`;   // NG-15
   if (t.formError) return html`<p class="notice warn" data-task-form-state="error">This form could not be loaded. Nothing was marked complete.</p>`;
   if (t.formHidden) return html`<p class="muted" data-task-form-state="hidden">Only the assigned person, the processor, and the coordinator can see these answers.</p>`;
   if (!t.canFill) return answers;
@@ -241,9 +242,77 @@ export function intakeCompletes(t, data, mode) {
   return cash || !!(text('company') && text('officer_name') && text('officer_email') && text('officer_phone'));
 }
 
+/* Walkthrough fix (Dec 21 2026): "Save progress" shows "Progress saved" and then draws the whole task page again from the server.
+ * The old form stays on screen, and can still be edited, from the Save click until that redraw (the save itself plus the reads that
+ * follow it; about 1-2 seconds on TEST). Anything changed in that time was not part of the save, and the redraw threw it away.
+ * Seen on the TEST walkthrough (janine-file.spec.js): the buyer set Citizenship back to blank and clicked Save while the previous
+ * save's redraw was still coming; the redraw put "Lawful Permanent Resident" back, and the Save that followed saved that old answer.
+ * Now the answers as they were sent are remembered, and the answers on the old form are compared with them when the redraw takes that
+ * form away. Anything changed in between is put back on the redrawn form of the same task, still unsaved, so the next Save saves it. */
+const editsWhileSaving = new Map();   // task id -> { sent, form, latest, changed }
+const EDIT_KEEP_MS = 60000;
+function formAnswers(form) {
+  const out = {};
+  form.querySelectorAll('input[name], select[name], textarea[name]').forEach((el) => {
+    if (el.type === 'file' || el.disabled) return;
+    if (el.type === 'checkbox') out[el.name] = el.checked ? (el.value || 'on') : false;
+    else if (el.type === 'radio') { if (el.checked) out[el.name] = el.value; else if (!(el.name in out)) out[el.name] = ''; }
+    else out[el.name] = el.value;
+  });
+  return out;
+}
+function changedSinceSent(p, answers) {
+  const changed = {};
+  Object.keys(answers).forEach((k) => { if (JSON.stringify(answers[k]) !== JSON.stringify(p.sent[k])) changed[k] = answers[k]; });
+  return changed;
+}
+function watchEditsWhileSaving(form, t) {
+  const note = () => { const p = editsWhileSaving.get(t.id); if (p && p.form === form && !p.changed) p.latest = formAnswers(form); };
+  form.addEventListener('input', note);
+  form.addEventListener('change', note);
+}
+let removalsWatched = null;
+function watchFormRemovals(doc) {
+  if (removalsWatched || typeof MutationObserver !== 'function' || !doc || !doc.body) return;
+  removalsWatched = new MutationObserver(() => {
+    for (const [id, p] of editsWhileSaving) {
+      if (p.changed || p.form.isConnected) continue;
+      const changed = changedSinceSent(p, formAnswers(p.form));   // what was on the old form when the redraw took it away
+      if (Object.keys(changed).length) { p.changed = changed; p.at = Date.now(); } else editsWhileSaving.delete(id);
+    }
+  });
+  removalsWatched.observe(doc.body, { childList: true, subtree: true });
+}
+function putBackEditsMadeWhileSaving(form, t, sync) {
+  const p = editsWhileSaving.get(t.id);
+  if (!p || p.form === form) return;
+  editsWhileSaving.delete(t.id);
+  let changed = p.changed;
+  if (!changed) {   // no removal notice (or it has not run yet): read the old form if it is still there, else the last change seen on it
+    if (p.form.isConnected) return;   // another copy of this form on screen (Expand all): leave it alone
+    changed = changedSinceSent(p, p.form.querySelector('[name]') ? formAnswers(p.form) : (p.latest || p.sent));
+    p.at = Date.now();
+  }
+  if (!Object.keys(changed).length || Date.now() - p.at > EDIT_KEEP_MS) return;
+  let any = false;
+  Object.keys(changed).forEach((k) => {
+    const v = changed[k];
+    form.querySelectorAll('input[name], select[name], textarea[name]').forEach((el) => {
+      if (el.name !== k || el.type === 'file' || el.disabled || el.readOnly) return;
+      if (el.type === 'checkbox') el.checked = v !== false;
+      else if (el.type === 'radio') el.checked = el.value === v;
+      else el.value = v == null ? '' : String(v);
+      any = true;
+    });
+  });
+  if (any) { form.dataset.keptEditsWhileSaving = '1'; sync(); }
+}
+
 export function mountIntakeForm(root, { api, t, afterSave }) {
   const form = $('form[data-intake-form]', root); if (!form || form.dataset.bound === '1') return;
   form.dataset.bound = '1';
+  watchFormRemovals(form.ownerDocument);
+  watchEditsWhileSaving(form, t);
   const sync = () => { const cur = {}; new FormData(form).forEach((val, k) => { cur[k] = val; }); t.fields.filter((f) => f.type === 'checkbox').forEach((f) => { if (cur[f.k]) cur[f.k] = true; });   /* a ticked box counts as true ("+ Add entity") */ t.fields.forEach((f) => { const el = $(`.fld[data-k="${f.k}"]`, form); if (el) el.hidden = !fieldActive(f, cur); }); const spouseBox = $('[data-spouse-section]', form); if (spouseBox) { const statusEl = form.querySelector('[name="marital_status"]'); spouseBox.hidden = spouseSectionHidden(statusEl ? statusEl.value : cur.marital_status); } };
   const writeMortgages = () => { const box = $('[data-mortgages]', form); if (!box) return; const hidden = $('input[type="hidden"]', box);
     const rows = $$('[data-mortgage-row]', box).map((row) => ({ lender: $('[data-mlender]', row).value, servicer: ($('[data-mservicer]', row) || { value: '' }).value, phone: ($('[data-mphone-keep]', row) || { value: '' }).value, loan_number: $('[data-mloan]', row).value, loan_type: $('[data-mtype]', row).value }));
@@ -259,8 +328,8 @@ export function mountIntakeForm(root, { api, t, afterSave }) {
     const shown = form.querySelector('[name="commission_shown"]');
     const broker = form.querySelector('[name="broker_fee"]');
     const base = shown ? shown.value : formatCommissionMoney(moneyAmountOrZero(t.commissionFromFees));
-    if (shown && !t.commissionEdit && t.commissionFromFees != null) shown.value = formatCommissionMoney(moneyAmountOrZero(t.commissionFromFees));
-    total.value = totalCommissionAmount(base, broker ? broker.value : '');
+    if (shown && !t.commissionEdit && t.commissionFromFees != null) shown.value = commissionCurrency(formatCommissionMoney(moneyAmountOrZero(t.commissionFromFees)));   // NG-15
+    total.value = commissionCurrency(totalCommissionAmount(base, broker ? broker.value : ''));   // NG-15
   };
   form.addEventListener('change', sync); form.addEventListener('input', (e) => { if (e.target && (e.target.name === 'broker_fee' || (t.commissionEdit && e.target.name === 'commission_shown'))) syncTotal(); }); sync(); syncTotal();
   // FF-011: typing a full street line ("12 Main St, Rockville, MD 20850") fills the empty city, state and ZIP boxes on the same form
@@ -312,6 +381,7 @@ export function mountIntakeForm(root, { api, t, afterSave }) {
     if (ng8Gate.value !== 'Yes') { const typedSsn = $('[data-buyer-ssn]', ng8Number); if (typedSsn) typedSsn.value = ''; }
   });
   bindSsnDash(form);   // FF-068 #9: visible SSN with automatic dashes
+  putBackEditsMadeWhileSaving(form, t, sync);
   const ssnBtn = $('[data-ssn-save]', form);
   const showError = (err) => {
     (err.fieldErrors || []).forEach((fe) => { const el = $(`.fld[data-k="${fe.k}"]`, form); if (el) { el.classList.add('has-err'); $('.ferr', el).textContent = accountHolderMessage(fe.msg); } });
@@ -345,6 +415,8 @@ export function mountIntakeForm(root, { api, t, afterSave }) {
       const up = await api.uploadForTask(t.id, { name: file.name, mimeType: file.type, size: file.size, dataUrl: await readFile(file), field: fi.dataset.file }); form.elements[fi.dataset.file].value = up.id; fi.value = ''; }   // stored once: a retry after a form error must not upload it again
     writeMortgages();
     const data = {}; new FormData(form).forEach((val, k) => { if (typeof val === 'string' && !k.startsWith('spouse') && !k.startsWith('wd_') && k !== AGENT_NOTE_FIELD) data[k] = val; });
+    plainCommissionAnswers(t, data);   // NG-15: dollar answers are saved as plain numbers, as before
+    const sentAnswers = formAnswers(form);   // what this save sends, to notice edits made while it finishes
     const spouseBox = $('[data-spouse-section]', form);
     const maritalEl = form.querySelector('[name="marital_status"]');
     // Hidden while Single: do not check or rewrite spouse answers. The saved record stays as it is.
@@ -373,6 +445,7 @@ export function mountIntakeForm(root, { api, t, afterSave }) {
     const complete = intakeCompletes(t, data, m);
     await api.saveTaskForm(t.id, data, { complete });
     m = complete ? 'complete' : m;
+    if (m !== 'complete' && form.isConnected) editsWhileSaving.set(t.id, { sent: sentAnswers, form });
     if (afterSave) afterSave(m);
   };
   if (ssnBtn) ssnBtn.addEventListener('click', async () => {
@@ -415,8 +488,14 @@ export function mountIntakeForm(root, { api, t, afterSave }) {
       }
     });
   }
+  // NG-15: leaving a Commission information dollar box shows it as $X,XXX.XX (a bad amount stays as typed, with its plain error).
+  $$('input[data-commission-money]', form).forEach((box) => box.addEventListener('blur', () => {
+    if (box.readOnly || box.disabled) return;
+    const next = commissionCurrency(box.value); if (next !== box.value) box.value = next;
+  }));
   form.addEventListener('submit', async (e) => {
     e.preventDefault(); clearErrors();
+    editsWhileSaving.delete(t.id);   // this save sends what is on the form now
     try { await saveAll(mode); } catch (err) { showError(err); }
   });
 }
@@ -475,8 +554,8 @@ export async function render(c0) {
   const doneReadOnly = outside && t.status === 'done';
   const inner = intakeFormHtml(t, { page: true, state: deal && deal.state, doneReadOnly, backHref: `#/deals/${deal.id}/tasks` });
   const body = html`<div class="box-title"><h2><span class="h-ico"></span>${t.title}</h2><a class="ghost right" href="#/deals/${deal.id}/tasks">All tasks</a></div>
-    <div class="card"><p>${t.description}</p><p class="muted small">For <strong data-task-for>${t.ownerName || taskRoleLabel(t, { refi: isRefi(deal) })}</strong>${t.ownerName ? html` (${taskRoleLabel(t, { refi: isRefi(deal) })})` : ''} &middot; due ${fmtDate(t.dueDate) || 'n/a'} &middot; ${pill(LABEL[t.status], CLS[t.status])}
-      &middot; template ${tplLabel}${t.savedAt ? html` &middot; last saved ${fmtDateTime(t.savedAt)}` : ''}</p>
+    <div class="card"><p>${cleanTaskDescription(t.description)}</p><p class="muted small">For <strong data-task-for>${t.ownerName || taskRoleLabel(t, { refi: isRefi(deal) })}</strong>${t.ownerName ? html` (${taskRoleLabel(t, { refi: isRefi(deal) })})` : ''} &middot; due ${fmtDate(t.dueDate) || 'n/a'} &middot; ${pill(LABEL[t.status], CLS[t.status])}
+      ${hideCommissionTemplateTag(t) ? '' : html`&middot; template ${tplLabel}`}${t.savedAt ? html` &middot; last saved ${fmtDateTime(t.savedAt)}` : ''}</p>
     ${t.completedByLabel ? html`<p class="done-by"><strong>${t.completedByLabel}</strong> on ${fmtDateTime(t.completedAt)}.</p>` : t.savedByLabel ? html`<p class="muted small done-by">${t.savedByLabel} on ${fmtDateTime(t.savedAt)}.</p>` : ''}
     ${t.forClient && t.canFill && !doneReadOnly ? html`<p class="note-box" data-agent-no-complete>Only <strong>${t.ownerName || `the ${taskRoleLabel(t, { refi: isRefi(deal) }).toLowerCase()}`}</strong> or CLA Title can mark this task complete.</p>` : ''}
     ${agentFilledNote(t, c0.user && c0.user.id) ? html`<p class="note-box">Your agent filled this in for you. Please check the answers and correct anything that is wrong.</p>` : ''}
@@ -490,14 +569,14 @@ export async function render(c0) {
  * Returns the message, or '' (anyone else, something still to do, or a failed read: the old behaviour). Two reads, only after a Complete. */
 async function allClientTasksDone(api, deal, user) {
   try {
-    const co = await import('./client-overview.js?v=202612210915');
+    const co = await import('./client-overview.js?v=202612220515');
     if (!(user && user.accountRole && co.isPureClient(user))) return '';
     return (await co.clientTodoLeft(api, deal, user)) === 0 ? co.ALL_TASKS_DONE : '';
   } catch (e) { return ''; }
 }
 
 // Francis, Nov 3: agent tasks (kind 'agent') have their own page
-async function ctx0(c, taskP) { const t = await (taskP || c.api.getTask(c.params.sub)).catch(() => null); if (!t || t.kind !== 'agent') return null; const m = await import('./dealagenttask.js?v=202612210915'); return m.render(c); }
+async function ctx0(c, taskP) { const t = await (taskP || c.api.getTask(c.params.sub)).catch(() => null); if (!t || t.kind !== 'agent') return null; const m = await import('./dealagenttask.js?v=202612220515'); return m.render(c); }
 
 /* MF-129: when FedEx overnight is selected, offer the Broker address from the agent profile. */
 async function bindBrokerMailAddress(form, { api } = {}) {

@@ -20,6 +20,57 @@ This file lists the portal's major features: how each one should work, how far a
 - **Missing:** nothing known. The "N new message(s)" link on an agent's File Overview stays as it was. Matt to check the look on TEST.
 - Test: test/test-mf-171-mobile-inbox-badge.js.
 
+## Documents: save received signed documents into a folder (FF-125)
+- **Status:** In review (pull request open, no database change). Francis Santos, email "Move Received Signed Documents to Folders" (Dec 15 2026, Gmail 1a27a086fd178279); confirmed Fri Dec 18 2026 9:21 AM ET (Gmail 1a2898750c0e3ade): "When we receive signed documents, we have the option to manually save them in the appropriate folders based on the document type". Tracker row 656.
+- **How it should work:** when a signed document comes back, staff can choose by hand to save it into one of the file's document folders, with a sensible folder suggested from the document type, and can pick any folder on the file. The signing record stays with the document.
+- **What's built:** a "Save to folder" button on each received signed document in the Signatures list at the bottom of Documents, and on that signed document's own row in the Documents list. It opens "Save signed document to folder" with a list of Unfiled and every folder on the file. The folder is pre-selected from the document type or name (for example an addendum to 100 Processing or Contract & addenda, a payoff to 300 Payoffs and Invoices or Lender & payoff, a closing disclosure or ALTA to 450 Final Closing Documents or Closing), otherwise 500 Post Closing - Final Signed Docs, and the popup says which folder was suggested. Staff can pick any folder. Saving uses the existing move, which is logged in the file activity; only the folder of the signed copy changes, so the signature request, the signed copy link, the certificate and the signing record stay as they were. The page refreshes right away and Signatures shows the folder the signed document is in.
+- **Roles:** Processor, Preprocessor, Transaction Coordinator, Admin and Super admin get the button. Client-Buyer, Client-Seller, Buyer Agent, Listing Agent, Sales Person and Sales Team do not, and the existing move refuses them.
+- **Missing:** not merged or checked on TEST. Nothing is filed automatically; Francis asked for a manual choice. Signed documents that were uploaded by hand (not through Send for signature) are moved with the existing Folders tab Move form or Details > Folder.
+- **Speed:** no new page reads; the button uses the documents, folders and signature requests the Documents page already loads.
+- Test: `test/test-ff-125-move-signed-docs.js`.
+
+## Task forms: keep an answer changed while "Save progress" is finishing (walkthrough fix)
+- **Status:** In review (pull request open, not merged). Found by the TEST walkthrough on main (runs 50909288217 and 50969450732, Dec 21 2026), which blocks feature merges (AGENTS.md rule 9). Not from a team video or notes.
+- **How it should work:** if someone changes an answer after clicking "Save progress" but before the page finishes drawing again, the change stays on the screen, unsaved, and the next Save saves it. It is never quietly put back to the old answer.
+- **What's built:** after a successful "Save progress", the form remembers the answers it sent. When the redraw takes the old form away, anything changed since then is put back on the redrawn form of the same task. A save that fails, or a Mark complete, is unchanged. No database change.
+- **Missing:** merge and a green TEST walkthrough.
+- Test: `test/test-save-progress-keeps-edit-during-save.js`.
+
+## My Agent Profile: Back to Dashboard button (NG-17)
+- **Status:** In review (pull request open, not merged). Nathaly Guerrero, Selling Agent UAT Video 04; confirmed Dec 18 2026 8:55 PM ET (Gmail 1a28c0328e171d7a). Tracker row 700.
+- **How it should work:** on Profile Setting > My Agent Profile, agents see a clear "Back to Dashboard" button so they can return to their Dashboard without looking for the header or side menu. It works on a computer and on a phone.
+- **What's built:** a "Back to Dashboard" button in the heading row at the top of My Agent Profile, using the portal's existing back button style. It is a plain link to #/dashboard (the agent's Dashboard), so any ?setup=1 or ?addCoordinator=1 flag on the profile address is dropped and no extra data is loaded by the button. On a phone it sits under the heading, full width and easy to tap. Screen only: no database change.
+- **Missing:** not merged or checked on TEST. Other roles' Profile Setting and the Admin / Super admin "Edit agent profile" page are unchanged.
+
+## Request Update: allow "General File Update" in the database topic check (NG-16 follow-up)
+- **Status:** In review (SQL follow-up pull request open, not merged). Follow-up to NG-16 (PR 696, merged Dec 21 2026). Nathaly Guerrero, Selling Agent UAT Video 04; tracker row 699.
+- **Why:** after PR 696 merged, the post-merge walkthrough on TEST failed when a client sent "General File Update". The TEST database limits `public.update_requests.topic` with the CHECK constraint `update_requests_topic_check`, which allowed only the six earlier topics. That constraint is not in the repo, so PR 696 and its test did not see it.
+- **What's built:** database file `supabase/migrations/20261221163000_ng16_update_requests_topic_check.sql` drops that constraint if it exists and adds it back allowing the six earlier topics plus "General File Update" (the same list as UPDATE_TOPICS). No rows, policies, grants, functions or triggers change. Safe to run more than once.
+- **Missing:** independent SQL review (rule 27), merge, applying the file on TEST once, and a green walkthrough.
+- Test: `test/test-ng-16-general-file-update.js` (section 5 now checks the database file allows every UPDATE_TOPICS topic).
+
+## Request Update: "General File Update" option (NG-16)
+- **Status:** In review (pull request open, not merged). Nathaly Guerrero, Selling Agent UAT Video 04; confirmed Dec 18 2026 8:55 PM ET (Gmail 1a28c0328e171d7a). Tracker row 699.
+- **How it should work:** the Request Update topic dropdown on the File Overview (Buyer Agent, Listing Agent) and the client's "Ask for an update" modal (Client-Buyer, Client-Seller) offer "General File Update" as well as the six earlier topics. "Note (optional)" stays as it is.
+- **What's built:** "General File Update" added to the one shared topic list (UPDATE_TOPICS), which feeds every dropdown and the topic checks in the client modal and the mock adapter. Staff (Transaction Coordinator, Processor, Preprocessor, Admin, Super admin) see the topic on the request and answer it as before. No database change: the topic is stored as plain text and the server does not check it against a list.
+- **Missing:** not merged or checked on TEST.
+- Test: `test/test-ng-16-general-file-update.js`.
+
+## Commission information task: dollar amounts as currency, internal template tag removed (NG-15)
+- **Status:** In review (pull request open, no database change). Nathaly Guerrero, Selling Agent UAT Video 04 (Gmail 1a28b191113e3abb); confirmed Dec 18 2026 8:55 PM ET (Gmail 1a28c0328e171d7a). Tracker row 698.
+- **How it should work:** on My Tasks > Commission information, Commission ($), Broker fee ($) and Total commission ($) show as currency ($16,500.00), like the money boxes on the new order screen, while editing and after saving. The internal text under the description (shown on screen as "· template commissions v3"; written "(view : template-commission-v1)" in the confirm-back) is removed.
+- **What's built:** the three dollar boxes, and the saved answers view, show $X,XXX.XX; leaving a box the user typed in formats it; the total updates as currency while typing. Dollar answers are still saved as plain numbers, so saving, the total, Agent fees and the database checks are unchanged. A bad amount stays as typed and keeps its plain error. The "· template ..." part of the line under the description is left out on the Commission information task for every role; other tasks keep it (the walkthrough uses "template lender_info"). A literal "(view : template-...)" tag in a stored description is hidden on the task page and the Tasks list. Screen checks only; no database change.
+- **Roles:** Buyer Agent, Listing Agent, Processor, Preprocessor, Admin, Super admin see the formatted boxes. Transaction Coordinator sees the formatted saved answers. Sales Person / Sales Team are told the answers are private, so there is nothing to format; they also no longer see the template tag.
+- **Missing:** nothing known. Nathaly to check on TEST.
+- Test: `test/test-ng-15-commission-currency-and-clean-desc.js`.
+
+## Agent header: name only in the top-right corner (NG-14)
+- **Status:** In review (PR open, no database change). Nathaly Guerrero, Selling Agent UAT Video 04; confirmed Fri Dec 18 2026 8:55 PM ET (Gmail 1a28c0328e171d7a). Tracker row 697.
+- **How it should work:** in the top-right user header, a Real Estate Agent (Buyer Agent / Listing Agent) sees just their name, with no role label such as "Buyer Agent", "Listing Agent", "Buyer Agent + Listing Agent" or "Buyer Agent on this file", because an agent can be the Buyer Agent on one file and the Listing Agent on another.
+- **What's built:** both header layouts (the standard dark top bar and the light client/TC top bar) leave out the small role label next to the name when the signed-in person is an agent. On pages outside a file, an outside login that holds Buyer Agent or Listing Agent on any file counts as an agent, unless they are using "View as Buyer / Seller" (MF-114). Inside a file, the file's own role decides, so the same person still sees "Client-Buyer on this file" on a file where they are the buyer. Staff, admins, the Transaction Coordinator (including an agent's TC labelled on a file) and clients are unchanged.
+- **Missing:** nothing known. Nathaly to check on TEST.
+- Test: `test/test-ng-14-agent-header-name-only.js`.
+
 ## Mobile file pages: Tasks, Inbox / Messages and Documents next to This File (MF-170)
 - **Status:** In review (PR open, no database change). Matt Landsberg, email "Portal Feedback Dec 16" (Gmail 1a27febd80ca6c04, Dec 16 2026); confirmed Dec 16 2026 3:49 PM ET (Gmail 1a2809e2634dba7c): "every page in a file, every role". Tracker row 677.
 - **How it should work:** Matt found Tasks, Emails and Documents hard to find on a phone. On a phone, those buttons go to the top of the screen, next to This File (where he drew Xs on his screenshot), on every page in a file, for every role.
