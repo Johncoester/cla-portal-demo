@@ -158,7 +158,7 @@ restoreStorage(origStore);
 
 const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-ok(app.includes("pages/profile.js?v=202612210845") && html.includes('js/app.js?v=202612210845'), 'the profile page is at stamp 202612210845 (NG-17 changed it) and the shell is 202612210845');
+ok(app.includes("pages/profile.js?v=202612212300") && html.includes('js/app.js?v=202612212300'), 'the profile page is at stamp 202612212300 (NG-17 changed it) and the shell is 202612212300');
 
 console.log(fail ? fail + ' failed' : 'FF-111 profile auto-save and add-coordinator passed');
 if (fail) process.exit(1);

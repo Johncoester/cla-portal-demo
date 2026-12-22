@@ -13,6 +13,13 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Task forms: keep an answer changed while "Save progress" is finishing (walkthrough fix)
+- **Status:** In review (pull request open, not merged). Found by the TEST walkthrough on main (runs 50909288217 and 50969450732, Dec 21 2026), which blocks feature merges (AGENTS.md rule 9). Not from a team video or notes.
+- **How it should work:** if someone changes an answer after clicking "Save progress" but before the page finishes drawing again, the change stays on the screen, unsaved, and the next Save saves it. It is never quietly put back to the old answer.
+- **What's built:** after a successful "Save progress", the form remembers the answers it sent. When the redraw takes the old form away, anything changed since then is put back on the redrawn form of the same task. A save that fails, or a Mark complete, is unchanged. No database change.
+- **Missing:** merge and a green TEST walkthrough.
+- Test: `test/test-save-progress-keeps-edit-during-save.js`.
+
 ## My Agent Profile: Back to Dashboard button (NG-17)
 - **Status:** In review (pull request open, not merged). Nathaly Guerrero, Selling Agent UAT Video 04; confirmed Dec 18 2026 8:55 PM ET (Gmail 1a28c0328e171d7a). Tracker row 700.
 - **How it should work:** on Profile Setting > My Agent Profile, agents see a clear "Back to Dashboard" button so they can return to their Dashboard without looking for the header or side menu. It works on a computer and on a phone.

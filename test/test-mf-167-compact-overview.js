@@ -55,7 +55,7 @@ ok(html.includes('data-closing-team') && html.includes('op-team-av') && html.ind
 
 // cache stamps
 const idx = read('index.html');
-ok(idx.includes('css/portal.css?v=202612210845') && idx.includes('js/app.js?v=202612210845'), 'index.html loads the stylesheet and shell at the MF-167 stamp');
+ok(idx.includes('css/portal.css?v=202612212300') && idx.includes('js/app.js?v=202612212300'), 'index.html loads the stylesheet and shell at the MF-167 stamp');
 
 console.log(fail ? fail + ' failed' : 'MF-167 compact overview passed');
 if (fail) process.exit(1);

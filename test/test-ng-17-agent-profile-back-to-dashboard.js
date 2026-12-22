@@ -90,7 +90,7 @@ const css = readFileSync(new URL('../css/portal.css', import.meta.url), 'utf8');
 ok(/\.agent-profile-head \{[^}]*flex-wrap: wrap/.test(css), 'the heading row wraps so the button can drop below the heading on a narrow screen');
 ok(/@media \(max-width: 600px\) \{ \.agent-profile-head \.back-btn \{ width: 100%; min-height: 44px; \} \}/.test(css), 'on a phone the button is full width and at least 44px tall (easy to tap)');
 const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
-ok(app.includes('pages/profile.js?v=202612210845'), 'the profile page is loaded under the new stamp so browsers fetch the changed page');
+ok(app.includes('pages/profile.js?v=202612212300'), 'the profile page is loaded under the new stamp so browsers fetch the changed page');
 
 console.log(fail ? fail + ' failed' : 'NG-17 passed');
 process.exit(fail ? 1 : 0);
