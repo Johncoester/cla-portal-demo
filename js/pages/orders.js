@@ -8,6 +8,7 @@ import { filterDeals, sortDeals, DEAL_SORT_DIR } from '../data/task-board.js?v=2
 import { isUnassigned } from '../data/processor-assign.js?v=202611091600';
 import { orderMailCount } from '../data/file-email-unread.js?v=202611314520';
 import { dealsForActing } from '../data/acting-role.js?v=202612111400';   // MF-114
+import { canUseMailBoss } from '../data/mail-boss.js?v=202612222000';   // MF-176
 
 const TABS = [['Open', 'Open'], ['Closed', 'Closed'], ['On Hold', 'On Hold'], ['Cancelled', 'Cancelled'], ['All', 'All Orders']];
 // what each tab is called in its heading / count / empty message, so switching tabs visibly changes the page even when a tab is empty
@@ -37,6 +38,8 @@ export const openTasksFor = (user) => !!user && (isOutside(user.role) || isAgent
 export async function render({ api, user }) {
   const q = new URLSearchParams((location.hash.split('?')[1]) || ''); const tab = TABS.some((t) => t[0] === q.get('s')) ? q.get('s') : 'Open';
   if (q.get('view') === 'tasks' && openTasksFor(user)) return (await import('./open-tasks.js?v=202612180215')).render({ api, user });
+  // MF-176: Mail Boss (#/orders?view=mail). Its own module and its one list read load only when the tab is opened.
+  if (q.get('view') === 'mail' && canUseMailBoss(user)) return (await import('./mail-boss.js?v=202612222000')).render({ api, user });
   // The unread counts start with the order list. One open_order_mail read when that function exists.
   // If it fails, keep the portal count already on the deal (mock).
   const mailPromise = api.orderMailUnread ? api.orderMailUnread().catch(() => null) : Promise.resolve(null);
@@ -62,7 +65,7 @@ export async function render({ api, user }) {
   const body = html`
     <div class="box-title"><h2 data-tab-title><span class="h-ico"></span>${user.role === 'Transaction Coordinator' && tab === 'Open' ? 'Orders' : HEAD[tab]}</h2>
       ${runsOrders(user) ? html`<a class="m-btn right" href="#/orders/new">+ Place Order</a>` : ''}</div>
-    <ul class="nav-tabs">${TABS.map(([k, label]) => html`<li><a class="${k === tab ? 'active' : ''}" href="#/orders?s=${encodeURIComponent(k)}" data-tab="${k}" ${k === tab ? raw('aria-current="page"') : ''}>${label}</a></li>`)}</ul>
+    <ul class="nav-tabs">${TABS.map(([k, label]) => html`<li><a class="${k === tab ? 'active' : ''}" href="#/orders?s=${encodeURIComponent(k)}" data-tab="${k}" ${k === tab ? raw('aria-current="page"') : ''}>${label}</a></li>`)}${canUseMailBoss(user) ? html`<li><a href="#/orders?view=mail" data-tab="mail-boss">Mail Boss</a></li>` : ''}</ul>
     ${clientHome ? clientHomeCards(clientHomeFiles(deals, myTasks, localDate())) : ''}
     <div class="${clientHome ? 'ch-table-wrap' : ''}" data-orders-table>
     <div class="table-tools"><span class="muted" data-tab-count>${deals.length} ${NOUN[tab] ? NOUN[tab] + ' ' : ''}order(s)</span><span class="muted" data-filter-count></span></div>

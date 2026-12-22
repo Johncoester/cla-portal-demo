@@ -1385,3 +1385,10 @@ body.theme-cards .nav-fold .nav-label { white-space: normal; overflow: visible; 
 .agent-profile-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .agent-profile-head .back-btn { min-height: 36px; }
 @media (max-width: 600px) { .agent-profile-head .back-btn { width: 100%; min-height: 44px; } }
+/* MF-176 Mail Boss (My Orders tab): incoming file emails across files, newest first. Rows stack on a phone. */
+.mb-list { margin: 0; } .mb-row { border-bottom: 1px solid var(--line); } .mb-row:last-child { border-bottom: 0; }
+.mb-link { display: grid; grid-template-columns: 150px minmax(0, 1.2fr) minmax(0, 2fr) minmax(0, 1.4fr); grid-template-areas: 'when from subject file' 'when from snippet file'; gap: 2px 14px; padding: 10px 8px; color: inherit; text-decoration: none; }
+.mb-link:hover { background: var(--surface-2); } .mb-when { grid-area: when; white-space: nowrap; } .mb-from { grid-area: from; overflow-wrap: anywhere; } .mb-subject { grid-area: subject; font-weight: 600; overflow-wrap: anywhere; } .mb-snippet { grid-area: snippet; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .mb-file { grid-area: file; overflow-wrap: anywhere; }
+.mb-row.unread { background: var(--navy-100); box-shadow: inset 4px 0 0 var(--navy-600); }
+.mail-msg[data-mail-boss-target] { outline: 2px solid var(--navy-600); outline-offset: 2px; }
+@media (max-width: 700px) { .mb-link { grid-template-columns: 1fr; grid-template-areas: 'when' 'from' 'subject' 'snippet' 'file'; } .mb-snippet { white-space: normal; } }

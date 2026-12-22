@@ -13,6 +13,7 @@ import { partyDisplayName } from '../data/party-name.js?v=202611102000';
 import { tcOnlyMap, tcOnlyNotes, isTcOnlyRole, canReadTcOnly } from '../data/tc-only.js?v=202611301500';
 import { countUnreadEmails, emailMatchesQuery, isUnreadFileEmail } from '../data/file-email-unread.js?v=202611314520';
 import { loadFileOutbox, notSentPanel } from './outbox-not-sent.js?v=202611314640';
+import { mailFromHash } from '../data/mail-boss.js?v=202612222000';   // MF-176
 const ROLE = { 'Client-Buyer': 'Buyer', 'Client-Seller': 'Seller', 'Buyer Agent': "Buyer's agent", 'Listing Agent': 'Listing agent', 'Transaction Coordinator': 'TC' };
 const list = (s) => String(s || '').split(/[,;\n]/).map((x) => x.trim()).filter(Boolean);
 // A template fills To only while that box is empty. An address the sender adds, or a Cc, is kept.
@@ -127,6 +128,15 @@ export async function render({ api, deal, user, refresh: reload }) {
     $$('[data-mail-reply]', root).forEach((b) => b.addEventListener('click', guard(() => { const e = byId.get(b.dataset.mailReply);
       const to = e.direction === 'in' ? [e.fromEmail] : (e.toEmails || []);
       return composeEmailModal({ api, deal, user, gmail: g, done: refresh }, { to, cc: e.direction === 'in' ? (e.ccEmails || []).filter((x) => x !== g.mailbox) : (e.ccEmails || []), subject: reSubject(e.subject), html: '<p><br></p>', replyToEmailId: e.id }); })));
+    // MF-176: a Mail Boss row links here with ?mail=<id>. Open that email so it can be read (and replied to with its Reply button).
+    const wantMail = mailFromHash(location.hash);
+    const wantBtn = wantMail ? $$('[data-mail-show]', root).find((b) => b.dataset.mailShow === wantMail) : null;
+    if (wantBtn) {
+      const li = wantBtn.closest('[data-mail-msg]'); const card = wantBtn.closest('[data-mail-thread]');
+      if (card) card.hidden = false; if (li) li.hidden = false;
+      wantBtn.click();
+      if (li) { li.setAttribute('data-mail-boss-target', '1'); if (li.scrollIntoView) li.scrollIntoView({ block: 'center' }); }
+    }
     const s = $('[data-mail-sync]', root);
     if (s) s.addEventListener('click', guard(async () => { s.disabled = true; try { const r = await api.checkGmailReplies(); toast(r.stored ? `${r.stored} new email${r.stored === 1 ? '' : 's'} added` : 'No new replies'); if (r.stored) refresh(); } finally { s.disabled = false; } }));
   } };
