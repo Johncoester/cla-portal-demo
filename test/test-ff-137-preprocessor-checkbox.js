@@ -2,10 +2,13 @@
    Buyer and Seller > Messages (Conversations) > Start a conversation: a checkbox lets them choose whether to include the file's assigned
    Preprocessor (ticked to begin with), and the helper line mentions the Preprocessor. Unticked really leaves the Preprocessor out, even though
    FF-133 adds the Preprocessor in the database. Agents and staff are unchanged.
-   Mock data only. The database half is supabase/migrations/20261221170000_ff137_preprocessor_choice.sql. */
+   Revised for Francis's decision, Dec 22 2026 1:23 PM ET (Gmail 1a29efef24648e16): option B with one adjustment. The box is labelled
+   "Also notify <Preprocessor name> (Preprocessor)" and only controls who is notified; Preprocessors can still read every file conversation,
+   and a Preprocessor can reply in any file conversation they can read, even when not on it. Assumption: replying adds them to the conversation.
+   Mock data only. The database half is supabase/migrations/20261222193000_ff137_preprocessor_choice.sql. */
 import { readFileSync } from 'node:fs';
 import { createMockAdapter, STORAGE_KEY } from '../js/data/mock-adapter.js';
-import { clientPreprocessorChoice, conversationCcPreprocessor, FF137_HELPER } from '../js/pages/dealmsgs.js';
+import { clientPreprocessorChoice, conversationCcPreprocessor, FF137_HELPER, preprocessorCanReply } from '../js/pages/dealmsgs.js';
 
 let fail = 0;
 const ok = (c, m) => { if (c) console.log('ok', m); else { fail++; console.log('FAIL', m); } };
@@ -29,7 +32,9 @@ ok(conversationCcPreprocessor({ ...base, myRole: 'Buyer Agent' })?.id === 'u-pre
 // ---- the window ----
 ok(page.includes('data-conversation-preprocessor-choice') && /<input type="checkbox" name="includePreprocessor" value="1" checked>/.test(page), 'the checkbox is drawn and is ticked to begin with');
 ok(page.includes('const ccLine = preChoice ? html`<fieldset') && page.includes(': ccPre ? html`<p class="span2" data-conversation-cc-preprocessor>'), 'buyers and sellers get the checkbox; the FF-133 CC line stays for agents');
-ok(FF137_HELPER === 'This conversation is sent to the Processor on this file, and you can also include the assigned Preprocessor.', 'the new helper line keeps the old text and adds the Preprocessor');
+ok(FF137_HELPER === 'This conversation is sent to the Processor on this file. The Preprocessor can still read it; tick the box to also notify them.', 'the helper line says the box controls notifying, and that the Preprocessor can still read');
+ok(!/include/i.test(FF137_HELPER) && !/hidden|left out|cannot see/i.test(FF137_HELPER), 'the helper line does not suggest the conversation is hidden from the Preprocessor');
+ok(page.includes('<legend>Also notify</legend>') && !page.includes('<legend>Also include</legend>'), 'the checkbox is labelled "Also notify <Preprocessor name> (Preprocessor)"');
 ok(page.includes("(toField.fileInbox ? 'This conversation is sent to the CLA Title inbox for this file.' : (preChoice ? FF137_HELPER : 'This conversation is sent to the Processor on this file.'))"), 'helper line: Preprocessor wording only when the checkbox is shown; file inbox and no-Preprocessor wording unchanged');
 ok(page.includes("const skipPre = preChoice && !f.get('includePreprocessor');") && page.includes("? await api.createThreadWithoutPreprocessor(deal.id, { subject: f.get('subject'), participantIds: [toField.id], body: f.get('body') })"), 'unticking the checkbox starts the conversation without the Preprocessor; ticked uses createThread as before');
 ok(read('js/data/supabase-adapter.js').includes("sb.rpc('create_thread_without_preprocessor'"), 'the Supabase adapter calls the new database function');
@@ -80,11 +85,82 @@ try { await api.createThreadWithoutPreprocessor('deal-1', { subject: 'Blank', pa
 ok(/Write a message first/.test(blankErr), 'blank message is still refused: ' + blankErr);
 
 // ---- the database file ----
-const mig = read('supabase/migrations/20261221170000_ff137_preprocessor_choice.sql');
+const mig = read('supabase/migrations/20261222193000_ff137_preprocessor_choice.sql');
 ok(/create table if not exists private\.ff137_skip_preprocessor_cc/.test(mig) && /create or replace function public\.create_thread_without_preprocessor/.test(mig), 'the database file adds the skip table and the new function');
 ok(/if exists \(select 1 from private\.ff137_skip_preprocessor_cc s where s\.thread_id = new\.thread_id\) then return new; end if;/.test(mig), 'the FF-133 trigger skips the Preprocessor for a conversation started without them');
 ok(!/create or replace function (public\.create_thread|private\.rpc_create_thread)\(/.test(mig), 'the existing create_thread is not changed');
 ok(/grant execute on function public\.create_thread_without_preprocessor\(uuid, text, uuid\[\], text\) to authenticated;/.test(mig) && /revoke all on function public\.create_thread_without_preprocessor\(uuid, text, uuid\[\], text\) from public, anon;/.test(mig), 'only signed-in users can call the new function');
+
+// ---- revised Dec 22 2026: Preprocessors read and reply in every file conversation ----
+const store2 = mem();
+api = createMockAdapter({ storage: store2, sessionStorage: mem() }); await api.signInDev('u-proc');
+const raw2 = () => JSON.parse(store2.getItem(STORAGE_KEY));
+const put2 = (d) => { store2.setItem(STORAGE_KEY, JSON.stringify(d)); api = createMockAdapter({ storage: store2, sessionStorage: mem() }); };
+{ const d = raw2(); d.profiles.push({ ...d.profiles.find((p) => p.id === 'u-preproc'), id: 'u-preproc2', firstName: 'Pam', lastName: 'Other', email: 'pam.other@example.test' }); put2(d); }
+const notesFor = async (id, threadId) => { await as(id); const n = await api.listNotifications(); return (n.items || n || []).filter((z) => String(z.link || '').includes(threadId)).length; };
+const partsOf = (threadId) => raw2().threads.find((t) => t.id === threadId).participantIds.slice().sort().join(',');
+
+await as('u-buyer');
+const unticked = await api.createThreadWithoutPreprocessor('deal-1', { subject: 'Unticked buyer', participantIds: ['u-proc'], body: 'Question for the processor' });
+ok(partsOf(unticked.id) === 'u-buyer,u-proc', 'unticked: only the buyer and the Processor are on it (' + partsOf(unticked.id) + ')');
+ok((await notesFor('u-preproc', unticked.id)) === 0, 'unticked: the Preprocessor gets no new-conversation notification');
+await as('u-preproc');
+const listed = (await api.listThreads('deal-1')).some((t) => t.id === unticked.id);
+ok(listed, 'assigned Preprocessor still sees the unticked conversation in the file list (nothing hidden)');
+const opened = await api.getThreadDetail(unticked.id);
+ok(opened && opened.messages.length === 1, 'assigned Preprocessor can open and read the unticked conversation');
+ok(partsOf(unticked.id) === 'u-buyer,u-proc', 'opening it does not add the Preprocessor (' + partsOf(unticked.id) + ')');
+await as('u-preproc2');
+ok((await api.listThreads('deal-1')).some((t) => t.id === unticked.id) && (await api.getThreadDetail(unticked.id)).messages.length === 1, 'a Preprocessor not assigned to the file can also read it');
+
+await as('u-preproc');
+await api.sendMessage({ threadId: unticked.id, bodyHtml: '<p>Covering for the processor</p>', files: [] });
+ok(partsOf(unticked.id) === 'u-buyer,u-preproc,u-proc', 'assigned Preprocessor replies in the unticked conversation and is added to it (' + partsOf(unticked.id) + ')');
+ok((await api.getThreadDetail(unticked.id)).participants.some((p) => p.id === 'u-preproc'), 'the participant list shows the Preprocessor after the reply');
+ok((await notesFor('u-buyer', unticked.id)) >= 1, 'the buyer is notified of the Preprocessor reply');
+await as('u-buyer');
+await api.sendMessage({ threadId: unticked.id, bodyHtml: '<p>Thanks</p>', files: [] });
+ok((await notesFor('u-preproc', unticked.id)) >= 1, 'a later buyer reply notifies the Preprocessor who joined by replying');
+
+await as('u-seller');
+const untickedS = await api.createThreadWithoutPreprocessor('deal-1', { subject: 'Unticked seller', participantIds: ['u-proc'], body: 'Seller question' });
+await as('u-preproc2');
+await api.postMessage(untickedS.id, 'Answer from another Preprocessor');
+ok(partsOf(untickedS.id) === 'u-preproc2,u-proc,u-seller', 'an unassigned Preprocessor replies in the unticked seller conversation and is added (' + partsOf(untickedS.id) + ')');
+
+await as('u-proc');
+const staffStarted = await api.createThread('deal-1', { subject: 'Processor to seller', participantIds: ['u-seller'], body: 'Hello seller' });
+await as('u-preproc');
+await api.sendMessage({ threadId: staffStarted.id, bodyHtml: '<p>Preprocessor here</p>', files: [] });
+ok(raw2().threads.find((t) => t.id === staffStarted.id).participantIds.includes('u-preproc'), 'Preprocessor replies in a Processor-started conversation they are not on');
+
+await as('u-buyer');
+let explicitErr = '';
+try { await api.createThreadWithoutPreprocessor('deal-1', { subject: 'Explicit', participantIds: ['u-proc', 'u-preproc'], body: 'Hi' }); } catch (e) { explicitErr = e.message; }
+ok(/own side/.test(explicitErr), 'mock: a buyer cannot list the Preprocessor as a recipient at all (' + explicitErr + '); the direct database call is covered on scratch Postgres');
+ok(/members := array\(select m from unnest\(members\) m where m <> pre\);/.test(mig), 'database: a buyer or seller who leaves the Preprocessor out cannot add them by listing them (review note)');
+
+// other roles gain nothing: someone who can read but is not on the conversation still cannot reply, and is not added
+for (const [id, role] of [['u-tc', 'Transaction Coordinator'], ['u-sp', 'Sales Person'], ['u-team', 'Sales Team'], ['u-bagent', 'Buyer Agent'], ['u-lagent', 'Listing Agent'], ['u-seller', 'Client-Seller']]) {
+  await as('u-buyer');
+  const t0 = await api.createThreadWithoutPreprocessor('deal-1', { subject: 'No gain ' + role, participantIds: ['u-proc'], body: 'Hi' });
+  const before = partsOf(t0.id);
+  await as(id);
+  let err = '';
+  try { await api.sendMessage({ threadId: t0.id, bodyHtml: '<p>me too</p>', files: [] }); } catch (e) { err = e.message; }
+  ok(!!err && partsOf(t0.id) === before, role + ' not on the conversation still cannot reply and is not added (' + (err || 'no error') + ')');
+  ok(preprocessorCanReply({ role }) === false, role + ': the reply box rule does not apply');
+}
+ok(preprocessorCanReply({ role: 'Preprocessor' }) === true && preprocessorCanReply({ role: 'Processor' }) === false && preprocessorCanReply(null) === false, 'the reply box rule applies to the Preprocessor role only');
+ok(page.includes("|| preprocessorCanReply(user));"), 'the conversation page shows the reply box to a Preprocessor who is not on the conversation');
+const supa = read('js/data/supabase-adapter.js');
+ok(supa.includes("else if (user.role === 'Preprocessor') preReply = true;") && supa.includes("sb.rpc('preprocessor_reply'"), 'hosted replies by a Preprocessor not on the conversation go through preprocessor_reply');
+ok(supa.includes("&& user.role !== 'Preprocessor') throw new Error('You are not part of this conversation.');"), 'hosted: a Preprocessor can open a conversation they can read but are not on');
+ok(/create or replace function public\.preprocessor_reply/.test(mig) && /p\.role = 'Preprocessor'/.test(mig) && /not private\.thread_member\(p_thread\)/.test(mig), 'the database reply path is only for the Preprocessor role and only where thread_member lets them read');
+ok(!/create policy|alter policy|drop policy/i.test(mig), 'no RLS policy is changed');
+ok(/grant execute on function public\.preprocessor_reply\(uuid, text, text\) to authenticated;/.test(mig) && /revoke all on function public\.preprocessor_reply\(uuid, text, text\) from public, anon;/.test(mig), 'only signed-in users can call preprocessor_reply');
+const rb = read('supabase/rollbacks/20261222193000_ff137_preprocessor_choice.sql');
+ok(rb.includes('drop function if exists public.preprocessor_reply(uuid, text, text);') && rb.includes('drop function if exists private.rpc_preprocessor_reply(uuid, text, text);'), 'the rollback removes the reply path');
 
 console.log(fail ? 'ff-137: ' + fail + ' failed' : 'ff-137: passed');
 if (fail) process.exit(1);

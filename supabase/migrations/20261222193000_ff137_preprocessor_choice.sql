@@ -1,18 +1,33 @@
--- FF-137 (Francis Santos, Dec 21 2026; Gmail 1a29a1dc074a6c06, confirmed option B in Gmail 1a29ae7aaf913580):
--- a buyer or seller starting a conversation in Messages > Start a conversation can choose whether to include the file's assigned Preprocessor.
+-- FF-137 (Francis Santos, Dec 21 2026; Gmail 1a29a1dc074a6c06, confirmed option B in Gmail 1a29ae7aaf913580).
+-- Revised Dec 22 2026 for Francis's decision, 1:23 PM ET (Gmail 1a29efef24648e16):
+--   "Let's proceed with Option B, with one adjustment. We would like Preprocessors to retain the ability to view, read, and reply to all file
+--   conversations in case the assigned Processor is out of the office or unavailable."
+--
+-- A buyer or seller starting a conversation in Messages > Start a conversation can choose whether the file's assigned Preprocessor is notified.
+-- Unticked: the Preprocessor is not added to the conversation and gets no notification. Read access is not changed: every Preprocessor can already
+-- read every conversation on the files in their scope (private.thread_member), and nothing here hides anything.
+-- New: a user with the Preprocessor role can reply in any file conversation they can already read, even when they are not on it.
+-- Assumption (not decided by Francis): a Preprocessor who replies without being on the conversation is added to it, so later replies notify them.
+-- Reading never adds them.
 --
 -- Why a database change: FF-133 (20261217152000) adds the Preprocessor with a BEFORE INSERT trigger on public.messages, whatever the browser sends.
 -- So the choice has to reach the database. The existing public.create_thread keeps its signature and behaviour, so every other caller
--- (agents, their TCs, staff, older cached pages) still gets the FF-133 automatic CC.
+-- (agents, their TCs, staff, older cached pages) still gets the FF-133 automatic CC. Replying today needs a thread_participants row
+-- (messages_insert), so a Preprocessor who is not on the conversation needs a narrow database path to reply.
 --
--- What this adds:
---   1. private.ff137_skip_preprocessor_cc: one row per conversation a buyer or seller started with the Preprocessor left out.
+-- What this adds or changes:
+--   1. private.ff137_skip_preprocessor_cc: one row per conversation a buyer or seller started with the Preprocessor not notified.
 --      It is in the private schema, which the portal cannot read or write directly.
 --   2. public.create_thread_without_preprocessor(deal, subject, participants, body): same checks and result as public.create_thread
 --      (its body is a copy of private.rpc_create_thread from CONNECT-7, 20261131280000). When the caller is a buyer or seller on the file,
---      it records the conversation in the skip table before saving the first message.
+--      it records the conversation in the skip table before saving the first message, and it leaves the file's Preprocessor out of the
+--      participants even if the caller listed them in p_participants (review note on PR 701).
 --   3. The FF-133 trigger function is replaced so it does not add the Preprocessor to a conversation in the skip table. Everything else in it is unchanged.
--- Idempotent: safe to run more than once. No change to RLS or to table grants. Rollback: supabase/rollbacks/20261221170000_ff137_preprocessor_choice.sql
+--   4. public.preprocessor_reply(thread, body, body_html): SECURITY DEFINER path, only for an active user whose role is Preprocessor, only for a
+--      conversation private.thread_member lets them read. It adds the caller to the conversation (if not already on it) and saves the reply as the
+--      caller in the same statement, so every messages trigger (view-as read-only, wire check, FF-133, notifications, activity) runs as usual.
+--      The messages INSERT policy is not changed.
+-- Idempotent: safe to run more than once. No change to RLS policies or to table grants. Rollback: supabase/rollbacks/20261222193000_ff137_preprocessor_choice.sql
 
 create table if not exists private.ff137_skip_preprocessor_cc (
   thread_id uuid primary key references public.threads(id) on delete cascade,
@@ -26,7 +41,7 @@ create or replace function private.rpc_create_thread_without_preprocessor(p_deal
  SECURITY DEFINER
  SET search_path TO 'pg_catalog', 'public', 'extensions'
 as $function$
-declare tid uuid; pid uuid; members uuid[]; ok_sides boolean;
+declare tid uuid; pid uuid; members uuid[]; ok_sides boolean; pre uuid;
 begin
   if not private.can_access_deal(p_deal) or private.is_view_only() then raise exception 'Not allowed'; end if;
   if coalesce(array_length(p_participants, 1), 0) = 0 then raise exception 'Pick at least one recipient on this order'; end if;
@@ -41,6 +56,13 @@ begin
       raise exception 'You can message CLA Title staff and people on your own side of this order only' using errcode = '42501'; end if;
     members := array_append(members, pid);
   end loop;
+  -- FF-137 (review note on PR 701): when a buyer or seller chooses not to notify the Preprocessor, the file's Preprocessor is left out even if the
+  -- caller listed them in p_participants. Only when the Preprocessor is not also the Processor (the Processor is who the conversation goes to).
+  if not private.is_staffish()
+     and private.file_roles_of(private.effective_uid(), p_deal) && array['Client-Buyer', 'Client-Seller']::text[] then
+    select d.preprocessor_user_id into pre from public.deals d where d.id = p_deal and d.preprocessor_user_id is distinct from d.processor_id;
+    if pre is not null then members := array(select m from unnest(members) m where m <> pre); end if;
+  end if;
   if coalesce(array_length(members, 1), 0) < 2 then raise exception 'Pick at least one recipient on this order'; end if;
   -- CONNECT-7: a Lender on this file counts as buyer for conversation membership only when the
   -- viewer is staff or already buyer-side. The lender themselves keep person_side null, so they
@@ -122,6 +144,47 @@ $ff133$;
 
 revoke all on function private.ff133_cc_preprocessor() from public, anon, authenticated;
 
+-- FF-137 (Francis, Dec 22 2026): a Preprocessor can reply in any file conversation they can already read, even when not on it.
+-- Checks, in order: signed in and not blocked by two-step login (effective_uid), not a view-as session, not view-only (Sales),
+-- the caller's active profile role is exactly 'Preprocessor', a message was written, and private.thread_member(thread) is true
+-- (the same read rule as threads_select: file access, demo/real scope, active). Then the caller is added to the conversation if missing,
+-- and the reply is saved as the caller. The messages INSERT policy, its triggers and grants are unchanged, so a direct insert by a
+-- Preprocessor who is not on the conversation is still refused, and no other role gains anything.
+create or replace function private.rpc_preprocessor_reply(p_thread uuid, p_body text, p_body_html text)
+returns uuid
+language plpgsql
+security definer
+set search_path to 'pg_catalog', 'public', 'extensions'
+as $function$
+declare me uuid := private.effective_uid(); mid uuid;
+begin
+  if me is null then raise exception 'Not allowed' using errcode = '42501'; end if;
+  if private.is_viewing_as() then raise exception 'View as is read-only. Go back to your account to make changes.' using errcode = '42501'; end if;
+  if private.is_view_only() then raise exception 'Not allowed' using errcode = '42501'; end if;
+  if not exists (select 1 from public.profiles p where p.id = me and p.status = 'active' and p.role = 'Preprocessor') then
+    raise exception 'Not allowed' using errcode = '42501'; end if;
+  if char_length(trim(coalesce(p_body, ''))) = 0 then raise exception 'Write a message first'; end if;
+  if p_thread is null or not exists (select 1 from public.threads t where t.id = p_thread) or not private.thread_member(p_thread) then
+    raise exception 'Conversation not found' using errcode = '42501'; end if;
+  -- assumption: replying adds the Preprocessor to the conversation, so later replies notify them. Reading never adds them.
+  insert into public.thread_participants (thread_id, profile_id, last_read_at) values (p_thread, me, now()) on conflict do nothing;
+  insert into public.messages (thread_id, author_id, body, body_html)
+    values (p_thread, me, left(trim(p_body), 4000), left(coalesce(p_body_html, ''), 200000)) returning id into mid;
+  return mid;
+end $function$;
+
+revoke all on function private.rpc_preprocessor_reply(uuid, text, text) from public, anon;
+grant execute on function private.rpc_preprocessor_reply(uuid, text, text) to authenticated;
+
+create or replace function public.preprocessor_reply(p_thread uuid, p_body text, p_body_html text default '')
+returns uuid
+language plpgsql
+set search_path to 'pg_catalog', 'public', 'extensions'
+as $function$ begin return private.rpc_preprocessor_reply(p_thread, p_body, p_body_html); end; $function$;
+
+revoke all on function public.preprocessor_reply(uuid, text, text) from public, anon;
+grant execute on function public.preprocessor_reply(uuid, text, text) to authenticated;
+
 do $chk$
 begin
   if to_regclass('private.ff137_skip_preprocessor_cc') is null then raise exception 'ff137: skip table missing'; end if;
@@ -132,5 +195,6 @@ begin
   if not exists (select 1 from pg_trigger where tgname = 'ff133_cc_preprocessor' and tgrelid = 'public.messages'::regclass) then
     raise exception 'ff137: ff133 trigger missing';
   end if;
+  if to_regprocedure('public.preprocessor_reply(uuid,text,text)') is null then raise exception 'ff137: preprocessor_reply missing'; end if;
 end
 $chk$;

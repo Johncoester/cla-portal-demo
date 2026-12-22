@@ -1,6 +1,12 @@
--- Rollback for FF-137 (20261221170000_ff137_preprocessor_choice.sql).
--- Puts back the FF-133 trigger function exactly as 20261217152000 created it, and removes the FF-137 function and skip table.
--- After this, every new buyer, seller or agent conversation CC's the Preprocessor again (FF-133). Conversations already started are not changed.
+-- Rollback for FF-137 (supabase/migrations/20261222193000_ff137_preprocessor_choice.sql).
+-- Puts back the FF-133 trigger function exactly as 20261217152000 created it (live TEST md5 16b482afcec344012a9468db0cbcbbdc), and removes
+-- the FF-137 functions (including preprocessor_reply) and the skip table.
+-- After this, every new buyer, seller or agent conversation CC's the Preprocessor again (FF-133), and a Preprocessor who is not on a conversation
+-- cannot reply in it again. Conversations already started, and Preprocessors already added by replying, are not changed.
+-- Safe to run more than once.
+
+drop function if exists public.preprocessor_reply(uuid, text, text);
+drop function if exists private.rpc_preprocessor_reply(uuid, text, text);
 
 create or replace function private.ff133_cc_preprocessor()
 returns trigger

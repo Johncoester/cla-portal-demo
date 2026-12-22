@@ -4,6 +4,9 @@ export function messagesActivity(x) {
   const { load, save, nid, needUser, notViewOnly, dealOr404, onDeal, fileRole, dealsFor, log, nameOf, roleOf, threadVisible, unreadIn, participantsOf, notify, clone, now, fail, str, docVisible, taskVisible, localDayOf, C } = x;
   const withPeople = (t) => ({ ...t, participants: withFileInbox(t, t.participantIds.map((id) => ({ id, name: nameOf(id), role: x.fileRoleText(id, t.dealId), wireOk: x.wireAllowed(id, t.dealId) }))) });
   // MF-111: CLA staff who can read a file inbox conversation join it when they reply (hosted: join_file_inbox_thread).
+  // FF-137 (Francis, Dec 22 2026): a Preprocessor who replies in a conversation they can read but are not on joins it (hosted: preprocessor_reply).
+  // Only when replying; reading never adds them. Mirrors public.preprocessor_reply.
+  x.joinPreprocessorOnReply = (u, t) => { if (t && u && u.role === 'Preprocessor' && u.status !== 'disabled' && !t.participantIds.includes(u.id)) t.participantIds.push(u.id); };
   x.joinFileInbox = (u, t) => { if (t && t.fileInbox && x.isStaffView(u) && !t.participantIds.includes(u.id)) t.participantIds.push(u.id); };
   // MF-111: a Processor who is assigned to the file joins its inbox conversations (hosted: trigger deals_file_inbox_processor).
   x.joinProcessorToFileInbox = (dealId, profileId) => { if (!profileId) return; for (const t of load().threads) if (t.dealId === dealId && t.fileInbox && !t.participantIds.includes(profileId)) t.participantIds.push(profileId); };
@@ -89,9 +92,14 @@ export function messagesActivity(x) {
       x.wireTextGuard([u.id, ...profiles], dealId, `${str(subject, 150)}\n${str(body, 4000)}`);
       if (externals.length) { for (const id of externals) { const c = d.contacts.find((z) => z.id === id.slice(8)); if (!c) fail('That contact is not on this order.');
         d.outbox.push({ id: nid('ob'), channel: 'email', status: 'queued', toEmail: c.email || '', toName: `${c.firstName} ${c.lastName}`.trim(), subject: str(subject, 150) || 'New conversation', body: str(body, 4000), dealId, createdBy: u.id, createdAt: now(), sentAt: null }); } }
-      const t = { id: nid('th'), dealId, subject: str(subject, 150) || 'New conversation', createdBy: u.id, createdAt: now(), participantIds: [u.id, ...profiles] };
       // FF-137: only a buyer or seller can leave the Preprocessor out; agents and their TCs keep the FF-133 automatic CC.
       const clientHere = !x.isStaffView(u) && x.fileRoles(u.id, dealId).some((r) => r === 'Client-Buyer' || r === 'Client-Seller');
+      // Review note on PR 701: when the buyer or seller leaves the Preprocessor out, drop them even if they were listed as a recipient
+      // (unless the Preprocessor is also the Processor, who the conversation goes to).
+      const qd = d.deals.find((z) => z.id === dealId); const preOut = skipPre && clientHere && qd && qd.preprocessorUserId && qd.preprocessorUserId !== qd.processorId ? qd.preprocessorUserId : null;
+      const kept = preOut ? profiles.filter((i) => i !== preOut) : profiles;
+      if (profiles.length && !kept.length && !externals.length) fail('Pick at least one recipient on this order.');
+      const t = { id: nid('th'), dealId, subject: str(subject, 150) || 'New conversation', createdBy: u.id, createdAt: now(), participantIds: [u.id, ...kept] };
       if (!(skipPre && clientHere)) x.ff133AddPreprocessor(t, u);   // FF-133
       d.threads.push(t); d.messages.push({ id: nid('m'), threadId: t.id, authorId: u.id, body: str(body, 4000), createdAt: now() }); d.reads.push({ threadId: t.id, profileId: u.id, at: now() });
       log(dealId, u.id, 'message.thread', 'thread', t.id, `Started conversation: ${t.subject}`);
@@ -112,10 +120,11 @@ export function messagesActivity(x) {
     async postMessage(threadId, body) {
       let u = needUser(); const d = load(); const t = d.threads.find((z) => z.id === threadId) || fail('Conversation not found.'); u = onDeal(u, t.dealId); notViewOnly(u);
       if (threadVisible(u, t)) x.joinFileInbox(u, t);
-      if (!threadVisible(u, t) || !t.participantIds.includes(u.id)) fail('You are not part of this conversation.');
+      if (!threadVisible(u, t) || (!t.participantIds.includes(u.id) && u.role !== 'Preprocessor')) fail('You are not part of this conversation.');   // FF-137: a Preprocessor may reply where they can read
       // Matches private.thread_postable: a sideless member of an existing thread can still reply.
       if (!x.isStaffView(u) && !t.staffCoordinated && x.personSide(u.id, t.dealId) != null && t.participantIds.some((pid) => pid !== u.id && !x.canMessage(u, pid, t.dealId))) fail('This conversation includes the other side of the order. Ask CLA Title to start a separate conversation for your side.');
       const text = str(body, 4000); if (!text) fail('Write a message first.'); x.wireTextGuard(t.participantIds, t.dealId, text);
+      if (!t.participantIds.includes(u.id) && threadVisible(u, t)) x.joinPreprocessorOnReply(u, t);   // FF-137: only once the reply is checked
       const m = { id: nid('m'), threadId, authorId: u.id, body: text, createdAt: now() }; d.messages.push(m);
       log(t.dealId, u.id, 'message.posted', 'thread', threadId, `Message in: ${t.subject}`);
       notify(t.participantIds, { kind: 'message', dealId: t.dealId, title: `New message from ${nameOf(u.id)}: ${t.subject}`, link: `#/deals/${t.dealId}/inbox/${t.id}` }, u.id); await api.markThreadRead(threadId); save(); return clone(m);

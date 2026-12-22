@@ -5,7 +5,7 @@ import { downloadNamed } from '../data/file-open.js?v=202611091030';
 import { viewOnly, isViewOnly, runsOrders, WIRE_FRAUD_NOTE, isClient } from '../data/constants.js?v=202612080470';
 import { raw } from '../ui.js?v=202611161500';
 import { loadFileOutbox, notSentPanel } from './outbox-not-sent.js?v=202611314640';
-import { sanitizeMessageHtml } from '../data/agent-portal.js?v=202612210930';
+import { sanitizeMessageHtml } from '../data/agent-portal.js?v=202612210830';
 import { editorHtml, mountEditor, filesHtml, mountFiles, composeModal } from './compose.js?v=202612172345';
 import { presentThread } from '../data/portal-threads.js?v=202612022000';
 import { noLoginContactId, canShareInvite, shareInviteToast } from '../data/share-invite.js?v=202611249900';
@@ -64,7 +64,10 @@ export function clientPreprocessorChoice(deal) {
   const to = startConversationTo(deal);
   return to.mode === 'processor' && !to.fileInbox && !!conversationCcPreprocessor(deal);
 }
-export const FF137_HELPER = 'This conversation is sent to the Processor on this file, and you can also include the assigned Preprocessor.';
+// FF-137 revised (Francis, Dec 22 2026, 1:23 PM ET): the box only controls whether the Preprocessor is notified; they can still read the conversation.
+export const FF137_HELPER = 'This conversation is sent to the Processor on this file. The Preprocessor can still read it; tick the box to also notify them.';
+// FF-137 revised: a user with the Preprocessor role can reply in any file conversation they can already open, even when not on it.
+export const preprocessorCanReply = (user) => !!user && user.role === 'Preprocessor';
 // CLA staff (not a client or agent login) can open and answer a file inbox conversation without being listed on it.
 const isStaffUser = (u) => !!u && !u.accountRole && u.role !== 'Outside user';
 
@@ -128,10 +131,10 @@ export async function render(ctx) {
         if (name) ccPre = { ...ccPre, name };
       }
       /* FF-137 (Francis, Dec 21 2026; Gmail 1a29a1dc074a6c06, confirmed option B 1a29ae7aaf913580): a buyer or seller chooses whether to include
-       * the assigned Preprocessor, with a checkbox (ticked to begin with, so the FF-133 behaviour stays unless they untick it). Agents and their TCs
+       * the assigned Preprocessor, with a checkbox (ticked to begin with, so the FF-133 behaviour stays unless they untick it). Revised Dec 22 2026: the box controls who is notified, not who can read. Agents and their TCs
        * keep the plain FF-133 "CC <name> (Preprocessor)" line. */
       const preChoice = clientPreprocessorChoice(deal);
-      const ccLine = preChoice ? html`<fieldset class="span2 checks" data-conversation-cc-preprocessor data-conversation-preprocessor-choice><legend>Also include</legend><label><input type="checkbox" name="includePreprocessor" value="1" checked> <strong data-cc-preprocessor-name>${ccPre.name}</strong> <span class="muted">(Preprocessor)</span></label></fieldset>`
+      const ccLine = preChoice ? html`<fieldset class="span2 checks" data-conversation-cc-preprocessor data-conversation-preprocessor-choice><legend>Also notify</legend><label><input type="checkbox" name="includePreprocessor" value="1" checked> <strong data-cc-preprocessor-name>${ccPre.name}</strong> <span class="muted">(Preprocessor)</span></label></fieldset>`
         : ccPre ? html`<p class="span2" data-conversation-cc-preprocessor><span class="muted">CC</span> <strong data-cc-preprocessor-name>${ccPre.name}</strong> <span class="muted">(Preprocessor)</span></p>` : '';
       const inboxPick = toField.mode === 'picker' && toField.fileInbox ? html`<fieldset class="span2 checks" data-file-inbox-option><legend>CLA Title</legend><label><input type="checkbox" name="fileInbox" value="1"> CLA Title inbox for this file <span class="muted small">(no Processor is assigned yet; the Processor will see it once assigned)</span></label></fieldset>` : '';
       const picker = toField.mode === 'picker' ? html`<fieldset class="span2 checks"><legend>To</legend>${people.length ? people.map((p) => html`<label><input type="checkbox" name="to" value="${p.id}" ${noLogin(p) ? raw('disabled data-no-login') : ''}> ${p.firstName} ${p.lastName} <span class="muted">(${p.role})</span>${noLogin(p) ? html` <span class="muted small">No portal login yet. Use Share Files to invite them.</span>` : ''}</label>`) : html`<p class="muted">No one else on this file can be messaged yet.</p>`}</fieldset>` : '';
@@ -197,7 +200,7 @@ export async function render(ctx) {
 }
 
 async function thread({ api, user, deal, refresh, params }) {
-  const t = await api.getThreadDetail(params.sub); await api.markThreadRead(t.id); const canPost = !viewOnly(user) && (t.participantIds.includes(user.id) || (!!t.fileInbox && isStaffUser(user)));   // MF-111: CLA staff answer a file inbox conversation; the adapter adds them to it on the first reply
+  const t = await api.getThreadDetail(params.sub); await api.markThreadRead(t.id); const canPost = !viewOnly(user) && (t.participantIds.includes(user.id) || (!!t.fileInbox && isStaffUser(user)) || preprocessorCanReply(user));   // FF-137: a Preprocessor can reply in any conversation they can open (the adapter adds them on the first reply)   // MF-111: CLA staff answer a file inbox conversation; the adapter adds them to it on the first reply
   const wire = t.messages.some((m) => (m.attachments || []).some((x) => x.wire));
   const msgs = t.messages.map((m) => html`<div class="bubble ${m.mine ? 'mine' : ''}" data-msg="${m.id}"><div class="who"><strong>${m.authorName}</strong> <span class="muted small">${fmtDateTime(m.createdAt)}</span></div><div class="text">${m.bodyHtml ? raw(sanitizeMessageHtml(m.bodyHtml)) : m.body}</div>${(m.attachments || []).length ? html`<ul class="plain" data-attachments>${m.attachments.map((x) => html`<li>\u{1F4CE} <a href="#" data-open="${x.id}" class="doc-link">${x.name}</a>${x.wire ? html` ${pill('wire instructions', 'warn')}` : ''}</li>`)}</ul>` : ''}</div>`);
   const body = html`<div class="box-title"><h2><span class="h-ico"></span>${t.subject}</h2><a class="ghost right" href="#/deals/${deal.id}/inbox">All conversations</a></div>
