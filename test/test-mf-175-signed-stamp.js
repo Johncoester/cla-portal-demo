@@ -26,23 +26,146 @@ const orig = (() => { const p = createPdf({ title: 'Addendum' });
   for (let i = 0; i < 12; i++) p.text(72, 680 - i * 16, (i + 1) + '. Line of contract text that runs across the page for testing purposes here.', { size: 10 });
   p.page(); p.text(72, 720, 'SIGNATURES', { size: 14 }); p.text(72, 400, 'Buyer: ____________', { size: 10 });
   return p.bytes(); })();
-// text positions on a finished PDF, in points from the top left (pdftotext -bbox, from poppler-utils)
-import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
-const tmp = mkdtempSync(path.join(tmpdir(), 'mf175-'));
-let seq = 0;
-async function textItems(bytes) {
-  const f = path.join(tmp, 'doc' + (seq++) + '.pdf'); writeFileSync(f, bytes);
-  const xml = execFileSync('pdftotext', ['-bbox', f, '-'], { encoding: 'utf8' });
-  const out = []; let page = 0;
-  for (const m of xml.matchAll(/<page |<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="([\d.]+)">([^<]*)<\/word>/g)) {
-    if (m[0] === '<page ') { page += 1; continue; }
-    const [x0, y0, x1, y1] = m.slice(1, 5).map(Number);
-    out.push({ page, str: m[5], x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
+// text positions on a finished PDF, in points from the top left, one item per word (the same words and boxes pdftotext -bbox gives).
+// Read in plain Node from the PDF's own page content streams with the vendored pdf-lib (streams inflated by pdf-lib), so the check runs
+// the same on GitHub Actions, where poppler-utils (pdftotext) is not installed. Each word is placed with the text and transform matrices
+// in effect, sized with the standard font widths, and given the Helvetica ascender (0.718) and descender (0.207) heights.
+const { PDFArray, PDFName, PDFRawStream, decodePDFRawStream } = PDFLib;
+
+const m = await PDFLib.PDFDocument.create();
+const F = { helvetica: await m.embedFont(PDFLib.StandardFonts.Helvetica), bold: await m.embedFont(PDFLib.StandardFonts.HelveticaBold),
+  oblique: await m.embedFont(PDFLib.StandardFonts.HelveticaOblique), courier: await m.embedFont(PDFLib.StandardFonts.Courier) };
+const kindOf = (base) => /Courier/.test(base) ? 'courier' : /Bold/.test(base) ? 'bold' : /Oblique|Italic/.test(base) ? 'oblique' : 'helvetica';
+
+const latin1 = (u8) => Buffer.from(u8).toString('latin1');
+function streamText(doc, st) {
+  if (st instanceof PDFRawStream) { try { return latin1(decodePDFRawStream(st).decode()); } catch { return latin1(st.contents); } }
+  return '';
+}
+function contentsOf(doc, node) {
+  let c = null; try { c = node.Contents(); } catch { c = null; }
+  if (!c) return '';
+  const list = c instanceof PDFArray ? c.asArray().map((r) => doc.context.lookup(r)) : [c];
+  return list.map((st) => streamText(doc, st)).join('\n');
+}
+// tokens keep the raw bytes of strings so text can be decoded
+function tokens(src) {
+  const out = []; let i = 0; const n = src.length;
+  while (i < n) {
+    const ch = src[i];
+    if (/\s/.test(ch) || ch === '\0') { i += 1; continue; }
+    if (ch === '%') { while (i < n && src[i] !== '\n' && src[i] !== '\r') i += 1; continue; }
+    if (ch === '(') {
+      let depth = 1, j = i + 1; const bytes = [];
+      while (j < n && depth > 0) { let c = src[j];
+        if (c === '\\') { const d = src[j + 1];
+          const esc = { n: 10, r: 13, t: 9, b: 8, f: 12 }[d];
+          if (esc != null) { bytes.push(esc); j += 2; continue; }
+          if (/[0-7]/.test(d)) { let o = ''; let k = j + 1; while (k < n && o.length < 3 && /[0-7]/.test(src[k])) { o += src[k]; k += 1; } bytes.push(parseInt(o, 8) & 255); j = k; continue; }
+          if (d === '\n') { j += 2; continue; } if (d === '\r') { j += src[j + 2] === '\n' ? 3 : 2; continue; }
+          bytes.push(d.charCodeAt(0) & 255); j += 2; continue; }
+        if (c === '(') depth += 1;
+        if (c === ')') { depth -= 1; if (!depth) { j += 1; break; } }
+        bytes.push(c.charCodeAt(0) & 255); j += 1; }
+      out.push({ t: 'str', v: bytes }); i = j; continue;
+    }
+    if (ch === '<' && src[i + 1] === '<') { out.push({ t: 'op', v: '<<' }); i += 2; continue; }
+    if (ch === '>' && src[i + 1] === '>') { out.push({ t: 'op', v: '>>' }); i += 2; continue; }
+    if (ch === '<') { const j = src.indexOf('>', i); let hx = src.slice(i + 1, j < 0 ? n : j).replace(/[^0-9A-Fa-f]/g, ''); if (hx.length % 2) hx += '0';
+      const bytes = []; for (let k = 0; k < hx.length; k += 2) bytes.push(parseInt(hx.slice(k, k + 2), 16));
+      out.push({ t: 'str', v: bytes }); i = (j < 0 ? n : j) + 1; continue; }
+    if (ch === '[' || ch === ']') { out.push({ t: ch, v: ch }); i += 1; continue; }
+    let j = src[i] === '/' ? i + 1 : i; while (j < n && !/[\s\0\[\]<>(){}/%]/.test(src[j])) j += 1;
+    if (j === i) { i += 1; continue; }
+    const w = src.slice(i, j); i = j;
+    if (w[0] === '/') out.push({ t: 'name', v: w.slice(1) });
+    else if (/^[+-]?(\d+\.?\d*|\.\d+)$/.test(w)) out.push({ t: 'num', v: parseFloat(w) }); else out.push({ t: 'op', v: w });
   }
   return out;
+}
+const mul = (a, b) => [a[0] * b[0] + a[1] * b[2], a[0] * b[1] + a[1] * b[3], a[2] * b[0] + a[3] * b[2], a[2] * b[1] + a[3] * b[3], a[4] * b[0] + a[5] * b[2] + b[4], a[4] * b[1] + a[5] * b[3] + b[5]];
+const WIN = { 0x80: '\u20ac', 0x85: '\u2026', 0x91: '\u2018', 0x92: '\u2019', 0x93: '\u201c', 0x94: '\u201d', 0x96: '\u2013', 0x97: '\u2014' };
+
+async function textItems(bytes) {
+  const doc = await PDFLib.PDFDocument.load(bytes);
+  const out = [];
+  doc.getPages().forEach((page, pi) => {
+    const crop = page.getCropBox(); const top = crop.y + crop.height;
+    const fonts = {};
+    try { const fd = page.node.Resources().lookup(PDFName.of('Font'));
+      for (const [k, v] of fd.entries()) { const fo = doc.context.lookup(v); fonts[String(k).slice(1)] = kindOf(String(fo.get(PDFName.of('BaseFont')) || '')); } } catch { /* no fonts listed */ }
+    scan(contentsOf(doc, page.node), page.node.Resources(), [1, 0, 0, 1, 0, 0], fonts, 0);
+    function scan(src, res, base, fonts, depth) {
+      const toks = tokens(src);
+      let ctm = base.slice(); const stack = [];
+      let tm = [1, 0, 0, 1, 0, 0], tlm = tm, size = 10, leading = 0, hscale = 1, charSp = 0, wordSp = 0, rise = 0, font = 'helvetica';
+      let objs = [];
+      const nums = () => objs.filter((o) => o.t === 'num').map((o) => o.v);
+      const widthOf = (chars) => { let w = 0; for (const c of chars) w += (F[font] || F.helvetica).widthOfTextAtSize(c, size) + charSp + (c === ' ' ? wordSp : 0); return w * hscale; };
+      const show = (items) => {
+        let pen = 0; let word = null;
+        const flush = () => { if (word) { out.push(word); word = null; } };
+        for (const it of items) {
+          if (typeof it === 'number') { pen -= (it / 1000) * size * hscale; continue; }
+          for (const b of it) {
+            const c = WIN[b] || String.fromCharCode(b);
+            if (/\s/.test(c)) { flush(); pen += widthOf([c]); continue; }
+            const M = mul(mul([1, 0, 0, 1, pen, rise], tm), ctm);
+            const cw = widthOf([c]);
+            const sc = Math.hypot(M[2], M[3]) || 1;
+            const x0 = M[4], yb = top - (M[5] - 0.207 * size * sc), yt = top - (M[5] + 0.718 * size * sc);
+            if (!word) word = { page: pi + 1, str: c, x: x0, y: yt, x1: x0 + cw, yb };
+            else { word.str += c; word.x1 = x0 + cw; }
+            pen += cw;
+          }
+        }
+        flush();
+        tm = mul([1, 0, 0, 1, pen, 0], tm);
+      };
+      const newline = (tx, ty) => { tlm = mul([1, 0, 0, 1, tx, ty], tlm); tm = tlm; };
+      for (const tk of toks) {
+        if (tk.t !== 'op') { objs.push(tk); continue; }
+        const op = tk.v; const a = nums();
+        switch (op) {
+          case 'q': stack.push(ctm.slice()); break;
+          case 'Q': if (stack.length) ctm = stack.pop(); break;
+          case 'cm': if (a.length >= 6) ctm = mul(a.slice(-6), ctm); break;
+          case 'BT': tm = [1, 0, 0, 1, 0, 0]; tlm = tm; break;
+          case 'Tf': { const nm = objs.filter((o) => o.t === 'name').pop(); if (nm) font = fonts[nm.v] || 'helvetica'; if (a.length) size = Math.abs(a[a.length - 1]) || size; break; }
+          case 'TL': if (a.length) leading = a[a.length - 1]; break;
+          case 'Tz': if (a.length) hscale = (a[a.length - 1] || 100) / 100; break;
+          case 'Tc': if (a.length) charSp = a[a.length - 1]; break;
+          case 'Tw': if (a.length) wordSp = a[a.length - 1]; break;
+          case 'Ts': if (a.length) rise = a[a.length - 1]; break;
+          case 'Td': if (a.length >= 2) newline(a[a.length - 2], a[a.length - 1]); break;
+          case 'TD': if (a.length >= 2) { leading = -a[a.length - 1]; newline(a[a.length - 2], a[a.length - 1]); } break;
+          case 'Tm': if (a.length >= 6) { tlm = a.slice(-6); tm = tlm; } break;
+          case 'T*': newline(0, -leading); break;
+          case 'Tj': case "'": case '"': {
+            if (op !== 'Tj') newline(0, -leading);
+            if (op === '"' && a.length >= 2) { wordSp = a[a.length - 2]; charSp = a[a.length - 1]; }
+            const strs = objs.filter((o) => o.t === 'str'); if (strs.length) show([strs[strs.length - 1].v]);
+            break; }
+          case 'TJ': { const k = objs.findIndex((o) => o.t === '['); const items = [];
+            if (k >= 0) for (let z = k + 1; z < objs.length && objs[z].t !== ']'; z += 1) items.push(objs[z].t === 'num' ? objs[z].v : objs[z].v);
+            show(items); break; }
+          case 'Do': {
+            const nm = objs.filter((o) => o.t === 'name').pop();
+            try { const xo = res && nm ? res.lookup(PDFName.of('XObject')).lookup(PDFName.of(nm.v)) : null;
+              if (xo && String(xo.dict.get(PDFName.of('Subtype'))) === '/Form' && depth < 3) {
+                const mtx = xo.dict.get(PDFName.of('Matrix')); const mm = mtx ? mtx.asArray().map((v) => v.asNumber()) : [1, 0, 0, 1, 0, 0];
+                const sub = xo.dict.get(PDFName.of('Resources')) ? xo.dict.lookup(PDFName.of('Resources')) : res;
+                const sf = { ...fonts }; try { const fd = sub.lookup(PDFName.of('Font')); for (const [k, v] of fd.entries()) { const fo = doc.context.lookup(v); sf[String(k).slice(1)] = kindOf(String(fo.get(PDFName.of('BaseFont')) || '')); } } catch { /* no fonts listed */ }
+                scan(streamText(doc, xo), sub, mul(mm, ctm), sf, depth + 1);
+              } } catch { /* no fonts listed */ }
+            break; }
+          default: break;
+        }
+        objs = [];
+      }
+    }
+  });
+  return out.map((w) => ({ page: w.page, str: w.str, x: w.x, y: w.y, w: w.x1 - w.x, h: w.yb - w.y }));
 }
 const hit = (a, b) => a.x < b.x + b.w - 0.5 && b.x < a.x + a.w - 0.5 && a.y < b.y + b.h - 0.5 && b.y < a.y + a.h - 0.5;
 // pdftotext splits a stamp into words; join words on the same line that together read as a stamp

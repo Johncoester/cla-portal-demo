@@ -7,7 +7,7 @@ import { newRoomToken, isRoomToken, roomLink, cleanField, defaultFields, progres
 import { createPdf } from './pdf-mini.js?v=202612091200';
 // ESIGN-DONE: the completed PDF is made in the browser in the demo (the same code the esign-room edge function runs), loaded only when needed
 const PDFLIB = './vendor/pdf-lib/pdf-lib.esm.min.js?v=202612110500';
-const DONE_PDF = './esign-done-pdf.js?v=202612221530';
+const DONE_PDF = './esign-done-pdf.js?v=202612110500';
 const toB64 = (bytes) => { let bin = ''; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(bin); };
 const fromDataUrl = (u) => { const bin = atob(String(u).split(',')[1] || ''); const b = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i); return b; };
 const bytesSha = async (b) => { const h = await crypto.subtle.digest('SHA-256', b); return [...new Uint8Array(h)].map((c) => c.toString(16).padStart(2, '0')).join(''); };
