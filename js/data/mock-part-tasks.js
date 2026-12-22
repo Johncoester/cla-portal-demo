@@ -1,13 +1,13 @@
 /* mock adapter: tasks. Templates (versioned definitions) are separate from each participant's task COPY; a copy records templateId + templateVersion.
  * Intake forms: save partial work, validate, mark complete. Reminders are QUEUED in an outbox only and never sent. Tasks are cancelled, never deleted. */
-import { validateForm, fieldActive, delegationLocked, AGENT_ROLES, maskedFields, fieldsForRole, fieldsForFile, withAccountHolderAddress, ENTITY_DOCS, entityPrefill, totalCommissionAmount, formatCommissionMoney, moneyAmountOrZero } from './templates.js?v=202612210900';
+import { validateForm, fieldActive, delegationLocked, AGENT_ROLES, maskedFields, fieldsForRole, fieldsForFile, withAccountHolderAddress, ENTITY_DOCS, entityPrefill, totalCommissionAmount, formatCommissionMoney, moneyAmountOrZero } from './templates.js?v=202612220430';
 import { idUploadStoredName } from './id-upload-name.js?v=202612151120';
 import { ssnDigits, ssnGrouped, ssnMask, ssnStaff, withoutSsn } from './buyer-ssn.js?v=202611120200';
 import { senderFor } from './email-senders.js?v=202612080470';
-import { taskEnabled, taskSwitchedOff } from './task-switches.js?v=202612210900';   // Task switch OFF: no new copy (existing copies kept)
+import { taskEnabled, taskSwitchedOff } from './task-switches.js?v=202612220430';   // Task switch OFF: no new copy (existing copies kept)
 import { templateGenerates, audienceAllowsRole, TASK_AUDIENCES } from './nov5-rules.js?v=202612171215';
 import { maskAccount } from './constants.js?v=202612080470';
-import { cleanAgentNote } from './agent-task-note.js?v=202612210900';
+import { cleanAgentNote } from './agent-task-note.js?v=202612220430';
 import { closingAlertChange, closingAlertTitle } from './closing-attendance-alert.js?v=202612180705';   // NG-11
 import { taskDueDate } from './due-date.js?v=202611110300';
 import { COMMISSION_TASK_REFUSED, AGENT_ROLE_SIDE } from './agent-fees.js?v=202611246500';

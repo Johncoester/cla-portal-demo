@@ -47,7 +47,7 @@ ok(app.includes('function wireThisFileNav()') && app.includes('data-this-file-cl
 const btn = (app.split('\n').find((l) => l.includes('const quickBtn = ')) || '');
 ok(btn && !/nav-badge|unread/.test(btn), 'no new message count on the quick buttons (MF-171 is its own change)');
 
-ok(html.includes('js/app.js?v=202612210900') && html.includes('css/portal.css?v=202612210900'), 'the published page loads the updated shell and layout styles');
+ok(html.includes('js/app.js?v=202612220430') && html.includes('css/portal.css?v=202612220430'), 'the published page loads the updated shell and layout styles');
 
 console.log(fail ? fail + ' failed' : 'MF-170 mobile top tabs passed');
 if (fail) process.exit(1);
