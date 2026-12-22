@@ -10,7 +10,7 @@ const read = (f) => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 
 ok(existsSync(new URL('../js/pages/file-drop.js', import.meta.url)), 'the shared drag-and-drop helper exists');
 if (!existsSync(new URL('../js/pages/file-drop.js', import.meta.url))) { console.log('FAIL 1'); process.exit(1); }
-const { enableFileDrop, guardPageFromFileDrops, putFilesIntoInput } = await import('../js/pages/file-drop.js');
+const { enableFileDrop, enableFileDropAll, guardPageFromFileDrops, putFilesIntoInput } = await import('../js/pages/file-drop.js');
 
 const spots = [
   ['js/pages/dealdocs.js', /enableFileDrop\(input\)/, 'Documents > Upload here'],
@@ -76,6 +76,58 @@ ok(!t1.defaultPrevented, 'dropping text outside is unchanged');
 ok(typeof putFilesIntoInput === 'function', 'the helper puts dropped files into the input');
 const css = read('css/portal.css');
 ok(/\.file-drop \{/.test(css) && /\.file-drop\.over/.test(css) && /@media \(max-width: 600px\), \(pointer: coarse\) \{ \.file-drop-hint \{ display: none; \}/.test(css), 'the drop area is outlined, highlighted while dragged over, and the hint is hidden on a phone');
+
+
+// Review fix (Dec 22 2026): the page guard must not break drops that worked on main.
+// 1. A native file box outside the covered areas (Library, profile picture, and so on) still takes a file dropped straight onto it.
+document.body.insertAdjacentHTML('beforeend', '<label>Library file <input type="file" data-native></label><label>Off <input type="file" data-native-off disabled></label>');
+const native = document.querySelector('[data-native]');
+const n1 = drag('dragover', []); native.dispatchEvent(n1);
+const n2 = drag('drop', [file('lib.pdf')]); native.dispatchEvent(n2);
+ok(!n1.defaultPrevented && n1.dataTransfer.dropEffect !== 'none', 'dragging a file over a plain file box outside the covered areas is not blocked');
+ok(!n2.defaultPrevented, 'a file dropped straight onto a plain file box outside the covered areas is left to the browser, as on main');
+const nd = drag('dragover', []); document.querySelector('[data-native-off]').dispatchEvent(nd);
+ok(nd.defaultPrevented, 'a disabled plain file box keeps the protection');
+const lab = native.closest('label');
+const l1 = drag('drop', [file('lib.pdf')]); lab.dispatchEvent(l1);
+ok(l1.defaultPrevented, 'a file dropped on the label text of a plain file box is still stopped (Chrome does not put it in the box)');
+
+// 2. Another drop area with its own handlers and neither of our markers keeps its drop.
+document.body.insertAdjacentHTML('beforeend', '<div id="custom"><span id="custom-child">Custom drop area</span></div>');
+const custom = document.querySelector('#custom');
+custom.addEventListener('dragover', (e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; });
+let customDrops = 0; custom.addEventListener('drop', (e) => { e.preventDefault(); customDrops += 1; });
+const c1 = drag('dragover', []); document.querySelector('#custom-child').dispatchEvent(c1);
+ok(c1.defaultPrevented && c1.dataTransfer.dropEffect === 'copy', 'a custom drop area without our markers keeps its dropEffect');
+const c2 = drag('drop', [file('c.pdf')]); document.querySelector('#custom-child').dispatchEvent(c2);
+ok(customDrops === 1 && c2.defaultPrevented, 'a custom drop area without our markers still gets its drop');
+
+// 3. Empty page is still protected.
+const e1 = drag('dragover', []); outside.dispatchEvent(e1);
+const e2 = drag('drop', [file('lost.pdf')]); outside.dispatchEvent(e2);
+ok(e1.defaultPrevented && e1.dataTransfer.dropEffect === 'none' && e2.defaultPrevented, 'a file dragged or dropped on an empty part of the page is still stopped');
+
+// Highlight: leaving the box, and a drop that lands on a child, both clear it.
+area.dispatchEvent(drag('dragenter', [])); area.dispatchEvent(drag('dragover', []));
+ok(area.classList.contains('over'), 'highlight is on while a file is over the box');
+const leave = drag('dragleave', []); leave.relatedTarget = outside; area.dispatchEvent(leave);
+ok(!area.classList.contains('over'), 'highlight goes away when the drag leaves the box');
+area.dispatchEvent(drag('dragenter', []));
+const gone = drag('dragleave', []); gone.relatedTarget = null; area.dispatchEvent(gone);
+ok(!area.classList.contains('over'), 'highlight goes away when the drag leaves the window or is cancelled');
+area.dispatchEvent(drag('dragenter', []));
+outside.dispatchEvent(drag('drop', [file('elsewhere.pdf')] ));
+ok(!area.classList.contains('over'), 'highlight goes away when the file is dropped elsewhere on the page');
+const hint = area.querySelector('.file-drop-hint');
+area.dispatchEvent(drag('dragenter', []));
+hint.dispatchEvent(drag('drop', [file('child.pdf')] ));
+ok(!area.classList.contains('over') && seen.includes('child.pdf'), 'a drop on a child element inside the box is taken and clears the highlight');
+
+// Arming the same input again (a re-render that reuses it) does not add a second handler.
+let changes = 0; one.addEventListener('change', () => { changes += 1; });
+enableFileDrop(one); enableFileDropAll(document, 'input[data-file]');
+one.closest('label').dispatchEvent(drag('drop', [file('again.png')]));
+ok(changes === 1, 'arming a file box again does not add a second drop handler');
 
 console.log(fail ? `FAIL ${fail}` : 'MF-173 drag and drop passed');
 process.exit(fail ? 1 : 0);

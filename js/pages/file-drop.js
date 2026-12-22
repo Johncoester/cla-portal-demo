@@ -6,6 +6,18 @@
 const DROP_CLASS = 'file-drop';
 const OVER_CLASS = 'over';
 
+// Every armed drop area clears its highlight when a drop lands anywhere or the drag ends, so no highlight is left behind.
+// Areas no longer on the page are forgotten, so re-drawn forms do not pile up.
+const endWatchers = new Map();
+let endWatched = null;
+function watchDragEnd(doc) {
+  if (endWatched === doc) return;
+  endWatched = doc;
+  const all = () => { for (const [area, fn] of endWatchers) { if (!area.isConnected) endWatchers.delete(area); else fn(); } };
+  doc.addEventListener('drop', all);
+  doc.addEventListener('dragend', all);
+}
+
 const hasFiles = (e) => { const t = e.dataTransfer; if (!t) return false; try { return [...(t.types || [])].includes('Files'); } catch { return false; } };
 
 // Dropping a file anywhere outside a drop area must not make the browser open the file (which leaves the page and loses typed work).
@@ -13,7 +25,17 @@ let guarded = null;
 export function guardPageFromFileDrops(doc = typeof document !== 'undefined' ? document : null) {
   if (!doc || guarded === doc) return;
   guarded = doc;
-  const stop = (e) => { if (!hasFiles(e)) return; e.preventDefault(); if (e.type === 'dragover' && e.dataTransfer && !e.target.closest?.(`.${DROP_CLASS}, [data-drop]`)) { try { e.dataTransfer.dropEffect = 'none'; } catch { /* read-only in some browsers */ } } };
+  const stop = (e) => {
+    if (!hasFiles(e)) return;
+    if (e.defaultPrevented) return;   // another drop area already accepted this drag; leave its dropEffect alone
+    const t = e.target;
+    // A file dropped straight onto an enabled <input type="file"> is taken by the browser itself (works on main). Dropping on its
+    // <label> is not taken natively (checked in Chrome), so labels outside our drop areas keep the protection.
+    const native = t && t.closest ? t.closest('input[type="file"]') : null;
+    if (native && native === t && !native.disabled) return;
+    e.preventDefault();
+    if (e.type === 'dragover' && e.dataTransfer && !t.closest?.(`.${DROP_CLASS}, [data-drop]`)) { try { e.dataTransfer.dropEffect = 'none'; } catch { /* read-only in some browsers */ } }
+  };
   doc.addEventListener('dragover', stop);
   doc.addEventListener('drop', stop);
 }
@@ -47,10 +69,12 @@ export function enableFileDrop(input, { zone = null, hint = true, onFiles = null
     input.insertAdjacentElement('afterend', h);
   }
   let depth = 0;
+  const clear = () => { depth = 0; area.classList.remove(OVER_CLASS); };
   const usable = () => !input.disabled && !input.readOnly;
   area.addEventListener('dragenter', (e) => { if (!hasFiles(e) || !usable()) return; e.preventDefault(); depth += 1; area.classList.add(OVER_CLASS); });
   area.addEventListener('dragover', (e) => { if (!hasFiles(e) || !usable()) return; e.preventDefault(); try { e.dataTransfer.dropEffect = 'copy'; } catch { /* ignore */ } area.classList.add(OVER_CLASS); });
-  area.addEventListener('dragleave', (e) => { if (!hasFiles(e)) return; depth = Math.max(0, depth - 1); if (!depth) area.classList.remove(OVER_CLASS); });
+  area.addEventListener('dragleave', (e) => { if (!hasFiles(e)) return; depth = Math.max(0, depth - 1); if (!depth || !e.relatedTarget) clear(); });   // relatedTarget is empty when the drag leaves the window or is cancelled
+  endWatchers.set(area, clear); watchDragEnd(area.ownerDocument);
   area.addEventListener('drop', (e) => {
     if (!hasFiles(e)) return;
     e.preventDefault(); depth = 0; area.classList.remove(OVER_CLASS);
