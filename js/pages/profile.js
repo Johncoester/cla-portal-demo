@@ -1,3 +1,4 @@
+// NG-17 (Nathaly Guerrero, Selling Agent UAT Video 04, confirmed Dec 18 2026 8:55 PM ET, tracker row 700): My Agent Profile has a "Back to Dashboard" button at the top, next to the heading.
 // Profile Setting: edit my own name and phone. (Role and email are changed by a processor / by the auth provider.)
 import { outsideTypeLabel } from '../data/constants.js?v=202612080470';
 import { html, $, guard, formData, toast } from '../ui.js?v=202611161500';
@@ -56,7 +57,7 @@ export async function render({ api, refresh, go }) {
   const mine = (people || []).find((c) => c && c.profileId === p.id) || null;
   const showTcs = !!(mine && isRealEstateAgent(mine, p.fileRoles || []) && api.listAgentTcs);
   const tcBlock = showTcs ? agentTcSectionHtml({ canEdit: true }) : '';
-  if (ap) return { title: 'Profile', crumbs: [['Profile Setting']], body: html`<div class="box-title"><h2><span class="h-ico"></span>My Agent Profile</h2></div><p class="muted">This is what your buyers and sellers see on their portal: your picture, name, brokerage, cell, office phone and email.</p>${agentFormHtml(ap, { emailLocked: true, submitLabel: 'Save profile' })}${tcBlock}${api.getMyWireDefault ? wireDefaultSectionHtml() : ''}`,
+  if (ap) return { title: 'Profile', crumbs: [['Profile Setting']], body: html`<div class="box-title agent-profile-head"><h2><span class="h-ico"></span>My Agent Profile</h2><a class="back-btn" href="#/dashboard" data-agent-back-dashboard>Back to Dashboard</a></div><p class="muted">This is what your buyers and sellers see on their portal: your picture, name, brokerage, cell, office phone and email.</p>${agentFormHtml(ap, { emailLocked: true, submitLabel: 'Save profile' })}${tcBlock}${api.getMyWireDefault ? wireDefaultSectionHtml() : ''}`,
     mount(root) {
       const ctl = mountAgentForm(root);
       const firstVisit = isFirstProfileVisit();

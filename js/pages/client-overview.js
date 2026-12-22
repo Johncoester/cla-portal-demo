@@ -11,7 +11,7 @@ import { timeLabel } from '../data/own-side-only.js?v=202612151530';
 import { yourAgentHtml, withContactPhone } from './your-agent.js?v=202612080470';
 import { partyDisplayName } from '../data/party-name.js?v=202611102000';
 import { shownAsOwnAgent, shownAsSideCoordinator } from '../data/party-role.js?v=202612080470';
-import { UPDATE_TOPICS } from '../data/agent-portal.js?v=202612121610';
+import { UPDATE_TOPICS } from '../data/agent-portal.js?v=202612210830';
 import { agreementsForViewer } from '../data/wire-fraud-buyer.js?v=202612172135';
 import { claTeamParties } from '../data/cla-team.js?v=202612151430';
 

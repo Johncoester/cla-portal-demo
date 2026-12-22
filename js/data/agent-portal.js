@@ -23,7 +23,7 @@ export function phaseOf(deal) {
   return { phase, phaseName: PHASES[phase], stage, stageName: STAGES[stage], status, badge, steps: PHASES.map((name, i) => ({ name, state: i < phase || (i === phase && phase === 3) ? 'done' : i === phase ? 'current' : 'todo' })) };
 }
 
-export const UPDATE_TOPICS = ["Buyer's agency package", 'Clear to Close', 'Commission info received', 'Confirmation of EMD Received', 'Confirmation of Seller representation', 'Contract Received'];
+export const UPDATE_TOPICS = ["Buyer's agency package", 'Clear to Close', 'Commission info received', 'Confirmation of EMD Received', 'Confirmation of Seller representation', 'Contract Received', 'General File Update'];   // NG-16 (Nathaly, row 699): a general update option
 export const ORG_PERMISSIONS = ['View only', 'View and message', 'Same access as me'];
 export const MARITAL = ['Single', 'Married', 'Divorced', 'Widowed'];
 export const YES_NO = ['Yes', 'No'];

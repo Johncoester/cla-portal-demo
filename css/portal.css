@@ -67,6 +67,7 @@ hr { border: 0; border-top: 1px solid var(--line); margin: var(--s4) 0; }
 .file-nav-toggle { margin: 0 0 8px; }
 /* JC-MOBILE-1 (John, Nov 23 2026 3:34 PM ET): on a phone, This File sits behind a button so it never covers the page. Desktop is unchanged. */
 .this-file-tool, .this-file-nav-head, .this-file-backdrop { display: none; }
+.this-file-quick { display: none; }   /* MF-170: the phone quick buttons are hidden on a computer */
 .this-file-nav { display: contents; }
 .this-file-nav > .nav { display: contents; }
 .right-bar { margin-left: var(--sidebar-w); padding: var(--s5) var(--s7) 72px; min-height: calc(100vh - var(--topbar-h)); max-width: calc(var(--sidebar-w) + 1440px); }
@@ -984,6 +985,13 @@ body.theme-cards .ss-pin { background: var(--tc-side); }
   body.this-file-nav-open { overflow: hidden; }
 }
 @media (max-width: 860px) {
+  /* MF-170 (Matt, Dec 16 2026): on a phone, Tasks, Inbox / Messages and Documents sit next to This File at the top of every file page. */
+  .this-file-tool { flex: 0 0 auto; }
+  .this-file-quick { display: flex; flex: 1 1 auto; flex-wrap: wrap; align-items: center; gap: 6px; list-style: none; margin: 0; padding: 0; min-width: 0; }
+  .this-file-quick-btn { display: inline-flex; align-items: center; justify-content: center; flex: 1 1 auto; min-height: 44px; margin: 0; padding: 6px 10px; text-decoration: none; white-space: nowrap; }
+  .this-file-quick-btn.on, .this-file-quick-btn.on:hover { background: var(--navy-100); border-color: var(--navy-200); color: var(--navy-800); }
+}
+@media (max-width: 860px) {
   /* JC-MOBILE-2 (John, Nov 23 2026 3:34 PM ET): on a phone the order header scrolls away with the page instead of staying pinned. */
   .order-header, body.theme-cards .order-header { position: static; top: auto; z-index: auto; }
 }
@@ -1370,3 +1378,7 @@ body.theme-cards .nav-fold .nav-label { white-space: normal; overflow: visible; 
   [data-closing-team] .op-team-av { width: 28px; height: 28px; font-size: 11px; }
   [data-closing-team] .op-team-card strong { font-size: 13px; }
 }
+/* NG-17 (Nathaly, tracker row 700): "Back to Dashboard" on My Agent Profile, at the right of the heading; on a phone it drops under the heading, full width. */
+.agent-profile-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.agent-profile-head .back-btn { min-height: 36px; }
+@media (max-width: 600px) { .agent-profile-head .back-btn { width: 100%; min-height: 44px; } }
