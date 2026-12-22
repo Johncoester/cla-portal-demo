@@ -13,6 +13,15 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Documents: save received signed documents into a folder (FF-125)
+- **Status:** In review (pull request open, no database change). Francis Santos, email "Move Received Signed Documents to Folders" (Dec 15 2026, Gmail 1a27a086fd178279); confirmed Fri Dec 18 2026 9:21 AM ET (Gmail 1a2898750c0e3ade): "When we receive signed documents, we have the option to manually save them in the appropriate folders based on the document type". Tracker row 656.
+- **How it should work:** when a signed document comes back, staff can choose by hand to save it into one of the file's document folders, with a sensible folder suggested from the document type, and can pick any folder on the file. The signing record stays with the document.
+- **What's built:** a "Save to folder" button on each received signed document in the Signatures list at the bottom of Documents, and on that signed document's own row in the Documents list. It opens "Save signed document to folder" with a list of Unfiled and every folder on the file. The folder is pre-selected from the document type or name (for example an addendum to 100 Processing or Contract & addenda, a payoff to 300 Payoffs and Invoices or Lender & payoff, a closing disclosure or ALTA to 450 Final Closing Documents or Closing), otherwise 500 Post Closing - Final Signed Docs, and the popup says which folder was suggested. Staff can pick any folder. Saving uses the existing move, which is logged in the file activity; only the folder of the signed copy changes, so the signature request, the signed copy link, the certificate and the signing record stay as they were. The page refreshes right away and Signatures shows the folder the signed document is in.
+- **Roles:** Processor, Preprocessor, Transaction Coordinator, Admin and Super admin get the button. Client-Buyer, Client-Seller, Buyer Agent, Listing Agent, Sales Person and Sales Team do not, and the existing move refuses them.
+- **Missing:** not merged or checked on TEST. Nothing is filed automatically; Francis asked for a manual choice. Signed documents that were uploaded by hand (not through Send for signature) are moved with the existing Folders tab Move form or Details > Folder.
+- **Speed:** no new page reads; the button uses the documents, folders and signature requests the Documents page already loads.
+- Test: `test/test-ff-125-move-signed-docs.js`.
+
 ## Task forms: keep an answer changed while "Save progress" is finishing (walkthrough fix)
 - **Status:** In review (pull request open, not merged). Found by the TEST walkthrough on main (runs 50909288217 and 50969450732, Dec 21 2026), which blocks feature merges (AGENTS.md rule 9). Not from a team video or notes.
 - **How it should work:** if someone changes an answer after clicking "Save progress" but before the page finishes drawing again, the change stays on the screen, unsaved, and the next Save saves it. It is never quietly put back to the old answer.
