@@ -13,6 +13,14 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Order Status: Buyer / Seller Info Received checked automatically when that side's tasks are done (MF-178)
+- **Status:** In review (pull request open, database change, needs Rule 27 review). Matt Landsberg, email "Portal Test Feedback Dec 22" (Gmail 1a29eaf7466c95e0, Dec 22 2026 11:56 AM ET): "When the buyer's and seller's respective tasks are completed, auto-complete the milestones associated with those tasks (Buyer info received or seller info received)"; confirmed Dec 22 2026 1:56 PM ET (Gmail 1a29f1ce7245feea): "yes. If anything is incomplete, don't complete the milestone. The processor can choose to manually complete it." Tracker row 708.
+- **How it should work:** when every task of the buyer's side on a file is completed, "Buyer Info Received" is checked automatically. Same for the seller's side and "Seller Info Received". If anything is incomplete, the milestone is not checked. The processor can still check it by hand.
+- **What's built:** one database trigger on tasks (hosted) and the same rule in the mock adapter. "Buyer Info Received" is stored milestone index 2 and "Seller Info Received" index 3 (index 1, "EMD Receipt", only reads "Buyer info received" on the client tracker; that label is not changed). Every path that finishes a task is covered, including the client completing it themself. The activity log says "checked automatically". No notification or email is sent.
+- **Decisions (defaults):** a side with no tasks, or only cancelled tasks, is not auto-completed. All tasks of that side on the file count, across co-buyers / co-sellers. Cancelled tasks are not outstanding. Blocked and in-progress tasks are incomplete. A task reopened or added later does not uncheck a completed milestone. A milestone the processor unchecks by hand is not re-checked until another task of that side is completed or cancelled. Existing files are not backfilled. Closed and Cancelled files are not changed. Manual checking and unchecking keep working.
+- **Missing:** not merged, database file not applied, not checked on TEST. Matt to test.
+- Test: `test/test-mf-178-auto-info-milestones.js`, `test/test-mf-178-auto-info-milestones-sql.sh`.
+
 ## Mobile file pages: unread messages count on the top Inbox / Messages button (MF-171)
 - **Status:** Follow-up fix in review (no database change); PR 699 merged to TEST Dec 22 2026 but the badge did not show on hosted data. Matt Landsberg, email "Portal Feedback Dec 16" (Gmail 1a27febd80ca6c04, Dec 16 2026): "Move the New Messages notification to the tab newly added at the top, per instruction #3."; confirmed Dec 16 2026 3:49 PM ET (Gmail 1a2809e2634dba7c): "yes, keep the bell". Tracker row 678. Builds on MF-170.
 - **How it should work:** on a phone, the file's New Messages / unread messages count appears on the new top Inbox tab button from MF-170, and the bell at the top stays.
