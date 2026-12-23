@@ -1,7 +1,7 @@
 // Documents tab with folders. Upload, open/download, file into folders, edit description/visibility, rename (MF-077). There is NO delete: documents are kept permanently.
 import { html, raw, toText, $, $$, guard, formData, modal, closeModal, options, fmtDateTime, fmtSize, pill, toast, plainError } from '../ui.js?v=202611161500';
 import { sameUploadId } from '../data/supabase-nov5.js?v=202612171215';
-import { composeModal } from './compose.js?v=202612172345';
+import { composeModal } from './compose.js?v=202612221910';
 import { runsOrders, viewOnly, MAX_UPLOAD_BYTES, ALLOWED_UPLOAD_EXT, isClient, isRefi, visibilityChoices, visibilityLabel, clientShareVisibility, CLIENT_SHARE_NOTE, BUYER_SHARE_NOTE, DOC_TYPES, docTypeChoices, isWireDocName, STAFF_ACCOUNT_ROLES } from '../data/constants.js?v=202612080470';
 import { formatUploadMax } from '../data/upload-limit.js?v=202611312900';
 import { MISC_DOC_TYPE, orderedDocTypes, docTypeLabel, resolveDocType, docTypeEditorState, docTypeAfterFileClear, choiceFromTypeSelect, uploadTypeResult } from '../data/document-type.js?v=202611315100';
@@ -10,7 +10,8 @@ import { nextAvailableDocumentName, cleanDocumentName, uploadDocumentBatch } fro
 import { addToQueue, removeFromQueue, queueKey, uploadFailureText } from '../data/document-queue.js?v=202611090935';
 import { downloadNamed } from '../data/file-open.js?v=202611091030';
 import { DOC_SORT_DIR, docMatches, sortDocs } from '../data/doc-list.js?v=202611161800';
-import { requestSignatureModal, signaturesTable, mountSignatures, signedFolderModal } from './esign-ui.js?v=202612221900';
+import { enableFileDrop } from './file-drop.js?v=202612221910';   // MF-173: drag and drop files to upload
+import { requestSignatureModal, signaturesTable, mountSignatures, signedFolderModal } from './esign-ui.js?v=202612221910';
 import { isPdf as isPdfDoc } from '../data/esign.js?v=202612091200';
 // Search text and sort stay put while you move between All files, Received and Sent on the same order (Matt, Nov 11).
 let keptView = { dealId: '', q: '', sort: 'date', dir: 'desc' };   // FF-071 #21: newest first by default
@@ -410,6 +411,7 @@ export async function render({ api, user, deal, refresh }) {
       <p class="span2 err-text" data-upload-err role="alert"></p>
       <div class="span2"><button class="m-btn" type="submit" data-upload-submit>Upload</button> <button type="button" class="ghost" data-close>Cancel</button></div></form>`);
     const form = $('#uf', m); const err = $('[data-upload-err]', form); const list = $('[data-upload-queue]', form); const input = $('[data-upload-files]', form);
+    enableFileDrop(input);   // MF-173: dropped files go through the same change handler as chosen files
     const canName = !staffView; // MF-089: buyer, seller, and agent can name a file on upload
       const existing = () => (docs || []).map((d) => d.name);
       const names = new Map(); // queueKey -> display name
