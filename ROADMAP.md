@@ -13,6 +13,15 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## File Overview: Order Status milestones fit on a phone (MF-180)
+- **Status:** In review (pull request open, no database change). Matt Landsberg, email "Portal Test Feedback Dec 22" (Gmail 1a29eaf7466c95e0, Dec 22 2026 11:56 AM ET): "correct the milestones so they fit on the screen per the picture... This should apply to all users." Answered Dec 22 1:56 PM ET (Gmail 1a29f1ce7245feea): "I think shrink a little and wrap". Tracker row 710.
+- **How it should work:** on a phone, every Order Status milestone is on the screen with no sideways scrolling, a little smaller and wrapped onto more lines, for all users. Desktop stays as it is.
+- **What's built:** look only (CSS). On screens 560px wide and narrower, the 10 Order Status milestones on File Overview wrap onto two rows of 5 (first row Opened to Schedule Closing, second row Processing to Disbursed Funds). Labels go from 11px to 10px and circles from 17px to 15px; the circles get an invisible larger tap area (about 31px) so staff can still tap them to check or uncheck. Applies to every role that sees this bar: Buyer Agent, Listing Agent, Processor, Preprocessor, Admin, Super admin, Sales Person, Sales Team. Client-Buyer, Client-Seller and Transaction Coordinator see the closing-progress pills instead, which already wrap and fit. Wider screens (561px and up) are unchanged.
+- **Missing:** nothing known. Not merged or checked on TEST. Matt to check the look on a phone on TEST.
+- **Not in this change:** FF-134 (Francis's seller dashboard redesign, including the duplicate "Buyer info received" steps) and MF-179 (top tabs).
+- **Speed:** CSS only; no extra page calls or queries.
+- Test: test/test-mf-180-mobile-milestones-fit.js (source checks).
+
 ## Portal startup: recover from a temporary server error (BOOT-RETRY-1)
 - **Status:** In review (pull request open, no database change). Source: the TEST walkthrough on main (e2e-roles-test.yml run 51270856974, Dec 23 2026) failed on all three attempts because GitHub Pages answered one startup script file with HTTP 503 and the page stayed blank.
 - **How it should work:** if a startup script file fails to load, the portal reloads itself (at most twice) instead of showing a blank page. If it still cannot load, it shows "The portal didn't load. Check your connection and try again." with a Reload button.

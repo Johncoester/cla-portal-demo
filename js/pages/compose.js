@@ -7,7 +7,7 @@ import { formatUploadMax, uploadTooLargeMessage, isOverUploadLimit } from '../da
 import { explainRecipients, recipientLabel } from '../data/message-recipients.js?v=202611312800';
 import { NO_LOGIN_TAG, NO_INVITE_TAG, canShareInvite, noLoginContactId, noLoginNote, shareInviteToast } from '../data/share-invite.js?v=202611249900';
 import { autoSendInvite } from '../data/invite-send.js?v=202612080470';
-import { enableFileDrop } from './file-drop.js?v=202612221910';   // MF-173: shared drag-and-drop helper
+import { enableFileDrop } from './file-drop.js?v=202612221920';   // MF-173: shared drag-and-drop helper
 const readFile = (f) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(new Error('Could not read the file.')); r.readAsDataURL(f); });
 const TOOLS = [['bold', 'B', 'Bold'], ['italic', 'I', 'Italic'], ['underline', 'U', 'Underline'], ['insertUnorderedList', '\u2022 List', 'Bulleted list'], ['insertOrderedList', '1. List', 'Numbered list'], ['link', 'Link', 'Insert link'], ['removeFormat', 'Clear', 'Clear formatting']];
 export const editorHtml = (id = 'rte') => html`<div class="rte-bar" role="toolbar" aria-label="Formatting">${TOOLS.map(([c, l, t]) => html`<button type="button" class="ghost" data-cmd="${c}" title="${t}" aria-label="${t}">${l}</button>`)}</div>
