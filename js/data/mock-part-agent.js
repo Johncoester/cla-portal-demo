@@ -225,9 +225,11 @@ export function agentPortal(x) {
       let u = needUser(); const clean = sanitizeMessageHtml(bodyHtml); const text = htmlToText(clean).slice(0, 4000); if (!text && !(files || []).length) fail('Write a message first.');
       if (threadId) { const t = load().threads.find((z) => z.id === threadId) || fail('Conversation not found.'); u = onDeal(u, t.dealId); notViewOnly(u);
         if (x.threadVisible(u, t)) x.joinFileInbox(u, t);
-        if (!t.participantIds.includes(u.id)) fail('You are not part of this conversation.');
+        const preCanReply = u.role === 'Preprocessor' && x.threadVisible(u, t);   // FF-137: a Preprocessor may reply in any conversation they can read
+        if (!t.participantIds.includes(u.id) && !preCanReply) fail('You are not part of this conversation.');
         wireGuard(u, t.participantIds, t.dealId, files); x.wireTextGuard(t.participantIds, t.dealId, text);
         const ids = await attach(u, t.dealId, files, shareVisibility(u, t.participantIds.filter((i) => i !== u.id), t.dealId));
+        if (!t.participantIds.includes(u.id) && x.threadVisible(u, t)) x.joinPreprocessorOnReply(u, t);   // FF-137: only once the reply is checked
         const m = await root.postMessage(threadId, text || '(file shared)'); const mm = load().messages.find((z) => z.id === m.id); mm.bodyHtml = clean; mm.attachmentIds = ids; save(); return clone(msgOut(u, mm)); }
       u = onDeal(u, dealId); notViewOnly(u); const allowed = new Set((await root.listMessageRecipients(dealId)).map((p) => p.id)); const rec = [...new Set(to || [])];
       if (!rec.length) fail('Pick who to send it to.'); if (rec.some((i) => !allowed.has(i))) fail('You can message CLA Title staff and people on your own side of this order only.');

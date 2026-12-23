@@ -43,7 +43,7 @@ ok(co.includes('BUYER_TAB_LABELS.inbox, n.msg)'), 'buyers and sellers keep the u
 ok(co.includes("tab('inbox', ") && co.includes("'Messages', n.msg)"), 'agent-clients keep the unread count on their top Messages tab');
 ok(/data-tc-tab="Messages">Messages\$\{portalN \?/.test(read('js/pages/tc-overview.js')), 'Transaction Coordinators keep the unread count on their top Messages tab');
 
-ok(html.includes('js/app.js?v=202612221500') && html.includes('css/portal.css?v=202612221500'), 'the published page loads the updated shell and layout styles');
+ok(html.includes('js/app.js?v=202612221920') && html.includes('css/portal.css?v=202612221920'), 'the published page loads the updated shell and layout styles');
 
 console.log(fail ? fail + ' failed' : 'MF-171 mobile inbox badge passed');
 if (fail) process.exit(1);

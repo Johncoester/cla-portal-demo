@@ -68,6 +68,7 @@ hr { border: 0; border-top: 1px solid var(--line); margin: var(--s4) 0; }
 /* JC-MOBILE-1 (John, Nov 23 2026 3:34 PM ET): on a phone, This File sits behind a button so it never covers the page. Desktop is unchanged. */
 .this-file-tool, .this-file-nav-head, .this-file-backdrop { display: none; }
 .this-file-quick { display: none; }   /* MF-170: the phone quick buttons are hidden on a computer */
+.client-file-top { display: none; }   /* MF-179: the buyer / seller phone top row is hidden on a computer */
 .this-file-nav { display: contents; }
 .this-file-nav > .nav { display: contents; }
 .right-bar { margin-left: var(--sidebar-w); padding: var(--s5) var(--s7) 72px; min-height: calc(100vh - var(--topbar-h)); max-width: calc(var(--sidebar-w) + 1440px); }
@@ -1385,6 +1386,19 @@ body.theme-cards .nav-fold .nav-label { white-space: normal; overflow: visible; 
 .agent-profile-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .agent-profile-head .back-btn { min-height: 36px; }
 @media (max-width: 600px) { .agent-profile-head .back-btn { width: 100%; min-height: 44px; } }
+
+/* MF-179 (Matt Landsberg, Dec 22 2026): buyers and sellers on a phone get the same top row as the other roles (This File, To-do list, Messages, Documents). */
+@media (max-width: 860px) {
+  .client-file-top { display: block; background: var(--surface); padding: 6px 12px; border-bottom: 1px solid var(--line); }
+  .client-file-top > .nav-pills { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .co-shell:has([data-mf179-client-top]) .co-seg { display: none; }
+}
+/* MF-173 (Matt, Dec 22 2026): drag and drop a file onto an upload box. The dashed outline marks the drop area; it fills while a file is dragged over it. */
+.file-drop { border: 1.5px dashed var(--line-2); border-radius: var(--r); padding: 8px; }
+.file-drop.over { background: var(--navy-50); border-color: var(--navy-500); }
+.dropzone.file-drop { border-style: dashed; }
+.file-drop-hint { display: inline; }
+@media (max-width: 600px), (pointer: coarse) { .file-drop-hint { display: none; } .file-drop { padding: 6px; } }
 
 /* MF-180 (Matt Landsberg, "Portal Test Feedback Dec 22", Dec 22 2026, Gmail 1a29eaf7466c95e0; answered 1:56 PM ET, Gmail 1a29f1ce7245feea,
    "I think shrink a little and wrap"; tracker row 710): on a phone the Order Status milestones sat in one row that ran off the right edge,

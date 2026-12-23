@@ -24,7 +24,12 @@ ok(app.includes("e.key === 'Escape'") && app.includes("e.target.closest('a.nav-l
 ok(app.includes("panel.classList.toggle('is-open', open)") && app.includes('back.hidden = !open'), 'opening adds is-open and shows the backdrop');
 ok(app.includes("document.body.classList.toggle('this-file-nav-open', open)"), 'the page does not scroll under the open drawer');
 ok(app.includes('data-file-nav-toggle') && app.includes('id="global-nav" data-global-nav hidden') && app.includes("btn.textContent = open ? 'Hide portal menu' : 'Show portal menu'"), 'Show portal menu still only opens the portal menu');
-ok(app.includes("data-client-shell") && !/data-client-shell[\s\S]{0,800}data-this-file-toggle/.test(app), 'a buyer or seller light shell does not get the This File drawer');
+// MF-179 (Matt Landsberg, Dec 22 2026, tracker row 709): buyers and sellers on a phone now get the same top row as other roles,
+// This File plus To-do list, Messages and Documents, so the light shell carries the This File drawer for them on a phone.
+// The old check said the light shell never gets the drawer. On a computer the new row is hidden (.client-file-top { display: none; }),
+// so the desktop client layout is unchanged; the check now says that instead.
+ok(app.includes("data-client-shell") && app.includes('data-mf179-client-top'), 'a buyer or seller light shell gets the phone This File row (MF-179)');
+ok(desktopCss.includes('.client-file-top { display: none; }'), 'on a computer the buyer or seller phone This File row stays hidden (MF-179)');
 
 ok(desktopCss.includes('.this-file-tool, .this-file-nav-head, .this-file-backdrop { display: none; }'), 'on a computer the This File button, drawer heading, and backdrop stay hidden');
 ok(desktopCss.includes('.this-file-nav { display: contents; }') && desktopCss.includes('.this-file-nav > .nav { display: contents; }'), 'on a computer the file links stay in the left sidebar');
@@ -40,7 +45,7 @@ ok(css.includes('.left-bar { position: static; width: 100%;') || mobileCss.inclu
 
 ok(theme.includes('body.theme-cards .this-file-nav.is-open { background: var(--tc-side); }'), 'the card theme drawer uses the sidebar color');
 
-ok(html.includes('js/app.js?v=202612221500') && html.includes('css/portal.css?v=202612221500') && html.includes('css/theme-cards.css?v=202611302300'), 'the published page loads the updated shell, layout styles, and card theme');
+ok(html.includes('js/app.js?v=202612221920') && html.includes('css/portal.css?v=202612221920') && html.includes('css/theme-cards.css?v=202611302300'), 'the published page loads the updated shell, layout styles, and card theme');
 ok(html.includes('testportal.clatitle.com') === false && readFileSync(new URL('../CNAME', import.meta.url), 'utf8').trim() === 'testportal.clatitle.com', 'the custom domain file is unchanged');
 
 console.log(fail ? fail + ' failed' : 'mobile this-file nav passed');
