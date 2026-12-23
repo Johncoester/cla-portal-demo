@@ -48,7 +48,7 @@ ok(app.includes('function wireThisFileNav()') && app.includes('data-this-file-cl
 const btn = (app.split('\n').find((l) => l.includes('const quickBtn = ')) || '');
 ok(btn && btn.includes('data-mf170-quick="${key}"'), 'the MF-170 quick button maker is still used (the message count on it is MF-171)');
 
-ok(html.includes('js/app.js?v=202612221810') && html.includes('css/portal.css?v=202612221810'), 'the published page loads the updated shell and layout styles');
+ok(html.includes('js/app.js?v=202612221820') && html.includes('css/portal.css?v=202612221810'), 'the published page loads the updated shell and layout styles');
 
 console.log(fail ? fail + ' failed' : 'MF-170 mobile top tabs passed');
 if (fail) process.exit(1);
