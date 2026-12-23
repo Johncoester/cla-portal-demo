@@ -4,7 +4,7 @@ import { outsideTypeLabel } from '../data/constants.js?v=202612080470';
 import { html, $, guard, formData, toast } from '../ui.js?v=202611161500';
 import { cardHtml as twoStepCard, mountCard as mountTwoStepCard } from './two-step.js?v=202612151830';
 import { cleanBirthdate, BIRTHDATE_NOTE } from '../data/agent-info.js?v=202612080470';
-import { agentFormHtml, mountAgentForm } from './agent-profile-form.js?v=202612221550';
+import { agentFormHtml, mountAgentForm } from './agent-profile-form.js?v=202612221560';
 import { AGENT_ONBOARD_KEY, consumeAgentOnboard, photoFileChosen, photoFileAllowed, PHOTO_TYPE_MSG } from '../data/agent-profile.js?v=202612080470';
 export const ADD_COORDINATOR_QUERY = 'addCoordinator=1';
 export function addCoordinatorPath() { return '/profile?' + ADD_COORDINATOR_QUERY; }
