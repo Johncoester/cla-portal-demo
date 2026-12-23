@@ -5,9 +5,10 @@ import { visibleLinearProgress, isVisibleMilestone, visibleStepNumber } from '..
 import { STAGES, DOC_TYPES, MAX_UPLOAD_BYTES, ALLOWED_UPLOAD_EXT, moneyShow, moneyAmount } from '../data/constants.js?v=202612080470';
 import { assertUploadSize } from '../data/upload-limit.js?v=202611312900';
 import { settlementSectionHtml, mountSettlement } from './settlement-section.js?v=202612080470';
-import { composeModal } from './compose.js?v=202612172345';
+import { composeModal } from './compose.js?v=202612221810';
 import { sameUploadId } from '../data/supabase-nov5.js?v=202612171215';
 import { partyDisplayName } from '../data/party-name.js?v=202611102000';
+import { enableFileDrop } from './file-drop.js?v=202612221810';   // MF-173: drag and drop files to upload
 import { assignedPartyRole, staffCoordinatorTitle } from '../data/party-role.js?v=202612080470';
 import { agentFeesPointer } from './agent-fees-box.js?v=202612151040';
 import { emdHolderSelect, wireEmdHolderFields, applyNoEmdToForm, emdHolderDisplay } from '../data/emd-holder.js?v=202612161610';
@@ -83,6 +84,7 @@ export async function renderTcOverview(ctx, d) {
         <label class="span2">Quick upload signed ALTA (optional)<input type="file" name="altaFile" accept=".pdf,.png,.jpg,.jpeg"></label>
         <p class="muted small span2">Uploading an ALTA marks it received with today’s date unless you choose one. Documents stay in the portal.</p>
         <div class="span2"><button class="m-btn" type="submit">Save EMD / ALTA</button> <button type="button" class="ghost" data-close>Cancel</button></div></form>`, { wide: true });
+      enableFileDrop($('#tc-emd input[name=altaFile]', m));   // MF-173
       $('#tc-emd', m).addEventListener('submit', guard(async (e) => { e.preventDefault(); const f = formData(e.target); let docId = null; const file = f.altaFile;
         if (file && file.name) { assertUploadSize(file.size, MAX_UPLOAD_BYTES); const dataUrl = await readFile(file);
           const doc = await api.addDocument(d.id, { id: sameUploadId(e.target._upload || (e.target._upload = {}), file), name: file.name, description: 'Signed ALTA / settlement statement', mimeType: file.type, size: file.size, dataUrl, visibility: 'staff', docType: 'Settlement statement', folderId: null }); docId = doc.id; }
@@ -90,6 +92,7 @@ export async function renderTcOverview(ctx, d) {
     }
     function uploadModal() {
       const m = modal('Upload miscellaneous document', html`<form id="tc-up" class="form-grid"><label class="span2">File *<input type="file" name="file" required></label><label class="span2">Type<select name="docType" required><option value="">Choose…</option>${options([...new Set(['Contract / addendum', 'Other', ...DOC_TYPES])], '')}</select></label><label class="span2">Note<input name="description" maxlength="500"></label><label class="span2">Who can see it<select name="visibility"><option value="staff">CLA Title staff only</option><option value="all">All parties</option><option value="buyer">Buyer side + CLA</option><option value="seller">Seller side + CLA</option></select></label><div class="span2"><button class="m-btn" type="submit">Upload document</button> <button type="button" class="ghost" data-close>Cancel</button></div></form>`);
+      enableFileDrop($('#tc-up input[name=file]', m));   // MF-173
       $('#tc-up', m).addEventListener('submit', guard(async (e) => { e.preventDefault(); const f = formData(e.target); const file = f.file; if (!file?.name) throw new Error('Choose a file.'); assertUploadSize(file.size, MAX_UPLOAD_BYTES);
         const dataUrl = await readFile(file); await api.addDocument(d.id, { id: sameUploadId(e.target._upload || (e.target._upload = {}), file), name: file.name, description: f.description, mimeType: file.type, size: file.size, dataUrl, visibility: f.visibility, docType: f.docType }); closeModal(); toast('Document uploaded'); refresh(); }));
     }

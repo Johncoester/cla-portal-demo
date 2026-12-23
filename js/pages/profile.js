@@ -4,7 +4,7 @@ import { outsideTypeLabel } from '../data/constants.js?v=202612080470';
 import { html, $, guard, formData, toast } from '../ui.js?v=202611161500';
 import { cardHtml as twoStepCard, mountCard as mountTwoStepCard } from './two-step.js?v=202612151830';
 import { cleanBirthdate, BIRTHDATE_NOTE } from '../data/agent-info.js?v=202612080470';
-import { agentFormHtml, mountAgentForm } from './agent-profile-form.js?v=202612221560';
+import { agentFormHtml, mountAgentForm } from './agent-profile-form.js?v=202612221810';
 import { AGENT_ONBOARD_KEY, consumeAgentOnboard, photoFileChosen, photoFileAllowed, PHOTO_TYPE_MSG } from '../data/agent-profile.js?v=202612080470';
 export const ADD_COORDINATOR_QUERY = 'addCoordinator=1';
 export function addCoordinatorPath() { return '/profile?' + ADD_COORDINATOR_QUERY; }
@@ -42,7 +42,7 @@ export function scrollToAddCoordinator(root) {
   }
   return true;
 }
-import { gmailCardHtml, mountGmailCard } from './gmail-card.js?v=202612172345';
+import { gmailCardHtml, mountGmailCard } from './gmail-card.js?v=202612221810';
 import { e2eGmailSetupHtml, mountE2eGmailSetup } from './e2e-gmail-setup.js?v=202611161500';
 import { isRealEstateAgent } from '../data/agent-tc-links.js?v=202612080470';
 import { agentTcSectionHtml, mountAgentTcSection } from './agent-tc-panel.js?v=202612080470';
