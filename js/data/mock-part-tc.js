@@ -91,6 +91,7 @@ export function tcMessageViews(api, x) {
     const side = x.personSide(u.id, raw.dealId);
     const visibleIds = raw.participantIds.filter((pid) => x.isStaffView(u) || allowedOn(u, raw.dealId, pid));
     x.wireTextGuard(visibleIds, raw.dealId, text);
+    if (!raw.participantIds.includes(u.id) && x.threadVisible(u, raw) && x.joinPreprocessorOnReply) x.joinPreprocessorOnReply(u, raw);   // FF-137: a Preprocessor who replies joins the conversation
     const m = { id: x.nid('m'), threadId, authorId: u.id, body: text, createdAt: x.now(), staffCoordinated: true };
     load().messages.push(m); x.log(raw.dealId, u.id, 'message.posted', 'thread', threadId, `Message in: ${raw.subject}`);
     const targets = raw.participantIds.filter((pid) => pid !== u.id && (x.personSide(pid, raw.dealId) === 'staff' || x.personSide(pid, raw.dealId) === side));
