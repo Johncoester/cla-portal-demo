@@ -1,6 +1,6 @@
 /* MF-127 (Matt, Dec 6 2026): the agent can type their commission amount on the Commission information task.
  * Buyer Agent types 1234.56, saves, reloads, and it persists and shows in Agent fees; 'abc' and -5 each show the exact
- * error text and keep what was typed; the same save as Listing Agent; Processor sees a read-only box.
+ * error text and keep what was typed; the same save as Listing Agent; Processor can now overwrite the box (MF-174, PR 705).
  * Original amounts are restored at the end, pass or fail. Uses the seeded fake file MD-26-99001, never a real order. */
 import { test, expect, signIn, openMockFile, freshIssues, runId } from '../fixtures.js';
 import { dealId, gotoHash } from '../helpers/portal.js';
@@ -128,8 +128,12 @@ test('MF-127: agent types the commission on the task; bad amounts show the exact
     await switchTo(page, 'processor');
     await openMockFile(page);
     const procBox = await openCommissionTask(page);
-    await expect(procBox).toHaveAttribute('readonly', '');
-    await expect(page.locator('#tform [data-commission-hint="readonly"]')).toBeVisible();
+    // MF-174 (Matt, Dec 22 2026, PR 705): CLA staff who may change Agent fees, including the Processor, can now overwrite
+    // Commission ($) on this task. The old MF-127 check (Processor sees a read-only box) no longer matches the intended behaviour.
+    await expect(procBox).toBeEditable();
+    await expect(procBox).not.toHaveAttribute('readonly', '');
+    await expect(page.locator('#tform [data-commission-hint="edit"]')).toBeVisible();
+    await expect(page.locator('#tform [data-commission-hint="readonly"]')).toHaveCount(0);
 
     expect(freshIssues(issues)).toEqual([]);
   } finally {
