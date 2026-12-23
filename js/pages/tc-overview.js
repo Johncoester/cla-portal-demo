@@ -5,10 +5,10 @@ import { visibleLinearProgress, isVisibleMilestone, visibleStepNumber } from '..
 import { STAGES, DOC_TYPES, MAX_UPLOAD_BYTES, ALLOWED_UPLOAD_EXT, moneyShow, moneyAmount } from '../data/constants.js?v=202612080470';
 import { assertUploadSize } from '../data/upload-limit.js?v=202611312900';
 import { settlementSectionHtml, mountSettlement } from './settlement-section.js?v=202612080470';
-import { composeModal } from './compose.js?v=202612221810';
+import { composeModal } from './compose.js?v=202612221910';
 import { sameUploadId } from '../data/supabase-nov5.js?v=202612171215';
 import { partyDisplayName } from '../data/party-name.js?v=202611102000';
-import { enableFileDrop } from './file-drop.js?v=202612221810';   // MF-173: drag and drop files to upload
+import { enableFileDrop } from './file-drop.js?v=202612221910';   // MF-173: drag and drop files to upload
 import { assignedPartyRole, staffCoordinatorTitle } from '../data/party-role.js?v=202612080470';
 import { agentFeesPointer } from './agent-fees-box.js?v=202612151040';
 import { emdHolderSelect, wireEmdHolderFields, applyNoEmdToForm, emdHolderDisplay } from '../data/emd-holder.js?v=202612161610';

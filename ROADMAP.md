@@ -20,6 +20,13 @@ This file lists the portal's major features: how each one should work, how far a
 - **Missing:** nothing known. A file that hangs without failing or finishing is not covered by the backstop, which waits for the page to finish loading.
 - Test: test/test-boot-retry.js.
 
+## Mobile file pages: buyers and sellers get the latest top row on a phone (MF-179)
+- **Status:** In review (PR open, no database change). Matt Landsberg, email "Portal Test Feedback Dec 22" (Gmail 1a29eaf7466c95e0, Dec 22 2026 11:56 AM ET); answered Dec 22 2026 1:56 PM ET (Gmail 1a29f1ce7245feea): "they were correct based on the latest design. I'm not sure what was clicked on to revert back to the original design." Tracker row 709.
+- **How it should work:** on a phone, every screen in a file shows the latest top-tab design for buyers and sellers too, the same row other roles got in MF-170 (This File, then the tasks, messages and documents buttons).
+- **What was wrong:** nothing switched back inside a file. Matt's test login (ABC Entity) is the Listing Agent on MD-26-97677 and the seller on MD-26-97814. On the agent file it saw the MF-170 row (IMG_3026); on the seller file it saw the older pill tabs (IMG_3027), because MF-170 (PR 693) left the light buyer / seller layout unchanged. Both screenshots were taken Dec 21 2026, 11:51 AM and 11:54 AM, after PR 693 went live.
+- **What's built:** look only (JS shell + CSS). On a phone (860px and narrower), a Client-Buyer or Client-Seller file page shows This File, To-do list, Messages (with the unread count) and Documents at the top, on every page in the file. This File opens the buyer's or seller's own pages (Overview, To-do list, My Tasks, Messages, Documents, Closing appointment, Activity) in the same drawer other roles use. The old pill tabs are hidden on a phone. On a computer the pill tabs stay as they are. Transaction Coordinators, an agent who is also a buyer or seller on the same file, agents and staff are unchanged.
+- **Missing:** Matt to check the look on TEST. The milestone bar on a phone is MF-180 (separate PR).
+
 ## Uploads: drag and drop a file (MF-173)
 - **Status:** In review, review fix pushed (no database change). Source: Matt Landsberg, email "Portal Test Feedback Dec 22" (Gmail 1a29eaf7466c95e0, Dec 22 2026 11:56 AM ET): "applied to all users, allow a user to drag and drop a file"; answered Dec 22 2026 1:56 PM ET (Gmail 1a29f1ce7245feea): "also task uploads, emails, messasge attachments". Tracker row 703.
 - **How it should work:** every place where a user can choose a file in Documents, task uploads, email attachments and message attachments also accepts a file dragged and dropped onto it, for every role that can already upload there. Dropped files go through the same checks as chosen files.
