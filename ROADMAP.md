@@ -13,6 +13,13 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Portal startup: recover from a temporary server error (BOOT-RETRY-1)
+- **Status:** In review (pull request open, no database change). Source: the TEST walkthrough on main (e2e-roles-test.yml run 51270856974, Dec 23 2026) failed on all three attempts because GitHub Pages answered one startup script file with HTTP 503 and the page stayed blank.
+- **How it should work:** if a startup script file fails to load, the portal reloads itself (at most twice) instead of showing a blank page. If it still cannot load, it shows "The portal didn't load. Check your connection and try again." with a Reload button.
+- **What's built:** a small inline script in index.html that notices a failed local script file (or a finished page where the portal never started) and reloads after a short wait; app.js marks the portal started and clears the retry count. A normal load makes no extra requests.
+- **Missing:** nothing known. A file that hangs without failing or finishing is not covered by the backstop, which waits for the page to finish loading.
+- Test: test/test-boot-retry.js.
+
 ## Uploads: drag and drop a file (MF-173)
 - **Status:** In review, review fix pushed (no database change). Source: Matt Landsberg, email "Portal Test Feedback Dec 22" (Gmail 1a29eaf7466c95e0, Dec 22 2026 11:56 AM ET): "applied to all users, allow a user to drag and drop a file"; answered Dec 22 2026 1:56 PM ET (Gmail 1a29f1ce7245feea): "also task uploads, emails, messasge attachments". Tracker row 703.
 - **How it should work:** every place where a user can choose a file in Documents, task uploads, email attachments and message attachments also accepts a file dragged and dropped onto it, for every role that can already upload there. Dropped files go through the same checks as chosen files.
