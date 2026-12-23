@@ -222,7 +222,9 @@ export async function openMockFile(page, id = 'deal-1') {
     if (document.querySelector('[data-route-loading], [data-loading-note]')) return false;
     return !!document.querySelector('[data-op-order-no], [data-co-file], [data-co-greet]');
   });
-  await page.locator('[data-co-tab], [data-tc-tab], a.nav-link[href*="#/deals/"]').first().waitFor();
+  // MF-179 (PR 710) put a hidden copy of the buyer / seller file menu (.client-file-top, display: none on a computer) before the page tabs,
+  // so .first() landed on a hidden link and waited until the test timed out. Wait for the first tab that is actually on screen.
+  await page.locator('[data-co-tab], [data-tc-tab], a.nav-link[href*="#/deals/"]').filter({ visible: true }).first().waitFor();
 }
 
 export function runId() {
