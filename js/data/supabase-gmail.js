@@ -162,6 +162,20 @@ export function gmailSupabase({ sb, ok, camel, confirmedId = null, ownerKey = nu
       if (res.error) return { notSending: false, failed: 0 };
       return res.data || { notSending: false, failed: 0 };
     },
+    // MF-176 Mail Boss: one paged read of incoming file emails across files. The database checks the role (public.mail_boss_list)
+    // and refuses anyone outside CLA operations. Never reads body_html. Missing function (database file not applied yet) = empty list.
+    async mailBossList({ limit = 50, before = null } = {}) {
+      const args = { p_limit: limit };
+      if (before && before.sentAt) { args.p_before_sent_at = before.sentAt; args.p_before_id = before.id || null; }
+      const res = await sb.rpc('mail_boss_list', args);
+      if (res.error) {
+        if (relationMissing(res.error)) return [];
+        const err = new Error(res.error.code === '42501' ? 'Mail Boss is for CLA operations: Processors, Preprocessors, CLA Transaction Coordinators and Admins.' : 'The Mail Boss list could not be loaded.');
+        err.mailBossRefused = res.error.code === '42501';
+        throw err;
+      }
+      return camel(res.data) || [];
+    },
     async getGmailStatus() {
       const c = ok(await sb.rpc('gmail_my_context')) || {};
       return { available: true, allowed: !!c.allowed, viewAs: !!c.viewAs, connected: !!c.mailbox, mailbox: c.mailbox || null, status: c.mailboxStatus || null,
@@ -368,6 +382,7 @@ export function gmailMock() {
     async listStaffGmailStatus() { return []; },
     async listDealOutbox() { return []; },
     connectGmail: off, disconnectGmail: off, saveGmailSignature: off, refreshGmailSignature: off,
+    async mailBossList() { return []; },   // MF-176: the mock has no file emails
     async listDealEmails() { return []; }, sendDealEmail: off, checkGmailReplies: off,
     async markEmailThreadNotificationsRead() { return { saved: false }; },   // FF-135: the mock has no file emails
     async orderMailUnread() { return {}; },

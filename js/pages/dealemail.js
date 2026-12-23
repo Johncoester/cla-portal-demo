@@ -3,17 +3,18 @@
 // mail sent from Gmail, and files added from the computer while composing are saved to Documents for CLA staff only, once. A file picked
 // from Documents is not saved again. The server never emails wire details. Any address can be emailed (John, Nov 13: no test-address list on TEST).
 import { html, raw, esc, toText, $, $$, guard, modal, closeModal, toast, fmtDateTime, fmtSize, pill } from '../ui.js?v=202611161500';
-import { editorHtml, mountEditor } from './compose.js?v=202612221920';
+import { editorHtml, mountEditor } from './compose.js?v=202612222000';
 import { MAX_UPLOAD_BYTES } from '../data/constants.js?v=202612080470';
 import { assertUploadSize, mapUploadError } from '../data/upload-limit.js?v=202611312900';
 import { canUseGmail, introRecipients, introTemplate, hasSignature, fileTag } from '../data/gmail-email.js?v=202611191000';
 import { partyRecipientLabel, fileEmailParties } from '../data/mail-to-parties.js?v=202611311100';
 import { applyFileTemplate } from '../data/file-email-templates.js?v=202611291500';
 import { partyDisplayName } from '../data/party-name.js?v=202611102000';
-import { enableFileDrop } from './file-drop.js?v=202612221920';   // MF-173: drag and drop files to attach
+import { enableFileDrop } from './file-drop.js?v=202612222000';   // MF-173: drag and drop files to attach
 import { tcOnlyMap, tcOnlyNotes, isTcOnlyRole, canReadTcOnly } from '../data/tc-only.js?v=202611301500';
 import { countUnreadEmails, emailMatchesQuery, isUnreadFileEmail } from '../data/file-email-unread.js?v=202611314520';
 import { loadFileOutbox, notSentPanel } from './outbox-not-sent.js?v=202611314640';
+import { mailFromHash } from '../data/mail-boss.js?v=202612222000';   // MF-176
 const ROLE = { 'Client-Buyer': 'Buyer', 'Client-Seller': 'Seller', 'Buyer Agent': "Buyer's agent", 'Listing Agent': 'Listing agent', 'Transaction Coordinator': 'TC' };
 const list = (s) => String(s || '').split(/[,;\n]/).map((x) => x.trim()).filter(Boolean);
 // A template fills To only while that box is empty. An address the sender adds, or a Cc, is kept.
@@ -128,6 +129,15 @@ export async function render({ api, deal, user, refresh: reload }) {
     $$('[data-mail-reply]', root).forEach((b) => b.addEventListener('click', guard(() => { const e = byId.get(b.dataset.mailReply);
       const to = e.direction === 'in' ? [e.fromEmail] : (e.toEmails || []);
       return composeEmailModal({ api, deal, user, gmail: g, done: refresh }, { to, cc: e.direction === 'in' ? (e.ccEmails || []).filter((x) => x !== g.mailbox) : (e.ccEmails || []), subject: reSubject(e.subject), html: '<p><br></p>', replyToEmailId: e.id }); })));
+    // MF-176: a Mail Boss row links here with ?mail=<id>. Open that email so it can be read (and replied to with its Reply button).
+    const wantMail = mailFromHash(location.hash);
+    const wantBtn = wantMail ? $$('[data-mail-show]', root).find((b) => b.dataset.mailShow === wantMail) : null;
+    if (wantBtn) {
+      const li = wantBtn.closest('[data-mail-msg]'); const card = wantBtn.closest('[data-mail-thread]');
+      if (card) card.hidden = false; if (li) li.hidden = false;
+      wantBtn.click();
+      if (li) { li.setAttribute('data-mail-boss-target', '1'); if (li.scrollIntoView) li.scrollIntoView({ block: 'center' }); }
+    }
     const s = $('[data-mail-sync]', root);
     if (s) s.addEventListener('click', guard(async () => { s.disabled = true; try { const r = await api.checkGmailReplies(); toast(r.stored ? `${r.stored} new email${r.stored === 1 ? '' : 's'} added` : 'No new replies'); if (r.stored) refresh(); } finally { s.disabled = false; } }));
   } };

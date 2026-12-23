@@ -19,7 +19,7 @@ import { officeDate } from '../data/office-date.js?v=202611102100';
 import { pickerHtml, mountPicker, personLabel, splitPersonName } from './person-picker.js?v=202612080820';
 import { salesMultiHtml, mountSalesMulti } from './sales-multi.js?v=202612080820';
 import { buyerSellerEntry, manualPartyEntry, directoryModel, directoryChoice, directoryGroups, companyOnlyContact } from '../data/file-party.js?v=202612080820';
-import { ENTITY_TYPES } from '../data/templates.js?v=202612221920';
+import { ENTITY_TYPES } from '../data/templates.js?v=202612222000';
 import { showMdQuestions, processorChoices, referralPartyByRole, encodeReferral, referralFromForm } from '../data/place-order.js?v=202612080470';
 import { closerChoices, resolveCloser } from '../data/closer.js?v=202612080470';
 import { preprocessorChoices, paintPreprocessorSelect, NO_PREPROCESSOR_HOWTO } from '../data/preprocessor-pick.js?v=202612080820';
@@ -39,7 +39,7 @@ import { BUYER_AGENT_TC, LISTING_AGENT_TC, agentTcLabel, coordinatorContactType,
 import { lenderFieldsHtml, lenderContactRowHtml, mountLossPayee, mountCplSame } from './lender-section.js?v=202612080820';
 import { sameUploadId } from '../data/supabase-nov5.js?v=202612171215';
 import { inviteOnOpen, openInviteSummary } from '../data/open-invites.js?v=202612111300';
-import { enableFileDrop } from './file-drop.js?v=202612221920';   // MF-173: drag and drop files to upload
+import { enableFileDrop } from './file-drop.js?v=202612222000';   // MF-173: drag and drop files to upload
 // John, Nov 2 (a real contract had two buyers and two sellers): Buyer and Seller take one or more people. Each row is the same type-to-search picker;
 // "+ Add another buyer / seller" adds a row, rows can be removed before the order is created. Row 1 keeps the field name p:<role>, row n is p:<role>:<n>.
 // Each person becomes their own deal_participants row, so each buyer / seller gets their own copy of the client intake tasks (existing per-person behaviour).
