@@ -1040,5 +1040,7 @@ function startHeartbeat(u) { if (!u || !u.hrEmployeeId) { stopHeartbeat(); retur
 function stopHeartbeat() { if (hbTimer) clearInterval(hbTimer); hbTimer = null; hbUser = null; }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && hbTimer) beat(); });
 window.claHrHeartbeat = { start: startHeartbeat, stop: stopHeartbeat, beat };
+// BOOT-RETRY-1: every static import above loaded, so the startup-failure reload in index.html stops here and forgets its count.
+try { window.__CLA_BOOTED = true; sessionStorage.removeItem('cla_boot_retry'); } catch (e) { /* private mode */ }
 render();
 guardPageFromFileDrops();   // MF-173

@@ -13,6 +13,13 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Portal startup: recover from a temporary server error (BOOT-RETRY-1)
+- **Status:** In review (pull request open, no database change). Source: the TEST walkthrough on main (e2e-roles-test.yml run 51270856974, Dec 23 2026) failed on all three attempts because GitHub Pages answered one startup script file with HTTP 503 and the page stayed blank.
+- **How it should work:** if a startup script file fails to load, the portal reloads itself (at most twice) instead of showing a blank page. If it still cannot load, it shows "The portal didn't load. Check your connection and try again." with a Reload button.
+- **What's built:** a small inline script in index.html that notices a failed local script file (or a finished page where the portal never started) and reloads after a short wait; app.js marks the portal started and clears the retry count. A normal load makes no extra requests.
+- **Missing:** nothing known. A file that hangs without failing or finishing is not covered by the backstop, which waits for the page to finish loading.
+- Test: test/test-boot-retry.js.
+
 ## Mobile file pages: buyers and sellers get the latest top row on a phone (MF-179)
 - **Status:** In review (PR open, no database change). Matt Landsberg, email "Portal Test Feedback Dec 22" (Gmail 1a29eaf7466c95e0, Dec 22 2026 11:56 AM ET); answered Dec 22 2026 1:56 PM ET (Gmail 1a29f1ce7245feea): "they were correct based on the latest design. I'm not sure what was clicked on to revert back to the original design." Tracker row 709.
 - **How it should work:** on a phone, every screen in a file shows the latest top-tab design for buyers and sellers too, the same row other roles got in MF-170 (This File, then the tasks, messages and documents buttons).

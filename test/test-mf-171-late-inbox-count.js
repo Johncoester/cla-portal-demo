@@ -17,6 +17,7 @@ let fail = 0;
 const ok = (c, m) => { if (c) console.log('ok', m); else { fail++; console.log('FAIL', m); } };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const stamp = readFileSync(new URL('../index.html', import.meta.url), 'utf8').match(/js\/app\.js\?v=(\d+)/)[1];
+const adapterStamp = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8').match(/data\/adapter\.js\?v=(\d+)/)[1];
 
 async function boot({ who, dealId, stripUnread, holdCounts }) {
   const { window, document } = parseHTML('<!doctype html><html><body><div id="app"></div></body></html>');
@@ -33,7 +34,7 @@ async function boot({ who, dealId, stripUnread, holdCounts }) {
   window.location = location; globalThis.location = location;
   window.history = { replaceState() {} }; globalThis.history = window.history;
   // the same adapter module instance the shell loads (js/app.js imports it with the cache stamp)
-  const { getAdapter } = await import('../js/data/adapter.js?v=' + stamp);
+  const { getAdapter } = await import('../js/data/adapter.js?v=' + adapterStamp);
   const api = await getAdapter();
   const orig = { getDeal: api.getDeal, getOrderOverview: api.getOrderOverview };
   if (stripUnread) {
