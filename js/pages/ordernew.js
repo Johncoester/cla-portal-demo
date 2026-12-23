@@ -39,6 +39,7 @@ import { BUYER_AGENT_TC, LISTING_AGENT_TC, agentTcLabel, coordinatorContactType,
 import { lenderFieldsHtml, lenderContactRowHtml, mountLossPayee, mountCplSame } from './lender-section.js?v=202612080820';
 import { sameUploadId } from '../data/supabase-nov5.js?v=202612171215';
 import { inviteOnOpen, openInviteSummary } from '../data/open-invites.js?v=202612111300';
+import { enableFileDrop } from './file-drop.js?v=202612222000';   // MF-173: drag and drop files to upload
 // John, Nov 2 (a real contract had two buyers and two sellers): Buyer and Seller take one or more people. Each row is the same type-to-search picker;
 // "+ Add another buyer / seller" adds a row, rows can be removed before the order is created. Row 1 keeps the field name p:<role>, row n is p:<role>:<n>.
 // Each person becomes their own deal_participants row, so each buyer / seller gets their own copy of the client intake tasks (existing per-person behaviour).
@@ -715,6 +716,7 @@ export async function render({ api, user, go }) {
     const armFiles = (input, list, visId, rowsOf) => input.addEventListener('change', () => { list.innerHTML = toText(rowsOf()); const ask = $(`[data-vis-prompt="${visId}"]`, root); if (ask) ask.hidden = !input.files.length; if (input.files.length) { const vis = $('#' + visId, root); if (vis) vis.focus(); } });
     armFiles(fileIn, fileList, 'nof-vis', () => html`${[...fileIn.files].map((f, i) => html`<div class="nof-file" data-file="${i}"><strong>${f.name}</strong> <span class="muted small">${fmtSize(f.size)}</span>
       <label>Document type<select data-doctype="${i}" aria-label="Document type for ${f.name}"><option value="">Choose&hellip;</option>${options(DOC_TYPES, '')}</select></label></div>`)}`);
+    enableFileDrop(fileIn); enableFileDrop(txIn);   // MF-173: dropped files land in the same input and run the same change handler
     armFiles(txIn, txList, 'tx-vis', () => html`${[...txIn.files].map((f) => html`<div class="nof-file"><strong>${f.name}</strong> <span class="muted small">${fmtSize(f.size)}</span></div>`)}`);
     const syncMd = () => { const box = $('#md-occ', root); const on = showMdQuestions($('[name=state]', root).value, refi()); box.hidden = !on; if (!on) $$('select', box).forEach((s) => { s.value = ''; }); };
     // MF-136: the name typed on a buyer / seller row (picker text, first + last, or entity name) or in an agent / lender box, '' when nothing is typed.

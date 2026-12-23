@@ -14,9 +14,10 @@ import { CLS, LABEL } from './dealtasks.js?v=202612222000';
 import { bindAddressFill } from '../data/address-fill.js?v=202612080470';
 import { brokerMailPrompt, fillMailFromBroker, isFedExOvernightPayout } from '../data/broker-mail-address.js?v=202612080460';
 import { AGENT_ROLE_SIDE } from '../data/agent-fees.js?v=202611246500';
-import { prepareCommissionEdit, saveCommissionFromTask, parseCommissionTyped, parseBrokerFeeTyped, COMMISSION_EDIT_HINT, COMMISSION_READONLY_HINT, AGENT_COMMISSION_READONLY_HINT, agentCommissionWords, isCommissionMoneyField, commissionCurrency, hideCommissionTemplateTag, cleanTaskDescription, plainCommissionAnswers } from '../data/commission-task-edit.js?v=202612222000';
+import { prepareCommissionEdit, saveCommissionFromTask, parseCommissionTyped, parseBrokerFeeTyped, COMMISSION_EDIT_HINT, COMMISSION_READONLY_HINT, AGENT_COMMISSION_READONLY_HINT, agentCommissionWords, STAFF_COMMISSION_EDIT_HINT, STAFF_COMMISSION_REASON_HINT, COMMISSION_REASON_FIELD, COMMISSION_REASON_ERROR, isCommissionMoneyField, commissionCurrency, hideCommissionTemplateTag, cleanTaskDescription, plainCommissionAnswers } from '../data/commission-task-edit.js?v=202612222000';
 import { nameTasks, taskRoleLabel } from '../data/task-party-names.js?v=202611300600';
 import { nextTaskHref } from '../data/next-task.js?v=202612121540';   // MF-144
+import { enableFileDropAll } from './file-drop.js?v=202612222000';   // MF-173: drag and drop files to upload
 const readFile = (f) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(new Error('Could not read the file.')); r.readAsDataURL(f); });
 
 // The task page and the processor Tasks "Expand all" use the same fields, save, and complete rules.
@@ -151,9 +152,11 @@ export function intakeFormHtml(t, { page = false, state = '', doneReadOnly = fal
     // MF-127: the agent on this side can type their Commission ($) here (it is saved in Agent fees). Everyone else sees a plainly read-only box.
     const typeHere = f.k === 'commission_shown' && !!t.commissionEdit;
     const ro = f.readonly && !typeHere ? raw('readonly aria-readonly="true"') : '';
-    const hint = f.k === 'commission_shown' ? (typeHere ? html`<span class="muted small" data-commission-hint="edit">${COMMISSION_EDIT_HINT}</span>`
+    // MF-174: CLA staff (and a TC) who may change Agent fees can overwrite the amount here; same box, same save.
+    const staffHere = typeHere && !!t.commissionEdit.staff;
+    const hint = f.k === 'commission_shown' ? (typeHere ? html`<span class="muted small" data-commission-hint="edit">${staffHere ? (t.commissionEdit.needReason ? STAFF_COMMISSION_REASON_HINT : STAFF_COMMISSION_EDIT_HINT) : COMMISSION_EDIT_HINT}</span>`
       : html`<span class="muted small" data-commission-hint="readonly">${t.agentNoFeesBox ? html`${t.commissionFromFees == null ? 'Not entered yet. ' : ''}${AGENT_COMMISSION_READONLY_HINT}` : html`${t.commissionFromFees == null ? 'Not entered in Agent fees yet. ' : ''}${COMMISSION_READONLY_HINT}`}</span>`) : '';
-    return html`<label class="fld${ro ? ' fld-readonly' : ''}" data-k="${f.k}">${f.label}${ifApplicable(f)} ${req}<input type="${type}" name="${f.k}" value="${val}" ${extra ? raw(extra) : ''}${isCommissionMoneyField(t, f) ? raw(' data-commission-money') : ''} ${ro}>${hint}<span class="ferr"></span></label>`;
+    return html`<label class="fld${ro ? ' fld-readonly' : ''}" data-k="${f.k}">${f.label}${ifApplicable(f)} ${req}<input type="${type}" name="${f.k}" value="${val}" ${extra ? raw(extra) : ''}${isCommissionMoneyField(t, f) ? raw(' data-commission-money') : ''} ${ro}>${hint}<span class="ferr"></span></label>${staffHere && t.commissionEdit.needReason ? html`<label class="fld span2" data-k="${COMMISSION_REASON_FIELD}" data-commission-reason><span>Reason for the commission change</span> <span class="muted small">(needed only if you change Commission ($); the agent will see it)</span><input type="text" name="${COMMISSION_REASON_FIELD}" maxlength="500" autocomplete="off"><span class="ferr"></span></label>` : ''}`;
   };
   const tplLabel = t.template ? html`${t.template.code} v${t.template.version}` : (t.templateCode ? html`${t.templateCode} v${t.templateVersion}` : 'n/a');
   const answers = html`${t.maskedAnswers ? html`<p class="muted small" data-masked>Bank account numbers show the last 4 digits only. The client and the processor see them in full.</p>` : ''}<dl class="answers">${fields.filter((f) => f.type !== 'info' && fieldActive(f, v) && v[f.k] !== undefined).map((f) => html`<dt>${f.label}${ifApplicable(f)}</dt><dd>${f.type === 'checkbox' ? 'Yes' : f.type === 'doc' ? docName(v[f.k]) : f.type === 'mortgages' ? html`${mortgageSummaryLines(v[f.k]).map((l) => html`<div>${l}</div>`)}` : isCommissionMoneyField(t, f) ? commissionCurrency(v[f.k]) : v[f.k]}</dd>`)}</dl>`;   // NG-15
@@ -313,6 +316,7 @@ export function mountIntakeForm(root, { api, t, afterSave }) {
   form.dataset.bound = '1';
   watchFormRemovals(form.ownerDocument);
   watchEditsWhileSaving(form, t);
+  enableFileDropAll(form, 'input[data-file]');   // MF-173: each task upload box also takes a dropped file (same input, same save checks)
   const sync = () => { const cur = {}; new FormData(form).forEach((val, k) => { cur[k] = val; }); t.fields.filter((f) => f.type === 'checkbox').forEach((f) => { if (cur[f.k]) cur[f.k] = true; });   /* a ticked box counts as true ("+ Add entity") */ t.fields.forEach((f) => { const el = $(`.fld[data-k="${f.k}"]`, form); if (el) el.hidden = !fieldActive(f, cur); }); const spouseBox = $('[data-spouse-section]', form); if (spouseBox) { const statusEl = form.querySelector('[name="marital_status"]'); spouseBox.hidden = spouseSectionHidden(statusEl ? statusEl.value : cur.marital_status); } };
   const writeMortgages = () => { const box = $('[data-mortgages]', form); if (!box) return; const hidden = $('input[type="hidden"]', box);
     const rows = $$('[data-mortgage-row]', box).map((row) => ({ lender: $('[data-mlender]', row).value, servicer: ($('[data-mservicer]', row) || { value: '' }).value, phone: ($('[data-mphone-keep]', row) || { value: '' }).value, loan_number: $('[data-mloan]', row).value, loan_type: $('[data-mtype]', row).value }));
@@ -406,6 +410,13 @@ export function mountIntakeForm(root, { api, t, afterSave }) {
     if (t.commissionEdit) {
       const box = form.querySelector('[name="commission_shown"]');
       parseCommissionTyped(box ? box.value : '');
+      // MF-174: a missing reason is refused here too, before any request (uploads included); nothing changes, what was typed stays
+      if (t.commissionEdit.needReason && box) {
+        const { n } = parseCommissionTyped(box.value); const rb = form.querySelector(`[name="${COMMISSION_REASON_FIELD}"]`);
+        if (n != null && !(t.commissionEdit.amount != null && Math.round(n * 100) === Math.round(t.commissionEdit.amount * 100)) && String(rb ? rb.value : '').trim().length < 3) {
+          const e = new Error(COMMISSION_REASON_ERROR); e.fieldErrors = [{ k: COMMISSION_REASON_FIELD, msg: COMMISSION_REASON_ERROR }]; throw e;
+        }
+      }
     }
     // Broker fee ($): same pattern as MF-127. A bad value is refused here, on Save, before any request.
     const brokerBox = form.querySelector('[name="broker_fee"]');
@@ -435,7 +446,8 @@ export function mountIntakeForm(root, { api, t, afterSave }) {
       showSsnMask(ssnInput);
     }
     // MF-127: a commission the agent typed on this task goes to Agent fees first; if that fails, nothing else is saved and what they typed stays
-    if (t.commissionEdit) await saveCommissionFromTask(api, t, data.commission_shown);
+    if (t.commissionEdit) await saveCommissionFromTask(api, t, data.commission_shown, data[COMMISSION_REASON_FIELD]);
+    delete data[COMMISSION_REASON_FIELD];   // MF-174: the reason goes to the Agent fees history, never into the task answers
     // MF-122: the agent's own note is saved first, after the checks above; a note over the limit is refused with no save
     const noteBox = form.querySelector(`[name="${AGENT_NOTE_FIELD}"]`);
     if (noteBox && t.agentNote && t.agentNote.canWrite) {

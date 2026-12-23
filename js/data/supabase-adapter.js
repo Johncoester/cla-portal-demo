@@ -1140,6 +1140,9 @@ export async function createSupabaseAdapter(cfg) {
       const ids = new Set(w.map((r) => r.id)); return (camel(ok(await sb.rpc('message_recipients', { p_deal: dealId }))) || []).map((r) => ({ ...r, wireOk: ids.has(r.id) }));
     },
     async createThread(dealId, { subject, participantIds, body }) { return { id: ok(await sb.rpc('create_thread', { p_deal: dealId, p_subject: subject, p_participants: participantIds, p_body: body })) }; },
+    // FF-137 (Francis, Dec 21 2026): a buyer or seller starts a conversation without the file's Preprocessor. Same checks as create_thread;
+    // the database ignores the choice for anyone who is not a buyer or seller on the file.
+    async createThreadWithoutPreprocessor(dealId, { subject, participantIds, body }) { return { id: ok(await sb.rpc('create_thread_without_preprocessor', { p_deal: dealId, p_subject: subject, p_participants: participantIds, p_body: body })) }; },
     // MF-111 (Matt, Dec 2): a buyer, seller or agent writes to the CLA Title inbox of a file that has no Processor yet (migration 20261202180000).
     async createFileInboxThread(dealId, { subject, body }) {
       const res = await sb.rpc('create_file_inbox_thread', { p_deal: dealId, p_subject: subject, p_body: body });
@@ -1728,14 +1731,17 @@ export async function createSupabaseAdapter(cfg) {
     const { text } = messageText(bodyHtml);
     const incoming = Array.isArray(files) ? files : [];
     if (!text && !incoming.length) throw new Error('Write a message first.');
-    let thread = threadId || ''; let invited = null;
+    let thread = threadId || ''; let invited = null; let preReply = false;
     if (thread) {
       const parts = camel(ok(await sb.from('thread_participants').select('profile_id').eq('thread_id', thread))) || [];
       if (!parts.some((p) => p.profileId === user.id)) {
         // MF-111: CLA staff who can read a file inbox conversation join it with their first reply. Anyone else is still refused.
         const inbox = user.role !== 'Outside user' ? await sb.from('threads').select('file_inbox').eq('id', thread).single() : null;
-        if (!(inbox && !inbox.error && inbox.data && inbox.data.file_inbox)) throw new Error('You are not part of this conversation.');
-        ok(await sb.rpc('join_file_inbox_thread', { p_thread: thread }));
+        if (inbox && !inbox.error && inbox.data && inbox.data.file_inbox) ok(await sb.rpc('join_file_inbox_thread', { p_thread: thread }));
+        // FF-137 (Francis, Dec 22 2026): a Preprocessor can reply in any file conversation they can read. preprocessor_reply adds them to the
+        // conversation and saves the reply together; the database checks the role and the read rule.
+        else if (user.role === 'Preprocessor') preReply = true;
+        else throw new Error('You are not part of this conversation.');
       }
       const row = camel(ok(await sb.from('threads').select('deal_id').eq('id', thread).single()));
       dealId = row.dealId;
@@ -1770,7 +1776,8 @@ export async function createSupabaseAdapter(cfg) {
     if (threadId) {
       if (!text && !savedFiles.length) throw new Error(failedFiles[0] ? failedFiles[0].reason : 'Write a message first.');
       const note = savedFiles.length ? `${text || '(file shared)'}\n\nFiles on this order: ${savedFiles.map((f) => f.name).join(', ')}` : text;
-      ok(await sb.from('messages').insert({ thread_id: thread, author_id: user.id, body: note.slice(0, 4000), body_html: messageText(bodyHtml).clean || '' }));
+      if (preReply) ok(await sb.rpc('preprocessor_reply', { p_thread: thread, p_body: note.slice(0, 4000), p_body_html: messageText(bodyHtml).clean || '' }));
+      else ok(await sb.from('messages').insert({ thread_id: thread, author_id: user.id, body: note.slice(0, 4000), body_html: messageText(bodyHtml).clean || '' }));
     } else if (savedFiles.length) {
       ok(await sb.from('messages').insert({ thread_id: thread, author_id: user.id, body: `Files on this order: ${savedFiles.map((f) => f.name).join(', ')}`.slice(0, 4000) }));
     }
@@ -1782,7 +1789,8 @@ export async function createSupabaseAdapter(cfg) {
     const parts = camel(ok(await sb.from('thread_participants').select('profile_id').eq('thread_id', id))) || [];
     const ids = parts.map((p) => p.profileId).filter(Boolean);
     // MF-111: CLA staff can open a file inbox conversation they are not on yet (the database lets only staff who read the file see it)
-    if (user && !ids.includes(user.id) && !(t.fileInbox && user.role !== 'Outside user')) throw new Error('You are not part of this conversation.');
+    // FF-137 (Francis, Dec 22 2026): a Preprocessor can open any conversation the database lets them read (threads_select / thread_member).
+    if (user && !ids.includes(user.id) && !(t.fileInbox && user.role !== 'Outside user') && user.role !== 'Preprocessor') throw new Error('You are not part of this conversation.');
     // FF-070 (Janine, Nov 12): thread_people fills the name and role of people (usually CLA staff) the viewer's profiles read hides
     // FF-055 / MF-048: people the conversation is held for (invited, no portal login yet). A site without the function shows none.
     const held = sb.rpc('thread_invitees_list', { p_threads: [id] }).then((r) => (r && !r.error && Array.isArray(r.data) ? r.data : []), () => []);

@@ -76,7 +76,11 @@ for (const rel of ['index.html']) {
   const bootPreload = (l) => /^\+(  <script type="module" async>\/\* Boot speed|     download\. app\.js gets|    var cfg = window\.CLA_PORTAL_CONFIG|    if \(cfg\.mode === 'supabase'\) import\(|    import\('\.\/js\/data\/adapter\.js\?v=\d+'\)\.then)/.test(l);
   // Round six (Dec 8 2026) adds the generated modulepreload list and the small claPreload script (tools/modulepreload.mjs; test/test-modulepreload.js checks them). Rule 5: this is the only edit to this test.
   const roundSix = (l) => /^\+( {2}<!-- modulepreload:app:|.*modulepreload|.*claPreload|.*CLA_PRELOAD|     Place Order is pointed at)/.test(l);
-  ok(diff.length === 0 || diff.every((l) => /\?v=2026(11|12)\d+/.test(l) || bootPreload(l) || roundSix(l)), rel + ' changes only cache stamps (and the boot-speed early import)');
+  // BOOT-RETRY-1 (rule 5): index.html gains one inline startup-recovery script before the modulepreload list (a GitHub Pages 503 on a
+  // startup file left a blank page). Only the lines of that script, read from index.html itself, are allowed besides cache stamps.
+  const bootRetryText = read('index.html'); const br1 = bootRetryText.indexOf('  <script>/* BOOT-RETRY-1'), br2 = bootRetryText.indexOf('})();</script>', br1);
+  const bootRetryLines = new Set(br1 < 0 || br2 < 0 ? [] : bootRetryText.slice(br1, br2 + '})();</script>'.length).split('\n').map((l) => '+' + l));
+  ok(diff.length === 0 || diff.every((l) => /\?v=2026(11|12)\d+/.test(l) || bootPreload(l) || roundSix(l) || bootRetryLines.has(l)), rel + ' changes only cache stamps (and the boot-speed early import)');
 }
 
 const { window, document } = parseHTML('<!doctype html><html><body><div id="app"></div><div id="toasts"></div></body></html>');

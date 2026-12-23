@@ -42,7 +42,7 @@ export function scrollToAddCoordinator(root) {
   }
   return true;
 }
-import { gmailCardHtml, mountGmailCard } from './gmail-card.js?v=202612172345';
+import { gmailCardHtml, mountGmailCard } from './gmail-card.js?v=202612222000';
 import { e2eGmailSetupHtml, mountE2eGmailSetup } from './e2e-gmail-setup.js?v=202611161500';
 import { isRealEstateAgent } from '../data/agent-tc-links.js?v=202612080470';
 import { agentTcSectionHtml, mountAgentTcSection } from './agent-tc-panel.js?v=202612080470';

@@ -17,6 +17,7 @@ let fail = 0;
 const ok = (c, m) => { if (c) console.log('ok', m); else { fail++; console.log('FAIL', m); } };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const stamp = readFileSync(new URL('../index.html', import.meta.url), 'utf8').match(/js\/app\.js\?v=(\d+)/)[1];
+const adapterStamp = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8').match(/data\/adapter\.js\?v=(\d+)/)[1];
 
 async function boot({ who, dealId, stripUnread, holdCounts }) {
   const { window, document } = parseHTML('<!doctype html><html><body><div id="app"></div></body></html>');
@@ -33,7 +34,7 @@ async function boot({ who, dealId, stripUnread, holdCounts }) {
   window.location = location; globalThis.location = location;
   window.history = { replaceState() {} }; globalThis.history = window.history;
   // the same adapter module instance the shell loads (js/app.js imports it with the cache stamp)
-  const { getAdapter } = await import('../js/data/adapter.js?v=' + stamp);
+  const { getAdapter } = await import('../js/data/adapter.js?v=' + adapterStamp);
   const api = await getAdapter();
   const orig = { getDeal: api.getDeal, getOrderOverview: api.getOrderOverview };
   if (stripUnread) {
@@ -113,10 +114,28 @@ for (const [who, label] of roles) {
 }
 
 // Light layout: TC, buyer, seller and an agent who is also a client have no This File top buttons, so nothing changes for them.
-for (const [who, dealId, label] of [['u-tc', 'deal-1', 'Transaction Coordinator'], ['u-buyer', 'deal-1', 'Client-Buyer'], ['u-seller', 'deal-1', 'Client-Seller'], ['u-selfrep', 'deal-4', 'agent who is also a client']]) {
+// MF-179 (Matt Landsberg, Dec 22 2026, tracker row 709): buyers and sellers on a phone now get the same top row as the other
+// roles, including the Messages button with the unread count. The old loop also required Client-Buyer and Client-Seller to have
+// no top buttons; that was the MF-170 choice to leave the client layout alone, which MF-179 changes. TC and an agent who is also
+// a client are unchanged and still checked here; buyers and sellers are checked below for the same count as the menu.
+for (const [who, dealId, label] of [['u-tc', 'deal-1', 'Transaction Coordinator'], ['u-selfrep', 'deal-4', 'agent who is also a client']]) {
   const b = await boot({ who, dealId, stripUnread: true, holdCounts: false });
   const s = b.snap();
   ok(s.clientShell && !s.quickNav, `${label}: light file layout, no top Inbox button added (client shell ${s.clientShell}, top buttons ${s.quickNav})`);
+  b.restore();
+}
+for (const [who, dealId, label] of [['u-buyer', 'deal-1', 'Client-Buyer'], ['u-seller', 'deal-1', 'Client-Seller']]) {
+  // The client pages read their counts while the page draws (not after it paints), so the counts read is not held back here.
+  const b = await boot({ who, dealId, stripUnread: true, holdCounts: false });
+  let s = b.snap();
+  ok(s.clientShell && s.quickNav, `${label}: MF-179 phone top row next to This File is on the page (client shell ${s.clientShell}, top buttons ${s.quickNav})`);
+  ok(s.menu !== '' && Number(s.menu) > 0 && s.top !== '' && same(s), `${label}: the top Messages button shows the same number as the This File menu's Messages entry (${show(s)})`);
+  await b.read(2);
+  s = b.snap();
+  ok(s.top === '2' && same(s), `${label}: after a conversation is read (count 2) the top Messages button follows the menu (${show(s)})`);
+  await b.read(0);
+  s = b.snap();
+  ok(s.top === '' && s.topShownCount === 0 && same(s), `${label}: at zero the top Messages badge is hidden (${show(s)})`);
   b.restore();
 }
 
