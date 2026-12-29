@@ -109,7 +109,17 @@ test('buyer message is still there after a reload', async ({ page, issues }) => 
   expect(freshIssues(issues)).toEqual([]);
 });
 
-test('buyer can ask for an update on every listed topic', async ({ page, issues }) => {
+// MF-182 (Matt, Dec 27 2026): "Ask for an update" is switched off for now (ASK_FOR_UPDATE_ON in js/pages/client-overview.js).
+test('MF-182: buyer does not see Ask for an update for now', async ({ page, issues }) => {
+  await signIn(page, 'buyer');
+  await openMockFile(page);
+  await expect(page.locator('[data-co-progress]')).toBeVisible();
+  await expect(page.locator('[data-co-ask]')).toHaveCount(0);
+  expect(freshIssues(issues)).toEqual([]);
+});
+
+// Kept for when the feature comes back: turn this back into test(...) together with ASK_FOR_UPDATE_ON.
+test.skip('buyer can ask for an update on every listed topic', async ({ page, issues }) => {
   onTest('JN-44a');
   await signIn(page, 'buyer');
   await openMockFile(page);
