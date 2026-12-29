@@ -22,6 +22,15 @@ This file lists the portal's major features: how each one should work, how far a
 - **Speed:** nothing extra on page load. Saved signatures and templates stay small.
 - Spec: [docs/specs/jn-crm-email-images.md](docs/specs/jn-crm-email-images.md). Pull request: [PR 723](https://github.com/Johncoester/cla-portal-demo/pull/723). Tests: test/test-crm-email-images.js, test/test-crm-email-images-sql.sh.
 
+## Propose a closing time: remote online notarization for buyers on cash deals only (MF-185)
+- **Status:** In review (pull request open, no database change). Matt Landsberg, email "Portal Feedback Dec 27" (Dec 27 2026 3:13 PM ET, Gmail 1a2b92392548a74c), confirmed Dec 28 2026 11:19 AM ET (Gmail 1a2bd7392f282a76). Tracker row 730.
+- **How it should work:** a buyer can propose remote online notarization only on a cash deal. On a financed deal the choice is hidden completely. Sellers can still pick it on financed deals.
+- **What's built:** in Propose a closing time, "Remote (online)" is left out for a buyer when the file has a loan amount above 0 or is a refinance. This includes a buyer who is also their own agent.
+- **Decisions:** a file with no loan amount counts as cash, the same test the rest of the portal uses. Agents proposing for a buyer were not part of the request and are unchanged.
+- **Missing:** the limit is on the screen only; the database does not enforce it. Earlier proposals are left as they are.
+- **Speed:** no extra calls.
+- Test: test/test-mf-185-buyer-ron-cash-only.js.
+
 ## Messages: Start a conversation shows the Processor's name (MF-184)
 - **Status:** In review (pull request open, no database change). Matt Landsberg, email "Portal Feedback Dec 27" (Dec 27 2026 3:13 PM ET, Gmail 1a2b92392548a74c), confirmed Dec 28 2026 11:19 AM ET (Gmail 1a2bd7392f282a76). Tracker row 729.
 - **How it should work:** when a buyer or seller starts a conversation, To shows the assigned Processor by name, for example "Caroline Kim (Processor)".
