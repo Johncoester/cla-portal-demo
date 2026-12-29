@@ -13,6 +13,15 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Propose a closing time: remote online notarization for buyers on cash deals only (MF-185)
+- **Status:** In review (pull request open, no database change). Matt Landsberg, email "Portal Feedback Dec 27" (Dec 27 2026 3:13 PM ET, Gmail 1a2b92392548a74c), confirmed Dec 28 2026 11:19 AM ET (Gmail 1a2bd7392f282a76). Tracker row 730.
+- **How it should work:** a buyer can propose remote online notarization only on a cash deal. On a financed deal the choice is hidden completely. Sellers can still pick it on financed deals.
+- **What's built:** in Propose a closing time, "Remote (online)" is left out for a buyer when the file has a loan amount above 0 or is a refinance. This includes a buyer who is also their own agent.
+- **Decisions:** a file with no loan amount counts as cash, the same test the rest of the portal uses. Agents proposing for a buyer were not part of the request and are unchanged.
+- **Missing:** the limit is on the screen only; the database does not enforce it. Earlier proposals are left as they are.
+- **Speed:** no extra calls.
+- Test: test/test-mf-185-buyer-ron-cash-only.js.
+
 ## My Orders: Mail Boss tab for incoming file emails (MF-176)
 - **Status:** In review (pull request open, database change, needs Rule 27 review). Matt Landsberg, email "Portal Test Feedback Dec 22" (Gmail 1a29eaf7466c95e0, Dec 22 2026 11:56 AM ET): "create a "Mail Boss" tab so a processor can see all file-specific emails that have come in for a file (and others can also see and assist in responding). This will be a tab/button at the My Orders Screen." Answers: Gmail 1a29f1ce7245feea and Gmail 1a29f389a8159007 (Dec 22 2026 2:26 PM ET).
 - **How it should work:** a Mail Boss tab on My Orders lists the emails that came in on CLA files, across files, newest first, not grouped by file. CLA operations can see them and open one to read and reply from the file's Email tab. Only emails tied to a file. Sales people are left out for now. CLA transaction coordinators yes; transaction coordinators working with an agent no.
