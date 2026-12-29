@@ -13,6 +13,14 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Tasks: status visible on a phone without scrolling sideways (MF-183)
+- **Status:** In review (pull request open, no database change). Matt Landsberg, email "Portal Feedback Dec 27" (Dec 27 2026 3:13 PM ET, Gmail 1a2b92392548a74c), confirmed Dec 28 2026 11:19 AM ET (Gmail 1a2bd7392f282a76). Tracker row 728.
+- **How it should work:** on a phone, every role sees each task's status (such as "Done") without scrolling sideways.
+- **What's built:** look only (CSS). On screens 640px and narrower each task is a stacked block: the task name and its status on the first line, then who it's for, the due date and the buttons. Covers the file Tasks list for all roles, the staff Tasks page and the coordinator dashboard task list. The green, navy, orange and red row colors stay. Wider screens are unchanged.
+- **Missing:** nothing known. The Task Grid (one column per task) is a different layout and is unchanged.
+- **Speed:** CSS only.
+- Test: test/test-mf-183-mobile-task-status.js.
+
 ## File Overview: "Ask for an update" switched off for now (MF-182)
 - **Status:** In review (pull request open, no database change). Matt Landsberg, email "Portal Feedback Dec 27" (Dec 27 2026 3:13 PM ET, Gmail 1a2b92392548a74c), confirmed Dec 28 2026 11:19 AM ET (Gmail 1a2bd7392f282a76). Tracker row 727.
 - **How it should work:** buyers, sellers, agents and agents' TCs don't see "Ask for an update" / "Request Update" for now. Questions go through Messages. Matt plans to bring the feature back in a new form.
