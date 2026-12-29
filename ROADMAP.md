@@ -21,6 +21,23 @@ This file lists the portal's major features: how each one should work, how far a
 - **Speed:** CSS only.
 - Test: test/test-mf-183-mobile-task-status.js.
 
+## File Overview: "Ask for an update" switched off for now (MF-182)
+- **Status:** In review (pull request open, no database change). Matt Landsberg, email "Portal Feedback Dec 27" (Dec 27 2026 3:13 PM ET, Gmail 1a2b92392548a74c), confirmed Dec 28 2026 11:19 AM ET (Gmail 1a2bd7392f282a76). Tracker row 727.
+- **How it should work:** buyers, sellers, agents and agents' TCs don't see "Ask for an update" / "Request Update" for now. Questions go through Messages. Matt plans to bring the feature back in a new form.
+- **What's built:** one switch (ASK_FOR_UPDATE_ON in js/pages/client-overview.js) hides the button, the form and the person's own list of update requests. The forms and saved requests are kept. CLA staff still see and can answer update requests.
+- **Missing:** the replacement Matt mentioned.
+- **Speed:** one fewer read on the buyer and seller overview.
+- Test: test/test-mf-182-hide-ask-update.js.
+
+## File links: a clear message when the signed-in account can't open the file (MF-188)
+- **Status:** In review (pull request open, no database change). Matt Landsberg, email "Portal Feedback Dec 27" (Dec 27 2026 3:13 PM ET, Gmail 1a2b92392548a74c), confirmed Dec 28 2026 11:19 AM ET (Gmail 1a2bd7392f282a76). Tracker row 733. The new-file link for MD-26-98006 showed "cannot coerce the result to a single JSON object".
+- **What was wrong:** the browser that opened both links was still signed in to a different test account (the seller on MD-26-97814), which is not on MD-26-98006. The database rightly hid the file and the portal showed its raw error. The agent and the agent's TC on that file are two different logins, and both have access.
+- **How it should work:** someone who opens a file link under the wrong account is told which account they are signed in with and can switch to the right one.
+- **What's built:** a plain "This file isn't available" screen with the signed-in account and a "Switch account" button. It logs out and, after the next sign-in, returns to the same file. Who can open a file is unchanged.
+- **Missing:** nothing known. Matt to retest.
+- **Speed:** no extra page calls or queries.
+- Test: test/test-mf-188-file-link-wrong-account.js.
+
 ## My Orders: Mail Boss tab for incoming file emails (MF-176)
 - **Status:** In review (pull request open, database change, needs Rule 27 review). Matt Landsberg, email "Portal Test Feedback Dec 22" (Gmail 1a29eaf7466c95e0, Dec 22 2026 11:56 AM ET): "create a "Mail Boss" tab so a processor can see all file-specific emails that have come in for a file (and others can also see and assist in responding). This will be a tab/button at the My Orders Screen." Answers: Gmail 1a29f1ce7245feea and Gmail 1a29f389a8159007 (Dec 22 2026 2:26 PM ET).
 - **How it should work:** a Mail Boss tab on My Orders lists the emails that came in on CLA files, across files, newest first, not grouped by file. CLA operations can see them and open one to read and reply from the file's Email tab. Only emails tied to a file. Sales people are left out for now. CLA transaction coordinators yes; transaction coordinators working with an agent no.
