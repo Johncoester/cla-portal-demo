@@ -13,6 +13,14 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## File pages: Disbursement date hidden from clients and agents (MF-187)
+- **Status:** In review (pull request open, no database change). Matt Landsberg, email "Portal Feedback Dec 27" (Dec 27 2026 3:13 PM ET, Gmail 1a2b92392548a74c), confirmed Dec 28 2026 11:19 AM ET (Gmail 1a2bd7392f282a76). Tracker row 732.
+- **How it should work:** agents, buyers, sellers and agents' TCs don't see the Disbursement date. CLA staff keep it.
+- **What's built:** the Disbursement date is removed for those users from the file header and from "At a glance" on File Overview. The other places that show it (Place Order, Edit order, Accounting, Post-closing, CRM) are staff-only already.
+- **Missing:** nothing known. The "Disbursed Funds" milestone is a progress step, not the date, and stays.
+- **Speed:** no extra calls.
+- Test: test/test-mf-187-hide-disbursement-date.js.
+
 ## Propose a closing time: proposals as cards on a phone (MF-186)
 - **Status:** In review (pull request open, no database change). Matt Landsberg, email "Portal Feedback Dec 27" (Dec 27 2026 3:13 PM ET, Gmail 1a2b92392548a74c), confirmed Dec 28 2026 11:19 AM ET (Gmail 1a2bd7392f282a76). Tracker row 731.
 - **How it should work:** on a phone, buyers and sellers can read their proposed closing times easily, one card per proposal.
