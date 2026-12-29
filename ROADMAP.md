@@ -13,6 +13,14 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## Messages: Start a conversation shows the Processor's name (MF-184)
+- **Status:** In review (pull request open, no database change). Matt Landsberg, email "Portal Feedback Dec 27" (Dec 27 2026 3:13 PM ET, Gmail 1a2b92392548a74c), confirmed Dec 28 2026 11:19 AM ET (Gmail 1a2bd7392f282a76). Tracker row 729.
+- **How it should work:** when a buyer or seller starts a conversation, To shows the assigned Processor by name, for example "Caroline Kim (Processor)".
+- **What's built:** the name is taken from the file's CLA team, the same list the Overview uses. The Preprocessor line reuses that one read. The Reply window for a file email names the Processor too. Agents and staff keep their recipient list.
+- **Missing:** nothing known.
+- **Speed:** nothing on page load. At most one read when the window opens, shared with the Preprocessor line.
+- Test: test/test-mf-184-processor-name.js.
+
 ## Tasks: status visible on a phone without scrolling sideways (MF-183)
 - **Status:** In review (pull request open, no database change). Matt Landsberg, email "Portal Feedback Dec 27" (Dec 27 2026 3:13 PM ET, Gmail 1a2b92392548a74c), confirmed Dec 28 2026 11:19 AM ET (Gmail 1a2bd7392f282a76). Tracker row 728.
 - **How it should work:** on a phone, every role sees each task's status (such as "Done") without scrolling sideways.
