@@ -2,7 +2,8 @@
  * NOTHING IS SENT: Gmail is not connected. "Send" saves the email on the record as "Drafted (not sent)"; "Schedule" saves it as "Scheduled (not sent)".
  * Both stay on the record's Emails list for good (never deleted). Function only (no styling work). */
 import { html, raw, $, $$, guard, toast, modal, closeModal, fmtDateTime, fmtSize, toText } from '../ui.js?v=202611161500';
-import { richEditor, readFile } from './crm-rte.js?v=202612171215';
+import { richEditor, readFile, imageUploader } from './crm-rte.js?v=202612291500';
+import { COMPOSE_LIMIT, fitHtml } from '../data/crm-email-images.js?v=202612291500';
 import { moduleLabel } from '../data/crm-templates.js?v=202612171215';
 
 const EMOJI = ['🙂', '😀', '👍', '🎉', '🏠', '🔑', '📅', '✅', '📞', '✉️'];
@@ -44,7 +45,8 @@ export async function composeOverlay(api, me, entity, id, opts = {}) {
   const ctx = await api.getCrmComposeContext(entity, id);
   const sig = ctx.signature ? `<p><br></p><div data-signature>${ctx.signature}</div>` : '';
   const to = pills('to', ctx.to); const cc = pills('cc', []); const bcc = pills('bcc', []);
-  const ed = richEditor('compose', (opts.html || '<p><br></p>') + sig, { compose: true });
+  const upload = imageUploader(api);
+  const ed = richEditor('compose', (opts.html || '<p><br></p>') + sig, { compose: true, upload });
   const m = overlay(`Send Email: ${ctx.recordName}`, html`<form data-compose-email onsubmit="return false">
     <p class="muted small" data-not-sent-note><strong>Nothing is sent.</strong> ${ctx.sendNote} Send saves it as "Drafted (not sent)"; Schedule saves it as "Scheduled (not sent)".</p>
     <label>From<select name="from" data-compose-from>${ctx.from.map((f) => html`<option value="${f}">${f}</option>`)}</select></label> <a class="small" href="#/crm/signature" data-aliases-link>Aliases and signature</a>
@@ -84,6 +86,7 @@ export async function composeOverlay(api, me, entity, id, opts = {}) {
   const submit = (mode) => guard(async () => {
     const input = { entity: ctx.entity, entityId: ctx.id, from: $('[data-compose-from]', m).value, to: toCtl.get(), cc: ccCtl.get(), bcc: bccCtl.get(), subject: $('[data-compose-subject]', m).value, html: ctl.getHtml(), mode,
       scheduledAt: mode === 'schedule' ? $('[data-schedule-at]', m).value : null, templateId, attachments: files, attachReport: !!($('[data-attach-report]', m) || {}).checked };
+    if (upload) input.html = await fitHtml(input.html, COMPOSE_LIMIT, upload, 'email');   // the save would otherwise cut it off
     const r = await api.saveCrmEmail(input); closeOverlay(); toast(r.status === 'scheduled' ? 'Saved as Scheduled (not sent). Nothing was sent.' : 'Saved as Drafted (not sent). Nothing was sent.'); if (opts.done) opts.done(r); });
   $('[data-send-now]', m).addEventListener('click', submit('send'));
   $('[data-schedule-email]', m).addEventListener('click', () => { $('[data-schedule-row]', m).hidden = false; });

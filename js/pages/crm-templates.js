@@ -8,8 +8,8 @@
 import { html, raw, $, $$, guard, toast, modal, closeModal, pill, fmtDateTime, fmtSize } from '../ui.js?v=202611161500';
 import { TEMPLATE_MODULES, MODULE_CHOICE, moduleLabel, GALLERY_TABS, GALLERY, starterBlocks, VIEW_FOLDERS, templatesInView, GMAIL_NOTE, STATS_NOTE, templateHtml, textToHtml, ATTACH_EXT, isPersonalFolder } from '../data/crm-templates.js?v=202612171215';
 import { tabs, head } from './crm-kit.js?v=202612171215';
-import { richEditor, wireInputPicker, insertIntoInput, openPicker, copyText, readFile } from './crm-rte.js?v=202612171215';
-import { builder } from './crm-builder.js?v=202612171215';
+import { richEditor, wireInputPicker, insertIntoInput, openPicker, copyText, readFile, imageUploader } from './crm-rte.js?v=202612291500';
+import { builder } from './crm-builder.js?v=202612291500';
 
 const q = () => new URLSearchParams(location.hash.split('?')[1] || '');
 const crumbs = (extra) => [['CRM', '#/crm'], ['Templates', '#/crm/templates'], ...(extra ? [[extra]] : [])];
@@ -247,7 +247,7 @@ async function editorPage({ api, me, params, go, refresh }) {
   const ro = !t.canEdit; const fields = await api.crmMergeFields(t.module); const getFields = () => fields;
   const pending = [];   // files picked before the first save (uploaded right after it)
   let dirty = false; const mark = () => { dirty = true; const s = document.querySelector('[data-dirty]'); if (s) s.textContent = 'Unsaved changes'; };
-  const ed = t.kind === 'html' ? richEditor('tpl', t.body, { fields: getFields, pageBg: t.pageBg }) : builder(t, { fields: getFields, onChange: mark, readOnly: ro });
+  const ed = t.kind === 'html' ? richEditor('tpl', t.body, { fields: getFields, pageBg: t.pageBg, upload: imageUploader(api) }) : builder(t, { fields: getFields, onChange: mark, readOnly: ro, upload: imageUploader(api) });
   const cloneBtn = me.canEdit && t.id ? html` <button type="button" class="ghost" data-clone-tpl aria-label="Clone" title="Clone this template">&#10697; Clone</button>` : '';
   const btns = ro ? html`<button type="button" class="ghost" data-preview-btn>Preview</button> ${me.canEdit ? html`<button type="button" class="ghost" data-save-as>Save As</button>` : ''}${cloneBtn} <a class="ghost" href="#/crm/templates" data-close-editor>Close</a>`
     : html`${t.kind === 'html' ? html`<button type="button" class="m-btn" data-save>Save Now</button>` : html`<button type="button" class="m-btn" data-save>Save</button>`}
@@ -280,11 +280,13 @@ async function editorPage({ api, me, params, go, refresh }) {
     [subj, name].forEach((i) => i.addEventListener('input', mark));
     if (!ro) { wireInputPicker(subj, getFields); $('[data-subject-field]', root).addEventListener('click', (e) => openPicker(fields, e.target.getBoundingClientRect(), (tk) => { insertIntoInput(subj, tk); mark(); })); }
     const draft = () => ({ module: t.module, kind: t.kind, name: name.value, subject: subj.value, body: t.kind === 'html' ? (ctl ? ctl.getHtml() : t.body) : '', blocks: t.kind === 'builder' ? (ctl ? ctl.getBlocks() : t.blocks) : [], pageBg: ctl ? ctl.getPageBg() : t.pageBg });
+    const waitForImage = () => { if (ctl && ctl.isUploading && ctl.isUploading()) throw new Error('An image is still uploading. Wait a moment, then save again.'); };
     const lockSave = (on) => { $$('[data-save], [data-save-draft]').forEach((b) => { b.disabled = on; }); };
     // One click and a second click while the first save is still running both insert one row.
     // The flag is shared by every mount, so a second listener on the same button cannot insert again.
     const save = (status) => guard(async () => {
       if (templateSaveBusy) return;
+      waitForImage();
       templateSaveBusy = true; lockSave(true);
       try {
         const v = draft(); if (!v.name.trim()) throw new Error('Template Name is required.'); if (!v.subject.trim()) throw new Error('Subject is required.');
@@ -302,7 +304,7 @@ async function editorPage({ api, me, params, go, refresh }) {
     });
     const sv = $('[data-save]', root); if (sv) sv.addEventListener('click', save('active'));
     const sd = $('[data-save-draft]', root); if (sd) sd.addEventListener('click', save('draft'));
-    const sa = $('[data-save-as]', root); if (sa) sa.addEventListener('click', guard(async () => { const where = await selectFolder(api, { title: 'Save As', current: t.personal && !t.canEdit ? '' : t.folderId, name: `Copy of ${t.name}`.slice(0, 120) }); if (!where) return;
+    const sa = $('[data-save-as]', root); if (sa) sa.addEventListener('click', guard(async () => { waitForImage(); const where = await selectFolder(api, { title: 'Save As', current: t.personal && !t.canEdit ? '' : t.folderId, name: `Copy of ${t.name}`.slice(0, 120) }); if (!where) return;
       if (!ro && dirty) await api.updateCrmEmailTemplate(t.id, { ...draft(), module: undefined });
       const r = await api.duplicateCrmEmailTemplate(t.id, { name: where.name, folderId: where.folderId }); toast('Saved as a new template'); savedList(go, r.id); }));
     const cb = $('[data-clone-tpl]', root); if (cb) cb.addEventListener('click', guard(async () => {
@@ -336,7 +338,7 @@ async function editorPage({ api, me, params, go, refresh }) {
 
 // ---------------- signature ----------------
 async function signaturePage({ api, me, refresh }) {
-  const s = await api.getCrmSignature(); const ed = richEditor('sig', s.html, { mini: true });
+  const s = await api.getCrmSignature(); const ed = richEditor('sig', s.html, { mini: true, upload: imageUploader(api) });
   let es = { primary: me.email || '', aliases: [], sendNote: 'Nothing is sent until email is connected.' };
   if (typeof api.getCrmEmailSettings === 'function') { try { es = await api.getCrmEmailSettings(); } catch (e) { es = { ...es, unavailable: e.message }; } }
   const body = html`${head('CRM: My Email Signature', { ...me, canEdit: true })}${tabs('templates')}

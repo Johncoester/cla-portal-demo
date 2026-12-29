@@ -13,6 +13,15 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## CRM: images in email signatures and templates save (JN-CRM-SIGNATURE-IMG, JN-CRM-TEMPLATE-IMG)
+- **Status:** In progress (pull request open, needs a Rule 27 review, database file not applied). Janine Santos, Dec 22 2026, 3:28 PM and 4:02 PM ET. Tracker rows 715 and 716.
+- **How it should work:** a person adds an image to their signature or an email template and it saves.
+- **What's built:** uploaded images are kept in file storage and the email holds only the image's address. PNG, JPG, GIF and WEBP up to 2 MB. A file that is too large or the wrong type gets a plain message. Images saved the old way still show.
+- **Missing:** the database file applied on TEST and a check there. CRM emails still save as "Drafted (not sent)".
+- **Decisions:** file storage instead of a larger database limit. Images can be opened by anyone who has the address, so recipients see them. Only CRM users can upload, each into their own folder.
+- **Speed:** nothing extra on page load. Saved signatures and templates stay small.
+- Spec: [docs/specs/jn-crm-email-images.md](docs/specs/jn-crm-email-images.md). Pull request: [PR 723](https://github.com/Johncoester/cla-portal-demo/pull/723). Tests: test/test-crm-email-images.js, test/test-crm-email-images-sql.sh.
+
 ## File pages: Disbursement date hidden from clients and agents (MF-187)
 - **Status:** In review (pull request open, no database change). Matt Landsberg, email "Portal Feedback Dec 27" (Dec 27 2026 3:13 PM ET, Gmail 1a2b92392548a74c), confirmed Dec 28 2026 11:19 AM ET (Gmail 1a2bd7392f282a76). Tracker row 732.
 - **How it should work:** agents, buyers, sellers and agents' TCs don't see the Disbursement date. CLA staff keep it.
