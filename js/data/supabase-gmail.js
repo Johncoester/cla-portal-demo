@@ -176,6 +176,20 @@ export function gmailSupabase({ sb, ok, camel, confirmedId = null, ownerKey = nu
       }
       return camel(res.data) || [];
     },
+    // MF-189: the same list with filters, sorting and search, plus the processor choices when asked, in one call.
+    // If that database function is missing, the plain MF-176 list is used and the page hides the filters.
+    async mailBossSearch({ limit = 50, offset = 0, search = '', unread = false, status = '', processor = '', sort = 'newest', withProcessors = false } = {}) {
+      const res = await sb.rpc('mail_boss_search', { p_limit: limit, p_offset: offset, p_search: search || null, p_unread: !!unread, p_status: status || null,
+        p_processor: processor && processor !== 'none' ? processor : null, p_unassigned: processor === 'none', p_sort: sort, p_with_processors: !!withProcessors });
+      if (res.error) {
+        if (relationMissing(res.error)) return { rows: [], processors: null, unsupported: true };
+        const err = new Error(res.error.code === '42501' ? 'Mail Boss is for CLA operations: Processors, Preprocessors, CLA Transaction Coordinators and Admins.' : 'The Mail Boss list could not be loaded.');
+        err.mailBossRefused = res.error.code === '42501';
+        throw err;
+      }
+      const d = res.data || {};
+      return { rows: camel(d.rows) || [], processors: d.processors || null };
+    },
     async getGmailStatus() {
       const c = ok(await sb.rpc('gmail_my_context')) || {};
       return { available: true, allowed: !!c.allowed, viewAs: !!c.viewAs, connected: !!c.mailbox, mailbox: c.mailbox || null, status: c.mailboxStatus || null,
@@ -383,6 +397,7 @@ export function gmailMock() {
     async listDealOutbox() { return []; },
     connectGmail: off, disconnectGmail: off, saveGmailSignature: off, refreshGmailSignature: off,
     async mailBossList() { return []; },   // MF-176: the mock has no file emails
+    async mailBossSearch() { return { rows: [], processors: [] }; },   // MF-189
     async listDealEmails() { return []; }, sendDealEmail: off, checkGmailReplies: off,
     async markEmailThreadNotificationsRead() { return { saved: false }; },   // FF-135: the mock has no file emails
     async orderMailUnread() { return {}; },

@@ -30,3 +30,18 @@ export function mailFromHash(hash) {
   const v = new URLSearchParams(q).get('mail') || '';
   return /^[0-9a-zA-Z-]{1,64}$/.test(v) ? v : '';
 }
+
+// MF-189 (Matt Landsberg, Dec 27 2026, Gmail 1a2b92feffe1acbc; confirmed Dec 28 2026, Gmail 1a2bd7392f282a76):
+// filters, sorting, search and email age. The database (public.mail_boss_search) does the filtering under the same access rules.
+export const MAIL_BOSS_STATUSES = ['Open', 'On Hold', 'Closed', 'Cancelled'];
+export const MAIL_BOSS_SORTS = [['newest', 'Newest first'], ['oldest', 'Oldest first'], ['file', 'File number']];
+
+// How old an email is: "3h" under a day, "2d 4h" from a day on. Under an hour shows minutes ("45m").
+export function mailBossAge(sentAt, now = Date.now()) {
+  const t = new Date(sentAt || '').getTime();
+  if (!sentAt || Number.isNaN(t)) return '';
+  const mins = Math.max(0, Math.floor((now - t) / 60000));
+  if (mins < 60) return mins + 'm';
+  const hours = Math.floor(mins / 60);
+  return hours < 24 ? hours + 'h' : Math.floor(hours / 24) + 'd ' + (hours % 24) + 'h';
+}

@@ -72,7 +72,7 @@ for (const file of files) {
     hits.get(target).push({ from: rel, stamp: m[3] });
   }
 }
-const want = new Map([['js/pages/crm.js', '202612181200'], ['js/app.js', '202612222000']]);
+const want = new Map([['js/pages/crm.js', '202612181200'], ['js/app.js', '202612290770']]);
 const issues = [];
 const dual = [];
 const missing = [];
@@ -89,7 +89,7 @@ ok(dual.length === 0, 'dual-stamp scan ' + dual.length + (dual.length ? ': ' + d
 ok(missing.length === 0, 'recursive import check missing ' + missing.length + (missing.length ? ': ' + missing.join('; ') : ''));
 ok(at1800.length === 0, 'the previous crm.js stamp 202611121800 is unused' + (at1800.length ? ': ' + at1800.join(',') : ''));
 const appImporters = (hits.get('js/app.js') || []).map((h) => h.from + '@' + h.stamp);
-ok(appImporters.length === 1 && appImporters[0] === 'index.html@202612222000', 'index.html loads app.js at 202612181200');
+ok(appImporters.length === 1 && appImporters[0] === 'index.html@202612290770', 'index.html loads app.js at 202612181200');
 const crmImporters = (hits.get('js/pages/crm.js') || []).map((h) => h.from + '@' + h.stamp);
 ok(crmImporters.length === 1 && crmImporters[0] === 'js/app.js@202612181200', 'app.js loads the CRM page at 202612181200');
 console.log('cache-stamp issues', issues.length);
@@ -158,7 +158,8 @@ const mf166 = new Set(['js/data/party-task-completion.js', 'js/data/task-board.j
 const ng14 = new Set(['js/data/agent-user.js']);   // NG-14: headerShowsAgentNameOnly() decides when the top-right header shows only the agent's name. Content change, not stamp-only.
 // NG-4: red asterisks on required fields (display only) change these page files. Content changes, not stamp-only.
 const ng4 = new Set(['js/pages/agent-signup.js', 'js/pages/client-overview.js', 'js/pages/compose.js', 'js/pages/deal.js', 'js/pages/dealdocs.js', 'js/pages/dealmsgs.js', 'js/pages/dealtaskform.js', 'js/pages/entry.js', 'js/pages/esign-sign.js', 'js/pages/profile.js', 'js/pages/schedule-party.js', 'js/pages/schedule.js']);
-const unstamped = servedDirty.filter((f) => f.endsWith('.js') && !ng14.has(f) && !ng4.has(f) && !mf172.has(f) && !mf169.has(f) && !mf168.has(f) && !ff130.has(f) && !ng1.has(f) && !ff128.has(f) && !ff127.has(f) && !esignSite.has(f) && !mf156b.has(f) && !mf149.has(f) && !mf131.has(f) && !mf146.has(f) && !mf150.has(f) && !ff122.has(f) && !mf164.has(f) && !mf158.has(f) && f !== 'js/pages/crm.js' && f !== 'js/app.js' && !anyrole.has(f) && !tc4.has(f) && !ff113.has(f) && !e2eGreen1.has(f) && !connect6.has(f) && !connect7.has(f) && !connect8.has(f) && !ff117.has(f) && !ff118.has(f) && !mf099.has(f) && !mf098.has(f) && !jnCrmFields.has(f) && !mf112.has(f) && !mf111.has(f) && !jnDealShortcuts.has(f) && !ff037.has(f) && !jnCrmMassOwner.has(f) && !speed0820.has(f) && !stampOnly(f));
+const mf189 = new Set(['js/data/mail-boss.js', 'js/pages/mail-boss.js', 'js/data/supabase-gmail.js']);   // MF-189: Mail Boss filters, sorting, search and age. Content change, not stamp-only.
+const unstamped = servedDirty.filter((f) => f.endsWith('.js') && !mf189.has(f) && !ng14.has(f) && !ng4.has(f) && !mf172.has(f) && !mf169.has(f) && !mf168.has(f) && !ff130.has(f) && !ng1.has(f) && !ff128.has(f) && !ff127.has(f) && !esignSite.has(f) && !mf156b.has(f) && !mf149.has(f) && !mf131.has(f) && !mf146.has(f) && !mf150.has(f) && !ff122.has(f) && !mf164.has(f) && !mf158.has(f) && f !== 'js/pages/crm.js' && f !== 'js/app.js' && !anyrole.has(f) && !tc4.has(f) && !ff113.has(f) && !e2eGreen1.has(f) && !connect6.has(f) && !connect7.has(f) && !connect8.has(f) && !ff117.has(f) && !ff118.has(f) && !mf099.has(f) && !mf098.has(f) && !jnCrmFields.has(f) && !mf112.has(f) && !mf111.has(f) && !jnDealShortcuts.has(f) && !ff037.has(f) && !jnCrmMassOwner.has(f) && !speed0820.has(f) && !stampOnly(f));
 ok(unstamped.length === 0, 'no other served module changed except a cache stamp' + (unstamped.length ? ': ' + unstamped.join(', ') : ''));
 
 console.log(fail ? fail + ' failed' : 'crm contact times passed');

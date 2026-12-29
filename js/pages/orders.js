@@ -8,7 +8,7 @@ import { filterDeals, sortDeals, DEAL_SORT_DIR } from '../data/task-board.js?v=2
 import { isUnassigned } from '../data/processor-assign.js?v=202611091600';
 import { orderMailCount } from '../data/file-email-unread.js?v=202611314520';
 import { dealsForActing } from '../data/acting-role.js?v=202612111400';   // MF-114
-import { canUseMailBoss } from '../data/mail-boss.js?v=202612222000';   // MF-176
+import { canUseMailBoss } from '../data/mail-boss.js?v=202612290770';   // MF-176
 
 const TABS = [['Open', 'Open'], ['Closed', 'Closed'], ['On Hold', 'On Hold'], ['Cancelled', 'Cancelled'], ['All', 'All Orders']];
 // what each tab is called in its heading / count / empty message, so switching tabs visibly changes the page even when a tab is empty
@@ -39,7 +39,7 @@ export async function render({ api, user }) {
   const q = new URLSearchParams((location.hash.split('?')[1]) || ''); const tab = TABS.some((t) => t[0] === q.get('s')) ? q.get('s') : 'Open';
   if (q.get('view') === 'tasks' && openTasksFor(user)) return (await import('./open-tasks.js?v=202612180215')).render({ api, user });
   // MF-176: Mail Boss (#/orders?view=mail). Its own module and its one list read load only when the tab is opened.
-  if (q.get('view') === 'mail' && canUseMailBoss(user)) return (await import('./mail-boss.js?v=202612222000')).render({ api, user });
+  if (q.get('view') === 'mail' && canUseMailBoss(user)) return (await import('./mail-boss.js?v=202612290770')).render({ api, user });
   // The unread counts start with the order list. One open_order_mail read when that function exists.
   // If it fails, keep the portal count already on the deal (mock).
   const mailPromise = api.orderMailUnread ? api.orderMailUnread().catch(() => null) : Promise.resolve(null);
