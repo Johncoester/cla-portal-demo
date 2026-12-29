@@ -1,6 +1,6 @@
 // MF-176 Mail Boss tab on My Orders (#/orders?view=mail). Loaded only when the tab is opened, so My Orders itself makes no extra call.
 import { html, toText, fmtDateTime, pill, $, raw } from '../ui.js?v=202611161500';
-import { canUseMailBoss, mailBossHref, mailBossAddress, mailBossAge, MAIL_BOSS_PAGE, MAIL_BOSS_STATUSES, MAIL_BOSS_SORTS } from '../data/mail-boss.js?v=202612290770';
+import { canUseMailBoss, mailBossHref, mailBossAddress, mailBossAge, MAIL_BOSS_PAGE, MAIL_BOSS_STATUSES, MAIL_BOSS_SORTS } from '../data/mail-boss.js?v=202612291510';
 
 const tabs = (active) => html`<ul class="nav-tabs" data-mail-boss-tabs><li><a href="#/orders">Open Orders</a></li><li><a class="${active ? 'active' : ''}" href="#/orders?view=mail" ${active ? raw('aria-current="page"') : ''}>Mail Boss</a></li></ul>`;
 

@@ -4,12 +4,21 @@ import { html, raw, $, $$, guard, formData, modal, closeModal, toast, fmtDate, f
 import { schedulingPanelHtml, wireSchedulingPanel } from './scheduling-panel.js?v=202612151640';
 import { settlementAgentChoices } from '../data/scheduling-details.js?v=202612080470';
 import { timeLabel } from '../data/own-side-only.js?v=202612151530';
-import { runsOrders, viewOnly, isProcessor, isClient, sideOf, isViewOnly, CLOSING_LOCATIONS } from '../data/constants.js?v=202612080470';
+import { runsOrders, viewOnly, isProcessor, isClient, sideOf, isViewOnly, CLOSING_LOCATIONS, isRefi } from '../data/constants.js?v=202612080470';
 import { placeText, OFFICE_LOCATION } from '../data/cla-offices.js?v=202612080470';
 import { canManageClosingLocations, canScheduleClosing } from '../data/closing-location.js?v=202612080470';
 import { officeOptionLabel, MANUAL_OFFICE, sideFromDeal, cleanSideSigning, sidePatch, scheduledPlace, cleanManualAddress, composeAddress, PLACE_KINDS, SIGN_STATUSES, TYPED_ADDRESS, MOBILE_NOTARY } from '../data/closing-side.js?v=202612080470';
 
 export const slotText = (s) => new Date(s).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+/* MF-185 (Matt Landsberg, Dec 27 2026; confirmed Dec 28): in Propose a closing time a buyer gets remote online notarization ("Remote (online)")
+ * only on a cash deal. On a financed deal it is hidden completely. Financed = a loan amount above 0, or a refinance (the portal's usual test).
+ * Sellers keep it on every deal. Agents and staff are unchanged. */
+export const REMOTE_LOCATION = 'Remote (online)';
+export function proposalPlaces(user, deal) {
+  const roles = [user && user.role, ...((user && user.roles) || [])];
+  const financed = !!deal && (isRefi(deal) || Number(deal.loanAmount) > 0);
+  return financed && roles.includes('Client-Buyer') ? CLOSING_LOCATIONS.filter((l) => l !== REMOTE_LOCATION) : CLOSING_LOCATIONS;
+}
 const STATUS = { open: ['waiting for answers', 'info'], confirmed: ['confirmed', 'ok'] };
 
 export async function render({ api, user, deal, refresh }) {
@@ -91,9 +100,10 @@ export async function render({ api, user, deal, refresh }) {
   // Matt: "Where" defaults to a CLA Title office, the one closest to the property (straight-line distance). The offices are the ACTIVE ones
   // from Admin > Offices (retired offices are not offered). Staff can change the office before sending.
   async function whenModal(title, save, { notaryAddress = false, signingAddress = false } = {}) {
+    const places = signingAddress ? proposalPlaces(user, deal) : CLOSING_LOCATIONS;   // MF-185: signingAddress marks the Propose window
     const od = await api.getClosingOfficeDefault(deal.id); const offices = od.offices;
     const m = modal(title, html`<form id="wf" class="form-grid"><label>Date and time *<input type="datetime-local" name="at" required></label>
-      <label>Where *<select name="location" required data-closing-where><option value="">Choose&hellip;</option>${CLOSING_LOCATIONS.map((l) => html`<option ${l === OFFICE_LOCATION ? raw('selected') : ''}>${l}</option>`)}</select></label>
+      <label>Where *<select name="location" required data-closing-where><option value="">Choose&hellip;</option>${places.map((l) => html`<option ${l === OFFICE_LOCATION ? raw('selected') : ''}>${l}</option>`)}</select></label>
       <label class="span2" data-office-wrap>Which CLA Title office *<select name="officeId" data-closing-office><option value="">Choose an office&hellip;</option>${offices.map((o) => html`<option value="${o.id}" ${o.id === od.officeId ? raw('selected') : ''}>${officeOptionLabel(o)}</option>`)}<option value="${MANUAL_OFFICE}">Type an address</option></select>
         <span class="muted small" data-office-hint>${od.officeId ? html`Closest to the property: ${od.text}. You can change it.` : od.text} <span data-office-address>${(offices.find((o) => o.id === od.officeId) || {}).address || ''}</span></span></label>
       <div class="span2 form-grid" data-manual-place hidden><label>Street<input name="mstreet" maxlength="120" data-manual-street></label><label>City<input name="mcity" maxlength="80"></label><label>State<input name="mstate" maxlength="2" placeholder="FL"></label><label>ZIP<input name="mzip" maxlength="10"></label></div>
@@ -111,6 +121,7 @@ export async function render({ api, user, deal, refresh }) {
     f.location.addEventListener('change', sync); offSel.addEventListener('change', sync); sync();
     offSel.addEventListener('change', () => { $('[data-office-address]', f).textContent = offSel.value === MANUAL_OFFICE ? '' : ((offices.find((o) => o.id === offSel.value) || {}).address || ''); });
     f.addEventListener('submit', guard(async (e) => { e.preventDefault(); const v = formData(e.target);
+      if (v.location === REMOTE_LOCATION && !places.includes(REMOTE_LOCATION)) throw new Error('Remote (online) is only for cash deals. Choose a CLA Title office or a mobile notary.');
       if (v.officeId === MANUAL_OFFICE) { const addr = cleanManualAddress({ street: v.mstreet, city: v.mcity, state: v.mstate, zip: v.mzip }, { required: true }); v.closingManualStreet = addr.street; v.closingManualCity = addr.city; v.closingManualState = addr.state; v.closingManualZip = addr.zip; delete v.officeId; }
       else if (v.location !== OFFICE_LOCATION) delete v.officeId;
       const manualPatch = {};

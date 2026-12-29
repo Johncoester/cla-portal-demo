@@ -99,7 +99,7 @@ reply = { error: { code: '42501', message: 'no' } };
 let err; try { await ad.mailBossSearch(); } catch (e) { err = e; }
 ok(err && err.mailBossRefused, 'a refusal is passed on');
 
-const sql = read('supabase/migrations/20261229120000_mf189_mail_boss_search.sql');
+const sql = read('supabase/migrations/20261229160000_mf189_mail_boss_search.sql');
 ok(sql.includes('not private.mail_boss_allowed()') && !/body_html/.test(sql) && !/policy|function private\.mail_boss_allowed|function public\.mail_boss_list/i.test(sql.replace(/^--.*$/gm, '')), 'the new function reuses the MF-176 access check and changes nothing else');
 console.log(fail ? fail + ' failed' : 'all passed');
 process.exit(fail ? 1 : 0);

@@ -11,7 +11,7 @@ import { bulkBar, wireBulk } from './crm-bulk.js?v=202612171215';
 import { canChangeCrmRecord, CRM_LOCK_NOTE } from '../data/crm-visibility.js?v=202612171215';
 import { optionsOf, defaultOption, activeFields } from '../data/crm-config.js?v=202612171215';
 import { optSel, cfInputs, cfValue } from './crm-custom.js?v=202612171215';
-import { wireCompose } from './crm-templates.js?v=202612171215';
+import { wireCompose } from './crm-templates.js?v=202612291500';
 
 const crumbs = (label) => [['CRM', '#/crm'], [label]];
 const q = () => new URLSearchParams(location.hash.split('?')[1] || '');

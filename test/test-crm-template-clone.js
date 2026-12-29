@@ -167,7 +167,8 @@ const mockSrc = read('js/data/mock-part-crm-templates.js');
 const crmSrc = read('js/data/supabase-crm.js');
 const emailSql = read('supabase/migrations/20261105222930_crm_email_templates.sql');
 const attSql = read('supabase/migrations/20261105222920_crm_zoho.sql');
-ok(!hostedSrc.includes('storage.from') && !mockSrc.includes('storage.from') && !/storage\.from\(['"]crm['"]\)\.remove/.test(crmSrc), 'template detach, retire, and the CRM file calls do not remove a stored file');
+// JN-CRM-SIGNATURE-IMG: the only storage calls are an upload to the email image bucket and its public address.
+ok(hostedSrc.split('storage.from(').length === 2 && hostedSrc.includes('sb.storage.from(EMAIL_IMAGE_BUCKET)') && !/bucket\.(remove|update|move|createSignedUrl)/.test(hostedSrc) && !mockSrc.includes('storage.from') && !/storage\.from\(['"]crm['"]\)\.remove/.test(crmSrc), 'template detach, retire, and the CRM file calls do not remove a stored file');
 ok(emailSql.includes("if tg_op = 'DELETE'") && emailSql.includes('never deleted') && attSql.includes('Attachments are kept as uploaded') && attSql.includes("t = 'crm_attachments' then ''"), 'the database refuses to delete a template, a file link, or an attachment row');
 ok(pageSrc.includes('me.canEdit && t.id') && pageSrc.includes('data-clone-tpl'), 'Clone is offered only to someone who can change the CRM');
 

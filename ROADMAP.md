@@ -16,10 +16,77 @@ This file lists the portal's major features: how each one should work, how far a
 ## My Orders: Mail Boss filters, sorting, search and email age (MF-189)
 - **Status:** In review (pull request open, database change, needs Rule 27 review). Matt Landsberg, reply on the MF-176 Mail Boss test email (Dec 27 2026 3:27 PM ET, Gmail 1a2b92feffe1acbc), confirmed Dec 28 2026 11:19 AM ET (Gmail 1a2bd7392f282a76). Tracker row 734.
 - **How it should work:** Mail Boss can be filtered by Unread, File status and Assigned processor, sorted by Newest, Oldest or File number, and searched by file number, address, sender or subject. Each email shows its age ("3h", "2d 4h").
-- **What's built:** a filter bar on the Mail Boss tab and the age on each row, served by a new read-only function public.mail_boss_search (20261229120000_mf189_mail_boss_search.sql) that reuses the MF-176 access rules.
+- **What's built:** a filter bar on the Mail Boss tab and the age on each row, served by a new read-only function public.mail_boss_search (20261229160000_mf189_mail_boss_search.sql) that reuses the MF-176 access rules.
 - **Missing:** Rule 27 review, then the database file on TEST.
 - **Speed:** still one call to open Mail Boss; one call per filter change.
 - Tests: test/test-mf-189-mail-boss-filters.js, test/test-mf-189-mail-boss-search-sql.sh.
+
+## CRM: images in email signatures and templates save (JN-CRM-SIGNATURE-IMG, JN-CRM-TEMPLATE-IMG)
+- **Status:** In progress (pull request open, needs a Rule 27 review, database file not applied). Janine Santos, Dec 22 2026, 3:28 PM and 4:02 PM ET. Tracker rows 715 and 716.
+- **How it should work:** a person adds an image to their signature or an email template and it saves.
+- **What's built:** uploaded images are kept in file storage and the email holds only the image's address. PNG, JPG, GIF and WEBP up to 2 MB. A file that is too large or the wrong type gets a plain message. Images saved the old way still show.
+- **Missing:** the database file applied on TEST and a check there. CRM emails still save as "Drafted (not sent)".
+- **Decisions:** file storage instead of a larger database limit. Images can be opened by anyone who has the address, so recipients see them. Only CRM users can upload, each into their own folder.
+- **Speed:** nothing extra on page load. Saved signatures and templates stay small.
+- Spec: [docs/specs/jn-crm-email-images.md](docs/specs/jn-crm-email-images.md). Pull request: [PR 723](https://github.com/Johncoester/cla-portal-demo/pull/723). Tests: test/test-crm-email-images.js, test/test-crm-email-images-sql.sh.
+
+## File pages: Disbursement date hidden from clients and agents (MF-187)
+- **Status:** In review (pull request open, no database change). Matt Landsberg, email "Portal Feedback Dec 27" (Dec 27 2026 3:13 PM ET, Gmail 1a2b92392548a74c), confirmed Dec 28 2026 11:19 AM ET (Gmail 1a2bd7392f282a76). Tracker row 732.
+- **How it should work:** agents, buyers, sellers and agents' TCs don't see the Disbursement date. CLA staff keep it.
+- **What's built:** the Disbursement date is removed for those users from the file header and from "At a glance" on File Overview. The other places that show it (Place Order, Edit order, Accounting, Post-closing, CRM) are staff-only already.
+- **Missing:** nothing known. The "Disbursed Funds" milestone is a progress step, not the date, and stays.
+- **Speed:** no extra calls.
+- Test: test/test-mf-187-hide-disbursement-date.js.
+
+## Propose a closing time: proposals as cards on a phone (MF-186)
+- **Status:** In review (pull request open, no database change). Matt Landsberg, email "Portal Feedback Dec 27" (Dec 27 2026 3:13 PM ET, Gmail 1a2b92392548a74c), confirmed Dec 28 2026 11:19 AM ET (Gmail 1a2bd7392f282a76). Tracker row 731.
+- **How it should work:** on a phone, buyers and sellers can read their proposed closing times easily, one card per proposal.
+- **What's built:** look only (CSS). On screens 640px and narrower each proposal is a card: date and time on top, the status under it, then Where, Proposed by and Note. Wider screens are unchanged.
+- **Missing:** agents and staff still see the table; the request covered buyers and sellers.
+- **Speed:** CSS only.
+- Test: test/test-mf-186-mobile-proposal-cards.js.
+
+## Propose a closing time: remote online notarization for buyers on cash deals only (MF-185)
+- **Status:** In review (pull request open, no database change). Matt Landsberg, email "Portal Feedback Dec 27" (Dec 27 2026 3:13 PM ET, Gmail 1a2b92392548a74c), confirmed Dec 28 2026 11:19 AM ET (Gmail 1a2bd7392f282a76). Tracker row 730.
+- **How it should work:** a buyer can propose remote online notarization only on a cash deal. On a financed deal the choice is hidden completely. Sellers can still pick it on financed deals.
+- **What's built:** in Propose a closing time, "Remote (online)" is left out for a buyer when the file has a loan amount above 0 or is a refinance. This includes a buyer who is also their own agent.
+- **Decisions:** a file with no loan amount counts as cash, the same test the rest of the portal uses. Agents proposing for a buyer were not part of the request and are unchanged.
+- **Missing:** the limit is on the screen only; the database does not enforce it. Earlier proposals are left as they are.
+- **Speed:** no extra calls.
+- Test: test/test-mf-185-buyer-ron-cash-only.js.
+
+## Messages: Start a conversation shows the Processor's name (MF-184)
+- **Status:** In review (pull request open, no database change). Matt Landsberg, email "Portal Feedback Dec 27" (Dec 27 2026 3:13 PM ET, Gmail 1a2b92392548a74c), confirmed Dec 28 2026 11:19 AM ET (Gmail 1a2bd7392f282a76). Tracker row 729.
+- **How it should work:** when a buyer or seller starts a conversation, To shows the assigned Processor by name, for example "Caroline Kim (Processor)".
+- **What's built:** the name is taken from the file's CLA team, the same list the Overview uses. The Preprocessor line reuses that one read. The Reply window for a file email names the Processor too. Agents and staff keep their recipient list.
+- **Missing:** nothing known.
+- **Speed:** nothing on page load. At most one read when the window opens, shared with the Preprocessor line.
+- Test: test/test-mf-184-processor-name.js.
+
+## Tasks: status visible on a phone without scrolling sideways (MF-183)
+- **Status:** In review (pull request open, no database change). Matt Landsberg, email "Portal Feedback Dec 27" (Dec 27 2026 3:13 PM ET, Gmail 1a2b92392548a74c), confirmed Dec 28 2026 11:19 AM ET (Gmail 1a2bd7392f282a76). Tracker row 728.
+- **How it should work:** on a phone, every role sees each task's status (such as "Done") without scrolling sideways.
+- **What's built:** look only (CSS). On screens 640px and narrower each task is a stacked block: the task name and its status on the first line, then who it's for, the due date and the buttons. Covers the file Tasks list for all roles, the staff Tasks page and the coordinator dashboard task list. The green, navy, orange and red row colors stay. Wider screens are unchanged.
+- **Missing:** nothing known. The Task Grid (one column per task) is a different layout and is unchanged.
+- **Speed:** CSS only.
+- Test: test/test-mf-183-mobile-task-status.js.
+
+## File Overview: "Ask for an update" switched off for now (MF-182)
+- **Status:** In review (pull request open, no database change). Matt Landsberg, email "Portal Feedback Dec 27" (Dec 27 2026 3:13 PM ET, Gmail 1a2b92392548a74c), confirmed Dec 28 2026 11:19 AM ET (Gmail 1a2bd7392f282a76). Tracker row 727.
+- **How it should work:** buyers, sellers, agents and agents' TCs don't see "Ask for an update" / "Request Update" for now. Questions go through Messages. Matt plans to bring the feature back in a new form.
+- **What's built:** one switch (ASK_FOR_UPDATE_ON in js/pages/client-overview.js) hides the button, the form and the person's own list of update requests. The forms and saved requests are kept. CLA staff still see and can answer update requests.
+- **Missing:** the replacement Matt mentioned.
+- **Speed:** one fewer read on the buyer and seller overview.
+- Test: test/test-mf-182-hide-ask-update.js.
+
+## File links: a clear message when the signed-in account can't open the file (MF-188)
+- **Status:** In review (pull request open, no database change). Matt Landsberg, email "Portal Feedback Dec 27" (Dec 27 2026 3:13 PM ET, Gmail 1a2b92392548a74c), confirmed Dec 28 2026 11:19 AM ET (Gmail 1a2bd7392f282a76). Tracker row 733. The new-file link for MD-26-98006 showed "cannot coerce the result to a single JSON object".
+- **What was wrong:** the browser that opened both links was still signed in to a different test account (the seller on MD-26-97814), which is not on MD-26-98006. The database rightly hid the file and the portal showed its raw error. The agent and the agent's TC on that file are two different logins, and both have access.
+- **How it should work:** someone who opens a file link under the wrong account is told which account they are signed in with and can switch to the right one.
+- **What's built:** a plain "This file isn't available" screen with the signed-in account and a "Switch account" button. It logs out and, after the next sign-in, returns to the same file. Who can open a file is unchanged.
+- **Missing:** nothing known. Matt to retest.
+- **Speed:** no extra page calls or queries.
+- Test: test/test-mf-188-file-link-wrong-account.js.
 
 ## My Orders: Mail Boss tab for incoming file emails (MF-176)
 - **Status:** In review (pull request open, database change, needs Rule 27 review). Matt Landsberg, email "Portal Test Feedback Dec 22" (Gmail 1a29eaf7466c95e0, Dec 22 2026 11:56 AM ET): "create a "Mail Boss" tab so a processor can see all file-specific emails that have come in for a file (and others can also see and assist in responding). This will be a tab/button at the My Orders Screen." Answers: Gmail 1a29f1ce7245feea and Gmail 1a29f389a8159007 (Dec 22 2026 2:26 PM ET).

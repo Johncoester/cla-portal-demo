@@ -4,14 +4,15 @@
 // small toolbar that floats over the block. Output = email-safe HTML (crm-templates.js blocksToHtml). Images: Upload from computer or Web URL.
 import { html, raw, $, $$, toast, esc } from '../ui.js?v=202611161500';
 import { BLOCK_TYPES, IMAGE_SIZES, SPACER_HEIGHTS, ALIGNS, SOCIAL_NETWORKS, newBlock, cleanBlock, blockInner, blockCellStyle, sanitizeHtml, safeImageSrc, MAX_BLOCKS } from '../data/crm-templates.js?v=202612171215';
-import { exec, selectionKeeper, linkDialog, openPicker, wireEditablePicker, readFile, IMAGE_MAX_BYTES } from './crm-rte.js?v=202612171215';
+import { exec, selectionKeeper, linkDialog, openPicker, wireEditablePicker, imageSrcFor } from './crm-rte.js?v=202612291500';
+import { EMAIL_IMAGE_ACCEPT, EMAIL_IMAGE_HINT } from '../data/crm-email-images.js?v=202612291500';
 
 const opts = (list, cur) => list.map(([v, l]) => html`<option value="${v}" ${String(v) === String(cur) ? raw('selected') : ''}>${l}</option>`);
 const common = (b) => html`<label>Background Color<input type="color" data-set="bg" value="${b.bg || '#ffffff'}"></label>${'padding' in b ? html`<label>Padding (px)<input type="number" min="0" max="60" data-set="padding" value="${b.padding}"></label>` : ''}`;
 const alignSel = (b) => html`<label>Alignment<select data-set="align">${opts(ALIGNS, b.align)}</select></label>`;
 const imagePick = (prefix, label) => html`<fieldset class="span2" data-img-pick="${prefix}"><legend>${label}</legend>
   <label class="check"><input type="radio" name="${prefix}-from" value="upload" checked> Upload from computer</label> <label class="check"><input type="radio" name="${prefix}-from" value="url"> Web URL</label>
-  <div data-from-upload><input type="file" accept="image/png,image/jpeg,image/gif,image/webp" data-upload="${prefix}"></div>
+  <div data-from-upload><input type="file" accept="${EMAIL_IMAGE_ACCEPT}" data-upload="${prefix}" aria-label="${label}"><p class="muted small" data-upload-note>${EMAIL_IMAGE_HINT}</p><p class="err-text small" role="alert" data-upload-err></p></div>
   <div data-from-url hidden><input placeholder="https://" data-url="${prefix}" maxlength="1000"> <button type="button" class="ghost" data-use-url="${prefix}">Use</button></div></fieldset>`;
 function settingsHtml(b) {
   const t = BLOCK_TYPES.find(([k]) => k === b.type)[1];
@@ -46,7 +47,8 @@ function blockView(b, i, n, readOnly) {
 }
 
 // state: { blocks, pageBg }. fields(): merge fields. onChange(): unsaved flag. Returns { body, mount(root) -> { getBlocks, getPageBg } }
-export function builder(state, { fields, onChange = () => {}, readOnly = false } = {}) {
+export function builder(state, { fields, onChange = () => {}, readOnly = false, upload = null } = {}) {
+  let uploading = 0;
   let blocks = (state.blocks || []).map((b) => { try { return cleanBlock(b); } catch (e) { return null; } }).filter(Boolean);
   let pageBg = state.pageBg || ''; let sel = -1;
   const body = html`<div class="tb-wrap" data-builder>
@@ -92,8 +94,14 @@ export function builder(state, { fields, onChange = () => {}, readOnly = false }
         const c = cleanBlock(b); if (inp.value.trim() && !(c.links.find((l) => l.network === net) || {}).url) toast('That link is not a web address; it will be left out.', 'err'); rerenderSel(); changed(); }));
       $$('[data-img-pick]', panel).forEach((fs) => { const key = fs.dataset.imgPick;
         $$(`input[name="${key}-from"]`, fs).forEach((r) => r.addEventListener('change', () => { const up = r.value === 'upload' && r.checked; if (!r.checked) return; $('[data-from-upload]', fs).hidden = !up; $('[data-from-url]', fs).hidden = up; }));
-        $(`[data-upload="${key}"]`, fs).addEventListener('change', async (e) => { const f = e.target.files[0]; if (!f) return; if (f.size > IMAGE_MAX_BYTES) { toast(`That image is over ${Math.round(IMAGE_MAX_BYTES / 1000)} KB; use a smaller one or a web URL.`, 'err'); return; }
-          const src = safeImageSrc(await readFile(f)); if (!src) { toast('Only PNG, JPG, GIF or WEBP images.', 'err'); return; } b[key] = src; rerenderSel(); changed(); });
+        $(`[data-upload="${key}"]`, fs).addEventListener('change', async (e) => { const input = e.target; const f = input.files[0]; if (!f) return;
+          const note = $('[data-upload-note]', fs), err = $('[data-upload-err]', fs); err.textContent = ''; note.textContent = 'Uploading...'; input.disabled = true; uploading += 1;
+          let src = '';
+          try { src = await imageSrcFor(f, upload); }
+          catch (x) { err.textContent = x.message; input.value = ''; if (!document.body.contains(fs)) toast(x.message, 'err'); return; }
+          finally { uploading -= 1; input.disabled = false; note.textContent = EMAIL_IMAGE_HINT; }
+          const at = blocks.indexOf(b); if (at < 0) return;   // the block was deleted while uploading
+          b[key] = src; const el = $(`.tb-block[data-block="${at}"] .tb-render`, canvas); if (el) el.innerHTML = blockInner(b, { forEditor: true }); changed(); });
         $(`[data-use-url="${key}"]`, fs).addEventListener('click', () => { const src = safeImageSrc($(`[data-url="${key}"]`, fs).value); if (!src) { toast('Enter an http(s) image address.', 'err'); return; } b[key] = src; rerenderSel(); changed(); }); }); }
     if (!readOnly) {
       $$('[data-add]', root).forEach((p) => { p.addEventListener('click', () => add(p.dataset.add)); p.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/plain', 'new:' + p.dataset.add); }); });
@@ -114,7 +122,7 @@ export function builder(state, { fields, onChange = () => {}, readOnly = false }
       document.addEventListener('mousedown', (e) => { if (!float.contains(e.target) && !e.target.closest('.tb-edit') && !e.target.closest('#modal') && !e.target.closest('[data-merge-picker]')) float.hidden = true; });
     }
     draw();
-    return { getBlocks: () => blocks.map(cleanBlock), getPageBg: () => pageBg, select: (i) => { sel = i; draw(); showSettings(); } };
+    return { isUploading: () => uploading > 0, getBlocks: () => blocks.map(cleanBlock), getPageBg: () => pageBg, select: (i) => { sel = i; draw(); showSettings(); } };
   }
   return { body, mount };
 }

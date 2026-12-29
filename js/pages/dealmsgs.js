@@ -14,7 +14,7 @@ import { TYPED_ROLES, cleanTypedRecipient, personByEmail, heldContactId, plainMe
 import { canUseGmail } from '../data/gmail-email.js?v=202611191000';
 import { isUnreadFileEmail } from '../data/file-email-unread.js?v=202611314520';
 import { shapeGmailThreads, mergeConversationLists, parseGmailThreadParam, isGmailThread } from '../data/gmail-in-messages.js?v=202611314520';
-import { composeEmailModal } from './dealemail.js?v=202612290770';
+import { composeEmailModal } from './dealemail.js?v=202612291510';
 
 const reSubject = (s) => (/^re:/i.test(String(s || '').trim()) ? String(s).trim() : `Re: ${String(s || '').trim()}`);
 const tabTitle = (deal) => (deal && isClient(deal.myRole) ? 'Messages' : 'Inbox');
@@ -56,6 +56,15 @@ export function preprocessorNameFrom(deal, people = [], team = []) {
   const fromPeople = (people || []).find((p) => p && p.id === id);
   const fromTeam = (team || []).find((r) => r && r.profileId === id && r.teamRole === 'preprocessor');
   return full(fromPeople) || full(fromTeam);
+}
+/* MF-184 (Matt Landsberg, Dec 27 2026): the same gap as the FF-133 follow-up, for the Processor. Buyers and sellers cannot read staff profiles,
+ * so deal.processorName is blank for them and To said "Processor (Processor)". The name comes from the file's CLA team (file_cla_team), the
+ * read their Overview already uses. Returns '' when it is not there (To keeps "Processor"). */
+export function processorNameFrom(deal, team = []) {
+  const id = deal && deal.processorId;
+  if (!id) return '';
+  const r = (Array.isArray(team) ? team : []).find((x) => x && x.profileId === id && x.teamRole === 'processor');
+  return r ? `${r.firstName || ''} ${r.lastName || ''}`.trim() : '';
 }
 /* FF-137: true when the Start a conversation window offers the buyer or seller the "Also include <Preprocessor>" checkbox:
  * a Client-Buyer or Client-Seller, the file has a Processor (so it is not the MF-111 file inbox), and a Preprocessor is assigned who is not the Processor. */
@@ -119,6 +128,13 @@ export async function render(ctx) {
       // MF-087: buyers and sellers have no picker; To is the file Processor, by name.
       const noLogin = (p) => !!noLoginContactId(p, parts);
       const canType = toField.mode === 'picker' && !!(runsOrders(user) || user.isAdmin);
+      // MF-184: one CLA team read, only when the window opens and a name is missing; the Preprocessor line below reuses it.
+      let teamRead = null;
+      if (toField.mode === 'processor' && !toField.fileInbox && !String(deal.processorName || '').trim() && api.listFileClaTeam) {
+        try { teamRead = (await api.listFileClaTeam(deal.id)) || []; } catch (err) { teamRead = []; }
+        const known = processorNameFrom(deal, teamRead);
+        if (known) toField.name = known;
+      }
       const processorTo = toField.mode === 'processor' ? html`<div class="span2" data-conversation-to-processor>${toField.fileInbox ? html`<p><span class="muted">To</span> <strong data-to-inbox>CLA Title</strong> <span class="muted">(file inbox)</span></p><p class="notice info" data-no-processor data-file-inbox-note>No Processor is assigned to this file yet. Your message goes to the CLA Title inbox for this file, and the Processor will see it as soon as one is assigned.</p>` : html`<p><span class="muted">To</span> <strong data-to-processor-name>${toField.name}</strong> <span class="muted">(Processor)</span></p>`}</div>` : '';
       // FF-133: say that the file's Preprocessor is CC'd (only when one is assigned and differs from the Processor).
       let ccPre = conversationCcPreprocessor(deal);
@@ -126,7 +142,8 @@ export async function render(ctx) {
         // Only when the name is missing, and only when the window opens. Agents reuse the recipient list already read above (no extra call).
         let team = [];
         const known = preprocessorNameFrom(deal, people, team);
-        if (!known && api.listFileClaTeam) { try { team = await api.listFileClaTeam(deal.id); } catch (err) { team = []; } }
+        if (!known && teamRead) team = teamRead;
+        else if (!known && api.listFileClaTeam) { try { team = await api.listFileClaTeam(deal.id); } catch (err) { team = []; } }
         const name = known || preprocessorNameFrom(deal, people, team);
         if (name) ccPre = { ...ccPre, name };
       }
@@ -229,7 +246,8 @@ export function portalReplyTo(email, people, deal) {
   const sender = personByEmail(people, writer);
   if (sender) return { id: sender.id, name: `${sender.firstName || ''} ${sender.lastName || ''}`.trim() || 'CLA Title', fileInbox: false };
   if (!deal || !deal.processorId) return { id: '', name: 'CLA Title', fileInbox: true };
-  return { id: deal.processorId, name: String(deal.processorName || '').trim() || 'Processor', fileInbox: false };
+  const proc = (people || []).find((p) => p && p.id === deal.processorId);   // MF-184: the recipient list this window already read
+  return { id: deal.processorId, name: String(deal.processorName || '').trim() || (proc ? `${proc.firstName || ''} ${proc.lastName || ''}`.trim() : '') || 'Processor', fileInbox: false };
 }
 async function portalReplyModal({ api, deal, go }, email, t) {
   const people = api.listMessageRecipients ? await api.listMessageRecipients(deal.id).catch(() => []) : [];

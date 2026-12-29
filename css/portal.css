@@ -1421,3 +1421,65 @@ body.theme-cards .nav-fold .nav-label { white-space: normal; overflow: visible; 
   /* the smaller circle keeps a bigger tap area (about 31px) for staff who check milestones by tapping */
   .op-status .tracker.op-steps.mf168-steps .step::after { content: ''; position: absolute; inset: -8px; }
 }
+
+/* MF-183 (Matt Landsberg, "Portal Feedback Dec 27", Gmail 1a2b92392548a74c; confirmed Dec 28 2026, Gmail 1a2bd7392f282a76, "all roles on a phone";
+   tracker row 728): on a phone each task is one stacked block, with its status on the first line beside the task name, so nobody scrolls
+   sideways to see it. Covers the file Tasks list, the staff Tasks board and the coordinator dashboard list. Wider screens are unchanged. */
+@media (max-width: 640px) {
+  .file-tasks .side-scroll { overflow-x: visible; }
+  .file-tasks .side-scroll > .tbl.striped, .tbl.striped:has(> tbody > tr[data-task][data-group]), [data-tc-dashboard-tasks] .tbl.striped { display: block; width: 100%; max-width: 100%; overflow: visible; }
+  .file-tasks .side-scroll > .tbl.striped > thead, .tbl.striped:has(> tbody > tr[data-task][data-group]) > thead, [data-tc-dashboard-tasks] .tbl.striped > thead { display: none; }
+  .file-tasks .side-scroll > .tbl.striped > tbody, .tbl.striped:has(> tbody > tr[data-task][data-group]) > tbody, [data-tc-dashboard-tasks] .tbl.striped > tbody { display: block; }
+  .file-tasks .side-scroll > .tbl.striped > tbody > tr[data-task-row], .tbl.striped > tbody > tr[data-task][data-group], [data-tc-dashboard-tasks] .tbl.striped > tbody > tr[data-tc-task] {
+    display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px 10px; align-items: start; padding: 10px 10px 10px 12px; border-bottom: 1px solid var(--line); background: #fff; }
+  .file-tasks .side-scroll > .tbl.striped > tbody > tr[data-task-row] > td, .tbl.striped > tbody > tr[data-task][data-group] > td, [data-tc-dashboard-tasks] .tbl.striped > tbody > tr[data-tc-task] > td {
+    display: block; min-width: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; white-space: normal; overflow-wrap: anywhere; text-align: left; }
+  .file-tasks .side-scroll > .tbl.striped > tbody > tr[data-task-row] > td:nth-child(1) { grid-column: 1; grid-row: 1; }
+  .file-tasks .side-scroll > .tbl.striped > tbody > tr[data-task-row] > td:nth-child(1):empty { display: none; }
+  .file-tasks .side-scroll > .tbl.striped > tbody > tr[data-task-row] > td:nth-child(2) { grid-column: 2; grid-row: 1; }
+  .file-tasks .side-scroll > .tbl.striped > tbody > tr[data-task-row] > td:nth-child(1):empty ~ td:nth-child(2) { grid-column: 1 / 3; }
+  .file-tasks .side-scroll > .tbl.striped > tbody > tr[data-task-row] > td:nth-child(5) { grid-column: 3; grid-row: 1; max-width: 130px; text-align: right; overflow-wrap: normal; }
+  .file-tasks .side-scroll > .tbl.striped > tbody > tr[data-task-row] > td:nth-child(3) { grid-column: 1 / 3; grid-row: 2; }
+  .file-tasks .side-scroll > .tbl.striped > tbody > tr[data-task-row] > td:nth-child(4) { grid-column: 3; grid-row: 2; max-width: 130px; text-align: right; }
+  .file-tasks .side-scroll > .tbl.striped > tbody > tr[data-task-row] > td:nth-child(4):not(:empty)::before, .tbl.striped > tbody > tr[data-task][data-group] > td:nth-child(5)::before, [data-tc-dashboard-tasks] .tbl.striped > tbody > tr[data-tc-task] > td:nth-child(3)::before { content: 'Due '; color: var(--ink-3); }
+  .file-tasks .side-scroll > .tbl.striped > tbody > tr[data-task-row] > td:nth-child(6) { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
+  .file-tasks .side-scroll > .tbl.striped > tbody > tr[data-task-row] > td:nth-child(6):not(:has(a, button)) { display: none; }
+  .file-tasks .side-scroll > .tbl.striped .pill, .tbl.striped > tbody > tr[data-task][data-group] .pill { white-space: normal; }
+  .file-tasks .side-scroll > .tbl.striped > tbody > tr[data-task-row].is-done { background: var(--ok-bg); box-shadow: inset 3px 0 0 var(--ok); }
+  .file-tasks .side-scroll > .tbl.striped > tbody > tr[data-task-row].is-open { background: var(--navy-50); box-shadow: inset 3px 0 0 var(--navy-600); }
+  .file-tasks .side-scroll > .tbl.striped > tbody > tr[data-task-row].is-due-soon { background: #fff4e5; box-shadow: inset 3px 0 0 var(--orange); }
+  .file-tasks .side-scroll > .tbl.striped > tbody > tr[data-task-row].is-past-due { background: var(--bad-bg); box-shadow: inset 3px 0 0 var(--bad); }
+  .file-tasks .side-scroll > .tbl.striped > tbody > tr[data-task-row].is-cancelled { background: var(--surface-2); }
+  .tbl.striped > tbody > tr[data-task][data-group] > td:nth-child(1), [data-tc-dashboard-tasks] .tbl.striped > tbody > tr[data-tc-task] > td:nth-child(1) { grid-column: 1 / 3; grid-row: 1; font-weight: 600; }
+  .tbl.striped > tbody > tr[data-task][data-group] > td:nth-child(7), [data-tc-dashboard-tasks] .tbl.striped > tbody > tr[data-tc-task] > td:nth-child(4) { grid-column: 3; grid-row: 1; max-width: 130px; text-align: right; overflow-wrap: normal; }
+  .tbl.striped > tbody > tr[data-task][data-group] > td:nth-child(2), .tbl.striped > tbody > tr[data-task][data-group] > td:nth-child(3), .tbl.striped > tbody > tr[data-task][data-group] > td:nth-child(4), [data-tc-dashboard-tasks] .tbl.striped > tbody > tr[data-tc-task] > td:nth-child(2) { grid-column: 1 / 3; }
+  .tbl.striped > tbody > tr[data-task][data-group] > td:nth-child(2) { grid-row: 2; }
+  .tbl.striped > tbody > tr[data-task][data-group] > td:nth-child(3) { grid-row: 3; }
+  .tbl.striped > tbody > tr[data-task][data-group] > td:nth-child(4) { grid-row: 4; }
+  .tbl.striped > tbody > tr[data-task][data-group] > td:nth-child(5) { grid-column: 3; grid-row: 2; text-align: right; }
+  .tbl.striped > tbody > tr[data-task][data-group] > td:nth-child(6) { grid-column: 3; grid-row: 3; text-align: right; }
+  .tbl.striped > tbody > tr[data-task][data-group] > td:nth-child(6)::before { content: 'Closing '; color: var(--ink-3); }
+  [data-tc-dashboard-tasks] .tbl.striped > tbody > tr[data-tc-task] > td:nth-child(2) { grid-row: 2; }
+  [data-tc-dashboard-tasks] .tbl.striped > tbody > tr[data-tc-task] > td:nth-child(3) { grid-column: 3; grid-row: 2; text-align: right; }
+}
+
+/* MF-186 (Matt Landsberg, "Portal Feedback Dec 27", Gmail 1a2b92392548a74c, IMG_3160; confirmed Dec 28 2026, Gmail 1a2bd7392f282a76; tracker row 731):
+   on a phone a buyer's or seller's Proposed closing times become one card per proposal: date and time across the top, then the status,
+   the place, who proposed it and the note. Wider screens are unchanged. */
+@media (max-width: 640px) {
+  [data-client-tab="closing"] #proposals .deal-card-head { flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  [data-client-tab="closing"] #proposals .tbl, [data-client-tab="closing"] #proposals .tbl > tbody { display: block; width: 100%; max-width: 100%; overflow: visible; background: transparent; box-shadow: none; border: 0; }
+  [data-client-tab="closing"] #proposals .tbl > thead { display: none; }
+  [data-client-tab="closing"] #proposals .tbl > tbody > tr[data-proposal] { display: flex; flex-direction: column; gap: 6px; margin: 0 0 10px; padding: 12px; background: #fff; border: 1px solid var(--line); border-radius: var(--r-lg); }
+  [data-client-tab="closing"] #proposals .tbl > tbody > tr[data-proposal] > td { display: block; padding: 0; border: 0; border-radius: 0; background: transparent; white-space: normal; overflow-wrap: anywhere; }
+  [data-client-tab="closing"] #proposals .tbl > tbody > tr[data-proposal] > td:nth-child(1) { order: 1; font-size: 15px; }
+  [data-client-tab="closing"] #proposals .tbl > tbody > tr[data-proposal] > td:nth-child(5) { order: 2; }
+  [data-client-tab="closing"] #proposals .tbl > tbody > tr[data-proposal] > td:nth-child(2) { order: 3; }
+  [data-client-tab="closing"] #proposals .tbl > tbody > tr[data-proposal] > td:nth-child(3) { order: 4; }
+  [data-client-tab="closing"] #proposals .tbl > tbody > tr[data-proposal] > td:nth-child(4) { order: 5; }
+  [data-client-tab="closing"] #proposals .tbl > tbody > tr[data-proposal] > td:nth-child(4):empty { display: none; }
+  [data-client-tab="closing"] #proposals .tbl > tbody > tr[data-proposal] > td:is(:nth-child(2), :nth-child(3), :nth-child(4))::before { display: block; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-3); }
+  [data-client-tab="closing"] #proposals .tbl > tbody > tr[data-proposal] > td:nth-child(2)::before { content: 'Where'; }
+  [data-client-tab="closing"] #proposals .tbl > tbody > tr[data-proposal] > td:nth-child(3)::before { content: 'Proposed by'; }
+  [data-client-tab="closing"] #proposals .tbl > tbody > tr[data-proposal] > td:nth-child(4)::before { content: 'Note'; }
+}

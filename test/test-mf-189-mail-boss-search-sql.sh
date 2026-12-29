@@ -19,8 +19,8 @@ for f in "$ROOT"/supabase/migrations/*.sql; do psql -X -q -d scratch -v ON_ERROR
 psql -X -q -d scratch -c "alter table public.deal_emails add primary key (id)" >/dev/null 2>&1
 psql -X -q -d scratch -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/20261131420000_mf079_email_message_reads.sql" >/dev/null 2>&1
 psql -X -q -d scratch -v ON_ERROR_STOP=1 -f "$ROOT/supabase/migrations/20261222210000_mf176_mail_boss.sql" >/dev/null 2>&1
-MIG="$ROOT/supabase/migrations/20261229120000_mf189_mail_boss_search.sql"
-RB="$ROOT/supabase/rollbacks/20261229120000_mf189_mail_boss_search.sql"
+MIG="$ROOT/supabase/migrations/20261229160000_mf189_mail_boss_search.sql"
+RB="$ROOT/supabase/rollbacks/20261229160000_mf189_mail_boss_search.sql"
 fail=0
 ok() { if [ "$1" = "$2" ]; then echo "ok $3"; else echo "FAIL $3 (got '$1', want '$2')"; fail=1; fi; }
 val() { psql -X -q -tA -v ON_ERROR_STOP=1 -c "$1"; }
