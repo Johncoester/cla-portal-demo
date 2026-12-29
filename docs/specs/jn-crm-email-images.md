@@ -26,6 +26,7 @@ The editor put an uploaded image inside the email text itself. The database allo
 
 - Bucket `crm-email-images`, public read, 2097152 bytes, paths `<user id>/<uuid>.<ext>`.
 - Migration and rollback: `20261229150000_crm_email_images.sql`. The rollback refuses while the bucket holds images.
+- Only direct uploads and replacements may write to the bucket. Copying or moving files in is refused, because those skip the size and type limits.
 - The database size limits and `private.crm_html_safe` are unchanged.
 - The screens never replace or delete a stored image, because clones and saved emails may share it.
 - The offline demo has no storage and still keeps images inline.

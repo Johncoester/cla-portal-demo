@@ -80,10 +80,12 @@ export function crmTemplatesSupabase({ sb, ok, camel, me, on, one, self }) {
     if (!globalThis.crypto || !globalThis.crypto.randomUUID) throw new Error('This browser cannot upload images. Try another browser.');
     const path = `${u.id}/${globalThis.crypto.randomUUID()}.${ext}`;
     const bucket = sb.storage.from(EMAIL_IMAGE_BUCKET);
+    // Only an https address in this bucket on the project this client is connected to.
+    const got = bucket.getPublicUrl(path); const url = got && got.data && got.data.publicUrl;
+    let home = ''; try { const c = new URL(sb.supabaseUrl); if (c.protocol === 'https:') home = c.origin; } catch (e) { home = ''; }
+    if (!home || url !== `${home}/storage/v1/object/public/${EMAIL_IMAGE_BUCKET}/${path}`) throw new Error(UPLOAD_FAILED);
     let up; try { up = await bucket.upload(path, bytes, { contentType: type, upsert: false, cacheControl: '31536000' }); } catch (e) { throw new Error(uploadErrorMessage(e, bytes.length)); }
     if (!up || up.error) throw new Error(uploadErrorMessage(up && up.error, bytes.length));
-    const got = bucket.getPublicUrl(path); const url = got && got.data && got.data.publicUrl;
-    if (!url || !/^https?:\/\//i.test(url)) throw new Error(UPLOAD_FAILED);
     return url;
   }
   const fitted = async (u, o) => {

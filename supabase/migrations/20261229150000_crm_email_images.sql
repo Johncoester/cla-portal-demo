@@ -17,6 +17,10 @@
 --  * The owner-only SELECT policy is there because Storage needs SELECT to replace or delete a
 --    file. It does not let anyone list another person's files.
 --  * anon gets no policy.
+--  * Writes are allowed only for Storage's upload and replace operations, which enforce the size
+--    and type limits. Storage copy and move skip those limits, so a file could be re-typed as SVG
+--    or a private document copied in from another bucket. This is an allowlist, so copy, move and
+--    any other write route are refused.
 --
 -- Not changed: the 20,000 and 600,000 character limits, private.crm_html_safe (it already accepts
 -- an https image address), every other bucket and policy, and all saved signatures and templates.
@@ -41,6 +45,9 @@ begin
   end if;
   if to_regprocedure('storage.foldername(text)') is null then
     raise exception 'drift: storage.foldername(text) is missing';
+  end if;
+  if to_regprocedure('storage.allow_any_operation(text[])') is null then
+    raise exception 'drift: storage.allow_any_operation(text[]) is missing; it is needed to block copy and move into crm-email-images';
   end if;
   if to_regprocedure('private.crm_user()') is null or to_regprocedure('private.crm_html_safe(text)') is null then
     raise exception 'drift: private.crm_user() or private.crm_html_safe(text) is missing';
@@ -73,7 +80,8 @@ create policy crm_email_images_insert on storage.objects for insert to authentic
 with check (bucket_id = 'crm-email-images'
   and (storage.foldername(name))[1] = (select auth.uid())::text
   and (select private.crm_user())
-  and name ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(png|jpg|gif|webp)$');
+  and name ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(png|jpg|gif|webp)$'
+  and storage.allow_any_operation(array['object.upload', 'object.upload_update']));
 
 drop policy if exists crm_email_images_update on storage.objects;
 create policy crm_email_images_update on storage.objects for update to authenticated
@@ -83,7 +91,8 @@ using (bucket_id = 'crm-email-images'
 with check (bucket_id = 'crm-email-images'
   and (storage.foldername(name))[1] = (select auth.uid())::text
   and (select private.crm_user())
-  and name ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(png|jpg|gif|webp)$');
+  and name ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(png|jpg|gif|webp)$'
+  and storage.allow_any_operation(array['object.upload', 'object.upload_update']));
 
 drop policy if exists crm_email_images_delete on storage.objects;
 create policy crm_email_images_delete on storage.objects for delete to authenticated
@@ -102,6 +111,12 @@ begin
       where schemaname = 'storage' and tablename = 'objects' and roles = array['authenticated']::name[]
         and policyname in ('crm_email_images_select', 'crm_email_images_insert', 'crm_email_images_update', 'crm_email_images_delete')) <> 4 then
     raise exception 'readback: the four crm-email-images policies are not installed';
+  end if;
+  if (select count(*) from pg_policies
+      where schemaname = 'storage' and tablename = 'objects'
+        and policyname in ('crm_email_images_insert', 'crm_email_images_update')
+        and with_check like '%allow_any_operation%') <> 2 then
+    raise exception 'readback: the crm-email-images write policies are not limited to uploads';
   end if;
 end
 $check$;

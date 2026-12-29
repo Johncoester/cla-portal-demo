@@ -45,7 +45,7 @@ ok(sql.includes('(' + Object.values(img.EMAIL_IMAGE_TYPES).join('|') + ')'), 'th
 const UID = '55555555-5555-4555-8555-555555555555';
 const HOST = 'https://example.supabase.co/storage/v1/object/public/';
 const uploads = []; const saved = [];
-let upErr = null; let hold = null;
+let upErr = null; let hold = null; let host = HOST;
 let who = { id: UID, role: 'Sales Person', isAdmin: false, email: 'sam@example.test', firstName: 'Sam', lastName: 'Demo' };
 const from = (table) => { let row = null; const q = {
   select: () => q, eq: () => q, in: () => q, order: () => q,
@@ -56,10 +56,11 @@ const from = (table) => { let row = null; const q = {
   then: (a, b) => Promise.resolve({ data: [], error: null }).then(a, b) }; return q; };
 const storage = { from: (bucket) => ({
   upload: async (path, body, opts) => { if (hold) await hold; if (upErr) return { data: null, error: upErr }; uploads.push({ bucket, path, body, opts }); return { data: { path }, error: null }; },
-  getPublicUrl: (path) => ({ data: { publicUrl: HOST + bucket + '/' + path } }),
+  getPublicUrl: (path) => ({ data: { publicUrl: host + bucket + '/' + path } }),
   createSignedUrl: () => { throw new Error('signed URLs must not be used'); } }) };
 const pass = (r) => { if (r.error) throw new Error(r.error.message); return r.data; };
-const hosted = crmTemplatesSupabase({ sb: { from, storage }, ok: pass, camel: (x) => x, me: async () => ({ ...who }), on() {}, one: async (q) => pass(await q.single()), self: { listCrmAssignees: async () => [] } });
+const sb = { from, storage, supabaseUrl: 'https://example.supabase.co' };
+const hosted = crmTemplatesSupabase({ sb, ok: pass, camel: (x) => x, me: async () => ({ ...who }), on() {}, one: async (q) => pass(await q.single()), self: { listCrmAssignees: async () => [] } });
 
 const url = await hosted.uploadCrmEmailImage(file(PNG, 'image/png', 1.5 * MB, 'My Logo (final).PNG'));
 const u0 = uploads[0];
@@ -90,6 +91,12 @@ ok(e.includes('not allowed') && !e.includes('row-level'), 'a refusal gives a pla
 upErr = { message: 'internal weirdness 500' };
 ok((await errOf(() => hosted.uploadCrmEmailImage(file(PNG, 'image/png')))) === img.UPLOAD_FAILED, 'other failures give a plain message');
 upErr = null;
+for (const [bad, why] of [['http://example.supabase.co/storage/v1/object/public/', 'plain http'], ['https://evil.example/storage/v1/object/public/', 'another host'], ['https://example.supabase.co.evil.example/storage/v1/object/public/', 'a look-alike host'], ['https://example.supabase.co/storage/v1/object/sign/', 'a non-public path']]) {
+  host = bad; ok((await errOf(() => hosted.uploadCrmEmailImage(file(PNG, 'image/png')))) === img.UPLOAD_FAILED, 'an address on ' + why + ' is refused');
+}
+sb.supabaseUrl = 'http://example.supabase.co'; host = HOST.replace('https:', 'http:');
+ok((await errOf(() => hosted.uploadCrmEmailImage(file(PNG, 'image/png')))) === img.UPLOAD_FAILED, 'a client that is not on https is refused');
+sb.supabaseUrl = 'https://example.supabase.co'; host = HOST;
 const real = who;
 who = { ...real, role: 'Outside user' };
 ok((await errOf(() => hosted.uploadCrmEmailImage(file(PNG, 'image/png')))).includes('staff only'), 'an outside user cannot upload');

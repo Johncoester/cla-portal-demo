@@ -21,11 +21,12 @@ ok() { if [ "$1" = "$2" ]; then echo "ok $3"; else echo "FAIL $3 (got '$1', want
 like() { case "$1" in *"$2"*) echo "ok $3";; *) echo "FAIL $3 (got '$1', want '$2')"; fail=1;; esac; }
 run() { psql -X -q -v ON_ERROR_STOP=1 "$@"; }
 val() { psql -X -q -tA -v ON_ERROR_STOP=1 -c "$1"; }
-# as ROLE UID SQL: runs SQL as that role and login, commits, prints the result or the error
+# as ROLE UID SQL [OPERATION]: runs SQL as that role and login under a Storage operation, commits, prints the result or the error
 as() { psql -X -q -tA -v ON_ERROR_STOP=1 2>&1 <<SQL | grep -v '^$' | head -1
 begin;
 select set_config('request.jwt.claim.sub', '$2', true) \g /dev/null
 select set_config('storage.allow_delete_query', 'true', true) \g /dev/null
+select set_config('storage.operation', '${4-storage.object.upload}', true) \g /dev/null
 set local role $1;
 $3;
 commit;
@@ -58,11 +59,13 @@ begin if coalesce(current_setting('storage.allow_delete_query', true), 'false') 
   raise exception 'Direct deletion from storage tables is not allowed.' using errcode = '42501'; end if; return null; end \$\$;
 create trigger protect_buckets_delete before delete on storage.buckets for each statement execute function storage.protect_delete();
 create trigger protect_objects_delete before delete on storage.objects for each statement execute function storage.protect_delete();
+create function storage.operation() returns text language plpgsql stable as \$\$ begin return current_setting('storage.operation', true); end \$\$;
 alter table storage.objects enable row level security;
 grant usage on schema auth, private, storage to anon, authenticated;
 grant all on storage.objects to anon, authenticated;
 insert into storage.buckets (id, name) values ('other', 'other');
 create policy other_read on storage.objects for select to authenticated using (bucket_id = 'other');
+create policy other_update on storage.objects for update to authenticated using (bucket_id = 'other') with check (bucket_id = 'other');
 SQL
 # the real limits and HTML check, taken from the original CRM templates migration
 { sed -n '/^create or replace function private.crm_html_safe/,/\$\$;$/p' "$BASE"
@@ -75,6 +78,14 @@ SNAP="select md5(coalesce((select string_agg(policyname||cmd||roles::text||coale
 KEEP="select md5((select string_agg(conname||pg_get_constraintdef(oid), '|' order by conname) from pg_constraint where connamespace = 'public'::regnamespace) || pg_get_functiondef('private.crm_html_safe(text)'::regprocedure))"
 BEFORE="$(val "$SNAP")"; KEPT="$(val "$KEEP")"
 
+like "$(run -f "$MIG" 2>&1)" "drift: storage.allow_any_operation(text[]) is missing" "migration stops clearly without the operation helper"
+ok "$(val "$SNAP")" "$BEFORE" "a stopped migration changes nothing"
+# same behavior as supabase/storage 0058-operation-ergonomics
+run >/dev/null <<'SQL' || { echo "FAIL helper stub"; exit 1; }
+create function storage.allow_any_operation(expected_operations text[]) returns boolean language sql stable as $$
+  select exists (select 1 from unnest(expected_operations) as e
+    where e is not null and e <> '' and regexp_replace(storage.operation(), '^storage\.', '') = regexp_replace(e, '^storage\.', '')) $$;
+SQL
 run -f "$MIG" >/dev/null || { echo "FAIL migration did not apply"; exit 1; }
 AFTER="$(val "$SNAP")"
 run -f "$MIG" >/dev/null 2>&1; ok "$?" "0" "migration applies twice"
@@ -96,8 +107,8 @@ like "$(as authenticated $A "$(ins $B/$F2.png)")" "row-level security" "user A c
 ok "$(as authenticated $A "$(upd $B/$F1.jpg "metadata = '{}'")")" "0" "user A cannot overwrite user B's image"
 like "$(as authenticated $A "insert into storage.objects (bucket_id, name) values ('crm-email-images', '$B/$F1.jpg') on conflict (bucket_id, name) do update set metadata = '{}'")" "row-level security" "user A cannot upsert over user B's image"
 ok "$(as authenticated $A "$(del $B/$F1.jpg)")" "0" "user A cannot delete user B's image"
-like "$(as authenticated $A "$(upd $A/$F1.png "name = '$B/$F2.png'")")" "row-level security" "user A cannot move an image into user B's folder"
-ok "$(as authenticated $A "select count(*) from storage.objects where bucket_id='crm-email-images'")" "1" "user A lists only their own images"
+like "$(as authenticated $A "$(upd $A/$F1.png "name = '$B/$F2.png'")")" "row-level security" "user A cannot rename an image into user B's folder"
+ok "$(as authenticated $A "select count(*) from storage.objects where bucket_id='crm-email-images'" storage.object.list)" "1" "user A lists only their own images"
 like "$(as anon '' "$(ins $A/$F2.png)")" "row-level security" "anon cannot upload"
 like "$(as anon $A "$(ins $A/$F2.png)")" "row-level security" "anon cannot upload even with a user id claim"
 ok "$(as anon '' "select count(*) from storage.objects")" "0" "anon cannot list images"
@@ -108,8 +119,23 @@ like "$(as authenticated $A "$(ins $F2.png)")" "row-level security" "no upload a
 like "$(as authenticated $A "$(ins $A/logo.png)")" "row-level security" "a guessable file name is refused"
 like "$(as authenticated $A "$(ins $A/$F2.svg)")" "row-level security" "an .svg name is refused"
 like "$(as authenticated $A "$(ins $A/x/$F2.png)")" "row-level security" "a nested path is refused"
-ok "$(as authenticated $A "$(upd $A/$F1.png "metadata = '{}'")")" "1" "user A can replace their own image"
-ok "$(as authenticated $A "$(del $A/$F1.png)")" "1" "user A can delete their own image"
+ups() { echo "insert into storage.objects (bucket_id, name, metadata) values ('crm-email-images', '$1', '$2') on conflict (bucket_id, name) do update set metadata = excluded.metadata returning 'upserted'"; }
+SVG='{"mimetype":"image/svg+xml"}'; PDF='{"mimetype":"application/pdf","size":5242880}'
+val "insert into storage.objects (bucket_id, name, metadata) values ('other', 'private/doc.pdf', '$PDF')" >/dev/null
+# copy and move skip Storage's type and size limits, so every such write is refused
+like "$(as authenticated $A "insert into storage.objects (bucket_id, name, metadata) select bucket_id, '$A/$F2.png', '$SVG' from storage.objects where name = '$A/$F1.png'" storage.object.copy)" "row-level security" "copy inside the bucket with a new type is refused"
+like "$(as authenticated $A "$(ups $A/$F1.png "$SVG")" storage.object.copy)" "row-level security" "overwriting copy inside the bucket is refused"
+like "$(as authenticated $A "$(upd $A/$F1.png "metadata = '$SVG'")" storage.object.copy)" "row-level security" "a copy that updates an existing image is refused"
+like "$(as authenticated $A "$(upd $A/$F1.png "name = '$A/$F2.png'")" storage.object.move)" "row-level security" "move inside the bucket is refused"
+like "$(as authenticated $A "insert into storage.objects (bucket_id, name, metadata) select 'crm-email-images', '$A/$F2.png', metadata from storage.objects where bucket_id = 'other'" storage.object.copy)" "row-level security" "copy from another bucket is refused"
+like "$(as authenticated $A "$(ups $A/$F1.png "$PDF")" storage.object.copy)" "row-level security" "overwriting copy from another bucket is refused"
+like "$(as authenticated $A "$(upd private/doc.pdf "bucket_id = 'crm-email-images', name = '$A/$F2.png'")" storage.object.move)" "row-level security" "move from another bucket is refused"
+like "$(as authenticated $A "$(ins $A/$F2.png)" s3.object.copy)" "row-level security" "other write routes are refused"
+like "$(as authenticated $A "$(ins $A/$F2.png)" '')" "row-level security" "a write with no Storage operation is refused"
+ok "$(val "select count(*) from storage.objects where bucket_id = 'crm-email-images' and metadata is null")" "2" "refused copies and moves left the images untouched"
+ok "$(as authenticated $A "$(ups $A/$F1.png '{}')" storage.object.upload)" "upserted" "user A can upsert their own image"
+ok "$(as authenticated $A "$(upd $A/$F1.png "metadata = '{}'")" storage.object.upload_update)" "1" "user A can replace their own image"
+ok "$(as authenticated $A "$(del $A/$F1.png)" storage.object.delete_many)" "1" "user A can delete their own image"
 
 URL="https://example.supabase.co/storage/v1/object/public/crm-email-images/$A/$F1.png"
 BIG="data:image/png;base64,"
@@ -121,7 +147,7 @@ ok "$(val "select private.crm_html_safe('<img src=\"$URL\" onerror=\"x()\">')")"
 
 like "$(run -f "$RB" 2>&1)" "still has images" "rollback stops while images remain"
 ok "$(val "$SNAP")" "$AFTER" "a stopped rollback changes nothing"
-ok "$(as authenticated $B "$(del $B/$F1.jpg)")" "1" "user B removes their image"
+ok "$(as authenticated $B "$(del $B/$F1.jpg)" storage.object.delete_many)" "1" "user B removes their image"
 run -f "$RB" >/dev/null; ok "$?" "0" "rollback runs on an empty bucket"
 ok "$(val "$SNAP")" "$BEFORE" "rollback restores the earlier buckets and policies"
 run -f "$RB" >/dev/null 2>&1; ok "$?" "0" "rollback runs twice"
