@@ -15,7 +15,7 @@ import { sourceChoices } from '../data/place-order.js?v=202612080470';
 import { themeOn } from '../theme.js?v=202611070139';
 import { partyDisplayName } from '../data/party-name.js?v=202611102000';
 
-const TABS = { tasks: './dealtasks.js?v=202612290740', inbox: './dealmsgs.js?v=202612222000', documents: './dealdocs.js?v=202612222000', contacts: './dealcontacts.js?v=202612290740', activity: './dealactivity.js?v=202611161500', closing: './dealclosing.js?v=202612290740', agreements: './dealagreements.js?v=202612290740', accounting: './dealaccounting.js?v=202612171610' };   // accounting: behind the `accounting` flag (app.js + the page refuse when off)
+const TABS = { tasks: './dealtasks.js?v=202612290740', inbox: './dealmsgs.js?v=202612290730', documents: './dealdocs.js?v=202612222000', contacts: './dealcontacts.js?v=202612290740', activity: './dealactivity.js?v=202612290710', closing: './dealclosing.js?v=202612290740', agreements: './dealagreements.js?v=202612290740', accounting: './dealaccounting.js?v=202612171610' };   // accounting: behind the `accounting` flag (app.js + the page refuse when off)
 
 export async function render(ctx) {
   const { api, params } = ctx; const tab = params.tab;
