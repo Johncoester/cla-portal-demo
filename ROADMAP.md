@@ -13,6 +13,14 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## File Overview: "Ask for an update" switched off for now (MF-182)
+- **Status:** In review (pull request open, no database change). Matt Landsberg, email "Portal Feedback Dec 27" (Dec 27 2026 3:13 PM ET, Gmail 1a2b92392548a74c), confirmed Dec 28 2026 11:19 AM ET (Gmail 1a2bd7392f282a76). Tracker row 727.
+- **How it should work:** buyers, sellers, agents and agents' TCs don't see "Ask for an update" / "Request Update" for now. Questions go through Messages. Matt plans to bring the feature back in a new form.
+- **What's built:** one switch (ASK_FOR_UPDATE_ON in js/pages/client-overview.js) hides the button, the form and the person's own list of update requests. The forms and saved requests are kept. CLA staff still see and can answer update requests.
+- **Missing:** the replacement Matt mentioned.
+- **Speed:** one fewer read on the buyer and seller overview.
+- Test: test/test-mf-182-hide-ask-update.js.
+
 ## File links: a clear message when the signed-in account can't open the file (MF-188)
 - **Status:** In review (pull request open, no database change). Matt Landsberg, email "Portal Feedback Dec 27" (Dec 27 2026 3:13 PM ET, Gmail 1a2b92392548a74c), confirmed Dec 28 2026 11:19 AM ET (Gmail 1a2bd7392f282a76). Tracker row 733. The new-file link for MD-26-98006 showed "cannot coerce the result to a single JSON object".
 - **What was wrong:** the browser that opened both links was still signed in to a different test account (the seller on MD-26-97814), which is not on MD-26-98006. The database rightly hid the file and the portal showed its raw error. The agent and the agent's TC on that file are two different logins, and both have access.
