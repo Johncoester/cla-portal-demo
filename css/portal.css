@@ -1460,3 +1460,24 @@ body.theme-cards .nav-fold .nav-label { white-space: normal; overflow: visible; 
   [data-tc-dashboard-tasks] .tbl.striped > tbody > tr[data-tc-task] > td:nth-child(2) { grid-row: 2; }
   [data-tc-dashboard-tasks] .tbl.striped > tbody > tr[data-tc-task] > td:nth-child(3) { grid-column: 3; grid-row: 2; text-align: right; }
 }
+
+/* MF-186 (Matt Landsberg, "Portal Feedback Dec 27", Gmail 1a2b92392548a74c, IMG_3160; confirmed Dec 28 2026, Gmail 1a2bd7392f282a76; tracker row 731):
+   on a phone a buyer's or seller's Proposed closing times become one card per proposal: date and time across the top, then the status,
+   the place, who proposed it and the note. Wider screens are unchanged. */
+@media (max-width: 640px) {
+  [data-client-tab="closing"] #proposals .deal-card-head { flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  [data-client-tab="closing"] #proposals .tbl, [data-client-tab="closing"] #proposals .tbl > tbody { display: block; width: 100%; max-width: 100%; overflow: visible; background: transparent; box-shadow: none; border: 0; }
+  [data-client-tab="closing"] #proposals .tbl > thead { display: none; }
+  [data-client-tab="closing"] #proposals .tbl > tbody > tr[data-proposal] { display: flex; flex-direction: column; gap: 6px; margin: 0 0 10px; padding: 12px; background: #fff; border: 1px solid var(--line); border-radius: var(--r-lg); }
+  [data-client-tab="closing"] #proposals .tbl > tbody > tr[data-proposal] > td { display: block; padding: 0; border: 0; border-radius: 0; background: transparent; white-space: normal; overflow-wrap: anywhere; }
+  [data-client-tab="closing"] #proposals .tbl > tbody > tr[data-proposal] > td:nth-child(1) { order: 1; font-size: 15px; }
+  [data-client-tab="closing"] #proposals .tbl > tbody > tr[data-proposal] > td:nth-child(5) { order: 2; }
+  [data-client-tab="closing"] #proposals .tbl > tbody > tr[data-proposal] > td:nth-child(2) { order: 3; }
+  [data-client-tab="closing"] #proposals .tbl > tbody > tr[data-proposal] > td:nth-child(3) { order: 4; }
+  [data-client-tab="closing"] #proposals .tbl > tbody > tr[data-proposal] > td:nth-child(4) { order: 5; }
+  [data-client-tab="closing"] #proposals .tbl > tbody > tr[data-proposal] > td:nth-child(4):empty { display: none; }
+  [data-client-tab="closing"] #proposals .tbl > tbody > tr[data-proposal] > td:is(:nth-child(2), :nth-child(3), :nth-child(4))::before { display: block; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-3); }
+  [data-client-tab="closing"] #proposals .tbl > tbody > tr[data-proposal] > td:nth-child(2)::before { content: 'Where'; }
+  [data-client-tab="closing"] #proposals .tbl > tbody > tr[data-proposal] > td:nth-child(3)::before { content: 'Proposed by'; }
+  [data-client-tab="closing"] #proposals .tbl > tbody > tr[data-proposal] > td:nth-child(4)::before { content: 'Note'; }
+}
