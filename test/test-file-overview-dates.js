@@ -100,7 +100,7 @@ ok((await api.getDeal('deal-2')).closingDate === '2026-06-15', 'the refused save
 
 const app = readFileSync(path.join(root, 'js/app.js'), 'utf8');
 const schedSrc = readFileSync(path.join(root, 'js/data/scheduling-details.js'), 'utf8');
-ok(app.includes('fileDatesHtml(deal, { canEdit })') && app.includes('mountFileDates(root'), 'the file header paints and saves the two dates');
+ok(app.includes('fileDatesHtml(deal, { canEdit, showDisbursement: showsDisbursementDate(user, deal) })') && app.includes('mountFileDates(root'), 'the file header paints and saves the two dates');
 ok(schedSrc.includes('That lock is held for a later change'), 'the held buyer-date lock is unchanged');
 const migrations = readdirSync(path.join(root, 'supabase/migrations')).filter((name) => name.endsWith('.sql')).sort();
 let guard = '';

@@ -2,7 +2,7 @@
  * Both dates are columns that already exist (deals.closing_date, deals.disbursement_date).
  * A blank disbursement date stays automatic. This file does not copy a buyer's proposed closing time onto the file. */
 import { html, fmtDate, guard, toast } from '../ui.js?v=202611161500';
-import { runsOrders, isRefi } from '../data/constants.js?v=202612080470';
+import { runsOrders, isRefi, OUTSIDE_FILE_ROLES } from '../data/constants.js?v=202612080470';
 import { disbursementFor } from '../data/disbursement.js?v=202611190600';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -53,7 +53,15 @@ function plainSaveError(err, kind) {
   return msg;
 }
 
-export function fileDatesHtml(deal, { canEdit = false } = {}) {
+/* MF-187 (Matt Landsberg, Dec 27 2026; confirmed Dec 28): buyers, sellers, agents and agents' TCs (all outside logins) do not see the
+ * disbursement date. CLA staff keep it. Same split as File Overview: someone acting in an outside role on this file counts as outside. */
+export function showsDisbursementDate(user, deal) {
+  if (!user) return false;
+  if (user.accountRole || user.role === 'Outside user' || OUTSIDE_FILE_ROLES.includes(user.role)) return false;
+  return runsOrders(user) || !((deal && deal.myRoles) || []).some((r) => OUTSIDE_FILE_ROLES.includes(r));
+}
+
+export function fileDatesHtml(deal, { canEdit = false, showDisbursement = true } = {}) {
   const d = deal || {};
   const closing = String(d.closingDate || '').slice(0, 10);
   const shown = disbursementFor(d);
@@ -66,7 +74,7 @@ export function fileDatesHtml(deal, { canEdit = false } = {}) {
     : html`<span class="oh-big" data-oh-disbursement-date>${fmtDate(disb) || 'Not set'}</span>`;
   return html`<div class="oh-side" data-file-dates>
     <div class="oh-date" data-oh-settlement><span class="oh-big-label">Settlement date</span>${settlement}</div>
-    <div class="oh-date" data-oh-disbursement><span class="oh-big-label">Disbursement date</span>${disbursement}</div></div>`;
+    ${showDisbursement ? html`<div class="oh-date" data-oh-disbursement><span class="oh-big-label">Disbursement date</span>${disbursement}</div>` : ''}</div>`;
 }
 
 /* Leave the typed date in the field when the save fails. */

@@ -13,6 +13,14 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## File pages: Disbursement date hidden from clients and agents (MF-187)
+- **Status:** In review (pull request open, no database change). Matt Landsberg, email "Portal Feedback Dec 27" (Dec 27 2026 3:13 PM ET, Gmail 1a2b92392548a74c), confirmed Dec 28 2026 11:19 AM ET (Gmail 1a2bd7392f282a76). Tracker row 732.
+- **How it should work:** agents, buyers, sellers and agents' TCs don't see the Disbursement date. CLA staff keep it.
+- **What's built:** the Disbursement date is removed for those users from the file header and from "At a glance" on File Overview. The other places that show it (Place Order, Edit order, Accounting, Post-closing, CRM) are staff-only already.
+- **Missing:** nothing known. The "Disbursed Funds" milestone is a progress step, not the date, and stays.
+- **Speed:** no extra calls.
+- Test: test/test-mf-187-hide-disbursement-date.js.
+
 ## My Orders: Mail Boss tab for incoming file emails (MF-176)
 - **Status:** In review (pull request open, database change, needs Rule 27 review). Matt Landsberg, email "Portal Test Feedback Dec 22" (Gmail 1a29eaf7466c95e0, Dec 22 2026 11:56 AM ET): "create a "Mail Boss" tab so a processor can see all file-specific emails that have come in for a file (and others can also see and assist in responding). This will be a tab/button at the My Orders Screen." Answers: Gmail 1a29f1ce7245feea and Gmail 1a29f389a8159007 (Dec 22 2026 2:26 PM ET).
 - **How it should work:** a Mail Boss tab on My Orders lists the emails that came in on CLA files, across files, newest first, not grouped by file. CLA operations can see them and open one to read and reply from the file's Email tab. Only emails tied to a file. Sales people are left out for now. CLA transaction coordinators yes; transaction coordinators working with an agent no.
