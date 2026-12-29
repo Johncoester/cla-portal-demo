@@ -1,6 +1,6 @@
 // app.js : hash router + role-aware layout (topbar, sidebar, welcome title, footer).
 import { openNotification } from './data/bell-open.js?v=202611162100';
-import { getAdapter } from './data/adapter.js?v=202612222000';
+import { getAdapter } from './data/adapter.js?v=202612290700';
 import { createNotificationLive, paintNotificationBadge, bellNum, keepBellCount, keptBellCount } from './data/notif-live.js?v=202612041430';
 import { importWithRetry } from './data/import-retry.js?v=202611242200';
 import { prefetchDealTab } from './pages/deal-tab.js?v=202612290760';
@@ -108,7 +108,7 @@ const pages = {
   outbox: () => loadRoute(() => import('./pages/outbox.js?v=202612080470')),
   tasks: () => loadRoute(() => import('./pages/tasks.js?v=202612290760')),            // Matt, Nov 2: all tasks across files (filters, sort, Buyer / Seller / Agent groups)
   'task-grid': () => loadRoute(() => import('./pages/taskgrid.js?v=202612180215')),   // Matt, Nov 2: files down the side. MF-053: File No, Property, Closing Date, then the four party columns.
-  schedule: () => loadRoute(() => import('./pages/schedule.js?v=202612222000')),   // public closing-time link (no sign-in needed)
+  schedule: () => loadRoute(() => import('./pages/schedule.js?v=202612290740')),   // public closing-time link (no sign-in needed)
   'schedule-party': () => loadRoute(() => import('./pages/schedule-party.js?v=202612172345')),   // MF-056 buyer / seller scheduling link (no sign-in)
   crm: () => loadRoute(() => import('./pages/crm.js?v=202612181200')),   // John, Nov 2: the CRM. Only reachable when the `crm` feature flag is on (features.js)
   modules: () => loadRoute(() => import('./pages/modules.js?v=202612080470')),
@@ -169,6 +169,25 @@ function parse() {
 export const go = (path) => { if (location.hash === '#' + path) render(); else location.hash = path; };
 export const homeFor = (u) => (u && u.role === 'Employee' ? '/hr' : isClientOnlyUser(u) ? '/orders' : '/dashboard');   // live40: clients land on Open Orders   // an HR-only login lives in HR
 const RETURN_KEY = 'cla-portal-new:return';
+// MF-188 (Matt Landsberg, Dec 27 2026): the link in a new-file email was opened in a browser still signed in to another account.
+// The screen names only the account already signed in (nothing about the file or who the link was for). "Switch account" uses the
+// normal Logout and the existing return-after-login link, so the next sign-in comes back to this file and the database decides again.
+export function fileUnavailableView(u) {
+  const name = `${u.firstName || ''} ${u.lastName || ''}`.trim();
+  const who = u.email ? (name ? `${name} (${u.email})` : u.email) : (name || 'this account');
+  let locked = false; try { locked = !!sessionStorage.getItem(LOCK_KEY); } catch (e) { locked = false; }
+  const canSwitch = !locked && !u.demoViewActive;
+  const back = location.hash;
+  return { title: 'File not available', crumbs: [['Not available']],
+    body: html`<div class="box-title" data-file-unavailable><h2>This file isn't available</h2></div>
+      <p class="err-text">You are signed in as <b data-file-unavailable-who>${who}</b>, and this account can't open this file.</p>
+      <p>${canSwitch ? 'If you got this link by email, switch to the account for the email address the link was sent to. If that is already this account, contact your CLA Title team.' : 'Go back and open a file from your list, or contact your CLA Title team.'}</p>
+      <p>${canSwitch ? html`<button type="button" class="m-btn" data-switch-account>Switch account</button> ` : ''}<a class="back-btn" href="#${homeFor(u)}">Back</a></p>`,
+    mount: (el) => { const b = el.querySelector('[data-switch-account]'); if (!b) return;
+      b.addEventListener('click', () => { const out = document.querySelector('[data-signout]'); if (!out) return;
+        try { sessionStorage.setItem(RETURN_KEY, back); } catch (e) { /* the next sign-in lands on home */ }
+        b.disabled = true; out.click(); }); } };
+}
 export function savedFileReturn() {
   return readSavedFileReturn({ consume: true });
 }
@@ -865,6 +884,8 @@ export async function render() {
   catch (e) {
     if (!keepCurrent()) return;
     view = { crumbs: [['Not available']], body: html`<div class="box-title"><h2>Not available</h2></div><p class="err-text">${e.message}</p><p><a class="back-btn" href="#${homeFor(u)}">Back</a></p>` };
+    // MF-188: a file link opened under an account that is not on the file. Say who is signed in and offer to switch; access is unchanged.
+    if (u && route.page === 'deal' && e && (e.fileUnavailable || e.message === 'This file is not available for the account you are signed in with.' || (api.mode !== 'supabase' && e.message === 'Order not found.'))) view = fileUnavailableView(u);
   }
   if (!keepCurrent()) return;
   // A used invite (and an email that already has a login) leaves for Sign in before this screen is drawn.

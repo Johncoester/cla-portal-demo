@@ -3,10 +3,10 @@
  *  - public.update_tc_contract / update_tc_client_contact / update_tc_emd_alta / create_all_parties_thread
  *  - typed columns on deals (contract, EMD received, signed ALTA). Commissions are Agent fees (Nov 13 2026), not contract figures.; threads.staff_coordinated */
 import { STAGES, moneyAmount } from './constants.js?v=202612080470';
-import { DEAL_READ_COLS } from './deal-columns.js?v=202612161610';
+import { DEAL_READ_COLS, fileRow } from './deal-columns.js?v=202612290700';
 import { emdTotal } from './emd-split.js?v=202612161610';
 export function tcSupabase({ sb, ok, camel, api }) {
-  const dealRow = async (id) => camel(ok(await sb.from('deals').select(DEAL_READ_COLS).eq('id', id).single()));   // MF-156b: no scheduling columns needed here
+  const dealRow = async (id) => camel(fileRow(await sb.from('deals').select(DEAL_READ_COLS).eq('id', id).single(), ok));   // MF-156b: no scheduling columns needed here
   const milestones = (q) => STAGES.map((name, i) => ({ index: i, name,
     state: q.status === 'Closed' ? 'done' : i < (q.stage || 0) ? 'done' : i === (q.stage || 0) ? 'current' : 'upcoming',
     date: i === 0 ? q.openDate : i === 4 ? q.closingDate : i === 10 && q.status === 'Closed' ? q.closingDate : null }));

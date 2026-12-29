@@ -25,3 +25,15 @@ export async function withScheduleFields(sb, camel, rows) {
   return rows;
 }
 const missingFn = (err) => !!err && (err.code === 'PGRST202' || err.code === '42883' || /deal_schedule_fields/.test(String(err.message || '')) && /(not find|does not exist)/i.test(String(err.message || '')));
+
+// MF-188 (Matt Landsberg, Dec 27 2026): a file link opened while signed in to an account that is not on that file reads no row
+// (the database rightly hides it), and .single() answered with the raw "Cannot coerce the result to a single JSON object".
+// That one case becomes a plain message the file page recognizes. Access is unchanged; every other error is passed through as before.
+export const FILE_UNAVAILABLE = 'This file is not available for the account you are signed in with.';
+export function fileRow(r, ok) {
+  const e = r && r.error;
+  if (e && (e.code === 'PGRST116' || /cannot coerce the result to a single json object|json object requested, multiple \(or no\) rows/i.test(e.message || ''))) {
+    const err = new Error(FILE_UNAVAILABLE); err.fileUnavailable = true; throw err;
+  }
+  return ok(r);
+}

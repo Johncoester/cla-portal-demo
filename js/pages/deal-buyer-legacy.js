@@ -7,7 +7,7 @@ import { GMAIL_OFF } from '../data/automation.js?v=202612080470';
 import { occSelects, yesNo } from './occ-fields.js?v=202612080820';
 import { runsOrders, STAGES, DEAL_STATUSES, isProcessor, fmtPhone, US_STATE_NAMES, US_STATES, isRefi, moneyShow, moneyAmount } from '../data/constants.js?v=202612080470';
 import { officeDate } from '../data/office-date.js?v=202611102100';
-import { slotText } from './dealclosing.js?v=202612222000';
+import { slotText } from './dealclosing.js?v=202612290740';
 import { viewTasksHref } from '../data/task-board.js?v=202612180215';
 import { pickerHtml, mountPicker } from './person-picker.js?v=202612080820';
 import { composeModal } from './compose.js?v=202612222000';
@@ -15,7 +15,7 @@ import { sourceChoices } from '../data/place-order.js?v=202612080470';
 import { themeOn } from '../theme.js?v=202611070139';
 import { partyDisplayName } from '../data/party-name.js?v=202611102000';
 
-const TABS = { tasks: './dealtasks.js?v=202612290760', inbox: './dealmsgs.js?v=202612222000', documents: './dealdocs.js?v=202612222000', contacts: './dealcontacts.js?v=202612290760', activity: './dealactivity.js?v=202611161500', closing: './dealclosing.js?v=202612222000', agreements: './dealagreements.js?v=202612222000', accounting: './dealaccounting.js?v=202612171610' };   // accounting: behind the `accounting` flag (app.js + the page refuse when off)
+const TABS = { tasks: './dealtasks.js?v=202612290760', inbox: './dealmsgs.js?v=202612290730', documents: './dealdocs.js?v=202612222000', contacts: './dealcontacts.js?v=202612290760', activity: './dealactivity.js?v=202612290710', closing: './dealclosing.js?v=202612290740', agreements: './dealagreements.js?v=202612290740', accounting: './dealaccounting.js?v=202612171610' };   // accounting: behind the `accounting` flag (app.js + the page refuse when off)
 
 export async function render(ctx) {
   const { api, params } = ctx; const tab = params.tab;

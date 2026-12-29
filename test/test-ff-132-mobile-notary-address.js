@@ -208,6 +208,12 @@ async function notifTitles(uid) {
   }, uid);
 }
 
+// MF-185: a buyer is offered Remote (online) only on a cash deal, so this check (which uses that choice) runs on deal-1 with no loan.
+await signIn('u-proc');
+await page.evaluate(async () => {
+  const mods = performance.getEntriesByType('resource').map((e) => e.name).filter((n) => /\/js\/data\/adapter\.js\?v=\d+/.test(n));
+  const { getAdapter } = await import(mods[0]); await (await getAdapter()).updateDeal('deal-1', { loanAmount: 0 });
+});
 const PROPERTY = '145 Main Street';
 for (const [uid, who, addr, at] of [['u-buyer', 'Buyer', '12 Oak St, Fairfax, VA 22030', '2027-04-01T13:00'], ['u-seller', 'Seller', '77 Seller Home Rd, Vienna, VA', '2027-04-02T10:00']]) {
   await signIn(uid);
