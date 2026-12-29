@@ -20,7 +20,7 @@ This file lists the portal's major features: how each one should work, how far a
 - **Missing:** the database file applied on TEST and a check there. CRM emails still save as "Drafted (not sent)".
 - **Decisions:** file storage instead of a larger database limit. Images can be opened by anyone who has the address, so recipients see them. Only CRM users can upload, each into their own folder.
 - **Speed:** nothing extra on page load. Saved signatures and templates stay small.
-- Spec: [docs/specs/jn-crm-email-images.md](docs/specs/jn-crm-email-images.md). Pull request: PRLINK. Tests: test/test-crm-email-images.js, test/test-crm-email-images-sql.sh.
+- Spec: [docs/specs/jn-crm-email-images.md](docs/specs/jn-crm-email-images.md). Pull request: [PR 723](https://github.com/Johncoester/cla-portal-demo/pull/723). Tests: test/test-crm-email-images.js, test/test-crm-email-images-sql.sh.
 
 ## Messages: Start a conversation shows the Processor's name (MF-184)
 - **Status:** In review (pull request open, no database change). Matt Landsberg, email "Portal Feedback Dec 27" (Dec 27 2026 3:13 PM ET, Gmail 1a2b92392548a74c), confirmed Dec 28 2026 11:19 AM ET (Gmail 1a2bd7392f282a76). Tracker row 729.
