@@ -39,7 +39,7 @@ import { feedbackNov4Supabase } from './supabase-feedback-nov4.js?v=202612171215
 import { officesSupabase } from './supabase-offices.js?v=202612080470';
 import { taskBuilderSupabase } from './supabase-task-builder.js?v=202611310000';   // John, Nov 13: Admin > Task Builder (TB-1)
 import { closingLocationSupabase } from './supabase-closing-location.js?v=202612080470';
-import { tcSupabase } from './supabase-tc.js?v=202612161610';
+import { tcSupabase } from './supabase-tc.js?v=202612290700';
 import { emailSendersSupabase } from './supabase-email-senders.js?v=202612080470';
 import { gmailSupabase } from './supabase-gmail.js?v=202612222000';
 import { nov5Supabase } from './supabase-nov5.js?v=202612171215';
@@ -77,7 +77,7 @@ import { ensureShareInvite, waitingParticipant } from './share-invite.js?v=20261
 import { activityFilters, actorList, applyActivityFilters, hasActivityFilter, matchesActivity, withActors } from './activity-filter.js?v=202611162000';
 import { resetRedirect } from './reset-redirect.js?v=202611161900';
 import { authEventAction, carriedReads, gatherReads, identitySlot, mapLimit, navigationReads, profileFlight, speculativeReads } from './read-batch.js?v=202612150810';
-import { DEAL_READ_COLS, withScheduleFields } from './deal-columns.js?v=202612161610';
+import { DEAL_READ_COLS, withScheduleFields, fileRow } from './deal-columns.js?v=202612290700';
 const NOTIFICATION_COUNT_CAP = 100;   // the bell count reads at most this many unread rows; 100 shows as "99+"
 const SB = 'https://esm.sh/@supabase/supabase-js@2.45.4';   // pinned. Used only after John confirms the login switch on CLA Portal Live Test.
 const todo = (n) => async () => { throw new Error('Supabase adapter: ' + n + ' is not implemented yet.'); };
@@ -605,7 +605,7 @@ export async function createSupabaseAdapter(cfg) {
       roles: fileRoles,
       parties: parties,
       // MF-156b: the scheduling columns come from deal_schedule_fields (own side only for a buyer or seller), read alongside the row
-      row: async () => { const box = { id }; const [r] = await Promise.all([sb.from('deals').select(DEAL_READ_COLS).eq('id', id).single(), withScheduleFields(sb, camel, box)]); const { id: _sid, ...sched } = box; return { ...camel(ok(r)), ...sched }; },
+      row: async () => { const box = { id }; const [r] = await Promise.all([sb.from('deals').select(DEAL_READ_COLS).eq('id', id).single(), withScheduleFields(sb, camel, box)]); const { id: _sid, ...sched } = box; return { ...camel(fileRow(r, ok)), ...sched }; },
       contacts: async () => ok(await sb.rpc('deal_contacts', { p_deal: id })) || [],
       sales: () => salesMap(id),
       titles: () => titles(id),
@@ -652,7 +652,7 @@ export async function createSupabaseAdapter(cfg) {
     // header lost the names on every tab but Overview and Contacts. One deal_file_titles read runs alongside; a failed read leaves it blank.
     const box = { id };   // MF-156b: scheduling columns via deal_schedule_fields, read alongside
     const [raw, names, tt] = await Promise.all([sb.from('deals').select(DEAL_READ_COLS).eq('id', id).single(), processorNames(), titles(id).catch(() => new Map()), withScheduleFields(sb, camel, box)]);
-    const { id: _sid, ...sched } = box; const row = { ...camel(ok(raw)), ...sched };
+    const { id: _sid, ...sched } = box; const row = { ...camel(fileRow(raw, ok)), ...sched };
     const nm = await withProcessorNames([row, { processorId: row.tcUserId || null }, { processorId: row.preprocessorUserId || null }], new Map(names));
     Object.assign(row, processorFields(row, nm)); row.tcUserId = row.tcUserId || null; row.tcName = row.tcUserId ? (nm.get(row.tcUserId) || '') : '';
     row.preprocessorUserId = row.preprocessorUserId || null; row.preprocessorName = row.preprocessorUserId ? (nm.get(row.preprocessorUserId) || '') : '';
