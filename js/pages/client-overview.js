@@ -6,12 +6,16 @@ import { html, raw, $, $$, guard, formData, modal, closeModal, options, fmtMoney
 import { STAGES, fmtPhone, isRefi } from '../data/constants.js?v=202612080470';
 import { composeModal } from './compose.js?v=202612222000';
 import { visibleLinearProgress, visibleMilestoneIndexes, visibleStepNumber } from '../data/milestones.js?v=202612171715';
-import { slotText } from './dealclosing.js?v=202612222000';
+import { slotText } from './dealclosing.js?v=202612290740';
 import { timeLabel } from '../data/own-side-only.js?v=202612151530';
 import { yourAgentHtml, withContactPhone } from './your-agent.js?v=202612080470';
 import { partyDisplayName } from '../data/party-name.js?v=202611102000';
 import { shownAsOwnAgent, shownAsSideCoordinator } from '../data/party-role.js?v=202612080470';
 import { UPDATE_TOPICS } from '../data/agent-portal.js?v=202612210830';
+// MF-182 (Matt Landsberg, Dec 27 2026): "Ask for an update" / "Request Update" is off for now for buyers, sellers, agents and agents' TCs
+// ("We will reconstitute shortly"); questions go through Messages. Only the screens are switched off: the forms, the data calls and saved
+// requests stay, and CLA staff see their side as before. Set this to true to bring it back.
+export const ASK_FOR_UPDATE_ON = false;
 import { agreementsForViewer } from '../data/wire-fraud-buyer.js?v=202612172135';
 import { claTeamParties } from '../data/cla-team.js?v=202612151430';
 
@@ -115,7 +119,7 @@ export async function clientTabChrome({ api, user }, d, active, { light = false 
 
 export async function renderClientOverview(ctx, d, here) {
   const { api, user } = ctx; const side = clientSide(user); const refi = isRefi(d); const pure = isPureClient(user);
-  const [ov, ur, tasks, recips, myAgents, ag, shares, claTeam] = await Promise.all([api.readOverview ? api.readOverview(d.id) : api.getOrderOverview(d.id), api.listUpdateRequests(d.id).catch(() => []), api.listTasks(d.id).catch(() => []),
+  const [ov, ur, tasks, recips, myAgents, ag, shares, claTeam] = await Promise.all([api.readOverview ? api.readOverview(d.id) : api.getOrderOverview(d.id), ASK_FOR_UPDATE_ON ? api.listUpdateRequests(d.id).catch(() => []) : [], api.listTasks(d.id).catch(() => []),
     api.listMessageRecipients(d.id).catch(() => []), api.listMyAgents ? api.listMyAgents({ dealId: d.id }).catch(() => []) : [], api.listAgreements(d.id).then((a) => agreementsForViewer(user, a)).catch(() => ({ pending: 0 })), api.listSharedAccess ? api.listSharedAccess(d.id).catch(() => []) : [],
     api.listFileClaTeam ? api.listFileClaTeam(d.id).catch(() => []) : []]);   // MF-160: the processor and pre-processor with contact details
   const canMsg = new Set(recips.map((r) => r.id)); const canWire = side === 'buyer';   // SAME rule as before: the buyer (and staff) only
@@ -187,7 +191,7 @@ export async function renderClientOverview(ctx, d, here) {
     ${own ? html`<div class="notice info" data-scheduled-closing data-own-side-closing><strong>Your settlement:</strong> ${[own.date ? longDate(own.date) : '', own.time ? timeLabel(own.time) : ''].filter(Boolean).join(' at ')} <a href="#/deals/${d.id}/closing">details</a></div>` : ''}${sc ? html`<div class="notice info" data-scheduled-closing><strong>Closing scheduled:</strong> ${slotText(sc.at)} &middot; ${sc.location}${sc.note ? html` &middot; ${sc.note}` : ''} <a href="#/deals/${d.id}/closing">details</a></div>` : ''}
     ${!pure && ag && ag.pending ? html`<div class="notice warn" data-agreements-pending>You have <strong>${ag.pending}</strong> agreement(s) to read and acknowledge (including the Wire Fraud Warning). <a href="#/deals/${d.id}/agreements">Open Agreements</a></div>` : ''}
     ${pure && side === 'buyer' && ov.emdPending ? html`<div class="co-emd" role="status" data-co-emd><span class="co-emd-ic" aria-hidden="true">&#36;</span><span><strong>CLA Title hasn\u2019t received your earnest money deposit yet.</strong>${!refi && d.emdDueDate ? html` It was due ${longDate(d.emdDueDate)}.` : ''} Once it arrives, CLA Title sends you the receipt and this note goes away.</span></div>` : ''}
-    <section class="co-card" data-co-progress><div class="co-ch">Your closing progress<span class="r">${ov.canRequestUpdate ? html`<button type="button" class="co-btn g" data-co-ask>Ask for an update</button>` : ''}</span></div><div class="co-cb">
+    <section class="co-card" data-co-progress><div class="co-ch">Your closing progress<span class="r">${ASK_FOR_UPDATE_ON && ov.canRequestUpdate ? html`<button type="button" class="co-btn g" data-co-ask>Ask for an update</button>` : ''}</span></div><div class="co-cb">
       <div class="co-status"><div class="co-ring" style="background:conic-gradient(var(--co-bi) 0 ${pct}%, var(--co-bs) ${pct}% 100%)" data-co-ring="${shownDone}"><div><span><b>${shownDone}/${total}</b>steps done</span></div></div>
         <div><div class="co-l1" data-co-step>${closed ? `All ${total} steps are done: your file is closed` : `You\u2019re on step ${vp.stepNo} of ${total}: ${clientStageName(vp.currentIndex ?? cur, side)}`}</div><div class="co-l2">${d.status !== 'Open' && !closed ? `File status: ${d.status}. ` : ''}CLA Title &amp; Escrow keeps this up to date as your file moves along.</div>
           <div class="co-pills" data-co-pills>${pills}</div></div></div>

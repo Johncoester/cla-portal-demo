@@ -103,7 +103,9 @@ const NG1_TC_LINES = new Set([
   "+        if ((want == null ? null : Number(want)) !== have) ok(await sb.rpc('set_deal_emd_additional', { p_deal: id, p_amount: want }));",
   "+      }"
 ]);
-const stampOnlyOrUnchanged = (file) => { const diff = diffLines(file); return diff.length === 0 || diff.every((l) => /\?v=20261\d+/.test(l) || (file === 'js/data/supabase-tc.js' && (MF123_TC_INDEX.some((re) => re.test(l)) || MF156B_TC_DEALROW.some((re) => re.test(l)) || NG1_TC_LINES.has(l)))); };
+// MF-188 (rule 5, PR 715): the TC file read maps a missing file to a plain error. Exactly these two lines.
+const MF188_TC_LINES = new Set(["-  const dealRow = async (id) => camel(ok(await sb.from('deals').select(DEAL_READ_COLS).eq('id', id).single()));   // MF-156b: no scheduling columns needed here","+  const dealRow = async (id) => camel(fileRow(await sb.from('deals').select(DEAL_READ_COLS).eq('id', id).single(), ok));   // MF-156b: no scheduling columns needed here"]);
+const stampOnlyOrUnchanged = (file) => { const diff = diffLines(file); return diff.length === 0 || diff.every((l) => /\?v=20261\d+/.test(l) || (file === 'js/data/supabase-tc.js' && (MF123_TC_INDEX.some((re) => re.test(l)) || MF156B_TC_DEALROW.some((re) => re.test(l)) || NG1_TC_LINES.has(l) || MF188_TC_LINES.has(l)))); };
 ok(stampOnlyOrUnchanged('js/data/supabase-tc.js') && stampOnlyOrUnchanged('js/data/nov5-rules.js') && stampOnlyOrUnchanged('js/data/county-auto.js'), 'supabase-tc, nov5-rules, and county-auto are unchanged or change only a cache stamp');
 const moneySlice = (src) => src.slice(src.indexOf('export const moneyClean'));
 ok(moneySlice(execFileSync('git', ['show', mainRef + ':js/data/constants.js'], { cwd: root, encoding: 'utf8' })) === moneySlice(read('js/data/constants.js')), 'money helpers in constants.js are unchanged');
