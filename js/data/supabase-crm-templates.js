@@ -4,6 +4,7 @@
 import { MODULE_CODES, MODULE_CHOICE, moduleLabel, GMAIL_NOTE, mergeFieldsFor, renderTemplate, sanitizeHtml, cleanBlocks, cssColor, personalFolderId, isPersonalFolder, cleanFolderName, folderCounts } from './crm-templates.js?v=202612171215';
 import { canUseCrm, crmReadOnly } from './crm.js?v=202612171215';
 import { localDate } from './constants.js?v=202612080470';
+import { EMAIL_IMAGE_BUCKET, SIGNATURE_LIMIT, TEMPLATE_LIMIT, UPLOAD_OFF, UPLOAD_FAILED, readEmailImage, uploadErrorMessage, fitHtml, fitBlocks } from './crm-email-images.js?v=202612291500';
 
 export function crmTemplatesSupabase({ sb, ok, camel, me, on, one, self }) {
   const who = async () => { on(); const u = await me(); if (!canUseCrm(u)) throw new Error('The CRM is for CLA staff only.'); return u; };
@@ -70,6 +71,27 @@ export function crmTemplatesSupabase({ sb, ok, camel, me, on, one, self }) {
       e.templateId = toId; throw e;
     }
   }
+  // Each upload gets a new random name in the signed-in user's folder. Files are never replaced or removed here,
+  // because a cloned template or a saved email may still show the same image.
+  async function storeImage(u, file) {
+    if (u.demoViewActive || (u.authId && u.authId !== u.id)) throw new Error('View as is read-only. Go back to your account to make changes.');
+    const { bytes, type, ext } = await readEmailImage(file);
+    if (!sb.storage || typeof sb.storage.from !== 'function') throw new Error(UPLOAD_OFF);
+    if (!globalThis.crypto || !globalThis.crypto.randomUUID) throw new Error('This browser cannot upload images. Try another browser.');
+    const path = `${u.id}/${globalThis.crypto.randomUUID()}.${ext}`;
+    const bucket = sb.storage.from(EMAIL_IMAGE_BUCKET);
+    let up; try { up = await bucket.upload(path, bytes, { contentType: type, upsert: false, cacheControl: '31536000' }); } catch (e) { throw new Error(uploadErrorMessage(e, bytes.length)); }
+    if (!up || up.error) throw new Error(uploadErrorMessage(up && up.error, bytes.length));
+    const got = bucket.getPublicUrl(path); const url = got && got.data && got.data.publicUrl;
+    if (!url || !/^https?:\/\//i.test(url)) throw new Error(UPLOAD_FAILED);
+    return url;
+  }
+  const fitted = async (u, o) => {
+    const up = (file) => storeImage(u, file);
+    if (o.body !== undefined) o.body = await fitHtml(o.body, TEMPLATE_LIMIT, up, 'template');
+    if (o.blocks !== undefined) o.blocks = await fitBlocks(o.blocks, up);
+    return o;
+  };
   const tIn = (v) => { const o = {}; if (v.name !== undefined) o.name = String(v.name).trim(); if (v.subject !== undefined) o.subject = String(v.subject).replace(/[\r\n]+/g, ' ').trim();
     if (v.body !== undefined) o.body = sanitizeHtml(v.body); if (v.blocks !== undefined) o.blocks = cleanBlocks(v.blocks); if (v.pageBg !== undefined) o.page_bg = cssColor(v.pageBg); if (v.status !== undefined) o.status = v.status; return o; };
   const record = async (m, id) => (m === 'lead' ? self.getCrmLead(id) : m === 'contact' ? self.getCrmContact(id) : m === 'account' ? self.getCrmAccount(id) : m === 'deal' ? self.getCrmDeal(id) : (await self.listCrmOpportunities()).find((o) => o.id === id) || Promise.reject(new Error('Opportunity not found.')));
@@ -98,8 +120,8 @@ export function crmTemplatesSupabase({ sb, ok, camel, me, on, one, self }) {
           favorite: fv.includes(t.id), canEdit: !crmReadOnly(u) && (u.isAdmin || t.created_by === u.id), attachments: atts.filter((a) => !a.detached), detachedAttachments: atts.filter((a) => a.detached), stats: { opened: null, bounced: null, clicked: null } }; }); },
     async getCrmEmailTemplate(id) { const u = await who(); return out(u, await row(id), await folders(), await favIds(u)); },
     async createCrmEmailTemplate(v = {}) { const u = await who(); if (!MODULE_CODES.includes(v.module)) throw new Error(MODULE_CHOICE);
-      const t = await one(sb.from('crm_email_templates').insert({ module: v.module, kind: v.kind === 'builder' ? 'builder' : 'html', ...tIn(v), ...where(u, v.folderId) })); return out(u, t, await folders(), []); },
-    async updateCrmEmailTemplate(id, v = {}) { const u = await who(); const o = tIn(v); if (v.folderId !== undefined) Object.assign(o, where(u, v.folderId));
+      const place = where(u, v.folderId); const t = await one(sb.from('crm_email_templates').insert({ module: v.module, kind: v.kind === 'builder' ? 'builder' : 'html', ...(await fitted(u, tIn(v))), ...place })); return out(u, t, await folders(), []); },
+    async updateCrmEmailTemplate(id, v = {}) { const u = await who(); const o = tIn(v); if (v.folderId !== undefined) Object.assign(o, where(u, v.folderId)); await fitted(u, o);
       return out(u, await one(sb.from('crm_email_templates').update(o).eq('id', id)), await folders(), await favIds(u)); },
     async duplicateCrmEmailTemplate(id, { name, folderId, module } = {}) { const u = await who();
       if (crmReadOnly(u)) throw new Error('The Processor has read-only access to the CRM.');
@@ -139,7 +161,8 @@ export function crmTemplatesSupabase({ sb, ok, camel, me, on, one, self }) {
     async getCrmEmailSettings() { const u = await who(); const primary = String(u.email || '').toLowerCase(); return { primary, aliases: [], from: primary ? [primary] : [], sendNote: GMAIL_NOTE }; },
     async saveCrmEmailAliases() { await who(); throw new Error('From aliases are not stored on this portal yet. Your email signature can still be saved.'); },
     async getCrmSignature() { const u = await who(); const s = ok(await sb.from('crm_user_signatures').select('*').eq('user_id', u.id).maybeSingle()) || {}; return { html: s.html || '', modifiedAt: s.modified_at || null }; },
-    async saveCrmSignature(h) { const u = await who(); const r = await one(sb.from('crm_user_signatures').upsert({ user_id: u.id, html: sanitizeHtml(h || '') })); return { html: r.html, modifiedAt: r.modified_at }; },
+    async uploadCrmEmailImage(file) { const u = await who(); return storeImage(u, file); },
+    async saveCrmSignature(h) { const u = await who(); const body = await fitHtml(sanitizeHtml(h || ''), SIGNATURE_LIMIT, (file) => storeImage(u, file), 'signature'); const r = await one(sb.from('crm_user_signatures').upsert({ user_id: u.id, html: body })); return { html: r.html, modifiedAt: r.modified_at }; },
     async crmMergeFields(module) { await who(); return mergeFieldsFor(module, await self.getCrmSettings()); },
     async previewCrmEmail({ templateId = '', draft = null, recordId = '' } = {}) { const u = await who();
       const t = templateId ? await this.getCrmEmailTemplate(templateId) : { ...draft, body: sanitizeHtml(draft.body || ''), blocks: cleanBlocks(draft.blocks || []), attachments: [] }; return merged(u, t, recordId); },

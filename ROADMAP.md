@@ -13,6 +13,15 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## CRM: images in email signatures and templates save (JN-CRM-SIGNATURE-IMG, JN-CRM-TEMPLATE-IMG)
+- **Status:** In progress (pull request open, needs a Rule 27 review, database file not applied). Janine Santos, Dec 22 2026, 3:28 PM and 4:02 PM ET. Tracker rows 715 and 716.
+- **How it should work:** a person adds an image to their signature or an email template and it saves.
+- **What's built:** uploaded images are kept in file storage and the email holds only the image's address. PNG, JPG, GIF and WEBP up to 2 MB. A file that is too large or the wrong type gets a plain message. Images saved the old way still show.
+- **Missing:** the database file applied on TEST and a check there. CRM emails still save as "Drafted (not sent)".
+- **Decisions:** file storage instead of a larger database limit. Images can be opened by anyone who has the address, so recipients see them. Only CRM users can upload, each into their own folder.
+- **Speed:** nothing extra on page load. Saved signatures and templates stay small.
+- Spec: [docs/specs/jn-crm-email-images.md](docs/specs/jn-crm-email-images.md). Pull request: PRLINK. Tests: test/test-crm-email-images.js, test/test-crm-email-images-sql.sh.
+
 ## Messages: Start a conversation shows the Processor's name (MF-184)
 - **Status:** In review (pull request open, no database change). Matt Landsberg, email "Portal Feedback Dec 27" (Dec 27 2026 3:13 PM ET, Gmail 1a2b92392548a74c), confirmed Dec 28 2026 11:19 AM ET (Gmail 1a2bd7392f282a76). Tracker row 729.
 - **How it should work:** when a buyer or seller starts a conversation, To shows the assigned Processor by name, for example "Caroline Kim (Processor)".

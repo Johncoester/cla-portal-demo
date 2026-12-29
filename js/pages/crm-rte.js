@@ -4,9 +4,10 @@
 // table, horizontal rule, Insert field (and typing #), Insert Code, Edit HTML, Survey (not available yet). Every HTML that leaves the editor is
 // sanitized (crm-templates.js sanitizeHtml: no scripts, no event handlers, no javascript: links). Function first, minimal styling.
 import { html, raw, $, $$, toast, modal, closeModal, esc } from '../ui.js?v=202611161500';
-import { sanitizeHtml, safeLink, safeImageSrc, INLINE_IMAGE_MAX_BYTES, imageLimitMessage } from '../data/crm-templates.js?v=202612171215';
+import { sanitizeHtml, safeLink, safeImageSrc } from '../data/crm-templates.js?v=202612171215';
+import { EMAIL_IMAGE_MAX_BYTES, EMAIL_IMAGE_ACCEPT, EMAIL_IMAGE_HINT, checkEmailImage } from '../data/crm-email-images.js?v=202612291500';
 
-export const IMAGE_MAX_BYTES = INLINE_IMAGE_MAX_BYTES;
+export const IMAGE_MAX_BYTES = EMAIL_IMAGE_MAX_BYTES;
 const FONTS = ['Arial', 'Georgia', 'Times New Roman', 'Verdana', 'Courier New', 'Tahoma'];
 const SIZES = [['1', '10 px'], ['2', '13 px'], ['3', '16 px'], ['4', '18 px'], ['5', '24 px'], ['6', '32 px'], ['7', '48 px']];
 const readFile = (f) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(new Error('Could not read the file.')); r.readAsDataURL(f); });
@@ -39,12 +40,20 @@ export function linkDialog(selectedText, done) {
     const href = safeLink(url); if (!href || (type === 'email' && !/^mailto:[^\s@]+@[^\s@]+\.[^\s@]+$/i.test(href))) { $('[data-form-err]', f).textContent = type === 'email' ? 'Enter an email address.' : 'Enter a web address (http:// or https://).'; return; }
     const text = f.text.value.trim() || href.replace(/^mailto:/i, ''); closeModal(); done({ href, text, target: f.target.value }); });
 }
+// The hosted portal stores an uploaded image and returns its address. The offline demo has no storage and keeps it inline.
+export const imageUploader = (api) => (api && typeof api.uploadCrmEmailImage === 'function' ? (file) => api.uploadCrmEmailImage(file) : null);
+export async function imageSrcFor(file, upload) {
+  checkEmailImage(file);
+  const src = safeImageSrc(upload ? await upload(file) : await readFile(file));
+  if (!src) throw new Error('That image could not be added. Choose another image.');
+  return src;
+}
 // Insert Image: Upload from computer or Web URL; width / height in px; alternate text
-export function imageDialog(done, { title = 'Insert Image' } = {}) {
+export function imageDialog(done, { title = 'Insert Image', upload = null } = {}) {
   const m = modal(title, html`<form id="img-form" class="form-grid" novalidate>
     <div class="span2"><label class="check"><input type="radio" name="from" value="upload" checked data-img-from="upload"> Upload from computer</label>
       <label class="check"><input type="radio" name="from" value="url" data-img-from="url"> Web URL</label></div>
-    <label class="span2" data-img-upload>Image file (PNG, JPG, GIF, WEBP; up to 3 MB)<input type="file" name="file" accept="image/png,image/jpeg,image/gif,image/webp" data-img-file></label>
+    <label class="span2" data-img-upload>Image file (${EMAIL_IMAGE_HINT})<input type="file" name="file" accept="${EMAIL_IMAGE_ACCEPT}" data-img-file></label>
     <label class="span2" data-img-urlrow hidden>Image URL<input name="url" maxlength="1000" placeholder="https://" data-img-url></label>
     <label>Width (px)<input name="width" type="number" min="1" max="1200" placeholder="auto" data-img-w></label>
     <label>Height (px)<input name="height" type="number" min="1" max="2000" placeholder="auto" data-img-h></label>
@@ -53,10 +62,14 @@ export function imageDialog(done, { title = 'Insert Image' } = {}) {
     <div class="span2"><button class="ghost" type="button" data-close>Cancel</button> <button class="m-btn" type="submit" data-img-ok>Insert</button></div></form>`);
   const f = $('#img-form', m);
   $$('[data-img-from]', f).forEach((r) => r.addEventListener('change', () => { const up = f.from.value === 'upload'; $('[data-img-upload]', f).hidden = !up; $('[data-img-urlrow]', f).hidden = up; }));
-  f.addEventListener('submit', async (e) => { e.preventDefault(); const err = $('[data-form-err]', f); err.textContent = ''; let src = '';
-    try { if (f.from.value === 'upload') { const file = f.file.files[0]; if (!file) throw new Error('Choose an image file.'); if (file.size > IMAGE_MAX_BYTES) throw new Error(imageLimitMessage(file.size, IMAGE_MAX_BYTES));
-        src = safeImageSrc(await readFile(file)); if (!src) throw new Error('Only PNG, JPG, GIF or WEBP images.'); }
+  const err = $('[data-form-err]', f); const okBtn = $('[data-img-ok]', f); let busy = false;
+  $('[data-img-file]', f).addEventListener('change', () => { err.textContent = ''; const file = f.file.files[0]; if (file) { try { checkEmailImage(file); } catch (x) { err.textContent = x.message; } } });
+  f.addEventListener('submit', async (e) => { e.preventDefault(); if (busy) return; err.textContent = ''; let src = '';
+    busy = true; okBtn.disabled = true; okBtn.textContent = f.from.value === 'upload' ? 'Uploading...' : 'Insert';
+    try { if (f.from.value === 'upload') src = await imageSrcFor(f.file.files[0], upload);
       else { src = safeImageSrc(f.url.value); if (!src) throw new Error('Enter an http(s) image address.'); } } catch (x) { err.textContent = x.message; return; }
+    finally { busy = false; okBtn.disabled = false; okBtn.textContent = 'Insert'; }
+    if (!document.body.contains(m)) return;   // cancelled while uploading
     const w = Math.round(Number(f.width.value)) || 0, h = Math.round(Number(f.height.value)) || 0; closeModal(); done({ src, width: w > 0 ? Math.min(w, 1200) : 0, height: h > 0 ? Math.min(h, 2000) : 0, alt: f.alt.value.trim() }); });
 }
 export const imgTag = ({ src, width, height, alt }) => `<img src="${esc(src)}" alt="${esc(alt || '')}"${width ? ` width="${width}"` : ''}${height ? ` height="${height}"` : ''} style="max-width: 100%;${height ? ` height: ${height}px` : ' height: auto'}">`;
@@ -98,7 +111,7 @@ export function wireEditablePicker(el, keeper, getFields) {
 }
 
 // ---------- the editor ----------
-// opts: { fields: () => [...], mini: false, pageBg: '' }. Returns { body, mount(root) -> ctl { getHtml, setHtml, getPageBg, insertToken, el } }
+// opts: { fields: () => [...], mini: false, pageBg: '', upload: imageUploader(api) }. Returns { body, mount(root) -> ctl { getHtml, setHtml, getPageBg, insertToken, el } }
 export function richEditor(key, html0, opts = {}) {
   const mini = !!opts.mini; const b = (cmd, label, title, extra = '') => html`<button type="button" class="rte-b" data-cmd="${cmd}" title="${title}" aria-label="${title}" ${raw(extra)}>${raw(label)}</button>`;
   const body = html`<div class="rte" data-rte-wrap="${key}">
@@ -129,7 +142,7 @@ export function richEditor(key, html0, opts = {}) {
     const selText = () => { const r = keeper.range; return r ? r.toString() : ''; };
     $$('[data-cmd]', wrap).forEach((btn) => { btn.addEventListener('mousedown', (e) => e.preventDefault()); btn.addEventListener('click', () => { const c = btn.dataset.cmd;
       if (c === 'link') { const t = selText(); linkDialog(t, ({ href, text, target }) => run(() => insertHtml(`<a href="${esc(href)}" target="${target}">${esc(text)}</a>`))); return; }
-      if (c === 'image') { imageDialog((img) => run(() => insertHtml(imgTag(img)))); return; }
+      if (c === 'image') { imageDialog((img) => run(() => insertHtml(imgTag(img))), { upload: opts.upload || null }); return; }
       if (c === 'table') { const m = modal('Insert table', html`<form id="tbl-form" class="form-grid"><label>Rows<input name="rows" type="number" min="1" max="20" value="2"></label><label>Columns<input name="cols" type="number" min="1" max="10" value="2"></label>
           <div class="span2"><button class="ghost" type="button" data-close>Cancel</button> <button class="m-btn" type="submit">Insert</button></div></form>`);
         $('#tbl-form', m).addEventListener('submit', (e) => { e.preventDefault(); const r = Math.min(20, Math.max(1, +e.target.rows.value || 1)), k = Math.min(10, Math.max(1, +e.target.cols.value || 1)); closeModal();

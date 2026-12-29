@@ -33,7 +33,7 @@ const gate = (name, fn) => async (...args) => {
   return fn(...args);
 };
 
-const { getAdapter } = await import('../js/data/adapter.js?v=202612290700');
+const { getAdapter } = await import('../js/data/adapter.js?v=202612291500');
 const api = await getAdapter();
 await api.signInDev('u-admin');
 const orig = {
