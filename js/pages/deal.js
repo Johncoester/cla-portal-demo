@@ -24,7 +24,7 @@ import { ASK_FOR_UPDATE_ON, renderClientOverview, clientSide, isPureClient, clie
 import { agreementsForViewer } from '../data/wire-fraud-buyer.js?v=202612172135';
 import { renderTcOverview, tcTabChrome } from './tc-overview.js?v=202612222000';
 import { gatherReads } from '../data/read-batch.js?v=202612150810';
-import { prefetchDealTab, warmDealTabs } from './deal-tab.js?v=202612290760';
+import { prefetchDealTab, warmDealTabs } from './deal-tab.js?v=202612291510';
 import { placeText } from '../data/cla-offices.js?v=202612080470';
 import { CLA_REPRESENTATION, claRepresentationWritesEnabled } from '../data/cla-representation.js?v=202611090950';
 import { lenderRoleLabel } from '../data/lender-file.js?v=202612080470';

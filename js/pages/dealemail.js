@@ -14,7 +14,7 @@ import { enableFileDrop } from './file-drop.js?v=202612222000';   // MF-173: dra
 import { tcOnlyMap, tcOnlyNotes, isTcOnlyRole, canReadTcOnly } from '../data/tc-only.js?v=202611301500';
 import { countUnreadEmails, emailMatchesQuery, isUnreadFileEmail } from '../data/file-email-unread.js?v=202611314520';
 import { loadFileOutbox, notSentPanel } from './outbox-not-sent.js?v=202611314640';
-import { mailFromHash } from '../data/mail-boss.js?v=202612222000';   // MF-176
+import { mailFromHash } from '../data/mail-boss.js?v=202612291510';   // MF-176
 const ROLE = { 'Client-Buyer': 'Buyer', 'Client-Seller': 'Seller', 'Buyer Agent': "Buyer's agent", 'Listing Agent': 'Listing agent', 'Transaction Coordinator': 'TC' };
 const list = (s) => String(s || '').split(/[,;\n]/).map((x) => x.trim()).filter(Boolean);
 // A template fills To only while that box is empty. An address the sender adds, or a Cc, is kept.

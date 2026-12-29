@@ -13,6 +13,14 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## My Orders: Mail Boss filters, sorting, search and email age (MF-189)
+- **Status:** In review (pull request open, database change, needs Rule 27 review). Matt Landsberg, reply on the MF-176 Mail Boss test email (Dec 27 2026 3:27 PM ET, Gmail 1a2b92feffe1acbc), confirmed Dec 28 2026 11:19 AM ET (Gmail 1a2bd7392f282a76). Tracker row 734.
+- **How it should work:** Mail Boss can be filtered by Unread, File status and Assigned processor, sorted by Newest, Oldest or File number, and searched by file number, address, sender or subject. Each email shows its age ("3h", "2d 4h").
+- **What's built:** a filter bar on the Mail Boss tab and the age on each row, served by a new read-only function public.mail_boss_search (20261229160000_mf189_mail_boss_search.sql) that reuses the MF-176 access rules.
+- **Missing:** Rule 27 review, then the database file on TEST.
+- **Speed:** still one call to open Mail Boss; one call per filter change.
+- Tests: test/test-mf-189-mail-boss-filters.js, test/test-mf-189-mail-boss-search-sql.sh.
+
 ## CRM: images in email signatures and templates save (JN-CRM-SIGNATURE-IMG, JN-CRM-TEMPLATE-IMG)
 - **Status:** In progress (pull request open, needs a Rule 27 review, database file not applied). Janine Santos, Dec 22 2026, 3:28 PM and 4:02 PM ET. Tracker rows 715 and 716.
 - **How it should work:** a person adds an image to their signature or an email template and it saves.

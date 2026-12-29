@@ -1392,7 +1392,9 @@ body.theme-cards .nav-fold .nav-label { white-space: normal; overflow: visible; 
 .mb-link:hover { background: var(--surface-2); } .mb-when { grid-area: when; white-space: nowrap; } .mb-from { grid-area: from; overflow-wrap: anywhere; } .mb-subject { grid-area: subject; font-weight: 600; overflow-wrap: anywhere; } .mb-snippet { grid-area: snippet; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .mb-file { grid-area: file; overflow-wrap: anywhere; }
 .mb-row.unread { background: var(--navy-100); box-shadow: inset 4px 0 0 var(--navy-600); }
 .mail-msg[data-mail-boss-target] { outline: 2px solid var(--navy-600); outline-offset: 2px; }
-@media (max-width: 700px) { .mb-link { grid-template-columns: 1fr; grid-template-areas: 'when' 'from' 'subject' 'snippet' 'file'; } .mb-snippet { white-space: normal; } }
+/* MF-189 */
+.mb-filters[hidden] { display: none; } .mb-filters .mb-search { flex: 1 1 260px; } .mb-age { display: block; font-weight: 700; }
+@media (max-width: 700px) { .mb-age { display: inline; margin-right: 8px; } .mb-link { grid-template-columns: 1fr; grid-template-areas: 'when' 'from' 'subject' 'snippet' 'file'; } .mb-snippet { white-space: normal; } }
 
 /* MF-179 (Matt Landsberg, Dec 22 2026): buyers and sellers on a phone get the same top row as the other roles (This File, To-do list, Messages, Documents). */
 @media (max-width: 860px) {
