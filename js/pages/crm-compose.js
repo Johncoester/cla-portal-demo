@@ -80,7 +80,9 @@ export async function composeOverlay(api, me, entity, id, opts = {}) {
     if (!TEMPLATE_ENTITIES.includes(ctx.entity)) { toast('Email templates belong to Leads, Clients, Companies, Opportunities or Deals. There are no templates for this page.', 'err'); return; }
     const pick = await selectTemplate(api, ctx.entity); if (!pick) return;
     const r = await api.composeCrmEmail(pick, ctx.entity, ctx.id); templateId = pick; $('[data-compose-subject]', m).value = r.subject || '';
-    const keepSig = ctx.signature && !r.html.includes(ctx.signature) ? sig : ''; ctl.setHtml(r.html + keepSig);
+    // JN-CRM-SIG-TEMPLATE-SWAP (row 735, Janine Dec 29 2026): the template replaces the whole body, including typed text and the saved signature,
+    // even when the template has no signature of its own. A template that uses ${User Signature} already carries it in r.html.
+    ctl.setHtml(r.html);
     if (r.attachments && r.attachments.length) { for (const a of r.attachments) { const c = await api.getCrmAttachmentContent(a.id); files.push({ name: c.name, mimeType: c.mimeType, size: a.size || 0, dataUrl: c.dataUrl }); } drawFiles(); }
     toast('Template inserted'); }));
   const submit = (mode) => guard(async () => {

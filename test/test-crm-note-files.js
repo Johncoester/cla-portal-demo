@@ -293,13 +293,13 @@ ok(dual.length === 0, 'dual-stamp scan ' + dual.length + (dual.length ? ': ' + d
 const chain = [
   ['js/pages/crm-forms.js', '202612171215'],
   ['js/pages/crm-home.js', '202612171215'],
-  ['js/pages/crm.js', '202612291500'],
+  ['js/pages/crm.js', '202612291830'],
   ['js/data/mock-part-crm.js', '202612171215'],
   ['js/data/mock-adapter.js', '202612222000'],
   ['js/data/supabase-crm.js', '202612291500'],
   ['js/data/supabase-adapter.js', '202612291500'],
   ['js/data/adapter.js', '202612291500'],
-  ['js/app.js', '202612291500'],
+  ['js/app.js', '202612291830'],
 ];
 const issues = [];
 for (const [target, stamp] of chain) {
@@ -307,7 +307,7 @@ for (const [target, stamp] of chain) {
   if (stamps.length !== 1 || stamps[0] !== stamp) issues.push(target + ' ' + (stamps.join(',') || 'none'));
 }
 ok(issues.length === 0, 'cache stamps agree' + (issues.length ? ': ' + issues.join('; ') : ''));
-ok(read('index.html').includes('js/app.js?v=202612291500'), 'index.html loads the shell at 202612181200');
+ok(read('index.html').includes('js/app.js?v=202612291830'), 'index.html loads the shell at 202612181200');
 console.log('cache-stamp issues', issues.length);
 console.log('dual-stamp', dual.length);
 console.log(fail ? fail + ' failed' : 'crm note files passed');
