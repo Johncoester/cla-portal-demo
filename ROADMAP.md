@@ -13,6 +13,14 @@ This file lists the portal's major features: how each one should work, how far a
 
 ---
 
+## CRM: inserting a template replaces the body and removes the signature (JN-CRM-SIG-TEMPLATE-SWAP)
+- **Status:** In progress (pull request open). Janine Santos confirmed Dec 29 2026, 5:53 PM ET. Tracker row 735.
+- **How it should work:** in Send Email, Insert Template replaces the whole email body, including anything already typed, the way Zoho does. The saved signature is removed, even when the template has no signature. A template that uses ${User Signature} keeps its own signature.
+- **What's built:** Insert Template now puts only the template into the body. Before, the saved signature was added under the template when the template did not already contain it.
+- **Missing:** a check on TEST after merge. Sending real email from the CRM is a separate item; Send still saves "Drafted (not sent)".
+- **Speed:** no new network calls; the same template read as before.
+- Tests: test/test-crm-template-replaces-body.js. No SQL.
+
 ## CRM: images in email signatures and templates save (JN-CRM-SIGNATURE-IMG, JN-CRM-TEMPLATE-IMG)
 - **Status:** In progress (pull request open, needs a Rule 27 review, database file not applied). Janine Santos, Dec 22 2026, 3:28 PM and 4:02 PM ET. Tracker rows 715 and 716.
 - **How it should work:** a person adds an image to their signature or an email template and it saves.

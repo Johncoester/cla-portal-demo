@@ -6,7 +6,7 @@ import { html, raw, $, $$, guard, toast, modal, closeModal, toText, fmtDateTime 
 import { REPORT_MODULES, RELATED, moduleName, reportFields, AGG_FNS, NUMERIC, BUCKETS, calendarBucket, isDateType } from '../data/crm-analytics.js?v=202612171215';
 import { tabs, head } from './crm-kit.js?v=202612171215';
 import { criteriaEditor } from './crm-criteria.js?v=202612171215';
-import { composeOverlay } from './crm-compose.js?v=202612291500';
+import { composeOverlay } from './crm-compose.js?v=202612291830';
 import { fmtNum } from './crm-charts.js?v=202611161500';
 
 const opts = (list, cur) => list.map(([k, l]) => html`<option value="${k}" ${String(k) === String(cur) ? raw('selected') : ''}>${l}</option>`);
