@@ -19,7 +19,7 @@ This file lists the portal's major features: how each one should work, how far a
 - **What's built:** Insert Template now puts only the template into the body. Before, the saved signature was added under the template when the template did not already contain it.
 - **Missing:** a check on TEST after merge. Sending real email from the CRM is a separate item; Send still saves "Drafted (not sent)".
 - **Speed:** no new network calls; the same template read as before.
-- Tests: test/test-crm-template-replaces-body.js. No SQL.
+- Tests: test/test-crm-template-replaces-body.js. No SQL. Pull request: [PR 724](https://github.com/Johncoester/cla-portal-demo/pull/724).
 
 ## CRM: images in email signatures and templates save (JN-CRM-SIGNATURE-IMG, JN-CRM-TEMPLATE-IMG)
 - **Status:** In progress (pull request open, needs a Rule 27 review, database file not applied). Janine Santos, Dec 22 2026, 3:28 PM and 4:02 PM ET. Tracker rows 715 and 716.
